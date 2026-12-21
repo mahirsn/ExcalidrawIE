@@ -2,6 +2,8 @@ import { useI18n } from "@excalidraw/excalidraw/i18n";
 
 const en = {
   insert: "Insert simulation",
+  interact: "Interact",
+  done: "Done",
   file: "File",
   paste: "Paste",
   samples: "Samples",
@@ -23,6 +25,8 @@ type Messages = typeof en;
 
 const tr: Messages = {
   insert: "Simülasyon ekle",
+  interact: "Etkileş",
+  done: "Bitti",
   file: "Dosya",
   paste: "Yapıştır",
   samples: "Örnekler",

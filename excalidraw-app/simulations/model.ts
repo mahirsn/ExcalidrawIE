@@ -27,7 +27,11 @@ export type SimulationData = {
 };
 
 export type SimulationElement = ExcalidrawEmbeddableElement & {
-  customData: { simulation: SimulationData };
+  customData: {
+    simulation: SimulationData;
+    /** locked by the eraser guard, not by the user */
+    eraserLock?: true;
+  };
 };
 
 export const simLink = (id: string) => `${SIM_LINK_PREFIX}${id}`;

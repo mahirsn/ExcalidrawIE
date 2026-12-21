@@ -57,6 +57,59 @@ export const SIM_ALLOW = [
   .map((feature) => `${feature} 'none'`)
   .join("; ");
 
+/** Sent to the frame as `{ type, paused }`. */
+export const SIM_PAUSE_MESSAGE = "mms:simulation:pause";
+
+/**
+ * Cooperative pause, installed before the simulation's own code: a paused
+ * simulation keeps its last frame without using the CPU. It saves work and
+ * is no security boundary (the simulation could undo it).
+ */
+const PAUSE_SCRIPT = `(() => {
+  const raf = window.requestAnimationFrame.bind(window);
+  const caf = window.cancelAnimationFrame.bind(window);
+  const timeout = window.setTimeout.bind(window);
+  const interval = window.setInterval.bind(window);
+  const clear = window.clearTimeout.bind(window);
+  let paused = false;
+  let warmup = 10; // a simulation paused from the start still draws once
+  let nextId = -1;
+  const frames = new Map();
+  const timers = new Map();
+  window.requestAnimationFrame = (cb) => {
+    if (paused && warmup-- <= 0) { frames.set(nextId, cb); return nextId--; }
+    return raf(cb);
+  };
+  window.cancelAnimationFrame = (id) => { if (!frames.delete(id)) caf(id); };
+  window.setTimeout = (cb, ms, ...args) => {
+    if (typeof cb !== "function") return timeout(cb, ms);
+    const id = timeout(() => { paused ? timers.set(id, () => cb(...args)) : cb(...args); }, ms);
+    return id;
+  };
+  window.setInterval = (cb, ms, ...args) =>
+    typeof cb === "function" ? interval(() => { if (!paused) cb(...args); }, ms) : interval(cb, ms);
+  window.clearTimeout = window.clearInterval = (id) => { timers.delete(id); clear(id); };
+  const style = document.createElement("style");
+  style.textContent = "*,*::before,*::after{animation-play-state:paused!important}";
+  window.addEventListener("message", (event) => {
+    if (event.source !== window.parent || event.data?.type !== "${SIM_PAUSE_MESSAGE}") return;
+    if (event.data.paused === paused) return;
+    paused = event.data.paused === true;
+    if (paused) {
+      document.documentElement.appendChild(style);
+      document.querySelectorAll("video,audio").forEach((media) => media.pause());
+      return;
+    }
+    style.remove();
+    const cbs = [...frames.values()];
+    const due = [...timers.values()];
+    frames.clear();
+    timers.clear();
+    cbs.forEach((cb) => raf(cb));
+    due.forEach((cb) => timeout(cb, 0));
+  });
+})();`;
+
 const escapeAttr = (value: string) =>
   value.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
 
@@ -75,6 +128,7 @@ export const buildSimSrcDoc = (html: string) => {
     `<meta http-equiv="Content-Security-Policy" content="${escapeAttr(
       SIM_CSP,
     )}">`,
+    `<script>${PAUSE_SCRIPT}</script>`,
   ].join("");
   // keep the document's own doctype first (else it renders in quirks mode)
   const match = html.match(DOCTYPE_RE);

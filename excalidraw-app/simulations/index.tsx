@@ -14,6 +14,7 @@ import { InsertSimulationDialog } from "./InsertSimulationDialog";
 import { insertSimulations } from "./insert";
 import { isSimLink, simulationFromText } from "./model";
 import { simMessages } from "./messages";
+import { useEraserGuard } from "./useEraserGuard";
 
 export { renderSimulationEmbeddable } from "./SimulationFrame";
 export { simMessages, useSimMessages } from "./messages";
@@ -55,12 +56,14 @@ export const pasteSimulation = (
   return false;
 };
 
-export const SimulationsDialog = ({
+/** The module's own UI, rendered inside the editor. */
+export const Simulations = ({
   excalidrawAPI,
 }: {
   excalidrawAPI: ExcalidrawImperativeAPI | null;
 }) => {
   const [open, setOpen] = useAtom(simulationDialogOpenAtom);
+  useEraserGuard(excalidrawAPI);
   if (!open || !excalidrawAPI) {
     return null;
   }

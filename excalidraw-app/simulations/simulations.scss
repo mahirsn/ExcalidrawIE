@@ -5,6 +5,70 @@
   color-scheme: light;
 }
 
+// Ink shows on top of simulations: they go below the canvas, whose paper
+// colour is blended away (white times anything is that thing).
+.excalidraw:has(.mms-simulation) {
+  isolation: isolate;
+
+  .excalidraw__embeddable-container:has(.mms-simulation) {
+    z-index: 0;
+  }
+
+  .excalidraw__canvas.static {
+    mix-blend-mode: multiply;
+  }
+
+  // dark theme: simulations are inverted like the canvas is, and the dark
+  // paper is what has to blend away
+  &.theme--dark {
+    .excalidraw__canvas.static {
+      mix-blend-mode: screen;
+    }
+
+    .mms-simulation {
+      filter: invert(93%) hue-rotate(180deg);
+    }
+  }
+}
+
+// While interacting, input goes through the canvas to the simulation.
+.excalidraw:has(.mms-simulation.is-active) {
+  .excalidraw__canvas {
+    pointer-events: none;
+  }
+
+  // no selection frame around a simulation in use
+  .excalidraw__canvas.interactive {
+    opacity: 0;
+  }
+
+  .excalidraw__embeddable-container__inner:has(.mms-simulation.is-active) {
+    pointer-events: all !important;
+  }
+}
+
+.excalidraw .mms-sim-button {
+  position: absolute;
+  z-index: var(--zIndex-canvasButtons);
+  height: 2.25rem;
+  padding: 0 0.875rem;
+  font: inherit;
+  font-size: 0.875rem;
+  color: var(--color-on-surface);
+  background: var(--island-bg-color);
+  border: 1px solid var(--default-border-color);
+  border-radius: var(--border-radius-lg);
+  box-shadow: var(--shadow-island);
+  touch-action: manipulation;
+  cursor: pointer;
+
+  &[aria-pressed="true"] {
+    color: #fff;
+    background: var(--color-primary);
+    border-color: var(--color-primary);
+  }
+}
+
 .excalidraw .mms-sim-dialog {
   .RadioGroup {
     margin-bottom: 1rem;

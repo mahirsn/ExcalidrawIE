@@ -103,7 +103,7 @@ import Collab, {
 import { AppFooter } from "./components/AppFooter";
 import { AppMainMenu } from "./components/AppMainMenu";
 import {
-  SimulationsDialog,
+  Simulations,
   isSimulationLink,
   pasteSimulation,
   renderSimulationEmbeddable,
@@ -1149,7 +1149,7 @@ const ExcalidrawWrapper = () => {
           </ErrorDialog>
         )}
 
-        <SimulationsDialog excalidrawAPI={excalidrawAPI} />
+        <Simulations excalidrawAPI={excalidrawAPI} />
 
         <CommandPalette
           customCommandPaletteItems={[

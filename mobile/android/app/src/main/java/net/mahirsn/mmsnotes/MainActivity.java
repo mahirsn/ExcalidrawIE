@@ -1,13 +1,15 @@
 package net.mahirsn.mmsnotes;
 
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.view.MotionEvent;
 import android.webkit.JavascriptInterface;
 import com.getcapacitor.BridgeActivity;
+import java.io.File;
 
 public class MainActivity extends BridgeActivity {
 
-    // Samsung sends its own action codes while the S Pen button is held
+    // some Samsung devices send their own action codes while the S Pen button is held
     private static final int SPEN_DOWN = 211;
     private static final int SPEN_UP = 212;
     private static final int SPEN_MOVE = 213;
@@ -19,8 +21,13 @@ public class MainActivity extends BridgeActivity {
         MotionEvent.BUTTON_SECONDARY |
         MotionEvent.BUTTON_TERTIARY;
 
+    /** How long a button seen on the hovering pen counts for the touch that follows. */
+    private static final long HOVER_MS = 300;
+
     /** Whether the pen last touched the screen with its button held. */
     private volatile boolean penErasing = false;
+
+    private long buttonHoverTime = -HOVER_MS;
 
     /** Read by excalidraw-app/penButton.ts. Any frame can call it, so it only ever tells this. */
     private class PenBridge {
@@ -33,10 +40,48 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        // The web app's offline cache would keep showing the previous version
+        // after an update; the files are in the APK, so it isn't needed.
+        delete(new File(getDataDir(), "app_webview/Default/Service Worker"));
+        delete(new File(getDataDir(), "app_webview/Service Worker"));
         super.onCreate(savedInstanceState);
         if (bridge != null) {
             bridge.getWebView().addJavascriptInterface(new PenBridge(), "mmsnotesPen");
         }
+    }
+
+    private static void delete(File file) {
+        File[] children = file.listFiles();
+        if (children != null) {
+            for (File child : children) {
+                delete(child);
+            }
+        }
+        file.delete();
+    }
+
+    private static boolean isPen(MotionEvent event, int index) {
+        int tool = event.getToolType(index);
+        return tool == MotionEvent.TOOL_TYPE_STYLUS || tool == MotionEvent.TOOL_TYPE_ERASER;
+    }
+
+    private static boolean isSpenAction(int action) {
+        return action >= SPEN_DOWN && action <= SPEN_CANCEL;
+    }
+
+    @Override
+    public boolean dispatchGenericMotionEvent(MotionEvent event) {
+        if (isPen(event, 0)) {
+            if (isSpenAction(event.getActionMasked())) {
+                return dispatchTouchEvent(event);
+            }
+            if ((event.getButtonState() & PEN_BUTTONS) != 0) {
+                buttonHoverTime = SystemClock.uptimeMillis();
+            } else if (event.getActionMasked() != MotionEvent.ACTION_HOVER_EXIT) {
+                buttonHoverTime = -HOVER_MS;
+            }
+        }
+        return super.dispatchGenericMotionEvent(event);
     }
 
     @Override
@@ -58,13 +103,71 @@ public class MainActivity extends BridgeActivity {
         }
 
         int action = event.getActionMasked();
-        if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN) {
-            int tool = event.getToolType(event.getActionIndex());
-            if (tool == MotionEvent.TOOL_TYPE_STYLUS || tool == MotionEvent.TOOL_TYPE_ERASER) {
-                penErasing =
-                    raw == SPEN_DOWN || tool == MotionEvent.TOOL_TYPE_ERASER || (event.getButtonState() & PEN_BUTTONS) != 0;
+        int index = event.getActionIndex();
+        boolean down = action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN;
+        if (down && isPen(event, index)) {
+            penErasing =
+                raw == SPEN_DOWN ||
+                event.getToolType(index) == MotionEvent.TOOL_TYPE_ERASER ||
+                (event.getButtonState() & PEN_BUTTONS) != 0 ||
+                SystemClock.uptimeMillis() - buttonHoverTime < HOVER_MS;
+        }
+
+        // The WebView keeps a pen with its button held for selecting text and
+        // tells the page nothing, so the page gets a plain pen touch.
+        if (isPen(event, index) && (event.getButtonState() & PEN_BUTTONS) != 0) {
+            MotionEvent plain = withoutButtons(event);
+            try {
+                return super.dispatchTouchEvent(plain);
+            } finally {
+                plain.recycle();
             }
         }
         return super.dispatchTouchEvent(event);
+    }
+
+    /** The same event, batched samples included, with no button pressed. */
+    private static MotionEvent withoutButtons(MotionEvent event) {
+        int pointers = event.getPointerCount();
+        int history = event.getHistorySize();
+        MotionEvent.PointerProperties[] properties = new MotionEvent.PointerProperties[pointers];
+        for (int i = 0; i < pointers; i++) {
+            properties[i] = new MotionEvent.PointerProperties();
+            event.getPointerProperties(i, properties[i]);
+        }
+        MotionEvent plain = null;
+        for (int h = 0; h <= history; h++) {
+            MotionEvent.PointerCoords[] coords = new MotionEvent.PointerCoords[pointers];
+            for (int i = 0; i < pointers; i++) {
+                coords[i] = new MotionEvent.PointerCoords();
+                if (h < history) {
+                    event.getHistoricalPointerCoords(i, h, coords[i]);
+                } else {
+                    event.getPointerCoords(i, coords[i]);
+                }
+            }
+            long time = h < history ? event.getHistoricalEventTime(h) : event.getEventTime();
+            if (plain == null) {
+                plain = MotionEvent.obtain(
+                    event.getDownTime(),
+                    time,
+                    event.getAction(),
+                    pointers,
+                    properties,
+                    coords,
+                    event.getMetaState(),
+                    0,
+                    event.getXPrecision(),
+                    event.getYPrecision(),
+                    event.getDeviceId(),
+                    event.getEdgeFlags(),
+                    event.getSource(),
+                    event.getFlags()
+                );
+            } else {
+                plain.addBatch(time, coords, event.getMetaState());
+            }
+        }
+        return plain;
     }
 }

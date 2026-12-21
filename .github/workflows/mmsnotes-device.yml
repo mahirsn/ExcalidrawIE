@@ -1,0 +1,57 @@
+name: Device test
+on:
+  push:
+    paths:
+      - "mobile/android/app/src/**"
+      - "excalidraw-app/penButton.ts"
+      - ".github/workflows/mmsnotes-device.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: device-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  emulator:
+    if: github.repository == 'mahirsn/mmsnotes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v6
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --dir excalidraw-app exec vite build
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+      - run: pnpm --dir mobile install --ignore-workspace --frozen-lockfile
+      - run: pnpm --dir mobile exec cap sync android
+      - name: Allow hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          working-directory: mobile/android
+          script: |
+            adb logcat -c
+            ./gradlew --no-daemon :app:connectedDebugAndroidTest; code=$?; adb logcat -d -s PenButtonTest:I TestRunner:I AndroidRuntime:E Capacitor/Console:E | tail -60; exit $code

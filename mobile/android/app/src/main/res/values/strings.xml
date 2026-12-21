@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">mmsnotes</string>
+    <string name="title_activity_main">mmsnotes</string>
+    <string name="package_name">net.mahirsn.mmsnotes</string>
+    <string name="custom_url_scheme">net.mahirsn.mmsnotes</string>
+</resources>

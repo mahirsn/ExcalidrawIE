@@ -1,0 +1,16 @@
+{
+  "name": "mmsnotes-mobile",
+  "private": true,
+  "description": "The Android app: Excalidraw with simulations, in a native shell (Capacitor)",
+  "scripts": {
+    "sync": "cap sync android",
+    "resources": "node resources/render.mjs"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.7.1",
+    "@capacitor/core": "8.7.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.7.1"
+  }
+}

@@ -102,6 +102,7 @@ import Collab, {
 } from "./collab/Collab";
 import { AppFooter } from "./components/AppFooter";
 import { AppMainMenu } from "./components/AppMainMenu";
+import { usePenButtonEraser } from "./penButton";
 import {
   Simulations,
   isSimulationLink,
@@ -419,6 +420,7 @@ const ExcalidrawWrapper = () => {
   const [, setShareDialogState] = useAtom(shareDialogStateAtom);
   const [collabAPI] = useAtom(collabAPIAtom);
   const [, setSimulationDialogOpen] = useAtom(simulationDialogOpenAtom);
+  usePenButtonEraser();
   const [isCollaborating] = useAtomWithInitialValue(isCollaboratingAtom, () => {
     return isCollaborationLink(window.location.href);
   });

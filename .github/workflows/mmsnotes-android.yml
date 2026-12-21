@@ -1,0 +1,128 @@
+name: Android
+on:
+  push:
+    branches: [master]
+    paths:
+      - "excalidraw-app/**"
+      - "packages/**"
+      - "mobile/**"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/mmsnotes-android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    if: github.repository == 'mahirsn/mmsnotes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          fetch-tags: true
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Work out the next version
+        id: version
+        run: |
+          last=$(git describe --tags --abbrev=0 --match 'v[0-9]*' 2>/dev/null || true)
+          if [ -z "$last" ]; then
+            version=0.1.0
+            range=HEAD
+            bump=first
+          else
+            range="$last..HEAD"
+            IFS=. read -r major minor patch <<<"${last#v}"
+            subjects=$(git log --format=%s "$range")
+            if grep -qE '^[a-z]+(\([^)]*\))?!:' <<<"$subjects"; then
+              bump=major
+              if [ "$major" = 0 ]; then minor=$((minor + 1)); else major=$((major + 1)); minor=0; fi
+              patch=0
+            elif grep -qE '^feat(\([^)]*\))?:' <<<"$subjects"; then
+              bump=minor
+              minor=$((minor + 1))
+              patch=0
+            elif grep -qE '^(fix|perf)(\([^)]*\))?:' <<<"$subjects"; then
+              bump=patch
+              patch=$((patch + 1))
+            else
+              bump=none
+            fi
+            version=$major.$minor.$patch
+          fi
+          release=false
+          if [ "$GITHUB_REF" = refs/heads/master ] && [ "$bump" != none ]; then release=true; fi
+          pick() { git log --no-merges --format=%s "$range" | grep -E "$1" | sed -E 's/^[a-z]+(\([^)]*\))?!?: */- /; s/ \(#[0-9]+\)$//' || true; }
+          features=""
+          fixes=""
+          if [ "$bump" != first ]; then
+            features=$(pick '^feat')
+            fixes=$(pick '^(fix|perf)')
+          fi
+          {
+            if [ -n "$features" ]; then printf '### Features\n%s\n\n' "$features"; fi
+            if [ -n "$fixes" ]; then printf '### Fixes\n%s\n\n' "$fixes"; fi
+            printf '### Download\n'
+            printf -- '- Android phones and tablets: `mmsnotes.apk`\n'
+          } > "$RUNNER_TEMP/notes.md"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "release=$release" >> "$GITHUB_OUTPUT"
+          echo "Version $version ($bump), release: $release"
+      - run: pnpm install --frozen-lockfile --filter "excalidraw-app..."
+      - name: Build the web app
+        # plain `vite build`: the app's build:app script turns on tracking
+        run: pnpm --dir excalidraw-app exec vite build
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+      - run: pnpm --dir mobile install --ignore-workspace --frozen-lockfile
+      - run: pnpm --dir mobile exec cap sync android
+      - name: Decode the signing key
+        env:
+          KEY: ${{ secrets.MMSNOTES_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEY" ]; then
+            echo "$KEY" | base64 -d > "$RUNNER_TEMP/release.p12"
+            echo "MMSNOTES_KEYSTORE=$RUNNER_TEMP/release.p12" >> "$GITHUB_ENV"
+          fi
+      - run: ./gradlew --no-daemon assembleRelease -PappVersion=${{ steps.version.outputs.version }}
+        working-directory: mobile/android
+        env:
+          MMSNOTES_KEYSTORE_PASSWORD: ${{ secrets.MMSNOTES_KEYSTORE_PASSWORD }}
+      - name: Name the APK
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          cp mobile/android/app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/out/mmsnotes.apk"
+          ls -l "$RUNNER_TEMP/out"
+      - name: Publish the release
+        if: steps.version.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          gh release create "v$VERSION" "$RUNNER_TEMP/out/mmsnotes.apk" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "mmsnotes $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mmsnotes-apk
+          path: ${{ runner.temp }}/out/mmsnotes.apk
+          if-no-files-found: error
+          retention-days: 7

@@ -42,6 +42,7 @@ import {
   DiscordIcon,
   ExcalLogo,
   usersIcon,
+  EmbedIcon,
   exportToPlus,
   share,
   youtubeIcon,
@@ -101,6 +102,15 @@ import Collab, {
 } from "./collab/Collab";
 import { AppFooter } from "./components/AppFooter";
 import { AppMainMenu } from "./components/AppMainMenu";
+import {
+  SimulationsDialog,
+  isSimulationLink,
+  pasteSimulation,
+  renderSimulationEmbeddable,
+  simulationDialogOpenAtom,
+  simMessages,
+  validateSimulationEmbeddable,
+} from "./simulations";
 import { AppWelcomeScreen } from "./components/AppWelcomeScreen";
 import {
   ExportToExcalidrawPlus,
@@ -408,6 +418,7 @@ const ExcalidrawWrapper = () => {
 
   const [, setShareDialogState] = useAtom(shareDialogStateAtom);
   const [collabAPI] = useAtom(collabAPIAtom);
+  const [, setSimulationDialogOpen] = useAtom(simulationDialogOpenAtom);
   const [isCollaborating] = useAtomWithInitialValue(isCollaboratingAtom, () => {
     return isCollaborationLink(window.location.href);
   });
@@ -1009,7 +1020,14 @@ const ExcalidrawWrapper = () => {
         autoFocus={true}
         theme={editorTheme}
         onThemeChange={setAppTheme}
+        validateEmbeddable={validateSimulationEmbeddable}
+        renderEmbeddable={renderSimulationEmbeddable}
+        onPaste={(data) => pasteSimulation(excalidrawAPI, langCode, data)}
         onLinkOpen={(element, event) => {
+          if (element.link && isSimulationLink(element.link)) {
+            event.preventDefault();
+            return;
+          }
           if (element.link && isElementLink(element.link)) {
             event.preventDefault();
             excalidrawAPI?.setViewport({
@@ -1131,8 +1149,17 @@ const ExcalidrawWrapper = () => {
           </ErrorDialog>
         )}
 
+        <SimulationsDialog excalidrawAPI={excalidrawAPI} />
+
         <CommandPalette
           customCommandPaletteItems={[
+            {
+              label: simMessages(langCode).insert,
+              category: DEFAULT_CATEGORIES.app,
+              keywords: ["simulation", "html", "svg", "embed", "interactive"],
+              icon: EmbedIcon,
+              perform: () => setSimulationDialogOpen(true),
+            },
             {
               label: t("labels.liveCollaboration"),
               category: DEFAULT_CATEGORIES.app,

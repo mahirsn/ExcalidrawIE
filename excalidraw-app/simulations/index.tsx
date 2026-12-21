@@ -1,0 +1,76 @@
+/**
+ * Simulations: interactive HTML and SVG on the canvas, in a sandboxed frame.
+ * Everything lives in this folder; the app only wires it in, so upstream
+ * Excalidraw updates merge without touching it.
+ */
+import type {
+  ExcalidrawImperativeAPI,
+  ExcalidrawProps,
+} from "@excalidraw/excalidraw/types";
+
+import { atom, useAtom } from "../app-jotai";
+
+import { InsertSimulationDialog } from "./InsertSimulationDialog";
+import { insertSimulations } from "./insert";
+import { isSimLink, simulationFromText } from "./model";
+import { simMessages } from "./messages";
+
+export { renderSimulationEmbeddable } from "./SimulationFrame";
+export { simMessages, useSimMessages } from "./messages";
+
+export const simulationDialogOpenAtom = atom(false);
+
+/** Simulation links are valid embeds; any other link keeps the default. */
+export const validateSimulationEmbeddable = (link: string) =>
+  isSimLink(link) ? true : undefined;
+
+/** Simulation links are internal: never opened as a URL. */
+export const isSimulationLink = isSimLink;
+
+const HTML_DOCUMENT_RE =
+  /^\s*(<!--[\s\S]*?-->\s*)*(<!doctype html|<html[\s>])/i;
+
+/**
+ * A whole HTML document pasted onto the canvas becomes a simulation
+ * (returns false to stop the editor's own paste). Bare SVG keeps the
+ * editor's behaviour.
+ */
+export const pasteSimulation = (
+  api: ExcalidrawImperativeAPI | null,
+  langCode: string,
+  data: Parameters<Required<ExcalidrawProps>["onPaste"]>[0],
+) => {
+  const text = data.text;
+  if (!api || !text || data.elements?.length || data.files) {
+    return true;
+  }
+  if (!HTML_DOCUMENT_RE.test(text)) {
+    return true;
+  }
+  const result = simulationFromText(text, simMessages(langCode).fallbackTitle);
+  if (!result.ok) {
+    return true;
+  }
+  insertSimulations(api, [result.data]);
+  return false;
+};
+
+export const SimulationsDialog = ({
+  excalidrawAPI,
+}: {
+  excalidrawAPI: ExcalidrawImperativeAPI | null;
+}) => {
+  const [open, setOpen] = useAtom(simulationDialogOpenAtom);
+  if (!open || !excalidrawAPI) {
+    return null;
+  }
+  return (
+    <InsertSimulationDialog
+      onClose={() => setOpen(false)}
+      onInsert={(sims) => {
+        insertSimulations(excalidrawAPI, sims);
+        setOpen(false);
+      }}
+    />
+  );
+};

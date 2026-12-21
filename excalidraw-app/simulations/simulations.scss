@@ -1,0 +1,91 @@
+// The simulation frame has no background of its own: a simulation that
+// draws none shows the canvas through.
+.excalidraw .mms-simulation {
+  background: transparent;
+  color-scheme: light;
+}
+
+.excalidraw .mms-sim-dialog {
+  .RadioGroup {
+    margin-bottom: 1rem;
+  }
+
+  &__section {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.75rem;
+
+    p {
+      margin: 0;
+    }
+  }
+
+  &__source {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    width: 100%;
+    font-size: 0.875rem;
+
+    textarea {
+      box-sizing: border-box;
+      width: 100%;
+      min-height: 10rem;
+      padding: 0.5rem 0.75rem;
+      font-family: var(--ui-font-mono, monospace);
+      font-size: 0.8rem;
+      color: var(--color-on-surface);
+      background: transparent;
+      border: 1px solid var(--input-border-color);
+      border-radius: var(--border-radius-lg);
+      resize: vertical;
+
+      &:focus {
+        outline: none;
+        border-color: var(--color-primary);
+      }
+    }
+  }
+
+  &__samples {
+    display: grid;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    button {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      padding: 0.75rem 1rem;
+      font: inherit;
+      color: var(--color-on-surface);
+      text-align: left;
+      background: var(--island-bg-color);
+      border: 1px solid var(--default-border-color);
+      border-radius: var(--border-radius-lg);
+      cursor: pointer;
+
+      &:hover {
+        background: var(--button-hover-bg);
+      }
+
+      small {
+        color: var(--color-gray-50);
+      }
+    }
+  }
+
+  &__error {
+    color: var(--color-danger);
+  }
+
+  &__note {
+    margin-bottom: 0;
+    font-size: 0.8rem;
+    color: var(--color-gray-50);
+  }
+}

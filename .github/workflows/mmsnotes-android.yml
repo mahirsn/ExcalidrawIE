@@ -81,7 +81,7 @@ jobs:
             if [ -n "$features" ]; then printf '### Features\n%s\n\n' "$features"; fi
             if [ -n "$fixes" ]; then printf '### Fixes\n%s\n\n' "$fixes"; fi
             printf '### Download\n'
-            printf -- '- Android phones and tablets: `mmsnotes.apk`\n'
+            printf -- '- Android phones and tablets: `mmscalidraw.apk`\n'
           } > "$RUNNER_TEMP/notes.md"
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "release=$release" >> "$GITHUB_OUTPUT"
@@ -109,7 +109,7 @@ jobs:
       - name: Name the APK
         run: |
           mkdir -p "$RUNNER_TEMP/out"
-          cp mobile/android/app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/out/mmsnotes.apk"
+          cp mobile/android/app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/out/mmscalidraw.apk"
           ls -l "$RUNNER_TEMP/out"
       - name: Publish the release
         if: steps.version.outputs.release == 'true'
@@ -117,12 +117,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          gh release create "v$VERSION" "$RUNNER_TEMP/out/mmsnotes.apk" \
+          gh release create "v$VERSION" "$RUNNER_TEMP/out/mmscalidraw.apk" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "mmsnotes $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+            --title "mmscalidraw $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
       - uses: actions/upload-artifact@v7
         with:
           name: mmsnotes-apk
-          path: ${{ runner.temp }}/out/mmsnotes.apk
+          path: ${{ runner.temp }}/out/mmscalidraw.apk
           if-no-files-found: error
           retention-days: 7

@@ -1,0 +1,54 @@
+name: Upstream
+on:
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+  actions: write
+
+concurrency:
+  group: upstream
+  cancel-in-progress: false
+
+jobs:
+  merge:
+    if: github.repository == 'mahirsn/mmsnotes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: master
+          fetch-depth: 0
+      - name: Merge Excalidraw master
+        id: merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name mahirsn
+          git config user.email 119164079+mahirsn@users.noreply.github.com
+          git fetch --no-tags https://github.com/excalidraw/excalidraw.git master
+          upstream=$(git rev-parse FETCH_HEAD)
+          if git merge-base --is-ancestor "$upstream" HEAD; then
+            echo "Already up to date with ${upstream:0:7}"
+            exit 0
+          fi
+          problem=""
+          if ! git merge --no-ff --no-edit -m "chore(upstream): Merge Excalidraw ${upstream:0:7}" "$upstream"; then
+            git merge --abort
+            problem="Merging Excalidraw ${upstream:0:7} conflicts with our changes."
+          elif ! git push origin HEAD:master; then
+            # GITHUB_TOKEN can't push changes to workflow files
+            problem="The merge of Excalidraw ${upstream:0:7} touches workflow files, which this job can't push."
+          else
+            gh workflow run mmsnotes-android.yml --ref master
+            exit 0
+          fi
+          title="Excalidraw update needs a manual merge"
+          if [ -z "$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[].number')" ]; then
+            gh issue create --title "$title" --body "$problem Merge it by hand: \`git fetch https://github.com/excalidraw/excalidraw.git master && git merge FETCH_HEAD\`, or use **Sync fork** on GitHub."
+          fi
+          exit 1

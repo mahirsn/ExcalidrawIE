@@ -25,7 +25,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
           fetch-depth: 0
@@ -35,11 +35,11 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "21"
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
       - name: Work out the next version
         id: version
         run: |
@@ -86,7 +86,7 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "release=$release" >> "$GITHUB_OUTPUT"
           echo "Version $version ($bump), release: $release"
-      - run: pnpm install --frozen-lockfile --filter "excalidraw-app..."
+      - run: pnpm install --frozen-lockfile
       - name: Build the web app
         # plain `vite build`: the app's build:app script turns on tracking
         run: pnpm --dir excalidraw-app exec vite build
@@ -120,7 +120,7 @@ jobs:
           gh release create "v$VERSION" "$RUNNER_TEMP/out/mmsnotes.apk" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "mmsnotes $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: mmsnotes-apk
           path: ${{ runner.temp }}/out/mmsnotes.apk

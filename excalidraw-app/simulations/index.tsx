@@ -11,6 +11,7 @@ import type {
 import { atom, useAtom } from "../app-jotai";
 
 import { InsertSimulationDialog } from "./InsertSimulationDialog";
+import { InteractToolButton } from "./InteractToolButton";
 import { insertSimulations } from "./insert";
 import { isSimLink, simulationFromText } from "./model";
 import { simMessages } from "./messages";
@@ -64,16 +65,21 @@ export const Simulations = ({
 }) => {
   const [open, setOpen] = useAtom(simulationDialogOpenAtom);
   useEraserGuard(excalidrawAPI);
-  if (!open || !excalidrawAPI) {
+  if (!excalidrawAPI) {
     return null;
   }
   return (
-    <InsertSimulationDialog
-      onClose={() => setOpen(false)}
-      onInsert={(sims) => {
-        insertSimulations(excalidrawAPI, sims);
-        setOpen(false);
-      }}
-    />
+    <>
+      <InteractToolButton api={excalidrawAPI} />
+      {open && (
+        <InsertSimulationDialog
+          onClose={() => setOpen(false)}
+          onInsert={(sims) => {
+            insertSimulations(excalidrawAPI, sims);
+            setOpen(false);
+          }}
+        />
+      )}
+    </>
   );
 };

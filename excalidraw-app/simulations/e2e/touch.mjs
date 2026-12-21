@@ -1,7 +1,7 @@
 /* eslint-disable no-console */
 /**
- * Simulations on a touch screen the size of a phone: the Interact button,
- * ink on top, pausing while drawing and erasing ink only.
+ * Simulations on a touch screen the size of a phone: the interaction
+ * mode, ink on top, stopping and starting, and erasing ink only.
  *   node excalidraw-app/simulations/e2e/touch.mjs [url] [outDir]
  */
 import { chromium } from "playwright";
@@ -113,37 +113,65 @@ try {
     }, png.toString("base64"));
   };
 
-  const button = page.locator(".mms-sim-button");
-  await button.tap();
-  await page.waitForTimeout(300);
+  const mode = page.locator(".mms-tool__button");
+  const button = page.locator(".mms-sim-bar button").first();
+  const play = page.locator(".mms-sim-bar__play");
+  const interacting = async () => {
+    await page.waitForTimeout(300);
+    return (await mode.getAttribute("aria-pressed")) === "true";
+  };
+  const framesIn = async (ms) => {
+    const start = await frame.evaluate(() => window.n);
+    await page.waitForTimeout(ms);
+    return (await frame.evaluate(() => window.n)) - start;
+  };
+
+  const toolbar = await page.locator(".mobile-toolbar").evaluate((el) => ({
+    fits: el.scrollWidth <= el.clientWidth,
+    second: el.children[1].className,
+  }));
   check(
-    "the button starts the interaction",
-    (await button.getAttribute("aria-pressed")) === "true",
+    "the mode is next to the hand and the toolbar fits",
+    toolbar.fits && toolbar.second === "mms-tool",
+    JSON.stringify(toolbar),
   );
+  await mode.tap();
+  check("the toolbar mode turns on", await interacting());
   await drag([0.08, 0.93], [0.8, 0.93]);
   check("a finger moves the slider", (await value()) > 50, `${await value()}`);
   await shot("touch-active");
-  await button.tap();
-  await page.waitForTimeout(300);
-  check(
-    "the button ends the interaction",
-    (await button.getAttribute("aria-pressed")) === "false",
-  );
-  await button.tap();
   await page.touchscreen.tap(192, box.y + box.height + 40);
-  await page.waitForTimeout(300);
-  check(
-    "tapping outside ends the interaction",
-    (await button.getAttribute("aria-pressed")) === "false",
-  );
+  check("tapping outside keeps the mode", await interacting());
+  await button.tap();
+  check("the simulation's own button ends it", !(await interacting()));
+  await button.tap();
+  check("and starts it", await interacting());
+  await drag([0.5, 1.2], [0.5, 1.35]);
+  const moved = (await iframe.boundingBox()).y - box.y;
+  check("a finger beside it moves the canvas", moved > 20, `${moved}px`);
+  check("and the mode stays", await interacting());
+  await page.locator(".mobile-toolbar .ToolIcon").first().tap();
+  check("choosing the hand ends it", !(await interacting()));
+  await drag([0.5, 1.35], [0.5, 1.2]);
+  const back = Math.abs((await iframe.boundingBox()).y - box.y);
+  check("the hand still moves the canvas", back < 3, `${back}px off`);
 
   const before = await pixel(0.5, 0.4);
   await page.keyboard.press("p");
   await page.waitForTimeout(400);
-  const n1 = await frame.evaluate(() => window.n);
-  await page.waitForTimeout(700);
-  const n2 = await frame.evaluate(() => window.n);
-  check("paused with the pen", n2 - n1 <= 1, `${n2 - n1} frames`);
+  await mode.tap();
+  await mode.tap();
+  await page.waitForTimeout(300);
+  check(
+    "leaving the mode returns to the pen",
+    (await page.locator(".mms-sim-bar button").count()) === 1,
+  );
+  let frames = await framesIn(500);
+  check("keeps running with the pen", frames > 5, `${frames} frames`);
+  await play.tap();
+  await page.waitForTimeout(300);
+  frames = await framesIn(500);
+  check("Stop stops it", frames <= 1, `${frames} frames`);
   await drag([0.2, 0.4], [0.8, 0.4]);
   const inked = await pixel(0.5, 0.4);
   check("ink shows on it", before > 500 && inked < 250, `${before}→${inked}`);
@@ -159,10 +187,13 @@ try {
     (await scene()) === "embeddable",
     await scene(),
   );
-  const n3 = await frame.evaluate(() => window.n);
-  await page.waitForTimeout(500);
-  const n4 = await frame.evaluate(() => window.n);
-  check("runs again after drawing", n4 - n3 > 5, `${n4 - n3} frames`);
+  frames = await framesIn(500);
+  check("stays stopped across tools", frames <= 1, `${frames} frames`);
+  await play.tap();
+  await page.waitForTimeout(300);
+  frames = await framesIn(500);
+  check("Start starts it", frames > 5, `${frames} frames`);
+  check("without reloading it", (await value()) > 50, `${await value()}`);
   check(
     "no page errors",
     errors.length === 0,

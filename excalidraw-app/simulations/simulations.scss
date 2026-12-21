@@ -31,14 +31,16 @@
   }
 }
 
-// While interacting, input goes through the canvas to the simulation.
+// While interacting, the canvas that takes input goes below the
+// simulations: they get the touches on them, the canvas the rest (zooming).
 .excalidraw:has(.mms-simulation.is-active) {
-  .excalidraw__canvas {
+  .excalidraw__canvas:not(.interactive) {
     pointer-events: none;
   }
 
-  // no selection frame around a simulation in use
   .excalidraw__canvas.interactive {
+    z-index: -1;
+    // no selection frame around a simulation in use
     opacity: 0;
   }
 
@@ -47,26 +49,100 @@
   }
 }
 
-.excalidraw .mms-sim-button {
+.excalidraw .mms-sim-bar {
   position: absolute;
   z-index: var(--zIndex-canvasButtons);
-  height: 2.25rem;
-  padding: 0 0.875rem;
-  font: inherit;
-  font-size: 0.875rem;
-  color: var(--color-on-surface);
-  background: var(--island-bg-color);
-  border: 1px solid var(--default-border-color);
-  border-radius: var(--border-radius-lg);
-  box-shadow: var(--shadow-island);
-  touch-action: manipulation;
-  cursor: pointer;
+  display: flex;
+  gap: 0.25rem;
+  // the gaps belong to the canvas
+  pointer-events: none;
 
-  &[aria-pressed="true"] {
-    color: #fff;
-    background: var(--color-primary);
-    border-color: var(--color-primary);
+  button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 2.25rem;
+    padding: 0 0.875rem;
+    font: inherit;
+    font-size: 0.875rem;
+    color: var(--color-on-surface);
+    background: var(--island-bg-color);
+    border: 1px solid var(--default-border-color);
+    border-radius: var(--border-radius-lg);
+    box-shadow: var(--shadow-island);
+    pointer-events: auto;
+    touch-action: manipulation;
+    cursor: pointer;
+
+    &[aria-pressed="true"] {
+      color: #fff;
+      background: var(--color-primary);
+      border-color: var(--color-primary);
+    }
   }
+
+  .mms-sim-bar__play {
+    width: 2.25rem;
+    padding: 0;
+
+    svg {
+      width: 1.125rem;
+      height: 1.125rem;
+    }
+  }
+}
+
+.excalidraw .mms-tool {
+  align-self: center;
+  flex-shrink: 0;
+
+  &__button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--default-button-size, 2.25rem);
+    height: var(--default-button-size, 2.25rem);
+    padding: 0;
+    color: var(--icon-fill-color);
+    background: transparent;
+    border: 0;
+    border-radius: var(--border-radius-lg);
+    touch-action: manipulation;
+    cursor: pointer;
+
+    svg {
+      width: 1.125rem;
+      height: 1.125rem;
+    }
+
+    @media (hover: hover) {
+      &:hover {
+        background: var(--button-hover-bg);
+      }
+    }
+
+    &[aria-pressed="true"] {
+      color: var(--color-on-primary-container);
+      background: var(--color-surface-primary-container);
+    }
+  }
+}
+
+// the mode is a kind of hand tool: only one of the two looks active
+.excalidraw
+  .ToolIcon:has(+ .mms-tool [aria-pressed="true"])
+  .ToolIcon__icon.ToolIcon__icon {
+  background: transparent;
+  color: var(--icon-fill-color);
+
+  svg {
+    color: inherit;
+  }
+}
+
+// makes room for the extra tool on phones
+.excalidraw .mobile-toolbar:has(.mms-tool) {
+  gap: 0;
 }
 
 .excalidraw .mms-sim-dialog {

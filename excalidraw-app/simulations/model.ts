@@ -29,6 +29,8 @@ export type SimulationData = {
 export type SimulationElement = ExcalidrawEmbeddableElement & {
   customData: {
     simulation: SimulationData;
+    /** stopped by the user */
+    paused?: boolean;
     /** locked by the eraser guard, not by the user */
     eraserLock?: true;
   };

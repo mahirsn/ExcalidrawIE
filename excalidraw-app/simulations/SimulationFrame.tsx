@@ -1,4 +1,8 @@
-import { useExcalidrawAPI } from "@excalidraw/excalidraw";
+import {
+  CaptureUpdateAction,
+  newElementWith,
+  useExcalidrawAPI,
+} from "@excalidraw/excalidraw";
 import { useExcalidrawContainer } from "@excalidraw/excalidraw/components/App.context";
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
@@ -6,6 +10,8 @@ import { createPortal } from "react-dom";
 import type { NonDeleted } from "@excalidraw/element/types";
 import type { AppState, ExcalidrawProps } from "@excalidraw/excalidraw/types";
 
+import { pauseIcon, playIcon } from "./icons";
+import { isInteractTool, toggleInteractTool } from "./interactTool";
 import { useSimMessages } from "./messages";
 import { isSimulationElement } from "./model";
 import {
@@ -34,7 +40,7 @@ const srcDocOf = (data: SimulationData) => {
   return doc;
 };
 
-/** Tools that don't draw: simulations run and offer their button. */
+/** Tools that don't draw. With the others, only Stop/Start is in the way. */
 const POINTING_TOOLS = ["selection", "lasso", "hand", "laser"];
 
 const SimulationFrame = ({
@@ -48,15 +54,13 @@ const SimulationFrame = ({
   const { container } = useExcalidrawContainer();
   const m = useSimMessages();
   const frameRef = useRef<HTMLIFrameElement>(null);
-  const buttonRef = useRef<HTMLButtonElement>(null);
 
   const data = element.customData.simulation;
-  const active =
-    appState.activeEmbeddable?.state === "active" &&
-    appState.activeEmbeddable.element.id === element.id;
-  const pointing = POINTING_TOOLS.includes(appState.activeTool.type);
-  // drawing gets the whole device: simulations hold their last frame
-  const paused = !pointing;
+  const paused = element.customData.paused === true;
+  const interacting =
+    isInteractTool(appState.activeTool) || appState.viewModeEnabled;
+  const drawing =
+    !interacting && !POINTING_TOOLS.includes(appState.activeTool.type);
 
   const sendPaused = () =>
     // the frame's origin is opaque, so there is no target origin to name
@@ -66,27 +70,27 @@ const SimulationFrame = ({
     );
   useEffect(sendPaused, [paused]);
 
-  const setActive = (next: boolean) =>
+  const setPaused = (next: boolean) =>
     api?.updateScene({
-      appState: {
-        activeEmbeddable: next ? { element, state: "active" } : null,
-      },
+      elements: api.getSceneElementsIncludingDeleted().map((el) =>
+        el.id === element.id
+          ? newElementWith(el, {
+              customData: { ...el.customData, paused: next },
+            })
+          : el,
+      ),
+      captureUpdate: CaptureUpdateAction.NEVER,
     });
 
-  // pressing anywhere else ends the interaction
+  // tapping the middle of a selected embed is the editor's own way in
+  const tapped =
+    appState.activeEmbeddable?.state === "active" &&
+    appState.activeEmbeddable.element.id === element.id;
   useEffect(() => {
-    if (!active || !api) {
-      return;
+    if (api && tapped && !interacting) {
+      toggleInteractTool(api);
     }
-    const onPointerDown = (event: PointerEvent) => {
-      if (!buttonRef.current?.contains(event.target as Node)) {
-        api.updateScene({ appState: { activeEmbeddable: null } });
-      }
-    };
-    document.addEventListener("pointerdown", onPointerDown, true);
-    return () =>
-      document.removeEventListener("pointerdown", onPointerDown, true);
-  }, [active, api]);
+  }, [api, tapped, interacting]);
 
   const zoom = appState.zoom.value;
   const left = (element.x + appState.scrollX) * zoom;
@@ -102,7 +106,7 @@ const SimulationFrame = ({
       <iframe
         ref={frameRef}
         className={`excalidraw__embeddable mms-simulation${
-          active ? " is-active" : ""
+          interacting ? " is-active" : ""
         }`}
         title={data.title}
         srcDoc={srcDocOf(data)}
@@ -113,22 +117,34 @@ const SimulationFrame = ({
       />
       {container &&
         onScreen &&
-        pointing &&
         createPortal(
-          <button
-            ref={buttonRef}
-            type="button"
-            className="mms-sim-button"
-            aria-pressed={active}
+          <div
+            className="mms-sim-bar"
             // above the simulation, kept on screen and off the top toolbar
             style={{
-              left: Math.max(8, Math.min(left, appState.width - 110)),
+              left: Math.max(8, Math.min(left, appState.width - 150)),
               top: Math.max(72, top - 44),
             }}
-            onClick={() => setActive(!active)}
           >
-            {active ? m.done : m.interact}
-          </button>,
+            {!drawing && !appState.viewModeEnabled && (
+              <button
+                type="button"
+                aria-pressed={interacting}
+                onClick={() => api && toggleInteractTool(api)}
+              >
+                {interacting ? m.done : m.interact}
+              </button>
+            )}
+            <button
+              type="button"
+              className="mms-sim-bar__play"
+              title={paused ? m.play : m.pause}
+              aria-label={paused ? m.play : m.pause}
+              onClick={() => setPaused(!paused)}
+            >
+              {paused ? playIcon : pauseIcon}
+            </button>
+          </div>,
           container,
         )}
     </>

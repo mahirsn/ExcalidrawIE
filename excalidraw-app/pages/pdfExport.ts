@@ -1,0 +1,181 @@
+import {
+  convertToExcalidrawElements,
+  exportScene,
+  getCommonBounds,
+} from "@excalidraw/excalidraw";
+
+import type { NonDeletedExcalidrawElement } from "@excalidraw/element/types";
+import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
+
+import { isSimulationElement } from "../simulations/model";
+
+import { drawPaper } from "./state";
+
+import type { Layout, Page } from "./layout";
+import type { Paper } from "./state";
+
+/** Pixels per scene unit: about 190 dots per inch. */
+const SCALE = 2;
+/** Points (1/72 inch) per scene unit (1/96 inch). */
+const POINTS = 0.75;
+
+type PageImage = {
+  jpeg: Uint8Array;
+  width: number;
+  height: number;
+  page: Page;
+};
+
+/** A PDF with one picture on each page. */
+export const writePdf = (images: readonly PageImage[]) => {
+  const encoder = new TextEncoder();
+  const parts: Uint8Array[] = [];
+  const offsets: number[] = [];
+  let length = 0;
+  const write = (part: string | Uint8Array) => {
+    const bytes = typeof part === "string" ? encoder.encode(part) : part;
+    parts.push(bytes);
+    length += bytes.length;
+  };
+  const object = (id: number, head: string, stream?: Uint8Array) => {
+    offsets[id] = length;
+    write(`${id} 0 obj\n${head}\n`);
+    if (stream) {
+      write("stream\n");
+      write(stream);
+      write("\nendstream\n");
+    }
+    write("endobj\n");
+  };
+
+  // 1: catalog, 2: page list, then page, content and picture of each page
+  const pageId = (i: number) => 3 + i * 3;
+  write("%PDF-1.4\n%\u00e2\u00e3\u00cf\u00d3\n");
+  object(1, "<< /Type /Catalog /Pages 2 0 R >>");
+  object(
+    2,
+    `<< /Type /Pages /Count ${images.length} /Kids [${images
+      .map((_, i) => `${pageId(i)} 0 R`)
+      .join(" ")}] >>`,
+  );
+  images.forEach(({ jpeg, width, height, page }, i) => {
+    const id = pageId(i);
+    const w = (page.width * POINTS).toFixed(2);
+    const h = (page.height * POINTS).toFixed(2);
+    object(
+      id,
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w} ${h}] /Contents ${
+        id + 1
+      } 0 R /Resources << /XObject << /P ${id + 2} 0 R >> >> >>`,
+    );
+    const content = encoder.encode(`${w} 0 0 ${h} 0 0 cm /P Do`);
+    object(id + 1, `<< /Length ${content.length} >>`, content);
+    object(
+      id + 2,
+      `<< /Type /XObject /Subtype /Image /Width ${width} /Height ${height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>`,
+      jpeg,
+    );
+  });
+
+  const count = 3 + images.length * 3;
+  const xref = length;
+  write(`xref\n0 ${count}\n0000000000 65535 f \n`);
+  for (let id = 1; id < count; id++) {
+    write(`${String(offsets[id]).padStart(10, "0")} 00000 n \n`);
+  }
+  write(
+    `trailer\n<< /Size ${count} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`,
+  );
+  return new Blob(parts as BlobPart[], { type: "application/pdf" });
+};
+
+/** A running simulation can't be drawn: a box with its name stands for it. */
+const withoutSimulations = (elements: readonly NonDeletedExcalidrawElement[]) =>
+  elements.flatMap((element) =>
+    isSimulationElement(element)
+      ? (convertToExcalidrawElements([
+          {
+            type: "rectangle",
+            x: element.x,
+            y: element.y,
+            width: element.width,
+            height: element.height,
+            strokeColor: "#868e96",
+            roughness: 0,
+            label: { text: element.customData.simulation.title },
+          },
+        ]) as NonDeletedExcalidrawElement[])
+      : [element],
+  );
+
+export const exportPdf = async (
+  api: ExcalidrawImperativeAPI,
+  layout: Layout,
+  paper: Paper,
+  onProgress: (page: number, count: number) => void,
+) => {
+  const elements = withoutSimulations(api.getSceneElements());
+  const { viewBackgroundColor } = api.getAppState();
+  const pages = layout.pages.slice(0, layout.used);
+  const images: PageImage[] = [];
+
+  for (const [i, page] of pages.entries()) {
+    onProgress(i + 1, pages.length);
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(page.width * SCALE);
+    canvas.height = Math.round(page.height * SCALE);
+    const ctx = canvas.getContext("2d")!;
+    ctx.scale(SCALE, SCALE);
+    drawPaper(ctx, page.pdf ? "plain" : paper, page.height);
+    if (viewBackgroundColor && viewBackgroundColor !== "transparent") {
+      ctx.globalCompositeOperation = "multiply";
+      ctx.fillStyle = viewBackgroundColor;
+      ctx.fillRect(0, 0, page.width, page.height);
+      ctx.globalCompositeOperation = "source-over";
+    }
+
+    const onPage = elements.filter((element) => {
+      const [x1, y1, x2, y2] = getCommonBounds([element]);
+      // strokes are wider than their bounds
+      const margin = 32;
+      return (
+        x1 - margin < page.x + page.width &&
+        x2 + margin > page.x &&
+        y1 - margin < page.y + page.height &&
+        y2 + margin > page.y
+      );
+    });
+    if (onPage.length) {
+      const ink = await exportScene({
+        type: "canvas",
+        data: { elements: onPage, files: api.getFiles() },
+        config: {
+          x: page.x,
+          y: page.y,
+          width: page.width,
+          height: page.height,
+          padding: 0,
+          scale: SCALE,
+          canvasBackgroundColor: false,
+        },
+      });
+      ctx.drawImage(ink, 0, 0, page.width, page.height);
+    }
+
+    const blob = await new Promise<Blob>((resolve, reject) =>
+      canvas.toBlob(
+        (result) => (result ? resolve(result) : reject(new Error("toBlob"))),
+        "image/jpeg",
+        0.9,
+      ),
+    );
+    images.push({
+      jpeg: new Uint8Array(await blob.arrayBuffer()),
+      width: canvas.width,
+      height: canvas.height,
+      page,
+    });
+    canvas.width = canvas.height = 0;
+  }
+  return writePdf(images);
+};

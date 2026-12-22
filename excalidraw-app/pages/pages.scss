@@ -1,0 +1,144 @@
+// The paper is below the canvas, whose own background is blended away: the
+// same way ink shows on top of simulations (see simulations.scss).
+.excalidraw .mms-pages {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  overflow: hidden;
+  pointer-events: none;
+  background: #e6e7ee;
+
+  &__sheets {
+    position: absolute;
+    top: 0;
+    left: 0;
+    transform-origin: 0 0;
+  }
+}
+
+.excalidraw .mms-page {
+  --line: #cdd5e6;
+  --dot: #b4bccd;
+  position: absolute;
+  background-color: #fff;
+  box-shadow: 0 1px 6px rgb(0 0 0 / 18%);
+
+  &.is-ruled {
+    background-image: linear-gradient(transparent 30.5px, var(--line) 30.5px);
+    background-position: 0 64px;
+    background-size: 100% 32px;
+    // no lines in the top margin
+    &::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto;
+      height: 64px;
+      background: inherit;
+      background-image: none;
+    }
+  }
+
+  &.is-grid {
+    background-image: linear-gradient(transparent 30.5px, var(--line) 30.5px),
+      linear-gradient(90deg, transparent 30.5px, var(--line) 30.5px);
+    background-size: 32px 32px;
+  }
+
+  &.is-dots {
+    background-image: radial-gradient(
+      circle at 16px 16px,
+      var(--dot) 1.5px,
+      transparent 2px
+    );
+    background-size: 32px 32px;
+  }
+}
+
+.excalidraw:has(.mms-pages) {
+  isolation: isolate;
+
+  .excalidraw__canvas.static {
+    mix-blend-mode: multiply;
+  }
+
+  // dark theme: the dark paper of the canvas is what has to blend away
+  &.theme--dark {
+    .excalidraw__canvas.static {
+      mix-blend-mode: screen;
+    }
+
+    .mms-pages {
+      background: #2c2c34;
+    }
+
+    .mms-page {
+      --line: #20252f;
+      --dot: #343a49;
+      background-color: #000;
+      box-shadow: none;
+    }
+  }
+}
+
+.excalidraw .mms-page-pill {
+  display: flex;
+  align-items: center;
+  height: var(--default-button-size, 2.25rem);
+  padding: 0 0.25rem;
+  font-size: 0.75rem;
+
+  button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.75rem;
+    height: 100%;
+    padding: 0;
+    font: inherit;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-on-surface);
+    white-space: nowrap;
+    background: transparent;
+    border: 0;
+    border-radius: var(--border-radius-md);
+    touch-action: manipulation;
+    cursor: pointer;
+
+    &:disabled {
+      opacity: 0.35;
+      cursor: default;
+    }
+
+    svg {
+      width: 1rem;
+      height: 1rem;
+    }
+  }
+}
+
+.excalidraw .mms-pages-dialog {
+  h3 {
+    margin: 1.25rem 0 0.5rem;
+    font-size: 0.875rem;
+
+    &:first-child {
+      margin-top: 0;
+    }
+  }
+
+  p {
+    margin: 0.75rem 0 0;
+    font-size: 0.8rem;
+    color: var(--color-gray-50);
+  }
+
+  &__buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .mms-pages-dialog__error {
+    color: var(--color-danger);
+  }
+}

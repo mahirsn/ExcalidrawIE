@@ -87,6 +87,7 @@ jobs:
           echo "release=$release" >> "$GITHUB_OUTPUT"
           echo "Version $version ($bump), release: $release"
       - run: pnpm install --frozen-lockfile
+      - run: pnpm --dir excalidraw-app/pages install --ignore-workspace --frozen-lockfile
       - name: Build the web app
         # plain `vite build`: the app's build:app script turns on tracking
         run: pnpm --dir excalidraw-app exec vite build

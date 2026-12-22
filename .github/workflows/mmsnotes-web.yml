@@ -1,0 +1,72 @@
+name: Web test
+on:
+  push:
+    paths:
+      - "excalidraw-app/**"
+      - "packages/**"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/mmsnotes-web.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  code:
+    if: github.repository == 'mahirsn/mmsnotes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --dir excalidraw-app/pages install --ignore-workspace --frozen-lockfile
+      - run: pnpm test:typecheck
+      - run: >
+          pnpm exec eslint --max-warnings=0 --ext .ts,.tsx,.mjs
+          excalidraw-app/simulations excalidraw-app/pages excalidraw-app/pens excalidraw-app/update excalidraw-app/e2e
+          excalidraw-app/App.tsx excalidraw-app/modules.tsx excalidraw-app/native.ts excalidraw-app/hostSlot.ts excalidraw-app/penButton.ts
+
+  browser:
+    if: github.repository == 'mahirsn/mmsnotes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CHROMIUM: /usr/bin/google-chrome
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --dir excalidraw-app/pages install --ignore-workspace --frozen-lockfile
+      - run: pnpm --dir excalidraw-app exec vite build
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+      - name: Test in Chrome
+        working-directory: excalidraw-app
+        run: |
+          pnpm exec vite preview --host 127.0.0.1 --port 3001 --strictPort > /dev/null 2>&1 &
+          until curl -s -o /dev/null http://127.0.0.1:3001/; do sleep 1; done
+          failed=0
+          test() { echo "== $*"; node "$1" http://127.0.0.1:3001/ "$RUNNER_TEMP" "${@:2}" || failed=1; }
+          test e2e/pens.mjs
+          test e2e/pages.mjs
+          test e2e/pages.mjs tablet
+          test e2e/update.mjs
+          for file in touch pen security smoke; do test simulations/e2e/$file.mjs; done
+          exit $failed

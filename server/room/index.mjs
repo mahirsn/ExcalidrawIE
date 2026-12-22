@@ -128,6 +128,9 @@ const io = new Server(server, {
   cors: { origin: origins.length ? origins : true },
   allowRequest: (req, answer) => answer(null, isAllowed(req.headers.origin)),
   maxHttpBufferSize: MAX_SCENE,
+  // a phone that sleeps is gone after 20 seconds instead of 45
+  pingInterval: 10_000,
+  pingTimeout: 10_000,
   serveClient: false,
 });
 
@@ -205,6 +208,7 @@ io.on("connection", (socket) => {
 });
 
 server.listen(Number(PORT), HOST, () =>
+  // eslint-disable-next-line no-console
   console.log(`listening on ${HOST}:${PORT}`),
 );
 for (const signal of ["SIGTERM", "SIGINT"]) {

@@ -173,6 +173,52 @@ await run(TABLET, async ({ page: a, check, open, shot, stroke }) => {
   );
   await c.context().close();
 
+  // the link is copied, the dialog closed, and the phone goes to the
+  // messenger: its browser stands still when somebody opens the link
+  const hostContext = await a.context().browser().newContext(TABLET);
+  const host = await hostContext.newPage();
+  host.setDefaultTimeout(15000);
+  await host.goto(process.argv[2], { waitUntil: "commit" });
+  await host.waitForSelector("canvas.interactive", { timeout: 60000 });
+  await host.waitForTimeout(800);
+  const pen = async (page, y) => {
+    await page.keyboard.press("p");
+    await page.mouse.move(420, y);
+    await page.mouse.down();
+    await page.mouse.move(520, y + 20, { steps: 8 });
+    await page.mouse.move(620, y, { steps: 8 });
+    await page.mouse.up();
+  };
+  await pen(host, 300);
+  const awayLink = await start(host);
+  await host.mouse.click(150, 600);
+  await host.locator(".Modal").waitFor({ state: "detached" });
+  await host.waitForTimeout(1500);
+  const cdp = await hostContext.newCDPSession(host);
+  await cdp.send("Page.setWebLifecycleState", { state: "frozen" });
+  const guest = await join(awayLink);
+  check(
+    "who comes while the first one is away finds the drawing",
+    await until(async () => (await pixels(guest, "dark")) > 100, 12),
+  );
+  const guestBefore = await pixels(guest, "dark");
+  await pen(guest, 400);
+  await guest.waitForTimeout(26000); // the server drops who stands still
+  await cdp.send("Page.setWebLifecycleState", { state: "active" });
+  const both = await until(
+    async () => (await pixels(host, "dark")) > guestBefore + 100,
+    40,
+  );
+  check("the first one is back and sees what changed", both);
+  const seen = await pixels(guest, "dark");
+  await pen(host, 500);
+  check(
+    "and they go on together",
+    await until(async () => (await pixels(guest, "dark")) > seen + 100),
+  );
+  await guest.context().close();
+  await hostContext.close();
+
   const native = await join(process.argv[2], () => {
     window.Capacitor = {
       isNativePlatform: () => true,

@@ -4,6 +4,7 @@ import android.os.Bundle;
 import android.os.SystemClock;
 import android.view.MotionEvent;
 import android.webkit.JavascriptInterface;
+import androidx.activity.OnBackPressedCallback;
 import com.getcapacitor.BridgeActivity;
 import java.io.File;
 
@@ -49,6 +50,21 @@ public class MainActivity extends BridgeActivity {
         if (bridge != null) {
             bridge.getWebView().addJavascriptInterface(new PenBridge(), "mmsnotesPen");
         }
+        // back leads from a note to all notes, and from there out of the app,
+        // which stays as it is for the next time
+        getOnBackPressedDispatcher().addCallback(
+            this,
+            new OnBackPressedCallback(true) {
+                @Override
+                public void handleOnBackPressed() {
+                    if (bridge != null && bridge.getWebView().canGoBack()) {
+                        bridge.getWebView().goBack();
+                    } else {
+                        moveTaskToBack(true);
+                    }
+                }
+            }
+        );
     }
 
     private static void delete(File file) {

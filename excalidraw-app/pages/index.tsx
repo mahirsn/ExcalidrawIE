@@ -8,22 +8,28 @@ import {
   collapseDownIcon,
   collapseUpIcon,
 } from "@excalidraw/excalidraw/components/icons";
+import { useUIAppState } from "@excalidraw/excalidraw/context/ui-appState";
 import throttle from "lodash.throttle";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
+import type {
+  AppState,
+  ExcalidrawImperativeAPI,
+} from "@excalidraw/excalidraw/types";
 
 import { useAtom } from "../app-jotai";
 
-import { layoutPages, originFor, PAGE_WIDTH } from "./layout";
+import { layoutPages, originFor, PAGE_HEIGHT, PAGE_WIDTH } from "./layout";
 import { usePageMessages } from "./messages";
 import { PageLayer } from "./PageLayer";
 import { PagesDialog } from "./PagesDialog";
+import { handlePagePointers, limitView, viewOf } from "./pointer";
 import { pagesDialogOpenAtom, pageSettingsAtom } from "./state";
 
 import "./pages.scss";
 
 import type { Layout } from "./layout";
+import type { PageLimits } from "./pointer";
 
 export { usePageMessages } from "./messages";
 export { pagesDialogOpenAtom } from "./state";
@@ -72,22 +78,44 @@ const PageView = ({
   const offsets = useOffsets();
   const [index, setIndex] = useState(0);
   const { pages, bounds } = layout;
+  const { width, height } = useUIAppState();
+  // zooming out ends where a whole page fits
+  const minZoom = Math.max(
+    0.1,
+    Math.min(
+      1,
+      (width - offsets.left - offsets.right) / PAGE_WIDTH,
+      (height - offsets.top - offsets.bottom) / PAGE_HEIGHT,
+    ),
+  );
+
+  const limitsRef = useRef<PageLimits>(null!);
+  limitsRef.current = { pages, bounds, offsets, minZoom };
+  useEffect(() => handlePagePointers(api, () => limitsRef.current), [api]);
 
   // pages are where the canvas ends
   useEffect(() => {
-    const lock = () =>
+    const lock = () => {
+      const view = limitView(viewOf(api.getAppState()), limitsRef.current, {
+        width,
+        height,
+      });
       api.updateScene({
         appState: {
+          scrollX: view.scrollX,
+          scrollY: view.scrollY,
+          zoom: { value: view.zoom } as AppState["zoom"],
           scrollConstraints: {
             ...bounds,
             lockScroll: true,
-            lockZoom: false,
-            zoom: 1,
-            overscroll: 50,
+            lockZoom: true,
+            zoom: minZoom,
+            overscroll: 0,
             offsets,
           },
         },
       });
+    };
     lock();
     // loading or clearing a drawing resets the editor's state
     return api.onChange((_, appState) => {
@@ -95,7 +123,7 @@ const PageView = ({
         lock();
       }
     });
-  }, [api, bounds, offsets]);
+  }, [api, bounds, offsets, minZoom, width, height]);
   useEffect(() => () => api.setViewport(null), [api]);
 
   useEffect(() => {

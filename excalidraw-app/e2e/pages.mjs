@@ -34,7 +34,7 @@ const samplePdf = () => {
 
 await run(
   phone ? PHONE : TABLET,
-  async ({ page, check, open, shot, scene, stroke }) => {
+  async ({ page, check, open, shot, scene, stroke, fingers }) => {
     const prefix = phone ? "pages-phone" : "pages-tablet";
     await open();
     const openDialog = async () => {
@@ -101,6 +101,106 @@ await run(
       (await count()) === "2 / 2",
       await count(),
     );
+
+    // ---- fingers, with a pen around: they move the pages, exactly ----
+    const drag = (dx, dy, count, options) => {
+      const spots = [
+        [middle - 40, 380],
+        [middle + 40, 380],
+      ].slice(0, count);
+      return fingers(
+        Array.from({ length: 21 }, (_, i) =>
+          spots.map(([x, y]) => [x + (dx * i) / 20, y + (dy * i) / 20]),
+        ),
+        options,
+      );
+    };
+    await page.locator(".mms-page-pill button").nth(0).tap();
+    await page.waitForTimeout(400);
+    const elementsBefore = (await scene()).length;
+    for (const count of [2, 1]) {
+      const from = await sheet(0);
+      await drag(60, -100, count);
+      await page.waitForTimeout(400);
+      const to = await sheet(0);
+      check(
+        `${count} finger(s): the page goes as far as they do, and not sideways`,
+        // a single one first has to be told from a tap
+        Math.abs(from.y - to.y - 100) < (count === 1 ? 11 : 6) &&
+          Math.abs(to.x - from.x) < 1,
+        `${(from.y - to.y).toFixed(1)}, ${(to.x - from.x).toFixed(1)}`,
+      );
+    }
+    let from = await sheet(0);
+    await drag(0, 90, 2, { rest: 0, between: 4 });
+    await page.waitForTimeout(2000);
+    let to = await sheet(0);
+    check("let go in motion, it glides on", to.y - from.y > 95, to.y - from.y);
+    await page.waitForTimeout(300);
+    check("and comes to rest", (await sheet(0)).y === to.y);
+
+    const pinch = (start, end) =>
+      fingers(
+        Array.from({ length: 16 }, (_, i) => {
+          const half = (start + ((end - start) * i) / 15) / 2;
+          return [
+            [middle - half, 380],
+            [middle + half, 380],
+          ];
+        }),
+      );
+    from = await sheet(0);
+    await pinch(80, 240);
+    await page.waitForTimeout(400);
+    to = await sheet(0);
+    check("two fingers apart zoom in", to.width > from.width * 1.8, to.width);
+    await pinch(300, 20);
+    await pinch(300, 20);
+    await page.waitForTimeout(400);
+    to = await sheet(0);
+    check(
+      "zooming out ends with a whole page, in the middle",
+      to.height > 300 && Math.abs(to.x * 2 + to.width - width) < 3,
+      JSON.stringify(to),
+    );
+    check("fingers drew nothing", (await scene()).length === elementsBefore);
+
+    // ---- no ink beside the paper ----
+    await page.keyboard.press("p");
+    await page.waitForTimeout(200);
+    if (to.x > 40) {
+      await stroke([to.x - 30, 300], [to.x - 10, 360]);
+      check(
+        "a stroke beside the page isn't drawn",
+        (await scene()).length === elementsBefore,
+      );
+    }
+    const edge = to.x + to.width;
+    await stroke(
+      [edge - 60, to.y + 100],
+      [Math.min(width, edge + 60), to.y + 130],
+    );
+    const last = (await scene()).at(-1);
+    const paper = await page.evaluate(() => {
+      const { left, top, width } = document.querySelector(".mms-page").style;
+      return [left, top, width].map(parseFloat);
+    });
+    check(
+      "one that leaves the page ends at its edge",
+      last.type === "freedraw" &&
+        last.points.every(([x]) => last.x + x <= paper[0] + paper[2] + 0.01) &&
+        last.x + last.width > paper[0] + paper[2] - 20,
+      `${last.x + last.width} of ${paper[0] + paper[2]}`,
+    );
+    await page.keyboard.press("Control+z");
+    check("and is undone", (await scene()).length === elementsBefore);
+    // back to the width of the page, on the second one
+    await pinch(80, 200);
+    await page.waitForTimeout(300);
+    if ((await count()) !== "2 / 2") {
+      await page.locator(".mms-page-pill button").nth(2).tap();
+    }
+    await page.waitForTimeout(400);
 
     await openDialog();
     await page.locator('.mms-pages-dialog input[type="file"]').setInputFiles({

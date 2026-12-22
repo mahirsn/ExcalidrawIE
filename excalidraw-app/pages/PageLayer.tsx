@@ -22,18 +22,23 @@ export const PageLayer = ({
 
   // moved by hand: scrolling must not render anything
   useLayoutEffect(() => {
-    const move = (
-      scrollX: number,
-      scrollY: number,
-      { value }: { value: number },
-    ) => {
+    let frame = 0;
+    const move = () => {
+      frame = 0;
+      const { scrollX, scrollY, zoom } = api.getAppState();
       if (sheetsRef.current) {
-        sheetsRef.current.style.transform = `scale(${value}) translate(${scrollX}px, ${scrollY}px)`;
+        sheetsRef.current.style.transform = `scale(${zoom.value}) translate(${scrollX}px, ${scrollY}px)`;
       }
     };
-    const { scrollX, scrollY, zoom } = api.getAppState();
-    move(scrollX, scrollY, zoom);
-    return api.onScrollChange(move);
+    move();
+    // the editor draws in the next frame, and the paper goes with the ink
+    const unsubscribe = api.onScrollChange(() => {
+      frame ||= requestAnimationFrame(move);
+    });
+    return () => {
+      unsubscribe();
+      cancelAnimationFrame(frame);
+    };
   }, [api, container]);
 
   return (

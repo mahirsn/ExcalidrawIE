@@ -1,6 +1,8 @@
+import { arrayToMap } from "@excalidraw/common";
+import { getElementBounds } from "@excalidraw/element";
 import { getCommonBounds } from "@excalidraw/excalidraw";
 
-import type { ExcalidrawElement } from "@excalidraw/element/types";
+import type { ElementsMap, ExcalidrawElement } from "@excalidraw/element/types";
 
 /** A4 at 96 dpi, in scene units. Pages of a PDF are as wide, and as tall as they come. */
 export const PAGE_WIDTH = 794;
@@ -18,7 +20,10 @@ export type Layout = {
   pages: Page[];
   /** how many pages have something on them, up to the last such one */
   used: number;
-  /** the pages, and anything on the canvas that is off them */
+  /**
+   * The pages, and what lies wholly beside them: a drawing made on the
+   * infinite canvas may, and has to stay in reach.
+   */
   bounds: Rect;
 };
 
@@ -37,10 +42,7 @@ export const layoutPages = (
 ): Layout => {
   const visible = elements.filter((element) => !element.isDeleted);
   const pdfPages = visible.filter(isPdfPage).sort((a, b) => a.y - b.y);
-  const [left, top, right, bottom] = visible.length
-    ? getCommonBounds(visible)
-    : [origin.x, origin.y, origin.x, origin.y];
-
+  const bottom = visible.length ? getCommonBounds(visible)[3] : origin.y;
   const x = pdfPages.length ? pdfPages[0].x : origin.x;
   let y = pdfPages.length ? Math.min(origin.y, pdfPages[0].y) : origin.y;
 
@@ -69,15 +71,23 @@ export const layoutPages = (
   addBlank();
 
   const last = pages[pages.length - 1];
-  const x1 = Math.min(x, left);
-  const y1 = Math.min(pages[0].y, top);
+  const elementsMap = arrayToMap(visible) as ElementsMap;
+  let [x1, y1, x2] = [x, pages[0].y, x + PAGE_WIDTH];
+  for (const element of visible) {
+    const [left, top, right, below] = getElementBounds(element, elementsMap);
+    if (right < x || left > x + PAGE_WIDTH || below < pages[0].y) {
+      x1 = Math.min(x1, left);
+      y1 = Math.min(y1, top);
+      x2 = Math.max(x2, right);
+    }
+  }
   return {
     pages,
     used,
     bounds: {
       x: x1,
       y: y1,
-      width: Math.max(x + PAGE_WIDTH, right) - x1,
+      width: x2 - x1,
       height: last.y + last.height - y1,
     },
   };

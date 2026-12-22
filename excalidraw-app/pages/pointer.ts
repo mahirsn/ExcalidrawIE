@@ -1,0 +1,456 @@
+/**
+ * Fingers and pens on the pages. Nothing is drawn beside the paper, and a
+ * stroke stays on the page it began on. Two fingers, or one where a finger
+ * doesn't draw, move the pages exactly as far as they go, and the pages glide
+ * on when let go. The editor doesn't hear of what is handled here.
+ */
+import { flushSync } from "react-dom";
+
+import type {
+  AppState,
+  ExcalidrawImperativeAPI,
+} from "@excalidraw/excalidraw/types";
+
+import type { Page, Rect } from "./layout";
+
+export type PageLimits = {
+  pages: readonly Page[];
+  bounds: Rect;
+  offsets: { top: number; right: number; bottom: number; left: number };
+  minZoom: number;
+};
+
+type View = { scrollX: number; scrollY: number; zoom: number };
+type Spot = { x: number; y: number };
+
+const MAX_ZOOM = 30;
+/** a finger that moved less may still be a tap, in screen pixels */
+const TAP = 6;
+/** fingers whose distance changed less only scroll */
+const PINCH = 0.08;
+/** how fast gliding slows down, in ms */
+const GLIDE = 325;
+
+const NOT_DRAWING = [
+  "selection",
+  "lasso",
+  "hand",
+  "eraser",
+  "laser",
+  "custom",
+] as const;
+/** with a pen around, a finger still works with these */
+const FINGER_TOOLS = ["selection", "lasso", "text", "image"] as const;
+
+const isOneOf = (tool: string, tools: readonly string[]) =>
+  tools.includes(tool);
+
+const clamp = (value: number, min: number, max: number) =>
+  Math.max(min, Math.min(max, value));
+
+/** The nearest view that shows only pages; what is smaller goes in the middle. */
+export const limitView = (
+  view: View,
+  { bounds, offsets, minZoom }: PageLimits,
+  { width, height }: { width: number; height: number },
+): View => {
+  const zoom = clamp(view.zoom, minZoom, MAX_ZOOM);
+  const axis = (
+    scroll: number,
+    start: number,
+    size: number,
+    visible: number,
+    before: number,
+    after: number,
+  ) => {
+    const max = before / zoom - start;
+    const min = (visible - after) / zoom - start - size;
+    return min > max ? (min + max) / 2 : clamp(scroll, min, max);
+  };
+  return {
+    zoom,
+    scrollX: axis(
+      view.scrollX,
+      bounds.x,
+      bounds.width,
+      width,
+      offsets.left,
+      offsets.right,
+    ),
+    scrollY: axis(
+      view.scrollY,
+      bounds.y,
+      bounds.height,
+      height,
+      offsets.top,
+      offsets.bottom,
+    ),
+  };
+};
+
+export const viewOf = ({ scrollX, scrollY, zoom }: AppState): View => ({
+  scrollX,
+  scrollY,
+  zoom: zoom.value,
+});
+
+export const handlePagePointers = (
+  api: ExcalidrawImperativeAPI,
+  getLimits: () => PageLimits,
+) => {
+  const isCanvas = (target: EventTarget | null) =>
+    target instanceof HTMLCanvasElement &&
+    target.classList.contains("interactive");
+
+  const toScene = (event: PointerEvent): Spot => {
+    const { offsetLeft, offsetTop, scrollX, scrollY, zoom } = api.getAppState();
+    return {
+      x: (event.clientX - offsetLeft) / zoom.value - scrollX,
+      y: (event.clientY - offsetTop) / zoom.value - scrollY,
+    };
+  };
+
+  // ---- moving the pages ----
+
+  const fingers = new Map<number, Spot>();
+  /** fingers the editor wasn't told of */
+  const hidden = new Set<number>();
+  /** the pages follow the fingers, until all are lifted */
+  let moving: {
+    view: View;
+    center: Spot;
+    spread: number;
+    pinching: boolean;
+    zoomed: boolean;
+    /** how far they went, and where they were lately: the speed */
+    way: Spot;
+    trail: (Spot & { at: number })[];
+  } | null = null;
+  /** where a single finger landed that may move the pages */
+  let landed: Spot | null = null;
+  let penDown = false;
+  let glide = 0;
+
+  const show = (view: View, pinching: boolean) =>
+    // at once, so that the drawing and the paper move in the same frame
+    flushSync(() =>
+      api.updateScene({
+        appState: {
+          scrollX: view.scrollX,
+          scrollY: view.scrollY,
+          zoom: { value: view.zoom } as AppState["zoom"],
+          shouldCacheIgnoreZoom: pinching,
+        },
+      }),
+    );
+
+  const stopGliding = () => {
+    cancelAnimationFrame(glide);
+    glide = 0;
+  };
+
+  const measure = () => {
+    const spots = [...fingers.values()].slice(0, 2);
+    const [a, b = a] = spots;
+    return {
+      center: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
+      spread: Math.hypot(a.x - b.x, a.y - b.y),
+    };
+  };
+
+  const startMoving = () => {
+    landed = null;
+    moving = {
+      view: viewOf(api.getAppState()),
+      ...measure(),
+      pinching: false,
+      zoomed: false,
+      way: { x: 0, y: 0 },
+      trail: [],
+    };
+  };
+
+  /** A finger more or less: go on from here without a jump. */
+  const regrip = () => {
+    if (moving && fingers.size) {
+      moving = { ...moving, ...measure(), pinching: false };
+    }
+  };
+
+  const follow = (at: number) => {
+    if (!moving) {
+      return;
+    }
+    const { center, spread } = measure();
+    const state = api.getAppState();
+    const { view } = moving;
+    let { zoom } = view;
+    if (moving.spread && spread) {
+      const ratio = spread / moving.spread;
+      if (moving.pinching) {
+        zoom = clamp(zoom * ratio, getLimits().minZoom, MAX_ZOOM);
+        moving.spread = spread;
+      } else if (Math.abs(ratio - 1) > PINCH) {
+        moving.pinching = moving.zoomed = true;
+        moving.spread = spread;
+      }
+    }
+    // what was between the fingers stays there
+    const [fromX, fromY] = [
+      moving.center.x - state.offsetLeft,
+      moving.center.y - state.offsetTop,
+    ];
+    const [toX, toY] = [
+      center.x - state.offsetLeft,
+      center.y - state.offsetTop,
+    ];
+    moving.view = limitView(
+      {
+        zoom,
+        scrollX: view.scrollX + toX / zoom - fromX / view.zoom,
+        scrollY: view.scrollY + toY / zoom - fromY / view.zoom,
+      },
+      getLimits(),
+      state,
+    );
+    moving.way = {
+      x: moving.way.x + toX - fromX,
+      y: moving.way.y + toY - fromY,
+    };
+    moving.center = center;
+    moving.trail = [
+      ...moving.trail.filter((spot) => at - spot.at < 100),
+      { at, ...moving.way },
+    ];
+    show(moving.view, moving.zoomed);
+  };
+
+  const letGo = (at: number) => {
+    if (!moving) {
+      return;
+    }
+    const { trail, zoomed } = moving;
+    let { view } = moving;
+    moving = null;
+    if (zoomed) {
+      show(view, false);
+      return;
+    }
+    const [first, last] = [trail[0], trail[trail.length - 1]];
+    if (!first || last.at - first.at < 10 || at - last.at > 60) {
+      return;
+    }
+    let vx = (last.x - first.x) / (last.at - first.at);
+    let vy = (last.y - first.y) / (last.at - first.at);
+    if (Math.hypot(vx, vy) < 0.15) {
+      return;
+    }
+    let before = performance.now();
+    const step = (now: number) => {
+      const passed = clamp(now - before, 0, 50);
+      before = now;
+      const next = limitView(
+        {
+          zoom: view.zoom,
+          scrollX: view.scrollX + (vx * passed) / view.zoom,
+          scrollY: view.scrollY + (vy * passed) / view.zoom,
+        },
+        getLimits(),
+        api.getAppState(),
+      );
+      const still =
+        passed > 0 &&
+        next.scrollX === view.scrollX &&
+        next.scrollY === view.scrollY;
+      view = next;
+      show(view, false);
+      const slower = Math.exp(-passed / GLIDE);
+      vx *= slower;
+      vy *= slower;
+      glide =
+        still || Math.hypot(vx, vy) < 0.02 ? 0 : requestAnimationFrame(step);
+    };
+    glide = requestAnimationFrame(step);
+  };
+
+  // ---- staying on the paper ----
+
+  /** the stroke or shape being drawn, and its page */
+  let drawing: {
+    pointerId: number;
+    page: Page;
+    freehand: boolean;
+    outside: boolean;
+    last: Spot;
+  } | null = null;
+
+  const pageAt = ({ x, y }: Spot) =>
+    getLimits().pages.find(
+      (page) =>
+        x >= page.x &&
+        x <= page.x + page.width &&
+        y >= page.y &&
+        y <= page.y + page.height,
+    );
+
+  const moveTo = (event: PointerEvent, { x, y }: Spot) => {
+    Object.defineProperty(event, "clientX", { value: x, configurable: true });
+    Object.defineProperty(event, "clientY", { value: y, configurable: true });
+  };
+
+  /** Returns whether the editor is to hear of the event. */
+  const keepOnPage = (event: PointerEvent): boolean => {
+    if (!drawing) {
+      return true;
+    }
+    const { page } = drawing;
+    const { offsetLeft, offsetTop, scrollX, scrollY, zoom } = api.getAppState();
+    const spot = toScene(event);
+    const x = clamp(spot.x, page.x, page.x + page.width);
+    const y = clamp(spot.y, page.y, page.y + page.height);
+    const wasOutside = drawing.outside;
+    drawing.outside = x !== spot.x || y !== spot.y;
+    if (drawing.outside) {
+      if (drawing.freehand && wasOutside) {
+        // the ink ended at the edge, and goes on where the pen comes back
+        if (event.type === "pointermove") {
+          return false;
+        }
+        moveTo(event, drawing.last);
+        return true;
+      }
+      moveTo(event, {
+        x: (x + scrollX) * zoom.value + offsetLeft,
+        y: (y + scrollY) * zoom.value + offsetTop,
+      });
+    }
+    drawing.last = { x: event.clientX, y: event.clientY };
+    return true;
+  };
+
+  // ---- events, before the editor gets them ----
+
+  const onDown = (event: PointerEvent) => {
+    stopGliding();
+    if (!isCanvas(event.target)) {
+      return;
+    }
+    const state = api.getAppState();
+    const tool = state.activeTool.type;
+    const isTouch = event.pointerType === "touch";
+    // the main button only: a pen's button erases, a mouse's others scroll
+    const page =
+      event.button === 0 &&
+      !state.viewModeEnabled &&
+      !isOneOf(tool, NOT_DRAWING) &&
+      // also ends the text being written, which isn't drawing
+      !state.editingTextElement
+        ? pageAt(toScene(event))
+        : null;
+    const beside = page === undefined;
+
+    if (!isTouch) {
+      penDown = event.pointerType === "pen";
+      if (penDown) {
+        moving = null;
+        landed = null;
+      }
+      if (beside) {
+        event.stopPropagation();
+      }
+    } else {
+      if (penDown) {
+        return;
+      }
+      fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      if (hidden.size || (beside && fingers.size === 1)) {
+        hidden.add(event.pointerId);
+        event.stopPropagation();
+      }
+      if (moving) {
+        regrip();
+      } else if (fingers.size > 1) {
+        startMoving();
+      } else if (
+        beside ||
+        tool === "hand" ||
+        state.viewModeEnabled ||
+        (state.penMode && !isOneOf(tool, FINGER_TOOLS))
+      ) {
+        landed = { x: event.clientX, y: event.clientY };
+      }
+    }
+    drawing =
+      page && !moving
+        ? {
+            pointerId: event.pointerId,
+            page,
+            freehand: tool === "freedraw" || tool === "autoshape",
+            outside: false,
+            last: { x: event.clientX, y: event.clientY },
+          }
+        : null;
+  };
+
+  const onMove = (event: PointerEvent) => {
+    const finger = fingers.get(event.pointerId);
+    if (finger) {
+      fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      if (
+        landed &&
+        Math.hypot(event.clientX - landed.x, event.clientY - landed.y) > TAP
+      ) {
+        startMoving();
+      }
+      if (moving) {
+        follow(event.timeStamp);
+      }
+      if (moving || landed || hidden.has(event.pointerId)) {
+        event.stopPropagation();
+        return;
+      }
+    }
+    if (event.pointerId === drawing?.pointerId && !keepOnPage(event)) {
+      event.stopPropagation();
+    }
+  };
+
+  const onUp = (event: PointerEvent) => {
+    if (event.pointerType !== "touch") {
+      penDown = false;
+    }
+    if (event.pointerId === drawing?.pointerId) {
+      keepOnPage(event);
+      drawing = null;
+    }
+    if (hidden.delete(event.pointerId)) {
+      event.stopPropagation();
+    }
+    if (fingers.delete(event.pointerId)) {
+      if (fingers.size) {
+        regrip();
+      } else {
+        landed = null;
+        letGo(event.timeStamp);
+      }
+    }
+  };
+
+  const listeners = [
+    ["pointerdown", onDown],
+    ["pointermove", onMove],
+    ["pointerup", onUp],
+    ["pointercancel", onUp],
+  ] as const;
+  for (const [type, listener] of listeners) {
+    window.addEventListener(type, listener, true);
+  }
+  window.addEventListener("wheel", stopGliding, true);
+  return () => {
+    stopGliding();
+    for (const [type, listener] of listeners) {
+      window.removeEventListener(type, listener, true);
+    }
+    window.removeEventListener("wheel", stopGliding, true);
+  };
+};

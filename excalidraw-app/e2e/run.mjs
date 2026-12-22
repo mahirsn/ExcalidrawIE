@@ -81,7 +81,58 @@ export const run = async (options, test) => {
       await at("mouseReleased", x2, y2);
       await page.waitForTimeout(150);
     };
-    await test({ page, check, open, shot, scene, stroke });
+    /** a pen along points that rests at the end; `onto`: then moves on */
+    const hold = async (points, onto) => {
+      const at = (type, [x, y]) =>
+        cdp.send("Input.dispatchMouseEvent", {
+          type,
+          x,
+          y,
+          button: "left",
+          buttons: type === "mouseReleased" ? 0 : 1,
+          clickCount: 1,
+          pointerType: "pen",
+          force: 0.6,
+        });
+      await at("mousePressed", points[0]);
+      for (let i = 1; i < points.length; i++) {
+        const [a, b] = [points[i - 1], points[i]];
+        for (let t = 1; t <= 10; t++) {
+          await at("mouseMoved", [
+            a[0] + ((b[0] - a[0]) * t) / 10,
+            a[1] + ((b[1] - a[1]) * t) / 10,
+          ]);
+          await page.waitForTimeout(8);
+        }
+      }
+      await page.waitForTimeout(800);
+      const end = points[points.length - 1];
+      for (let t = 1; onto && t <= 10; t++) {
+        await at("mouseMoved", [
+          end[0] + ((onto[0] - end[0]) * t) / 10,
+          end[1] + ((onto[1] - end[1]) * t) / 10,
+        ]);
+        await page.waitForTimeout(16);
+      }
+      await at("mouseReleased", onto ?? end);
+      await page.waitForTimeout(150);
+    };
+    /** fingers from their first place through the others; `rest` before lifting */
+    const fingers = async (steps, { rest = 150, between = 16 } = {}) => {
+      const touch = (type, spots) =>
+        cdp.send("Input.dispatchTouchEvent", {
+          type,
+          touchPoints: spots.map(([x, y], id) => ({ x, y, id })),
+        });
+      await touch("touchStart", steps[0]);
+      for (const spots of steps.slice(1)) {
+        await touch("touchMove", spots);
+        await page.waitForTimeout(between);
+      }
+      await page.waitForTimeout(rest);
+      await touch("touchEnd", []);
+    };
+    await test({ page, check, open, shot, scene, stroke, hold, fingers });
     check("no page errors", !errors.length, errors.join(" | ").slice(0, 300));
   } finally {
     await browser.close();

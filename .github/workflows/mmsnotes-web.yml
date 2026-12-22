@@ -33,8 +33,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --dir excalidraw-app/pages install --ignore-workspace --frozen-lockfile
       - run: pnpm test:typecheck
+      - run: pnpm exec vitest run excalidraw-app/shapes
       - run: >
-          pnpm exec eslint --max-warnings=0 --ext .ts,.tsx,.mjs excalidraw-app/simulations excalidraw-app/pages excalidraw-app/pens excalidraw-app/update excalidraw-app/room excalidraw-app/e2e excalidraw-app/App.tsx excalidraw-app/modules.tsx excalidraw-app/native.ts excalidraw-app/hostSlot.ts excalidraw-app/penButton.ts
+          pnpm exec eslint --max-warnings=0 --ext .ts,.tsx,.mjs excalidraw-app/simulations excalidraw-app/pages excalidraw-app/pens excalidraw-app/update excalidraw-app/room excalidraw-app/shapes excalidraw-app/e2e excalidraw-app/App.tsx excalidraw-app/modules.tsx excalidraw-app/native.ts excalidraw-app/hostSlot.ts excalidraw-app/penButton.ts
 
 
   room:
@@ -86,9 +87,16 @@ jobs:
           failed=0
           test() { echo "== $*"; node "$1" http://127.0.0.1:3001/ "$RUNNER_TEMP" "${@:2}" || failed=1; }
           test e2e/pens.mjs
+          test e2e/shapes.mjs
           test e2e/pages.mjs
           test e2e/pages.mjs tablet
           test e2e/update.mjs
           test e2e/collab.mjs
           for file in touch pen security smoke; do test simulations/e2e/$file.mjs; done
           exit $failed
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: ${{ runner.temp }}/*.png
+          retention-days: 3

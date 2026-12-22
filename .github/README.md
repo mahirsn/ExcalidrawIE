@@ -2,6 +2,7 @@
 
 [Excalidraw](https://github.com/excalidraw/excalidraw) with interactive simulations on the canvas, for the [web](https://draw.mahirsn.net) and Android.
 
+- Keep many documents, in folders, on your device only: infinite canvases, notebooks and PDFs, saved as you draw, with backups to a file
 - Insert HTML and SVG simulations from files, by pasting a whole HTML document onto the canvas, or from the samples
 - Use them with the interaction mode next to the hand tool, write on top of them, stop and start each one
 - Write on pages instead of the infinite canvas: plain, ruled, grid or dotted paper; open a PDF and write on it, save the pages as a PDF
@@ -14,7 +15,7 @@
 - Simulations run in a sandboxed frame with no network, no access to your drawings and no device permissions
 - Everything else is Excalidraw as it is: this fork merges every upstream update
 
-The additions are modules in `excalidraw-app`: [`simulations`](../excalidraw-app/simulations), [`pages`](../excalidraw-app/pages), [`pens`](../excalidraw-app/pens), [`shapes`](../excalidraw-app/shapes), [`update`](../excalidraw-app/update), [`room`](../excalidraw-app/room) and [`agents`](../excalidraw-app/agents), put together in [`modules.tsx`](../excalidraw-app/modules.tsx). The Android app is in [`mobile`](../mobile), the site's server setup in [`server`](../server).
+The additions are modules in `excalidraw-app`: [`documents`](../excalidraw-app/documents), [`simulations`](../excalidraw-app/simulations), [`pages`](../excalidraw-app/pages), [`pens`](../excalidraw-app/pens), [`shapes`](../excalidraw-app/shapes), [`update`](../excalidraw-app/update), [`room`](../excalidraw-app/room) and [`agents`](../excalidraw-app/agents), put together in [`modules.tsx`](../excalidraw-app/modules.tsx). The Android app is in [`mobile`](../mobile), the site's server setup in [`server`](../server).
 
 ## Build
 

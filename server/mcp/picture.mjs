@@ -151,7 +151,7 @@ export const drawPicture = async (note, area) => {
     width: right - left,
     height: bottom - top,
   };
-  const scale = Math.min(2, LONGEST / Math.max(width, height));
+  const scale = Math.min(area ? 4 : 2, LONGEST / Math.max(width, height));
 
   const parts = [];
   for (const element of elements) {

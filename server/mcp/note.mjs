@@ -2,9 +2,9 @@
  * A drawing of mmscalidraw that is shared by link: joins its room like a
  * person does, so changes show at once on every screen.
  */
-import { generateNKeysBetween } from "fractional-indexing";
 import { io } from "socket.io-client";
 
+import { Draft } from "./draft.mjs";
 import {
   decrypt,
   encrypt,
@@ -56,6 +56,8 @@ const byIndex = (a, b) => {
 export class Note {
   #elements = new Map();
   #files = new Map();
+  /** what agents changed: pairs of before and after, the latest last */
+  #history = [];
   #saving = Promise.resolve();
   #reading = Promise.resolve();
 
@@ -154,30 +156,120 @@ export class Note {
     return element;
   }
 
-  /** Adds elements in front, or behind everything. */
-  async add(elements, { behind = false } = {}) {
-    const all = this.all();
-    const indices = behind
-      ? generateNKeysBetween(null, all[0]?.index ?? null, elements.length)
-      : generateNKeysBetween(all.at(-1)?.index ?? null, null, elements.length);
-    await this.#change(
-      elements.map((element, i) => ({
-        ...element,
-        index: indices[i],
-        seed: randomInt(),
-        version: 1,
+  /** Also when it is deleted. */
+  find(id) {
+    return this.#elements.get(id);
+  }
+
+  /** Changes with everything anybody does. */
+  get revision() {
+    let sum = 0;
+    for (const { version, versionNonce } of this.#elements.values()) {
+      sum = (sum * 31 + version * 7 + (versionNonce ?? 0)) % 2 ** 48;
+    }
+    return sum.toString(36);
+  }
+
+  /**
+   * Does several things as one: all of them, or none if one fails. With
+   * `ifRevision`, only if nobody has changed the drawing since.
+   */
+  async edit(work, { ifRevision } = {}) {
+    if (ifRevision !== undefined && ifRevision !== this.revision) {
+      throw new Error(
+        "The drawing has changed since that revision: read it again first.",
+      );
+    }
+    const draft = new Draft(this);
+    const result = work(draft);
+    const pairs = draft.finish().map((element) => {
+      const before = this.find(element.id);
+      return {
+        before,
+        after: before
+          ? { ...element, version: before.version + 1 }
+          : { seed: randomInt(), ...element, version: 1 },
+      };
+    });
+    await this.#commit(pairs);
+    this.#history.push(
+      pairs.map(({ before, after }) => ({
+        before,
+        after: this.find(after.id),
       })),
     );
+    this.#history.splice(0, this.#history.length - 50);
+    return result;
+  }
+
+  /** Takes the last edit back, except for what others have changed since. */
+  async undo() {
+    const pairs = this.#history.pop();
+    if (!pairs) {
+      return null;
+    }
+    const mine = pairs.filter(({ after }) => {
+      const now = this.find(after.id);
+      return (
+        now.version === after.version && now.versionNonce === after.versionNonce
+      );
+    });
+    await this.#commit(
+      mine.map(({ before, after }) => ({
+        before: after,
+        after: {
+          ...(before ?? { ...after, isDeleted: true }),
+          version: after.version + 1,
+        },
+      })),
+    );
+    // these are as the edits before left them: those can be taken back next
+    for (const { before } of mine) {
+      const earlier =
+        before &&
+        this.#history
+          .flat()
+          .findLast(
+            ({ after }) =>
+              after.id === before.id &&
+              after.version === before.version &&
+              after.versionNonce === before.versionNonce,
+          );
+      if (earlier) {
+        earlier.after = this.find(before.id);
+      }
+    }
+    return { undone: mine.length, changedByOthers: pairs.length - mine.length };
+  }
+
+  async #commit(pairs) {
+    if (!pairs.length) {
+      return;
+    }
+    try {
+      await this.#change(pairs.map(({ after }) => after));
+    } catch (error) {
+      // it wasn't saved: people who are here must not keep half of it
+      await this.#change(
+        pairs.map(({ before, after }) => ({
+          ...(before ?? { ...after, isDeleted: true }),
+          version: after.version + 1,
+        })),
+        { save: false },
+      );
+      throw error;
+    }
+  }
+
+  add(elements, options) {
+    return this.edit((draft) => draft.add(elements, options));
   }
 
   /** `changes`: [id, props] each */
   async update(changes) {
-    const next = new Map();
-    for (const [id, props] of changes) {
-      const element = next.get(id) ?? this.get(id);
-      next.set(id, { ...element, ...props, version: element.version + 1 });
-    }
-    await this.#change([...next.values()]);
+    await this.edit((draft) =>
+      changes.forEach(([id, props]) => draft.set(id, props)),
+    );
   }
 
   async addFile(id, dataURL, mimeType) {
@@ -233,7 +325,7 @@ export class Note {
     }
   }
 
-  async #change(elements) {
+  async #change(elements, { save = true } = {}) {
     const now = Date.now();
     const changed = elements.map((element) => ({
       ...element,
@@ -242,6 +334,9 @@ export class Note {
     }));
     this.#merge(changed);
     await this.#send({ type: "SCENE_UPDATE", payload: { elements: changed } });
+    if (!save) {
+      return;
+    }
     this.#saving = this.#saving.catch(() => {}).then(() => this.#save());
     await this.#saving;
   }

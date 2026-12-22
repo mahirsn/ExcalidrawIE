@@ -6,7 +6,7 @@
   "bin": "stdio.mjs",
   "scripts": {
     "start": "node http.mjs",
-    "test": "node --test test.mjs"
+    "test": "node --test --test-force-exit test.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.3",

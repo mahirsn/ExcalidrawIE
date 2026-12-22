@@ -15,6 +15,7 @@ const FONT_METRICS = {
 };
 
 export const newId = () => randomBytes(15).toString("base64url");
+export const simulationLink = () => `${SIM_LINK}${newId()}`;
 
 // Made anew for every use: a shared one becomes a `$ref` in the tool's schema,
 // and a tuple a list of schemas, which clients on JSON Schema 2020-12 refuse.
@@ -54,9 +55,27 @@ const style = {
     .regex(/^https?:/i)
     .nullable()
     .optional(),
-  locked: z.boolean().optional(),
   groupIds: z.array(z.string().max(64)).max(10).optional(),
 };
+/** what an agent wants to find again; nothing in the app acts on it */
+const data = z
+  .record(z.union([z.string().max(2000), z.number(), z.boolean()]))
+  .refine((value) => Object.keys(value).length <= 20, "20 entries at most")
+  .optional()
+  .describe("your own notes about it, told again by read_note");
+const tie = (end) =>
+  z
+    .string()
+    .nullable()
+    .optional()
+    .describe(
+      `arrows: id of the shape its ${end} stays tied to, or null to free it`,
+    );
+const inFrame = z
+  .string()
+  .nullable()
+  .optional()
+  .describe("id of the frame it is in, or null to take it out");
 const text = {
   text: z.string().max(50_000).optional(),
   fontSize: z.number().min(4).max(500).optional().describe("20 by default"),
@@ -83,7 +102,18 @@ export const addShape = {
     "line",
     "arrow",
     "freedraw",
+    "frame",
   ]),
+  id: z
+    .string()
+    .regex(/^[\w-]{1,40}$/)
+    .optional()
+    .describe("a name of your own, for others in this call to refer to"),
+  name: z.string().max(80).optional().describe("the title of a frame"),
+  frameId: inFrame,
+  start: tie("start"),
+  end: tie("end"),
+  data,
   x: number().optional(),
   y: number().optional(),
   width: size().optional(),
@@ -94,6 +124,17 @@ export const addShape = {
 };
 export const updateShape = {
   id: z.string(),
+  name: z.string().max(80).optional().describe("the title of a frame"),
+  frameId: inFrame,
+  start: tie("start"),
+  end: tie("end"),
+  data,
+  locked: z
+    .boolean()
+    .optional()
+    .describe(
+      "People can't select or erase what is locked: true only when they ask for it, false to unlock",
+    ),
   x: number().optional(),
   y: number().optional(),
   width: size().optional(),
@@ -213,7 +254,19 @@ const labelOf = (container, props) => {
 /** The elements a shape takes: a text in a box is one of its own. */
 export const createElements = (shape) => {
   const { type, x = 0, y = 0 } = shape;
-  const styled = styleProps(shape, type);
+  const styled = {
+    ...styleProps(shape, type),
+    ...(shape.data ? { customData: { data: shape.data } } : {}),
+  };
+  if (type === "frame") {
+    const { width = 640, height = 480, name } = shape;
+    return [
+      base("frame", {
+        ...{ x, y, width, height, name: name || null },
+        ...{ strokeColor: "#bbb", roughness: 0 },
+      }),
+    ];
+  }
   if (type === "text") {
     if (!shape.text) {
       throw new Error("A text needs `text`.");
@@ -231,10 +284,31 @@ export const createElements = (shape) => {
     ];
   }
   if (type === "line" || type === "arrow" || type === "freedraw") {
+    if (!shape.points && type === "arrow" && shape.start && shape.end) {
+      shape = {
+        ...shape,
+        points: [
+          [x, y],
+          [x + 1, y + 1],
+        ],
+      }; // from their places
+    }
     if (!shape.points) {
-      throw new Error(`A ${type} needs \`points\`.`);
+      throw new Error(
+        type === "arrow"
+          ? "An arrow needs `points`, or `start` and `end`."
+          : `A ${type} needs \`points\`.`,
+      );
     }
     const placed = { ...lineProps(shape.points), ...styled };
+    if (type === "arrow" && shape.text) {
+      const [arrow] = createElements({ ...shape, text: undefined });
+      const label = labelOf(arrow, shape);
+      return [
+        { ...arrow, boundElements: [{ id: label.id, type: "text" }] },
+        label,
+      ];
+    }
     return [
       type === "freedraw"
         ? base(type, {
@@ -281,6 +355,15 @@ export const changeElement = (note, { id, ...shape }) => {
     height: shape.height,
   });
   const props = { ...place, ...styleProps(shape, element.type) };
+  if (shape.data) {
+    props.customData = { ...element.customData, data: shape.data };
+  }
+  if (shape.name !== undefined) {
+    if (element.type !== "frame") {
+      throw new Error(`"${id}" is not a frame: it has no name.`);
+    }
+    props.name = shape.name || null;
+  }
 
   if (shape.points) {
     if (!element.points) {
@@ -378,7 +461,7 @@ export const createSimulation = ({ source, title, x, y, width, height }) =>
     width,
     height,
     strokeColor: "transparent",
-    link: `${SIM_LINK}${newId()}`,
+    link: simulationLink(),
     customData: {
       simulation: {
         kind: "simulation",
@@ -461,7 +544,15 @@ export const describe = (element) => {
         ? element.originalText ?? element.text
         : undefined,
     in: element.containerId ?? undefined,
-    title: simulation ? simulation.simulation.title : undefined,
+    title: simulation
+      ? simulation.simulation.title
+      : element.type === "frame"
+      ? element.name ?? undefined
+      : undefined,
+    frameId: element.frameId ?? undefined,
+    start: element.startBinding?.elementId,
+    end: element.endBinding?.elementId,
+    data: element.customData?.data,
     running: simulation ? !simulation.paused : undefined,
     strokeColor:
       element.strokeColor === "transparent" ? undefined : element.strokeColor,

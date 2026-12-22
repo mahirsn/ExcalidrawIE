@@ -161,6 +161,134 @@ test("an agent and a person work on one drawing", async () => {
   assert.equal((await stored()).length, 3, "saved as well");
 });
 
+const near = (a, b) => assert.ok(Math.abs(a - b) < 0.01, `${a} is not ${b}`);
+
+test("frames, tied arrows and groups", async () => {
+  const agent = await overHttp();
+  const at = async (id) =>
+    (await stored()).find((element) => element.id === id);
+  const { ids } = await agent("add_elements", {
+    elements: [
+      { id: "f", type: "frame", name: "Deney", x: 0, y: 5000 },
+      { id: "a", type: "rectangle", x: 50, y: 5050, frameId: "f", text: "A" },
+      { id: "b", type: "ellipse", x: 400, y: 5050, frameId: "f" },
+      { type: "arrow", start: "a", end: "b", frameId: "f", text: "bağ" },
+    ],
+  });
+  const [frame, a, b, arrow] = ids;
+  const scene = await stored();
+  assert.ok(
+    scene.every((element) => !element.locked),
+    "nothing an agent makes is locked",
+  );
+  const order = scene
+    .sort((x, y) => (x.index < y.index ? -1 : 1))
+    .map(({ id }) => id);
+  assert.equal(new Set(scene.map(({ index }) => index)).size, scene.length);
+  const inside = scene.filter(({ frameId }) => frameId === frame);
+  assert.equal(inside.length, 5, "texts are in the frame too");
+  assert.ok(
+    inside.every(({ id }) => order.indexOf(id) < order.indexOf(frame)),
+    "what is in a frame is below it",
+  );
+
+  // from edge to edge, with the editor's gap: 5 and half a stroke
+  let line = await at(arrow);
+  near(line.x, 50 + 160 + 6);
+  near(line.x + line.points[1][0], 400 - 6);
+  assert.equal(line.startBinding.elementId, a);
+  assert.ok((await at(b)).boundElements.some(({ id }) => id === arrow));
+
+  // it follows its shape, and a frame takes everything along
+  await agent("update_elements", { updates: [{ id: b, x: 500 }] });
+  line = await at(arrow);
+  near(line.x + line.points[1][0], 500 - 6);
+  await agent("update_elements", { updates: [{ id: frame, x: 100 }] });
+  near((await at(a)).x, 150);
+  near((await at(b)).x, 600);
+  near((await at(arrow)).x, 150 + 160 + 6);
+
+  // the copy is tied to the copies
+  const copy = await agent("duplicate_elements", { ids: [frame], dy: 1000 });
+  const copied = (await stored()).filter(
+    ({ frameId }) => frameId === copy.ids[0],
+  );
+  assert.equal(copied.length, 5);
+  const copiedArrow = copied.find(({ type }) => type === "arrow");
+  assert.ok(copied.some(({ id }) => id === copiedArrow.startBinding.elementId));
+
+  await agent("arrange_elements", {
+    ids: [a, b],
+    align: "bottom",
+    group: true,
+  });
+  const [first, second] = [await at(a), await at(b)];
+  near(first.y + first.height, second.y + second.height);
+  assert.deepEqual(first.groupIds, second.groupIds);
+  await agent("transform_elements", { ids: [a, b], scale: 2, dx: 5 });
+  near((await at(b)).width, 2 * second.width);
+
+  // free of what is deleted, and what was in the frame stays
+  await agent("delete_elements", { ids: [frame, b] });
+  assert.equal((await at(a)).frameId, null);
+  assert.equal((await at(arrow)).endBinding, null);
+  assert.equal(
+    (await agent("delete_elements", { ids: [copy.ids[0]], contents: true }))
+      .deleted,
+    6,
+  );
+});
+
+test("one call is one step: all of it or nothing, and back", async () => {
+  const agent = await overHttp();
+  const before = await agent("read_note");
+  await assert.rejects(
+    agent("add_elements", {
+      elements: [
+        { type: "rectangle" },
+        { type: "arrow", start: "nobody", end: "nobody" },
+      ],
+    }),
+    /no element "nobody"/,
+  );
+  assert.equal((await agent("read_note")).revision, before.revision);
+
+  const { ids, revision } = await agent("add_elements", {
+    elements: [
+      { type: "rectangle", x: 0, y: 8000, data: { step: 1 } },
+      { type: "rectangle", x: 0, y: 8200 },
+    ],
+  });
+  assert.equal((await stored()).length, before.count + 2);
+  await agent("arrange_elements", { ids: [ids[0]], order: "front" });
+  await assert.rejects(
+    agent("delete_elements", { ids, ifRevision: revision }),
+    /has changed/,
+  );
+  const scene = await stored();
+  const indexOf = (id) => scene.find((element) => element.id === id).index;
+  assert.ok(indexOf(ids[0]) > indexOf(ids[1]));
+
+  // a person changes one of them: undoing leaves it to them
+  await agent("undo");
+  const person = await new Note({
+    url: ROOMS,
+    roomId: ROOM,
+    roomKey: KEY,
+  }).open();
+  test.after(() => person.close());
+  await person.update([[ids[1], { x: 33 }]]);
+  await until(
+    async () =>
+      (await agent("read_note")).elements.find(({ id }) => id === ids[1]).x ===
+      33,
+  );
+  const result = await agent("undo");
+  assert.equal(result.undone, 1);
+  assert.equal(result.changedByOthers, 1);
+  await until(() => person.elements().length === before.count + 1);
+});
+
 test("simulations", async () => {
   const agent = await overHttp();
   const source =
@@ -268,7 +396,7 @@ test("schemas that every client can read", async () => {
   );
   test.after(() => client.close());
   const { tools } = await client.listTools();
-  assert.equal(tools.length, 10);
+  assert.equal(tools.length, 14);
   const check = (schema, where) => {
     assert.ok(!("$ref" in schema), `${where} refers to another part`);
     assert.ok(!Array.isArray(schema.items), `${where} is a tuple`);

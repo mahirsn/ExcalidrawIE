@@ -93,6 +93,10 @@ jobs:
         run: pnpm --dir excalidraw-app exec vite build
         env:
           NODE_OPTIONS: --max-old-space-size=6144
+      - name: Pack the site
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          tar -czf "$RUNNER_TEMP/out/mmscalidraw-web.tar.gz" --exclude='*.map' -C excalidraw-app/build .
       - run: pnpm --dir mobile install --ignore-workspace --frozen-lockfile
       - run: pnpm --dir mobile exec cap sync android
       - name: Decode the signing key
@@ -109,7 +113,6 @@ jobs:
           MMSNOTES_KEYSTORE_PASSWORD: ${{ secrets.MMSNOTES_KEYSTORE_PASSWORD }}
       - name: Name the APK
         run: |
-          mkdir -p "$RUNNER_TEMP/out"
           cp mobile/android/app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/out/mmscalidraw.apk"
           ls -l "$RUNNER_TEMP/out"
       - name: Publish the release
@@ -118,7 +121,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          gh release create "v$VERSION" "$RUNNER_TEMP/out/mmscalidraw.apk" \
+          gh release create "v$VERSION" "$RUNNER_TEMP/out/mmscalidraw.apk" "$RUNNER_TEMP/out/mmscalidraw-web.tar.gz" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "mmscalidraw $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
       - uses: actions/upload-artifact@v7

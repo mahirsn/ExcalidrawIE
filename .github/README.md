@@ -1,6 +1,6 @@
 # mmscalidraw
 
-[Excalidraw](https://github.com/excalidraw/excalidraw) with interactive simulations on the canvas, for the web and Android.
+[Excalidraw](https://github.com/excalidraw/excalidraw) with interactive simulations on the canvas, for the [web](https://draw.mahirsn.net) and Android.
 
 - Insert HTML and SVG simulations from files, by pasting a whole HTML document onto the canvas, or from the samples
 - Use them with the interaction mode next to the hand tool, write on top of them, stop and start each one
@@ -11,7 +11,7 @@
 - Simulations run in a sandboxed frame with no network, no access to your drawings and no device permissions
 - Everything else is Excalidraw as it is: this fork merges every upstream update
 
-The additions are modules in `excalidraw-app`: [`simulations`](../excalidraw-app/simulations), [`pages`](../excalidraw-app/pages), [`pens`](../excalidraw-app/pens) and [`update`](../excalidraw-app/update), put together in [`modules.tsx`](../excalidraw-app/modules.tsx). The Android app is in [`mobile`](../mobile).
+The additions are modules in `excalidraw-app`: [`simulations`](../excalidraw-app/simulations), [`pages`](../excalidraw-app/pages), [`pens`](../excalidraw-app/pens) and [`update`](../excalidraw-app/update), put together in [`modules.tsx`](../excalidraw-app/modules.tsx). The Android app is in [`mobile`](../mobile), the site's server setup in [`server`](../server).
 
 ## Build
 

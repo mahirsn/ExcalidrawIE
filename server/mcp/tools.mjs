@@ -47,7 +47,12 @@ export const createServer = (getNote) => {
       {
         description,
         inputSchema,
-        annotations: { openWorldHint: false, ...annotations },
+        annotations: {
+          readOnlyHint: false,
+          destructiveHint: false,
+          openWorldHint: false,
+          ...annotations,
+        },
       },
       async (input) => {
         try {
@@ -61,6 +66,7 @@ export const createServer = (getNote) => {
       },
     );
   const READ = { readOnlyHint: true };
+  const CHANGE = { destructiveHint: true };
 
   tool(
     "read_note",
@@ -174,6 +180,7 @@ export const createServer = (getNote) => {
       );
       return json({ updated: updates.length });
     },
+    CHANGE,
   );
 
   tool(
@@ -194,7 +201,7 @@ export const createServer = (getNote) => {
       await note.update(gone.map((id) => [id, { isDeleted: true }]));
       return json({ deleted: gone.length });
     },
-    { destructiveHint: true },
+    CHANGE,
   );
 
   const place = {
@@ -251,6 +258,7 @@ export const createServer = (getNote) => {
       await note.update([[id, changeSimulation(note.get(id), change)]]);
       return json({ updated: id });
     },
+    CHANGE,
   );
 
   tool(

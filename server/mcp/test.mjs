@@ -261,6 +261,31 @@ test("only with the right link, and only what is allowed", async () => {
   assert.equal((await fetch(`${MCP}/${ROOM}/${KEY}`)).status, 405);
 });
 
+test("schemas that every client can read", async () => {
+  const client = new Client({ name: "test", version: "1" });
+  await client.connect(
+    new StreamableHTTPClientTransport(new URL(`${MCP}/${ROOM}/${KEY}`)),
+  );
+  test.after(() => client.close());
+  const { tools } = await client.listTools();
+  assert.equal(tools.length, 10);
+  const check = (schema, where) => {
+    assert.ok(!("$ref" in schema), `${where} refers to another part`);
+    assert.ok(!Array.isArray(schema.items), `${where} is a tuple`);
+    for (const [key, value] of Object.entries(schema)) {
+      if (value && typeof value === "object") {
+        check(value, `${where}.${key}`);
+      }
+    }
+  };
+  for (const { name, inputSchema, annotations } of tools) {
+    check(inputSchema, name);
+    for (const hint of ["readOnlyHint", "destructiveHint", "openWorldHint"]) {
+      assert.equal(typeof annotations[hint], "boolean", `${name} ${hint}`);
+    }
+  }
+});
+
 test("on the agent's own computer", async () => {
   const agent = await connect(
     new StdioClientTransport({

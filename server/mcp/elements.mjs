@@ -16,18 +16,20 @@ const FONT_METRICS = {
 
 export const newId = () => randomBytes(15).toString("base64url");
 
-const number = z.number().finite().min(-1e6).max(1e6);
-const size = z.number().finite().min(1).max(1e5);
-const color = z
-  .string()
-  .regex(/^(#[0-9a-f]{3,8}|transparent|[a-z]{3,24})$/i)
-  .describe('"#1971c2", "transparent" or a CSS name');
-const point = z.tuple([number, number]);
-const arrowhead = z.enum(["arrow", "triangle", "dot", "bar"]).nullable();
+// Made anew for every use: a shared one becomes a `$ref` in the tool's schema,
+// and a tuple a list of schemas, which clients on JSON Schema 2020-12 refuse.
+const number = () => z.number().finite().min(-1e6).max(1e6);
+const size = () => z.number().finite().min(1).max(1e5);
+const color = () =>
+  z
+    .string()
+    .regex(/^(#[0-9a-fA-F]{3,8}|transparent|[a-zA-Z]{3,24})$/)
+    .describe('"#1971c2", "transparent" or a CSS name');
+const arrowhead = () => z.enum(["arrow", "triangle", "dot", "bar"]).nullable();
 
 const style = {
-  strokeColor: color.optional(),
-  backgroundColor: color.optional(),
+  strokeColor: color().optional(),
+  backgroundColor: color().optional(),
   fillStyle: z.enum(["solid", "hachure", "cross-hatch"]).optional(),
   strokeWidth: z.number().min(0.1).max(50).optional().describe("2 by default"),
   strokeStyle: z.enum(["solid", "dashed", "dotted"]).optional(),
@@ -63,13 +65,13 @@ const text = {
 };
 const line = {
   points: z
-    .array(point)
+    .array(z.array(number()).length(2))
     .min(2)
     .max(20_000)
     .optional()
     .describe("lines, arrows and freehand strokes: [x, y] on the canvas"),
-  startArrowhead: arrowhead.optional(),
-  endArrowhead: arrowhead.optional(),
+  startArrowhead: arrowhead().optional(),
+  endArrowhead: arrowhead().optional(),
 };
 
 export const addShape = {
@@ -82,20 +84,20 @@ export const addShape = {
     "arrow",
     "freedraw",
   ]),
-  x: number.optional(),
-  y: number.optional(),
-  width: size.optional(),
-  height: size.optional(),
+  x: number().optional(),
+  y: number().optional(),
+  width: size().optional(),
+  height: size().optional(),
   ...style,
   ...text,
   ...line,
 };
 export const updateShape = {
   id: z.string(),
-  x: number.optional(),
-  y: number.optional(),
-  width: size.optional(),
-  height: size.optional(),
+  x: number().optional(),
+  y: number().optional(),
+  width: size().optional(),
+  height: size().optional(),
   ...style,
   ...text,
   ...line,

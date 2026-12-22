@@ -1,0 +1,129 @@
+# Mimari
+
+mmscalidraw, Excalidraw'ın kendisi ve ona eklenen modüllerdir. Upstream güncellemeleri her gün otomatik alınır. Bu yüzden `packages/` değişmez; eklenen her şey `excalidraw-app/modules.tsx` üzerinden bağlanır.
+
+Etiketler: **VAR** çalışıyor · **KARAR** bu yönde yapılacak · **DENEY** önce ölçülecek.
+
+## Bugün ne var
+
+| Alan | Durum | Sınırı |
+| --- | --- | --- |
+| Editör, araçlar, geçmiş, seçim | VAR (Excalidraw) |  |
+| HTML/SVG simülasyon | VAR, `simulations/` | Yalıtılmış iframe |
+| Sayfa görünümü, PDF içe/dışa aktarma | VAR, `pages/` | Her sayfa 2x JPEG resim olarak sahneye konur. Metin yok, büyük kitapta bellek ve depolama taşar |
+| Kalem türleri, favoriler, kalem düğmesiyle silgi | VAR, `pens/`, `penButton.ts` | Kısmi silgi yok |
+| Bekletince şekle dönüştürme | VAR, `shapes/` |  |
+| Ortak çizim, MCP | VAR, `server/` | Tek çizim |
+| Kayıt | VAR (Excalidraw) | **Tek çizim**, `localStorage` (~5 MB), resimler IndexedDB'de |
+
+### Teknik borç
+
+1. `LocalData.clearObsoleteFiles`, ekrandaki çizimde olmayan ve bir gündür kullanılmayan resimleri siler. Birden çok belgede bu, **öbür belgelerin resimlerini silmek** demektir. Çoklu belgeden önce değişmek zorunda.
+2. Sayfa düzeni belgede değil, cihaz ayarında (`mms-pages`) tutulur ve sahneden türetilir. Sayfa silme, sıralama ve döndürme bu yüzden yapılamaz.
+3. Android ekranı baştan kurarsa (tema paketi değişimi) sayfa yeniden yüklenir; o an süren PDF aktarımı kaybolur. `opensPdf` cihaz testi bu yüzden ara sıra düşer.
+4. Kayıt 300 ms gecikmelidir ve sekme gizliyken durur. Çökmede son değişiklikler kaybolabilir.
+
+## Belge modeli — KARAR
+
+Üç tür, tek editör. Tür yalnızca sayfa geometrisini, arka planı ve gezinmeyi belirler.
+
+```ts
+type DocumentMeta = {
+  id: string;
+  type: "canvas" | "paged" | "pdf";
+  title: string;
+  folderId: string | null;
+  favorite: boolean;
+  trashedAt: number | null;
+  createdAt: number;
+  updatedAt: number;
+  openedAt: number;
+  rev: number; // ileride senkronizasyon için
+  view: { scrollX: number; scrollY: number; zoom: number; pageId?: string };
+};
+
+type PageRecord = {
+  id: string;
+  width: number;
+  height: number;
+  rotation: 0 | 90 | 180 | 270;
+  background:
+    | { kind: "paper"; paper: "plain" | "ruled" | "grid" | "dots" }
+    | { kind: "pdf"; assetId: string; page: number };
+};
+```
+
+- PDF ve boş sayfa aynı listede durur, bu yüzden karışabilirler.
+- PDF sayfası artık sahnede bir resim değildir: kâğıdın arka planıdır ve görünürken orijinal dosyadan çizilir.
+- Eski çizimdeki `mmsPage` resimleri çalışmaya devam eder.
+
+## Depolama — KARAR
+
+`DocumentStore` arayüzü; altında iki bağdaştırıcı.
+
+| Veri | Yer | Neden |
+| --- | --- | --- |
+| Belge listesi, klasörler, sayfa listesi, sahne | IndexedDB | Tek işlemde ya hepsi ya hiçbiri yazılır |
+| Orijinal PDF ve resimler | OPFS, olmazsa IndexedDB'de Blob | Bir kez yazılır, hiç değişmez; belgeyi kaydetmek PDF'yi yeniden yazmaz |
+| Küçük resimler | IndexedDB | Silinse de yeniden üretilir |
+| Yedek | Kullanıcının seçtiği dosya (`.mmsbackup`, zip) | Tarayıcı silse de elde kalır |
+
+- **Kalıcılık:** `navigator.storage.persist()` istenir. Reddedilirse kullanıcıya yedek hatırlatılır. Safari, yedi gün kullanılmayan sitenin verisini silebilir ([MDN](https://developer.mozilla.org/en-US/docs/Web/API/Storage_API/Storage_quotas_and_eviction_criteria)).
+- **Çökme:** sahne en geç 500 ms'de ve sayfa gizlenirken yazılır. Son sağlam sürüm, yenisi yazılıp doğrulanana kadar silinmez.
+- **Kota dolarsa:** kayıt sessizce kaybolmaz; uyarı ve dışa aktarma çıkar.
+- **Temizlik:** bir dosya, çöptekiler dahil hiçbir belge ona bağlı değilse silinir.
+- **Android:** WebView'in kendi alanı uygulamaya özeldir. Yedekler Android dosya seçicisiyle dışarı yazılır. Kalıcılığı cihazda ölçülecek (DENEY).
+- **Göç:** bugünkü çizim ilk açılışta "Çizimim" adlı belgeye kopyalanır; eskisi silinmez.
+- **Senkronizasyon yok.** `rev`, sabit kimlikler ve arayüz onu ileride mümkün kılar.
+
+Excalidraw'ın `data/LocalData` ve `data/localStorage` dosyaları, bugün `data/firebase` için yapıldığı gibi derlemede bizimkilerle değiştirilir.
+
+## Büyük PDF — KARAR + DENEY
+
+- Yalnızca görünen sayfalar ve birer komşusu çizilir; gerisi bellekten çıkar.
+- pdf.js bir worker'da çalışır. Dosya parça parça okunur, tamamı belleğe alınmaz.
+- Önce düşük çözünürlük, durunca o yakınlaştırmaya uygun keskin parça.
+- Bellek bütçesi sabittir; en uzun süredir görülmeyen sayfa atılır.
+- DENEY: 300 ve 1000 sayfada açılış süresi, kaydırmada kare süresi, bellek. Hedefler Tab S9'da ölçümden sonra konur.
+- DENEY: binlerce sayfada binlerce çizgi tek sahnede akmazsa, sahnede yalnız yakın sayfaların çizgileri tutulur. Kayıt sayfa başına olduğu için bu sonradan eklenebilir.
+
+## Fizik — KARAR + DENEY
+
+Gerçek Excalidraw nesneleri hareket eder; ikinci bir tuval yoktur.
+
+- Kurallar nesnenin `customData.physics` alanında, sahneler bir frame'in `customData.physicsScene` alanında durur. Belgeyle kaydedilir, eski Excalidraw'da bozulmaz.
+- Oynatma sırasında belge değişmez. Duraklatınca nesneler yerinde kalır; sıfırlayınca başlangıca döner.
+- `setElementRenderOverrides` belgeye, geçmişe ve kayda dokunmadan nesne kaydırır. **Ama döndüremez**, bu yüzden ip ve çubuk için yetmez. DENEY: döndürme için geçici sahne güncellemesi (`CaptureUpdateAction.NEVER`, kayıt ve paylaşım durdurulmuş) kaç nesnede 60 kare/sn verir?
+- Birim: 100 tuval birimi = 1 metre, sahne başına değiştirilebilir. Y aşağı doğrudur.
+- Sabit adım, kareler arası ara değer. Sekme gizlenince durur.
+- Motor bir arayüzün arkasındadır. Optik ve devreler aynı "sahne + kural + çalışma zamanı" yapısına ayrı bir çalıştırıcı olarak girer.
+
+### Motor karşılaştırması
+
+1 m ip, 60°'den bırakılan sürtünmesiz sarkaç, 60 saniye sonra kalan enerji (doğrusu %100). Node 22, geliştirme telefonunda ölçüldü. Tek nesneyledir; kalabalık sahne ölçülmedi.
+
+| Kare başına adım | Matter 0.20 | Planck 1.5 | Rapier 0.21 |
+| ---------------- | ----------- | ---------- | ----------- |
+| 1                | %0          | %22        | %53         |
+| 4                | %11         | %53        | %82         |
+| 16               | %55         | %82        | %95         |
+| 16 adımın süresi | 0,03 ms     | 0,06 ms    | 0,34 ms     |
+| Paket (gzip)     | 26 KB       | 55 KB      | 630 KB      |
+| Lisans           | MIT         | MIT        | Apache-2.0  |
+
+**Planck** seçildi: gerçek menteşe, çubuk, ip ve yay bağlantıları var, küçük, saf JavaScript. Matter'ın bağlantıları yay gibidir ve en çok enerjiyi o kaybeder. Newton beşiğinde Planck ve Matter hareketi son topa aktardı; Rapier varsayılan ayarlarla toplara dağıttı. Doğruluk yetmezse arayüz sayesinde Rapier'e geçilebilir.
+
+## Davranışlar — KARAR
+
+Olay → koşul → eylem listesi, veri olarak saklanır. Kod çalıştırılmaz: izinli olay ve eylemler sabit bir listedir, şemaya uymayan kural yok sayılır. Zincirleme tetikleme sınırlıdır.
+
+## MCP — KARAR
+
+- Yapay zekânın eklediği her şey düzenlenebilir ve silinebilir olur.
+- Bir araç çağrısı tek değişikliktir: ya tamamı uygulanır ya hiçbiri.
+- Fizik araçları kuralı yazar; simülasyon cihazda çalışır.
+- Bağlantı yalnızca kullanıcının paylaştığı belgeyi görür. Diğer belgelerin adları dahil hiçbir şeyi görmez; klasör paylaşımı ayrı ve açık bir izindir.
+
+## Güvenlik
+
+İçe aktarılan HTML ve JavaScript güvenilmezdir: `sandbox="allow-scripts"`, aynı kaynak yok, ağ kapalı. Uygulamanın CSP'si yoktur; simülasyonun kendi çerçevesini başka adrese götürmesi ve WebRTC açıktır. Tam yalıtım iddia edilmez.

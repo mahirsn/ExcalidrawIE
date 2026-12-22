@@ -74,7 +74,31 @@ const readBody = async (req) => {
   return Buffer.concat(chunks);
 };
 
+/** What came and how it went, to find out why an agent can't connect. */
+const report = (req, res, message) => {
+  const plain = (value) =>
+    String(value ?? "-")
+      .replace(/[^\w ./()+-]/g, "")
+      .slice(0, 60);
+  const { method, params } =
+    (Array.isArray(message) ? message[0] : message) ?? {};
+  // eslint-disable-next-line no-console
+  console.log(
+    req.method,
+    res.statusCode,
+    `rpc=${plain(method)}`,
+    `client=${plain(params?.clientInfo?.name)}`,
+    `version=${plain(
+      params?.protocolVersion ?? req.headers["mcp-protocol-version"],
+    )}`,
+    `origin=${req.headers.origin ? "yes" : "no"}`,
+    `agent=${plain(req.headers["user-agent"])}`,
+  );
+};
+
 const handle = async (req, res) => {
+  let message;
+  res.on("finish", () => report(req, res, message));
   const end = (status) => res.writeHead(status).end();
   const match = PATH.exec(req.url);
   if (!match) {
@@ -93,7 +117,6 @@ const handle = async (req, res) => {
     res.setHeader("Connection", "close");
     return end(413);
   }
-  let message;
   try {
     message = JSON.parse(body);
   } catch {

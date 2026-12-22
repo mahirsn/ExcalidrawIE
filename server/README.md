@@ -29,7 +29,7 @@ systemctl daemon-reload && systemctl enable --now mmscalidraw-room
 
 ## Agents
 
-[`mcp`](mcp) lets AI agents work on a drawing in a live session over the Model Context Protocol, at `https://draw.mahirsn.net/mcp/<room>/<key>` (in the app: menu, Agents). It joins the room like a person does. The address holds the key, so this service does see the drawing while an agent is connected; it keeps nothing and logs no address.
+[`mcp`](mcp) lets AI agents work on a drawing in a live session over the Model Context Protocol, at `https://draw.mahirsn.net/mcp/<room>/<key>` (in the app: menu, Agents). It joins the room like a person does. The address holds the key, so this service does see the drawing while an agent is connected; it keeps nothing and logs no address. `journalctl -u mmscalidraw-mcp` shows which kind of request came from which client, and how it was answered.
 
 ```sh
 mkdir -p /usr/local/lib/mmscalidraw/mcp

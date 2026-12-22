@@ -53,6 +53,9 @@ type PageRecord = {
 };
 ```
 
+- Kayıt, sahnede kilitli ve görünmez bir çizgi nesnesidir (`customData.mmsPage`, `pages/record.ts`). Bu yüzden geri alma, yedek ve ortak çizim sayfalar için de kendiliğinden çalışır. Sayfanın yeri ve boyu nesnenindir.
+- Sayfa işlemleri `pages/arrange.ts` içindedir: üstündekiler sayfayla gider, sonuç tek geri alma adımıdır.
+- Ortak çizimde PDF odanın dosya deposundan, 4 MB'lık şifreli parçalarla gider (`room/pdfs.ts`). Oturum dışında PDF cihazdan çıkmaz.
 - PDF ve boş sayfa aynı listede durur, bu yüzden karışabilirler.
 - PDF sayfası artık sahnede bir resim değildir: kâğıdın arka planıdır ve görünürken orijinal dosyadan çizilir.
 - Eski çizimdeki `mmsPage` resimleri çalışmaya devam eder.
@@ -84,7 +87,8 @@ Excalidraw'ın `data/LocalData` ve `data/localStorage` dosyaları, bugün `data/
 - pdf.js bir worker'da çalışır. Dosya parça parça okunur, tamamı belleğe alınmaz.
 - Önce düşük çözünürlük, durunca o yakınlaştırmaya uygun keskin parça.
 - Bellek bütçesi sabittir; en uzun süredir görülmeyen sayfa atılır.
-- DENEY: 300 ve 1000 sayfada açılış süresi, kaydırmada kare süresi, bellek. Hedefler Tab S9'da ölçümden sonra konur.
+- Ölçüm (GitHub'ın bilgisayarı, Chrome; metin ve çizgiden oluşan üretilmiş PDF; **tablet değil**): 300 sayfa 0,6–0,9 s, 1000 sayfa 1,0–1,5 s'de açıldı. 6 saniyelik kaydırmada kare süresinin ortancası ve %95'i 17 ms. Aynı anda 3 sayfa ve en çok 19 milyon piksel tutuldu.
+- DENEY: aynısı Tab S9'da ve taranmış PDF'lerle. Hedefler ondan sonra konur.
 - DENEY: binlerce sayfada binlerce çizgi tek sahnede akmazsa, sahnede yalnız yakın sayfaların çizgileri tutulur. Kayıt sayfa başına olduğu için bu sonradan eklenebilir.
 
 ## Fizik — KARAR + DENEY

@@ -27,4 +27,20 @@ install -m 644 mmscalidraw-room.service /etc/systemd/system/
 systemctl daemon-reload && systemctl enable --now mmscalidraw-room
 ```
 
-To run it for development: `npm ci && npm start` in `room`; the app's development build looks for it on port 3002.
+## Agents
+
+[`mcp`](mcp) lets AI agents work on a drawing in a live session over the Model Context Protocol, at `https://draw.mahirsn.net/mcp/<room>/<key>` (in the app: menu, Agents). It joins the room like a person does. The address holds the key, so this service does see the drawing while an agent is connected; it keeps nothing and logs no address.
+
+```sh
+mkdir -p /usr/local/lib/mmscalidraw/mcp
+install -m 644 mcp/{http,note,tools,elements,picture,cipher}.mjs mcp/package.json mcp/package-lock.json /usr/local/lib/mmscalidraw/mcp/
+npm ci --prefix /usr/local/lib/mmscalidraw/mcp --omit=dev --ignore-scripts
+install -m 644 mmscalidraw-mcp.service /etc/systemd/system/
+systemctl daemon-reload && systemctl enable --now mmscalidraw-mcp
+```
+
+To keep the key off the server, run it next to the agent instead, with the link of the session: `npm ci --ignore-scripts` in `mcp`, then `claude mcp add mmscalidraw -- node <path>/server/mcp/stdio.mjs '<link>'`.
+
+## Development
+
+`npm ci && npm start` in `room`, and in `mcp`; the app's development build looks for the room server on port 3002, where `mcp` finds it too.

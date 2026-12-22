@@ -1,0 +1,31 @@
+[Unit]
+Description=Agents (MCP) for draw.mahirsn.net
+After=network.target mmscalidraw-room.service
+
+[Service]
+ExecStart=/usr/bin/node --max-old-space-size=256 /usr/local/lib/mmscalidraw/mcp/http.mjs
+Environment=NODE_ENV=production HOST=127.0.0.1 PORT=3016
+Environment=ROOM_URL=http://127.0.0.1:3015 ORIGIN=https://draw.mahirsn.net
+Restart=always
+RestartSec=2
+DynamicUser=yes
+UMask=0077
+MemoryMax=500M
+CPUQuota=100%
+TasksMax=64
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+IPAddressDeny=any
+IPAddressAllow=localhost
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

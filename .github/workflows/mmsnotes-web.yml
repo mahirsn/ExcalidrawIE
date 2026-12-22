@@ -5,6 +5,7 @@ on:
       - "excalidraw-app/**"
       - "packages/**"
       - "server/room/**"
+      - "server/mcp/**"
       - "pnpm-lock.yaml"
       - ".github/workflows/mmsnotes-web.yml"
   workflow_dispatch:
@@ -35,7 +36,7 @@ jobs:
       - run: pnpm test:typecheck
       - run: pnpm exec vitest run excalidraw-app/shapes
       - run: >
-          pnpm exec eslint --max-warnings=0 --ext .ts,.tsx,.mjs excalidraw-app/simulations excalidraw-app/pages excalidraw-app/pens excalidraw-app/update excalidraw-app/room excalidraw-app/shapes excalidraw-app/e2e excalidraw-app/App.tsx excalidraw-app/modules.tsx excalidraw-app/native.ts excalidraw-app/hostSlot.ts excalidraw-app/penButton.ts
+          pnpm exec eslint --max-warnings=0 --ext .ts,.tsx,.mjs excalidraw-app/simulations excalidraw-app/pages excalidraw-app/pens excalidraw-app/update excalidraw-app/room excalidraw-app/shapes excalidraw-app/agents excalidraw-app/e2e server/room server/mcp excalidraw-app/App.tsx excalidraw-app/modules.tsx excalidraw-app/native.ts excalidraw-app/hostSlot.ts excalidraw-app/penButton.ts
 
 
   room:
@@ -54,6 +55,8 @@ jobs:
           node-version: 22
       - run: npm ci --ignore-scripts
       - run: npm test
+      - run: npm ci --ignore-scripts && npm test
+        working-directory: server/mcp
 
   browser:
     if: github.repository == 'mahirsn/mmsnotes'
@@ -78,11 +81,13 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=6144
           VITE_APP_WS_SERVER_URL: ${{ env.ROOM_SERVER }}
       - run: npm ci --prefix server/room --omit=dev --ignore-scripts
+      - run: npm ci --prefix server/mcp --omit=dev --ignore-scripts
       - name: Test in Chrome
         working-directory: excalidraw-app
         run: |
           pnpm exec vite preview --host 127.0.0.1 --port 3001 --strictPort > /dev/null 2>&1 &
           STATE_DIRECTORY="$RUNNER_TEMP/room" ORIGINS=http://127.0.0.1:3001 node ../server/room/index.mjs &
+          ROOM_URL=$ROOM_SERVER ORIGIN=http://127.0.0.1:3001 node ../server/mcp/http.mjs &
           until curl -s -o /dev/null http://127.0.0.1:3001/; do sleep 1; done
           failed=0
           test() { echo "== $*"; node "$1" http://127.0.0.1:3001/ "$RUNNER_TEMP" "${@:2}" || failed=1; }
@@ -92,6 +97,7 @@ jobs:
           test e2e/pages.mjs tablet
           test e2e/update.mjs
           test e2e/collab.mjs
+          test e2e/agents.mjs
           for file in touch pen security smoke; do test simulations/e2e/$file.mjs; done
           exit $failed
       - uses: actions/upload-artifact@v4

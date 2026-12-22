@@ -1,0 +1,19 @@
+.excalidraw .mms-agents-dialog {
+  p {
+    margin: 0 0 1rem;
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+
+  &__row {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+
+    > :first-child {
+      flex: 1;
+      min-width: 0;
+    }
+  }
+}

@@ -6,11 +6,13 @@ import {
   EmbedIcon,
   file,
   LoadIcon,
+  MagicIcon,
 } from "@excalidraw/excalidraw/components/icons";
 import { MainMenu } from "@excalidraw/excalidraw/index";
 
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
+import { Agents, agentsDialogOpenAtom, useAgentMessages } from "./agents";
 import { useSetAtom } from "./app-jotai";
 import { isNativeApp } from "./native";
 import { Pages, pagesDialogOpenAtom, usePageMessages } from "./pages";
@@ -36,15 +38,18 @@ export const Modules = ({
     <Shapes excalidrawAPI={excalidrawAPI} />
     <Updates />
     <RoomLinks />
+    <Agents />
   </>
 );
 
 export const ModuleMenuItems = () => {
   const openSimulations = useSetAtom(simulationDialogOpenAtom);
   const openPages = useSetAtom(pagesDialogOpenAtom);
+  const openAgents = useSetAtom(agentsDialogOpenAtom);
   const openUpdates = useSetAtom(updateDialogOpenAtom);
   const simulations = useSimMessages();
   const pages = usePageMessages();
+  const agents = useAgentMessages();
   const updates = useUpdateMessages();
   return (
     <>
@@ -53,6 +58,9 @@ export const ModuleMenuItems = () => {
       </MainMenu.Item>
       <MainMenu.Item icon={file} onSelect={() => openPages(true)}>
         {pages.title}
+      </MainMenu.Item>
+      <MainMenu.Item icon={MagicIcon} onSelect={() => openAgents(true)}>
+        {agents.title}
       </MainMenu.Item>
       {isNativeApp() && (
         <MainMenu.Item icon={LoadIcon} onSelect={() => openUpdates(true)}>

@@ -105,6 +105,7 @@ import { AppMainMenu } from "./components/AppMainMenu";
 import { Modules } from "./modules";
 import { saveDownloadsNatively } from "./native";
 import { usePenButtonEraser } from "./penButton";
+import { publicLink } from "./room";
 import {
   isSimulationLink,
   pasteSimulation,
@@ -817,7 +818,7 @@ const ExcalidrawWrapper = () => {
       }
 
       if (url) {
-        setLatestShareableLink(url);
+        setLatestShareableLink(publicLink(url));
       }
     } catch (error: any) {
       if (error.name !== "AbortError") {

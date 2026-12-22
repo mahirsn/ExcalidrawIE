@@ -1,0 +1,195 @@
+/** Two people draw together; a third opens the link when they have left. */
+import { run, TABLET } from "./run.mjs";
+
+const SIMULATION =
+  "<!doctype html><html><head><title>Shared</title></head><body><p id='shared'>shared</p></body></html>";
+
+/** how many pixels of the drawing are of a colour */
+const pixels = (page, colour) =>
+  page.evaluate((name) => {
+    const canvas = document.querySelector("canvas.static");
+    const { data } = canvas
+      .getContext("2d")
+      .getImageData(0, 0, canvas.width, canvas.height);
+    let count = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      const [r, g, b] = [data[i], data[i + 1], data[i + 2]];
+      count +=
+        name === "red"
+          ? r > 230 && g < 30 && b < 30
+          : r < 70 && g < 70 && b < 70;
+    }
+    return count;
+  }, colour);
+
+const until = async (condition, seconds = 20) => {
+  for (let i = 0; i < seconds * 4; i++) {
+    if (await condition()) {
+      return true;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  return false;
+};
+
+await run(TABLET, async ({ page: a, check, open, shot, stroke }) => {
+  const elsewhere = [];
+  const saves = [];
+  const watch = (page) => {
+    page.on("request", (request) => {
+      if (/excalidraw\.com|firebase|firestore/.test(request.url())) {
+        elsewhere.push(request.url());
+      }
+    });
+    page.on("response", (response) => {
+      if (response.request().method() === "PUT") {
+        saves.push([response.url(), response.status()]);
+      }
+    });
+  };
+  const join = async (link, script) => {
+    const context = await a.context().browser().newContext(TABLET);
+    const page = await context.newPage();
+    page.setDefaultTimeout(15000);
+    watch(page);
+    if (script) {
+      await page.addInitScript(script);
+    }
+    await page.goto(link, { waitUntil: "commit" });
+    await page.waitForSelector("canvas.interactive", { timeout: 60000 });
+    return page;
+  };
+
+  await open();
+  watch(a);
+  const start = async (page) => {
+    await page.locator(".collab-button").first().click();
+    await page.locator(".ShareDialog__picker__button button").first().click();
+    return page
+      .locator(".ShareDialog__active__linkRow input")
+      .inputValue({ timeout: 15000 });
+  };
+  const link = await start(a);
+  check("a session starts", /#room=[\w-]+,[\w-]{22}$/.test(link));
+  await shot("collab-link");
+  await a.mouse.click(150, 600); // beside the dialog
+  await a.locator(".Modal").waitFor({ state: "detached" });
+
+  const b = await join(link);
+  check(
+    "the second person is there",
+    await until(
+      async () =>
+        (await a
+          .locator(".CollabButton-collaborators")
+          .innerText()
+          .catch(() => "")) === "2",
+    ),
+  );
+
+  // from the first person: loading it from the server starts after 5 seconds
+  check(
+    "the second person gets the drawing at once",
+    await until(
+      async () => (await b.getByText("Loading scene").count()) === 0,
+      3,
+    ),
+  );
+
+  const before = await pixels(b, "dark");
+  await a.keyboard.press("p");
+  await stroke([420, 300], [620, 360]);
+  check(
+    "a stroke arrives",
+    await until(async () => (await pixels(b, "dark")) > before + 100),
+  );
+
+  await a.evaluate(async () => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 80;
+    const context = canvas.getContext("2d");
+    context.fillStyle = "#ff0000";
+    context.fillRect(0, 0, 80, 80);
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve));
+    const data = new DataTransfer();
+    data.items.add(new File([blob], "red.png", { type: "image/png" }));
+    document.dispatchEvent(
+      new ClipboardEvent("paste", { clipboardData: data, bubbles: true }),
+    );
+  });
+  check(
+    "an image arrives",
+    await until(async () => (await pixels(b, "red")) > 1000, 40),
+  );
+
+  await a.evaluate((html) => {
+    const data = new DataTransfer();
+    data.setData("text/plain", html);
+    document.dispatchEvent(
+      new ClipboardEvent("paste", { clipboardData: data, bubbles: true }),
+    );
+  }, SIMULATION);
+  check(
+    "a simulation arrives and runs",
+    await until(async () => {
+      const frame = await b
+        .locator("iframe.mms-simulation")
+        .elementHandle({ timeout: 500 })
+        .catch(() => null);
+      const content = await frame?.contentFrame();
+      return !!(await content?.$("#shared").catch(() => null));
+    }),
+  );
+  await b.screenshot({
+    path: `${process.argv[3] || "/tmp"}/collab-second.png`,
+  });
+
+  // a room is saved every 20 seconds, and when somebody leaves
+  saves.length = 0;
+  const saved = await until(
+    () =>
+      saves.some(
+        ([url, status]) => url.includes("/collab/scenes/") && status === 204,
+      ),
+    45,
+  );
+  check(
+    "the room is saved on our server",
+    saved,
+    JSON.stringify(saves.slice(0, 3)),
+  );
+  await b.context().close();
+  await a.goto("about:blank");
+
+  const c = await join(link);
+  check(
+    "who comes later finds everything",
+    await until(
+      async () =>
+        (await pixels(c, "red")) > 1000 &&
+        (await c.locator("iframe.mms-simulation").count()) === 1,
+      30,
+    ),
+  );
+  await c.context().close();
+
+  const native = await join(process.argv[2], () => {
+    window.Capacitor = {
+      isNativePlatform: () => true,
+      addListener: () => ({ remove() {} }),
+      nativePromise: () => new Promise(() => {}),
+    };
+  });
+  const site = new URL(process.env.ROOM_SERVER ?? process.argv[2]).origin;
+  check(
+    "a link made in the Android app leads to the site",
+    (await start(native)).startsWith(`${site}/#room=`),
+  );
+  await native.context().close();
+
+  check(
+    "nothing goes to Excalidraw's servers",
+    !elsewhere.some((url) => /firebase|firestore|oss-collab/.test(url)),
+    elsewhere.slice(0, 2).join(),
+  );
+});

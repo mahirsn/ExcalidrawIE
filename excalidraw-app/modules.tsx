@@ -15,6 +15,7 @@ import { useSetAtom } from "./app-jotai";
 import { isNativeApp } from "./native";
 import { Pages, pagesDialogOpenAtom, usePageMessages } from "./pages";
 import { Pens } from "./pens";
+import { RoomLinks } from "./room";
 import {
   simulationDialogOpenAtom,
   Simulations,
@@ -32,6 +33,7 @@ export const Modules = ({
     <Pages excalidrawAPI={excalidrawAPI} />
     <Pens excalidrawAPI={excalidrawAPI} />
     <Updates />
+    <RoomLinks />
   </>
 );
 

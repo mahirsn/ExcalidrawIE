@@ -7,11 +7,12 @@
 - Write on pages instead of the infinite canvas: plain, ruled, grid or dotted paper; open a PDF and write on it, save the pages as a PDF
 - Ballpoint, fountain pen, pencil, brush and highlighter, each with its own colour and width, and favorites
 - Hold the pen's side button to erase
+- Live collaboration and its encrypted storage run on our own server
 - The Android app tells when a new version is out and updates itself
 - Simulations run in a sandboxed frame with no network, no access to your drawings and no device permissions
 - Everything else is Excalidraw as it is: this fork merges every upstream update
 
-The additions are modules in `excalidraw-app`: [`simulations`](../excalidraw-app/simulations), [`pages`](../excalidraw-app/pages), [`pens`](../excalidraw-app/pens) and [`update`](../excalidraw-app/update), put together in [`modules.tsx`](../excalidraw-app/modules.tsx). The Android app is in [`mobile`](../mobile), the site's server setup in [`server`](../server).
+The additions are modules in `excalidraw-app`: [`simulations`](../excalidraw-app/simulations), [`pages`](../excalidraw-app/pages), [`pens`](../excalidraw-app/pens) [`update`](../excalidraw-app/update) and [`room`](../excalidraw-app/room), put together in [`modules.tsx`](../excalidraw-app/modules.tsx). The Android app is in [`mobile`](../mobile), the site's server setup in [`server`](../server).
 
 ## Build
 

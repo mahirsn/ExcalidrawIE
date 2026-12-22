@@ -1,0 +1,144 @@
+import type {
+  ExcalidrawFreeDrawElement,
+  StrokeVariability,
+} from "@excalidraw/element/types";
+import type { StrokeWidthKey } from "@excalidraw/common";
+import type { AppState } from "@excalidraw/excalidraw/types";
+
+import { atom } from "../app-jotai";
+
+export const PEN_TYPES = [
+  "ballpoint",
+  "fountain",
+  "pencil",
+  "brush",
+  "highlighter",
+] as const;
+
+export type PenType = typeof PEN_TYPES[number];
+
+/** The stroke settings of the editor that a pen has its own of. */
+export type PenStyle = {
+  color: string;
+  width: StrokeWidthKey;
+  opacity: number;
+  variability: StrokeVariability;
+};
+
+export type Pen = PenStyle & { type: PenType };
+
+/** What the editor's thin, medium and bold are with each pen. */
+const WIDTHS: Record<PenType, Record<StrokeWidthKey, number>> = {
+  ballpoint: { thin: 0.5, medium: 1, bold: 2 },
+  fountain: { thin: 0.5, medium: 1, bold: 2 },
+  pencil: { thin: 0.4, medium: 0.8, bold: 1.6 },
+  brush: { thin: 1.5, medium: 3, bold: 5 },
+  highlighter: { thin: 5, medium: 8, bold: 12 },
+};
+
+const BLACK = "#1e1e1e";
+
+const style = (
+  variability: StrokeVariability,
+  color = BLACK,
+  opacity = 100,
+): PenStyle => ({ color, width: "medium", opacity, variability });
+
+type PenState = {
+  current: PenType;
+  pens: Record<PenType, PenStyle>;
+  favorites: Pen[];
+  /** the settings of the other tools, put back when the pen is put down */
+  others: PenStyle | null;
+};
+
+const DEFAULTS: PenState = {
+  current: "ballpoint",
+  pens: {
+    ballpoint: style("constant"),
+    fountain: style("variable"),
+    pencil: style("constant", BLACK, 60),
+    brush: style("variable"),
+    highlighter: style("constant", "#ffd43b", 45),
+  },
+  favorites: [],
+  others: null,
+};
+
+const STORAGE_KEY = "mms-pens";
+
+const load = (): PenState => {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}");
+    return {
+      ...DEFAULTS,
+      ...saved,
+      current: PEN_TYPES.includes(saved.current)
+        ? saved.current
+        : DEFAULTS.current,
+      pens: { ...DEFAULTS.pens, ...saved.pens },
+      favorites: (saved.favorites ?? []).filter((pen: Pen) =>
+        PEN_TYPES.includes(pen.type),
+      ),
+    };
+  } catch {
+    return DEFAULTS;
+  }
+};
+
+const stateAtom = atom<PenState>(load());
+
+export const penStateAtom = atom(
+  (get) => get(stateAtom),
+  (get, set, change: Partial<PenState>) => {
+    const next = { ...get(stateAtom), ...change };
+    set(stateAtom, next);
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // a full storage only costs the pens of this session
+    }
+  },
+);
+
+export const currentPen = ({ current, pens }: PenState): Pen => ({
+  type: current,
+  ...pens[current],
+});
+
+export const isSameStyle = (a: PenStyle, b: PenStyle) =>
+  a.color === b.color &&
+  a.width === b.width &&
+  a.opacity === b.opacity &&
+  a.variability === b.variability;
+
+export const isSamePen = (a: Pen, b: Pen) =>
+  a.type === b.type && isSameStyle(a, b);
+
+type StyleState = Pick<
+  AppState,
+  | "currentItemStrokeColor"
+  | "currentItemStrokeWidthKey"
+  | "currentItemOpacity"
+  | "currentItemStrokeVariability"
+>;
+
+export const styleOf = (appState: StyleState): PenStyle => ({
+  color: appState.currentItemStrokeColor,
+  width: appState.currentItemStrokeWidthKey,
+  opacity: appState.currentItemOpacity,
+  variability: appState.currentItemStrokeVariability,
+});
+
+export const toAppState = (pen: PenStyle): StyleState => ({
+  currentItemStrokeColor: pen.color,
+  currentItemStrokeWidthKey: pen.width,
+  currentItemOpacity: pen.opacity,
+  currentItemStrokeVariability: pen.variability,
+});
+
+/** What the editor can't be told beforehand, set on a stroke as it begins. */
+export const strokeProps = (pen: Pen, stroke: ExcalidrawFreeDrawElement) => ({
+  strokeWidth: WIDTHS[pen.type][pen.width],
+  strokeOptions: { ...stroke.strokeOptions, variability: pen.variability },
+});

@@ -102,9 +102,10 @@ import Collab, {
 } from "./collab/Collab";
 import { AppFooter } from "./components/AppFooter";
 import { AppMainMenu } from "./components/AppMainMenu";
+import { Modules } from "./modules";
+import { saveDownloadsNatively } from "./native";
 import { usePenButtonEraser } from "./penButton";
 import {
-  Simulations,
   isSimulationLink,
   pasteSimulation,
   renderSimulationEmbeddable,
@@ -166,6 +167,8 @@ import type { CollabAPI } from "./collab/Collab";
 polyfill();
 
 window.EXCALIDRAW_THROTTLE_RENDER = true;
+
+saveDownloadsNatively();
 
 declare global {
   interface BeforeInstallPromptEventChoiceResult {
@@ -1151,7 +1154,7 @@ const ExcalidrawWrapper = () => {
           </ErrorDialog>
         )}
 
-        <Simulations excalidrawAPI={excalidrawAPI} />
+        <Modules excalidrawAPI={excalidrawAPI} />
 
         <CommandPalette
           customCommandPaletteItems={[

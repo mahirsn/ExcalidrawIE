@@ -1,0 +1,112 @@
+.excalidraw .mms-pens-slot {
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+  pointer-events: none;
+
+  &:empty {
+    display: none;
+  }
+}
+
+.excalidraw .App-bottom-bar > .mms-pens-slot {
+  margin-bottom: 0.25rem;
+}
+
+// below the toolbar, in place of the draw tool's hint
+.excalidraw .exc-region-top-center {
+  > .mms-pens-slot {
+    position: absolute;
+    top: calc(100% + 0.5rem);
+    left: 50%;
+    width: max-content;
+    transform: translateX(-50%);
+  }
+
+  &:has(.mms-pens) .HintViewer {
+    display: none;
+  }
+}
+
+.excalidraw .mms-pens {
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+  max-width: 100%;
+  padding: 0.25rem;
+  pointer-events: var(--ui-pointerEvents);
+
+  button {
+    position: relative;
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    padding: 0 0 0.25rem;
+    color: var(--icon-fill-color);
+    background: transparent;
+    border: 0;
+    border-radius: var(--border-radius-lg);
+    touch-action: manipulation;
+    cursor: pointer;
+
+    @media (hover: hover) {
+      &:hover {
+        background: var(--button-hover-bg);
+      }
+    }
+
+    &[aria-pressed="true"] {
+      color: var(--color-on-primary-container);
+      background: var(--color-surface-primary-container);
+    }
+  }
+
+  svg {
+    width: 1.125rem;
+    height: 1.125rem;
+  }
+
+  // the pen's colour, as thick as it writes
+  i {
+    position: absolute;
+    bottom: 0.25rem;
+    left: 0.625rem;
+    right: 0.625rem;
+    height: 3px;
+    border-radius: 2px;
+
+    &.is-thin {
+      height: 2px;
+    }
+
+    &.is-bold {
+      height: 5px;
+    }
+  }
+
+  .mms-pens__star {
+    padding: 0;
+
+    &[aria-pressed="true"] {
+      color: var(--color-primary);
+      background: transparent;
+
+      svg {
+        fill: currentColor;
+      }
+    }
+  }
+
+  &__favorites {
+    display: flex;
+    gap: 0.125rem;
+    min-width: 2.25rem;
+    padding-left: 0.25rem;
+    border-left: 1px solid var(--default-border-color);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+}

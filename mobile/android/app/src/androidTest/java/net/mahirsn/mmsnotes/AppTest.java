@@ -8,6 +8,7 @@ import android.app.Instrumentation;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.net.Uri;
+import android.util.Log;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -68,7 +69,11 @@ public class AppTest {
 
     private void launch() throws Exception {
         scenario = ActivityScenario.launch(MainActivity.class);
-        waitFor("document.querySelector('canvas.interactive')?'yes':''", 120);
+        waitFor("document.querySelector('[data-create]')?'yes':''", 120);
+        js("document.querySelector('[data-create]').click()");
+        waitFor("document.querySelector('[data-new=canvas]')?'yes':''", 10);
+        js("document.querySelector('[data-new=canvas]').click()");
+        waitFor("document.querySelector('canvas.interactive')?'yes':''", 60);
         Thread.sleep(2000);
         js(
             "window.seen=[];for(const k of ['log','warn','error']){const o=console[k];" +
@@ -81,7 +86,8 @@ public class AppTest {
     /** Leaves no drawing or settings to the next test. */
     @After
     public void clear() throws Exception {
-        js("Storage.prototype.setItem=()=>{};localStorage.clear()");
+        js("Storage.prototype.setItem=()=>{};localStorage.clear();indexedDB.deleteDatabase('mms-documents')");
+        Thread.sleep(500);
         scenario.close();
     }
 
@@ -173,7 +179,20 @@ public class AppTest {
     public void opensPdf() throws Exception {
         launch();
         for (int i = 1; i <= 3; i++) {
-            openPdf(i);
+            try {
+                openPdf(i);
+            } catch (AssertionError e) {
+                // Android starts the activity over when its assets change, as it
+                // does once after the emulator's first boot: the note is open again
+                if (!"gone".equals(js("window.seen?'':'gone'"))) {
+                    throw e;
+                }
+                Log.i("AppTest", "the page was reloaded during PDF " + i);
+                waitFor("document.querySelector('canvas.interactive')?'yes':''", 60);
+                Thread.sleep(3000);
+                js("window.seen=[]");
+                openPdf(i);
+            }
         }
     }
 
@@ -194,7 +213,7 @@ public class AppTest {
         );
         try {
             waitFor(
-                "JSON.parse(localStorage.getItem('excalidraw')||'[]').filter(e=>e.customData&&e.customData.mmsPage).length===" + time + "?'yes':''",
+                "document.querySelectorAll('.mms-page').length>" + time + "?'yes':''",
                 45
             );
         } catch (AssertionError e) {

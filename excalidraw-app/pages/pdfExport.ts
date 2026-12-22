@@ -5,7 +5,10 @@ import {
 } from "@excalidraw/excalidraw";
 
 import type { NonDeletedExcalidrawElement } from "@excalidraw/element/types";
-import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
+import type {
+  BinaryFiles,
+  ExcalidrawImperativeAPI,
+} from "@excalidraw/excalidraw/types";
 
 import { isSimulationElement } from "../simulations/model";
 
@@ -90,7 +93,9 @@ export const writePdf = (images: readonly PageImage[]) => {
 };
 
 /** A running simulation can't be drawn: a box with its name stands for it. */
-const withoutSimulations = (elements: readonly NonDeletedExcalidrawElement[]) =>
+export const withoutSimulations = (
+  elements: readonly NonDeletedExcalidrawElement[],
+) =>
   elements.flatMap((element) =>
     isSimulationElement(element)
       ? (convertToExcalidrawElements([
@@ -108,6 +113,58 @@ const withoutSimulations = (elements: readonly NonDeletedExcalidrawElement[]) =>
       : [element],
   );
 
+/** One page with what is on it, `scale` pixels to a scene unit. */
+export const drawPage = async (
+  page: Page,
+  elements: readonly NonDeletedExcalidrawElement[],
+  files: BinaryFiles,
+  paper: Paper,
+  viewBackgroundColor: string | undefined,
+  scale: number,
+) => {
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(page.width * scale);
+  canvas.height = Math.round(page.height * scale);
+  const ctx = canvas.getContext("2d")!;
+  ctx.scale(scale, scale);
+  drawPaper(ctx, page.pdf ? "plain" : paper, page.height);
+  if (viewBackgroundColor && viewBackgroundColor !== "transparent") {
+    ctx.globalCompositeOperation = "multiply";
+    ctx.fillStyle = viewBackgroundColor;
+    ctx.fillRect(0, 0, page.width, page.height);
+    ctx.globalCompositeOperation = "source-over";
+  }
+
+  const onPage = elements.filter((element) => {
+    const [x1, y1, x2, y2] = getCommonBounds([element]);
+    // strokes are wider than their bounds
+    const margin = 32;
+    return (
+      x1 - margin < page.x + page.width &&
+      x2 + margin > page.x &&
+      y1 - margin < page.y + page.height &&
+      y2 + margin > page.y
+    );
+  });
+  if (onPage.length) {
+    const ink = await exportScene({
+      type: "canvas",
+      data: { elements: onPage, files },
+      config: {
+        x: page.x,
+        y: page.y,
+        width: page.width,
+        height: page.height,
+        padding: 0,
+        scale,
+        canvasBackgroundColor: false,
+      },
+    });
+    ctx.drawImage(ink, 0, 0, page.width, page.height);
+  }
+  return canvas;
+};
+
 export const exportPdf = async (
   api: ExcalidrawImperativeAPI,
   layout: Layout,
@@ -121,47 +178,14 @@ export const exportPdf = async (
 
   for (const [i, page] of pages.entries()) {
     onProgress(i + 1, pages.length);
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.round(page.width * SCALE);
-    canvas.height = Math.round(page.height * SCALE);
-    const ctx = canvas.getContext("2d")!;
-    ctx.scale(SCALE, SCALE);
-    drawPaper(ctx, page.pdf ? "plain" : paper, page.height);
-    if (viewBackgroundColor && viewBackgroundColor !== "transparent") {
-      ctx.globalCompositeOperation = "multiply";
-      ctx.fillStyle = viewBackgroundColor;
-      ctx.fillRect(0, 0, page.width, page.height);
-      ctx.globalCompositeOperation = "source-over";
-    }
-
-    const onPage = elements.filter((element) => {
-      const [x1, y1, x2, y2] = getCommonBounds([element]);
-      // strokes are wider than their bounds
-      const margin = 32;
-      return (
-        x1 - margin < page.x + page.width &&
-        x2 + margin > page.x &&
-        y1 - margin < page.y + page.height &&
-        y2 + margin > page.y
-      );
-    });
-    if (onPage.length) {
-      const ink = await exportScene({
-        type: "canvas",
-        data: { elements: onPage, files: api.getFiles() },
-        config: {
-          x: page.x,
-          y: page.y,
-          width: page.width,
-          height: page.height,
-          padding: 0,
-          scale: SCALE,
-          canvasBackgroundColor: false,
-        },
-      });
-      ctx.drawImage(ink, 0, 0, page.width, page.height);
-    }
-
+    const canvas = await drawPage(
+      page,
+      elements,
+      api.getFiles(),
+      paper,
+      viewBackgroundColor,
+      SCALE,
+    );
     const blob = await new Promise<Blob>((resolve, reject) =>
       canvas.toBlob(
         (result) => (result ? resolve(result) : reject(new Error("toBlob"))),

@@ -24,7 +24,7 @@ const MAX_PIXELS = 8_000_000;
 /** Adds the pages of a PDF after the pages in use, and returns the first. */
 export const importPdf = async (
   api: ExcalidrawImperativeAPI,
-  file: File,
+  file: Blob,
   layout: Layout,
   onProgress: (page: number, count: number) => void,
 ) => {
@@ -52,6 +52,9 @@ export const importPdf = async (
       canvas.height = Math.round(viewport.height);
       await page.render({ canvas, viewport, background: "#fff" }).promise;
       page.cleanup();
+      if (api.isDestroyed) {
+        throw new Error("The document was closed");
+      }
       const blob = await new Promise<Blob>((resolve, reject) =>
         canvas.toBlob(
           (result) => (result ? resolve(result) : reject(new Error("toBlob"))),

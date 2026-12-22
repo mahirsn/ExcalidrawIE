@@ -1,4 +1,5 @@
-import { atom } from "../app-jotai";
+import { appJotaiStore, atom } from "../app-jotai";
+import { getActiveDocument, setActivePages } from "../documents/session";
 
 import { PAGE_WIDTH } from "./layout";
 
@@ -36,11 +37,25 @@ const load = (): PageSettings => {
 
 const settingsAtom = atom<PageSettings>(load());
 
+/** What the editor had before there were documents. */
+export const loadGlobalPages = load;
+
+/** The pages of the document that opens. */
+export const showPageSettings = (settings: PageSettings | null) =>
+  appJotaiStore.set(
+    settingsAtom,
+    settings ?? { enabled: false, paper: "plain", origin: { x: 0, y: 0 } },
+  );
+
 export const pageSettingsAtom = atom(
   (get) => get(settingsAtom),
   (get, set, change: Partial<PageSettings>) => {
     const next = { ...get(settingsAtom), ...change };
     set(settingsAtom, next);
+    if (getActiveDocument()) {
+      setActivePages(next);
+      return;
+    }
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
     } catch {

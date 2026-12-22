@@ -14,6 +14,7 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
 import { Agents, agentsDialogOpenAtom, useAgentMessages } from "./agents";
 import { useSetAtom } from "./app-jotai";
+import { DocumentBar, DocumentMenuItem } from "./documents";
 import { isNativeApp } from "./native";
 import { Pages, pagesDialogOpenAtom, usePageMessages } from "./pages";
 import { Pens } from "./pens";
@@ -32,6 +33,7 @@ export const Modules = ({
   excalidrawAPI: ExcalidrawImperativeAPI | null;
 }) => (
   <>
+    <DocumentBar excalidrawAPI={excalidrawAPI} />
     <Simulations excalidrawAPI={excalidrawAPI} />
     <Pages excalidrawAPI={excalidrawAPI} />
     <Pens excalidrawAPI={excalidrawAPI} />
@@ -53,6 +55,7 @@ export const ModuleMenuItems = () => {
   const updates = useUpdateMessages();
   return (
     <>
+      <DocumentMenuItem />
       <MainMenu.Item icon={EmbedIcon} onSelect={() => openSimulations(true)}>
         {simulations.insert}
       </MainMenu.Item>

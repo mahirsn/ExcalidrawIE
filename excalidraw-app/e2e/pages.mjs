@@ -2,35 +2,9 @@
 import { readFile } from "node:fs/promises";
 
 import { PHONE, TABLET, run } from "./run.mjs";
+import { samplePdf } from "./start.mjs";
 
 const phone = process.argv[4] !== "tablet";
-
-/** A PDF with an A4 page and a landscape one, with text in a font it lacks. */
-const samplePdf = () => {
-  const objects = [
-    "<< /Type /Catalog /Pages 2 0 R >>",
-    "<< /Type /Pages /Count 2 /Kids [3 0 R 5 0 R] >>",
-    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F 7 0 R >> >> >>",
-    "BT /F 48 Tf 60 700 Td (First page) Tj ET 1 0 0 rg 60 300 200 200 re f",
-    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 842 595] /Contents 6 0 R /Resources << /Font << /F 7 0 R >> >> >>",
-    "BT /F 48 Tf 60 400 Td (Second page) Tj ET",
-    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
-  ];
-  let text = "%PDF-1.4\n";
-  const offsets = objects.map((body, i) => {
-    const at = text.length;
-    const stream = body.startsWith("BT");
-    text += `${i + 1} 0 obj\n${
-      stream ? `<< /Length ${body.length} >>\nstream\n${body}\nendstream` : body
-    }\nendobj\n`;
-    return at;
-  });
-  const xref = text.length;
-  text += `xref\n0 8\n0000000000 65535 f \n${offsets
-    .map((at) => `${String(at).padStart(10, "0")} 00000 n \n`)
-    .join("")}trailer\n<< /Size 8 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
-  return Buffer.from(text, "latin1");
-};
 
 await run(
   phone ? PHONE : TABLET,

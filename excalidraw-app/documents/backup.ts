@@ -1,0 +1,181 @@
+/** Documents as one file that people keep where they like. */
+import type { BinaryFileData } from "@excalidraw/excalidraw/types";
+
+import { loadFiles, saveFiles } from "./files";
+import { createMeta, DOCUMENT_TYPES, newDocumentId, summarize } from "./model";
+import { documentStore } from "./store";
+import { readZip, ZipWriter } from "./zip";
+
+import type { DocumentMeta, DocumentScene, Folder } from "./model";
+
+const FORMAT = "mmscalidraw-backup";
+const VERSION = 1;
+export const BACKUP_EXTENSION = ".mmsbackup";
+
+type Manifest = {
+  format: typeof FORMAT;
+  version: number;
+  createdAt: number;
+  folders: Folder[];
+  documents: DocumentMeta[];
+};
+
+export const makeBackup = async (
+  ids: readonly string[],
+  onProgress: (done: number, count: number) => void = () => {},
+) => {
+  const zip = new ZipWriter();
+  const wanted = new Set(ids);
+  const documents = (await documentStore.list()).filter(({ id }) =>
+    wanted.has(id),
+  );
+  const written = new Set<string>();
+  const thumbnails = await documentStore.loadThumbnails();
+  for (const [i, meta] of documents.entries()) {
+    onProgress(i, documents.length);
+    const scene = await documentStore.loadScene(meta.id);
+    await zip.add(`scenes/${meta.id}.json`, JSON.stringify(scene));
+    for (const id of meta.files) {
+      const name = `files/${id}.json`;
+      const [file] = written.has(name) ? [] : await loadFiles([id]);
+      if (file) {
+        written.add(name);
+        await zip.add(name, JSON.stringify(file));
+      }
+    }
+    const thumbnail = thumbnails.get(meta.id);
+    if (thumbnail) {
+      await zip.add(`thumbnails/${meta.id}`, thumbnail);
+    }
+    const asset = meta.pdf && (await documentStore.loadAsset(meta.pdf.assetId));
+    if (asset && !written.has(asset.id)) {
+      written.add(asset.id);
+      await zip.add(`assets/${asset.id}`, asset.blob);
+    }
+  }
+  const manifest: Manifest = {
+    format: FORMAT,
+    version: VERSION,
+    createdAt: Date.now(),
+    folders: await documentStore.listFolders(),
+    documents,
+  };
+  await zip.add("manifest.json", JSON.stringify(manifest));
+  return zip.finish();
+};
+
+const string = (value: unknown, or: string) =>
+  typeof value === "string" ? value.slice(0, 500) : or;
+const time = (value: unknown) =>
+  Number.isFinite(value) ? (value as number) : Date.now();
+
+/**
+ * Brings the documents of a backup back, next to what is here: a document
+ * that is here and different gets a copy, and nothing is overwritten. The
+ * whole file is checked before anything is saved.
+ */
+export const restoreBackup = async (
+  file: Blob,
+  copyName: (title: string) => string,
+) => {
+  const files = await readZip(file);
+  const json = async <T>(name: string): Promise<T> => {
+    const entry = files.get(name);
+    if (!entry) {
+      throw new Error(`${name} is missing`);
+    }
+    return JSON.parse(await (await entry.check()).text());
+  };
+  const manifest = await json<Manifest>("manifest.json");
+  if (
+    manifest.format !== FORMAT ||
+    !Array.isArray(manifest.documents) ||
+    !Array.isArray(manifest.folders)
+  ) {
+    throw new Error("This is not a backup of mmscalidraw");
+  }
+  if (manifest.version > VERSION) {
+    throw new Error("A newer version made this backup");
+  }
+  for (const { check } of files.values()) {
+    await check();
+  }
+
+  const here = new Map((await documentStore.list()).map((m) => [m.id, m]));
+  const folders = new Set((await documentStore.listFolders()).map((f) => f.id));
+  const known = new Set(manifest.folders.map((folder) => folder.id));
+  for (const { id, name, parentId, createdAt } of manifest.folders) {
+    if (typeof id === "string" && !folders.has(id)) {
+      await documentStore.putFolder({
+        id,
+        name: string(name, "?"),
+        parentId: parentId && known.has(parentId) ? parentId : null,
+        createdAt: time(createdAt),
+      });
+    }
+    folders.add(id);
+  }
+
+  let restored = 0;
+  let same = 0;
+  for (const saved of manifest.documents) {
+    const present = here.get(saved.id);
+    if (present && present.updatedAt === saved.updatedAt) {
+      same++;
+      continue;
+    }
+    const scene = await json<DocumentScene>(`scenes/${saved.id}.json`);
+    if (!Array.isArray(scene.elements)) {
+      throw new Error("A drawing in the backup can't be read");
+    }
+    const { files: ids, text } = summarize(scene.elements);
+    const images: BinaryFileData[] = [];
+    for (const id of ids) {
+      if (files.has(`files/${id}.json`)) {
+        const image = await json<BinaryFileData>(`files/${id}.json`);
+        if (image.id === id && /^data:image\//.test(image.dataURL)) {
+          images.push(image);
+        }
+      }
+    }
+    await saveFiles(images);
+    const id = present ? newDocumentId() : string(saved.id, newDocumentId());
+    const title = string(saved.title, "?");
+    const asset = saved.pdf && files.get(`assets/${saved.pdf.assetId}`);
+    await documentStore.create(
+      createMeta({
+        id,
+        type: DOCUMENT_TYPES.includes(saved.type) ? saved.type : "canvas",
+        title: present ? copyName(title) : title,
+        folderId: folders.has(saved.folderId!) ? saved.folderId : null,
+        favorite: saved.favorite === true,
+        trashedAt: saved.trashedAt ? time(saved.trashedAt) : null,
+        createdAt: time(saved.createdAt),
+        updatedAt: time(saved.updatedAt),
+        openedAt: time(saved.openedAt),
+        pages: saved.pages ?? null,
+        files: ids,
+        text,
+        pdf: asset ? saved.pdf : null,
+      }),
+      { id, elements: scene.elements, view: scene.view ?? null },
+      asset
+        ? {
+            id: saved.pdf!.assetId,
+            blob: new Blob([await asset.blob.arrayBuffer()], {
+              type: "application/pdf",
+            }),
+          }
+        : undefined,
+    );
+    const thumbnail = files.get(`thumbnails/${saved.id}`);
+    if (thumbnail) {
+      await documentStore.saveThumbnail(
+        id,
+        new Blob([await thumbnail.blob.arrayBuffer()], { type: "image/jpeg" }),
+      );
+    }
+    restored++;
+  }
+  return { restored, same };
+};

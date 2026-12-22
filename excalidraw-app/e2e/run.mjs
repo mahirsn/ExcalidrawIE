@@ -1,6 +1,8 @@
 /* eslint-disable no-console */
 import { chromium } from "playwright";
 
+import { newCanvas, readDocument } from "./start.mjs";
+
 export const PHONE = {
   viewport: { width: 384, height: 682 },
   isMobile: true,
@@ -38,9 +40,16 @@ export const run = async (options, test) => {
       page.on("console", (message) => console.log(message.text()));
     }
     const cdp = await page.context().newCDPSession(page);
+    let opened = false;
     const open = async () => {
       await page.goto(url, { waitUntil: "commit" });
-      await page.waitForSelector("canvas.interactive", { timeout: 90000 });
+      if (opened) {
+        // the app goes on with what was open
+        await page.waitForSelector("canvas.interactive", { timeout: 90000 });
+      } else {
+        await newCanvas(page);
+        opened = true;
+      }
       await page.waitForTimeout(800);
     };
     const shot = async (name) => {
@@ -50,11 +59,7 @@ export const run = async (options, test) => {
     };
     const scene = async () => {
       await page.waitForTimeout(700);
-      return page.evaluate(() =>
-        JSON.parse(localStorage.getItem("excalidraw") ?? "[]").filter(
-          (element) => !element.isDeleted,
-        ),
-      );
+      return readDocument(page);
     };
     /** a pen stroke; `button` "right" holds the pen's side button */
     const stroke = async ([x1, y1], [x2, y2], button = "left") => {

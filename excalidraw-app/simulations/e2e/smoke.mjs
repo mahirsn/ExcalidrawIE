@@ -6,6 +6,8 @@
  */
 import { chromium } from "playwright";
 
+import { newCanvas } from "../../e2e/start.mjs";
+
 const url = process.argv[2] ?? "http://127.0.0.1:3001/";
 const out = process.argv[3] ?? ".";
 const results = [];
@@ -23,7 +25,7 @@ const page = await browser.newPage({ viewport: { width: 1200, height: 800 } });
 const errors = [];
 page.on("pageerror", (e) => errors.push(String(e)));
 await page.goto(url, { timeout: 240000 });
-await page.waitForSelector("canvas.interactive", { timeout: 240000 });
+await newCanvas(page);
 await page.waitForTimeout(1500);
 
 // main menu → insert simulation → samples

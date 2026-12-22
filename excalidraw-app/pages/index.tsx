@@ -18,6 +18,9 @@ import type {
 } from "@excalidraw/excalidraw/types";
 
 import { useAtom } from "../app-jotai";
+import { documentMessages } from "../documents/messages";
+import { getActiveDocument, isFirstShow } from "../documents/session";
+import { documentStore } from "../documents/store";
 
 import { layoutPages, originFor, PAGE_HEIGHT, PAGE_WIDTH } from "./layout";
 import { usePageMessages } from "./messages";
@@ -220,6 +223,62 @@ const PagesOf = ({ api }: { api: ExcalidrawImperativeAPI }) => {
     const pages = layoutPages(api.getSceneElements(), next);
     showPage(api, y ?? pages.pages[0].y, pages, offsets, true);
   };
+
+  const enableRef = useRef(enable);
+  enableRef.current = enable;
+  // a new document starts on its first page, with the pages of its PDF
+  useEffect(() => {
+    const meta = getActiveDocument();
+    if (
+      !meta?.pages?.enabled ||
+      !(isFirstShow() || meta.pdf?.opened === false)
+    ) {
+      return;
+    }
+    let started = false;
+    const start = async () => {
+      if (started || api.isDestroyed || api.getAppState().isLoading) {
+        return;
+      }
+      started = true;
+      enableRef.current();
+      if (meta.pdf?.opened !== false) {
+        return;
+      }
+      const m = documentMessages();
+      const toast = (message: string, duration = Infinity) =>
+        api.setToast({ message, duration, closable: duration !== Infinity });
+      try {
+        const asset = await documentStore.loadAsset(meta.pdf.assetId);
+        const { importPdf } = await import("./pdfImport");
+        const y = await importPdf(
+          api,
+          asset!.blob,
+          layoutPages(api.getSceneElements(), meta.pages!.origin),
+          (page, count) => toast(m.importing(page, count)),
+        );
+        api.setToast(null);
+        enableRef.current(y);
+        const pdf = { ...meta.pdf, opened: true };
+        meta.pdf = pdf;
+        await documentStore.update([meta.id], () => ({ pdf }));
+      } catch (error: any) {
+        if (!api.isDestroyed) {
+          console.error(error);
+          toast(
+            error?.name === "PasswordException" ? m.password : m.importFailed,
+            10_000,
+          );
+        }
+      }
+    };
+    void start();
+    const unsubscribe = api.onChange(() => void start());
+    return () => {
+      started = true;
+      unsubscribe();
+    };
+  }, [api]);
 
   return (
     <>

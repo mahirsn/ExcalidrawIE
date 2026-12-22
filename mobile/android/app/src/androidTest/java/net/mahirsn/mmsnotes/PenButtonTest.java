@@ -22,7 +22,9 @@ public class PenButtonTest {
 
     private static final int BUTTON = MotionEvent.BUTTON_STYLUS_PRIMARY;
     private static final String COUNT =
-        "String(JSON.parse(localStorage.getItem('excalidraw')||'[]').filter(e=>!e.isDeleted).length)";
+        "(()=>{indexedDB.open('mms-documents').onsuccess=(e)=>{const db=e.target.result;" +
+        "db.transaction('scenes').objectStore('scenes').getAll().onsuccess=(r)=>{db.close();" +
+        "window.count_=r.target.result.reduce((n,s)=>n+s.elements.length,0)}};return String(window.count_)})()";
 
     private ActivityScenario<MainActivity> scenario;
 
@@ -113,7 +115,11 @@ public class PenButtonTest {
     @Test
     public void sideButtonErases() throws Exception {
         scenario = ActivityScenario.launch(MainActivity.class);
-        waitFor("String(!!document.querySelector('canvas.interactive'))", "true", 120);
+        waitFor("String(!!document.querySelector('[data-create]'))", "true", 120);
+        js("document.querySelector('[data-create]').click()");
+        waitFor("String(!!document.querySelector('[data-new=canvas]'))", "true", 10);
+        js("document.querySelector('[data-new=canvas]').click()");
+        waitFor("String(!!document.querySelector('canvas.interactive'))", "true", 60);
         Thread.sleep(3000);
         Log.i("PenButtonTest", js("navigator.userAgent"));
         js(

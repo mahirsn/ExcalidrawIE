@@ -6,6 +6,8 @@
  */
 import { chromium } from "playwright";
 
+import { newCanvas, readDocument } from "../../e2e/start.mjs";
+
 const url = process.argv[2] ?? "http://127.0.0.1:3001/";
 const results = [];
 const check = (name, ok, detail = "") => {
@@ -22,7 +24,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 900, height: 700 } });
   page.setDefaultTimeout(15000);
   await page.goto(url, { timeout: 60000 });
-  await page.waitForSelector("canvas.interactive", { timeout: 60000 });
+  await newCanvas(page);
   await page.waitForTimeout(1000);
 
   await page.evaluate(() => {
@@ -64,13 +66,13 @@ try {
   };
   const state = async () => {
     await page.waitForTimeout(900);
-    return page.evaluate(() => ({
-      count: JSON.parse(localStorage.getItem("excalidraw") ?? "[]").filter(
-        (el) => !el.isDeleted,
-      ).length,
-      tool: JSON.parse(localStorage.getItem("excalidraw-state")).activeTool
-        .type,
-    }));
+    return {
+      count: (await readDocument(page)).length,
+      tool: await page.evaluate(
+        () =>
+          JSON.parse(localStorage.getItem("excalidraw-state")).activeTool.type,
+      ),
+    };
   };
   const text = (s) => `${s.count} elements, ${s.tool}`;
 

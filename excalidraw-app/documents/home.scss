@@ -1,0 +1,645 @@
+// Excalidraw's interface font draws Ç as a C: the device's own font does it
+@each $weight,
+  $name in (400: "Regular", 500: "Medium", 600: "Bold", 700: "Bold")
+{
+  @font-face {
+    font-family: Assistant;
+    font-weight: $weight;
+    src: local("Roboto #{$name}"), local("Roboto"), local("Segoe UI"),
+      local("Helvetica Neue"), local("Arial"), local("Liberation Sans"),
+      local("DejaVu Sans");
+    unicode-range: U+C7;
+  }
+}
+
+.excalidraw.mms-home {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  box-sizing: border-box;
+  width: auto;
+  height: auto;
+  padding-top: env(safe-area-inset-top);
+  font-family: var(--ui-font);
+  color: var(--color-on-surface);
+  background: var(--color-surface-lowest);
+  touch-action: auto;
+
+  button,
+  input {
+    font: inherit;
+    color: inherit;
+  }
+
+  button {
+    touch-action: manipulation;
+    cursor: pointer;
+  }
+
+  button:focus-visible,
+  input:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 1px;
+  }
+
+  svg {
+    flex: none;
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
+  .mms-icon,
+  .mms-text {
+    display: grid;
+    flex: none;
+    place-items: center;
+    min-width: 2.75rem;
+    height: 2.75rem;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    border-radius: var(--border-radius-lg);
+
+    &:hover {
+      background: var(--button-hover-bg);
+    }
+  }
+
+  .mms-text {
+    padding: 0 0.75rem;
+    color: var(--color-primary);
+  }
+}
+
+.mms-home__nav {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 0.125rem;
+  box-sizing: border-box;
+  width: 15rem;
+  padding: 1rem 0.75rem;
+  overflow-y: auto;
+  background: var(--color-surface-low);
+
+  h1 {
+    margin: 0.25rem 0.75rem 1rem;
+    font-size: 1.125rem;
+  }
+
+  button {
+    display: flex;
+    flex: none;
+    gap: 0.75rem;
+    align-items: center;
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 0 0.75rem;
+    text-align: start;
+    background: transparent;
+    border: 0;
+    border-radius: var(--border-radius-lg);
+
+    &:hover {
+      background: var(--button-hover-bg);
+    }
+
+    &.is-on {
+      color: var(--color-on-primary-container);
+      background: var(--color-surface-primary-container);
+    }
+
+    span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+}
+
+.mms-home__tree {
+  margin-top: 0.5rem;
+}
+
+.mms-home__main {
+  flex: 1;
+  min-width: 0;
+  padding: 0 1.25rem calc(6rem + env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.mms-home__bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  gap: 0.25rem;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 1rem 0 0.75rem;
+  background: var(--color-surface-lowest);
+
+  strong {
+    flex: 1;
+    padding-inline-start: 0.5rem;
+  }
+}
+
+.mms-home__search {
+  display: flex;
+  flex: 1;
+  gap: 0.5rem;
+  align-items: center;
+  min-width: 0;
+  height: 2.75rem;
+  padding: 0 0.75rem;
+  background: var(--color-surface-low);
+  border-radius: var(--border-radius-lg);
+
+  .excalidraw & input {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    outline: none;
+  }
+
+  &:focus-within {
+    outline: 2px solid var(--color-primary);
+  }
+}
+
+.excalidraw.mms-home .mms-home__new {
+  display: flex;
+  flex: none;
+  gap: 0.5rem;
+  align-items: center;
+  height: 2.75rem;
+  padding: 0 1rem;
+  margin-inline-start: 0.5rem;
+  color: var(--color-surface-lowest);
+  background: var(--color-primary);
+  border: 0;
+  border-radius: var(--border-radius-lg);
+
+  &:hover {
+    background: var(--color-primary-darker);
+  }
+}
+
+.mms-home__message {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 0.25rem 0.25rem 0.25rem 1rem;
+  margin: 0 0 0.75rem;
+  font-size: 0.875rem;
+  background: var(--color-surface-primary-container);
+  border-radius: var(--border-radius-lg);
+
+  span {
+    flex: 1;
+    padding: 0.5rem 0;
+  }
+
+  &.is-quiet {
+    margin-top: 2rem;
+    background: var(--color-surface-low);
+  }
+}
+
+.mms-home__path {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-height: 2.75rem;
+
+  h2 {
+    margin: 0;
+    font-size: 1.125rem;
+  }
+
+  button {
+    min-height: 2.75rem;
+    padding: 0 0.5rem;
+    background: transparent;
+    border: 0;
+    border-radius: var(--border-radius-lg);
+
+    &:hover {
+      background: var(--button-hover-bg);
+    }
+
+    & + button::before {
+      margin-inline-end: 0.75rem;
+      content: "/";
+      opacity: 0.5;
+    }
+  }
+}
+
+.mms-home__filters {
+  display: flex;
+  margin-inline-start: auto;
+  font-size: 0.875rem;
+
+  button + button::before {
+    content: none;
+  }
+}
+
+.mms-home__items {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr));
+  gap: 1.25rem 1rem;
+  padding: 0;
+  margin: 0.25rem 0 0;
+  list-style: none;
+}
+
+.mms-card {
+  position: relative;
+  min-width: 0;
+
+  &__open {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    width: 100%;
+    padding: 0;
+    text-align: start;
+    background: transparent;
+    border: 0;
+    border-radius: var(--border-radius-lg);
+    -webkit-touch-callout: none;
+  }
+
+  &__picture {
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+    background: var(--color-surface-low);
+    border: 1px solid var(--default-border-color);
+    border-radius: var(--border-radius-lg);
+
+    img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      background: #fff;
+    }
+
+    .excalidraw & svg {
+      width: 2.25rem;
+      height: 2.25rem;
+      opacity: 0.45;
+    }
+  }
+
+  &__name {
+    display: block;
+    padding-inline-end: 2.25rem;
+    margin-top: 0.25rem;
+    overflow: hidden;
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    .excalidraw & svg {
+      width: 0.875rem;
+      height: 0.875rem;
+      margin-inline-end: 0.25rem;
+      vertical-align: -0.125rem;
+      color: var(--color-primary);
+    }
+  }
+
+  small {
+    display: flex;
+    gap: 0.25rem;
+    align-items: center;
+    font-size: 0.75rem;
+    opacity: 0.7;
+
+    .excalidraw & svg {
+      width: 0.875rem;
+      height: 0.875rem;
+    }
+  }
+
+  .excalidraw & &__more {
+    position: absolute;
+    inset-inline-end: -0.25rem;
+    bottom: -0.25rem;
+  }
+
+  &.is-selected &__picture {
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 2px var(--color-primary);
+  }
+}
+
+.mms-home__items.is-list {
+  display: block;
+
+  .mms-card {
+    border-bottom: 1px solid var(--default-border-color);
+
+    &__open {
+      display: grid;
+      grid-template-columns: 4rem 1fr;
+      column-gap: 1rem;
+      padding: 0.5rem 0;
+    }
+
+    &__picture {
+      grid-row: 1 / 3;
+    }
+
+    &__name {
+      align-self: end;
+      padding-inline-end: 3rem;
+    }
+
+    &__more {
+      top: 50%;
+      bottom: auto;
+      inset-inline-end: 0;
+      transform: translateY(-50%);
+    }
+
+    &.is-selected {
+      background: var(--color-surface-primary-container);
+    }
+  }
+}
+
+.mms-home__empty {
+  padding: 4rem 1rem;
+  text-align: center;
+
+  p {
+    margin: 0.5rem 0 0;
+    opacity: 0.7;
+  }
+}
+
+.mms-home__actions {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+  padding: 0.5rem 0.5rem calc(0.5rem + env(safe-area-inset-bottom));
+  background: var(--color-surface-low);
+  border-top: 1px solid var(--default-border-color);
+
+  button {
+    min-height: 2.75rem;
+    padding: 0 0.75rem;
+    font-size: 0.875rem;
+    background: transparent;
+    border: 0;
+    border-radius: var(--border-radius-lg);
+
+    &:hover {
+      background: var(--button-hover-bg);
+    }
+  }
+}
+
+.mms-sheet {
+  box-sizing: border-box;
+  width: min(26rem, calc(100% - 2rem));
+  max-height: 85dvh;
+  padding: 0;
+  overflow-y: auto;
+  color: var(--color-on-surface);
+  background: var(--island-bg-color);
+  border: 0;
+  border-radius: var(--border-radius-lg);
+  box-shadow: var(--modal-shadow);
+
+  &::backdrop {
+    background: rgb(0 0 0 / 35%);
+  }
+
+  &__body {
+    padding: 1rem;
+  }
+
+  h2 {
+    margin: 0.25rem 0.5rem 0.75rem;
+    overflow: hidden;
+    font-size: 1rem;
+    text-overflow: ellipsis;
+  }
+
+  p {
+    margin: 0 0.5rem 1rem;
+  }
+
+  hr {
+    border: 0;
+    border-top: 1px solid var(--default-border-color);
+  }
+
+  input:not([type="radio"]) {
+    box-sizing: border-box;
+    width: 100%;
+    height: 2.75rem;
+    padding: 0 0.75rem;
+    background: transparent;
+    border: 1px solid var(--default-border-color);
+    border-radius: var(--border-radius-lg);
+  }
+
+  .mms-row {
+    display: flex;
+    gap: 0.75rem;
+    align-items: center;
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 0 0.5rem;
+    text-align: start;
+    background: transparent;
+    border: 0;
+    border-radius: var(--border-radius-lg);
+
+    &:hover {
+      background: var(--button-hover-bg);
+    }
+
+    &.is-on {
+      color: var(--color-primary);
+      font-weight: 600;
+    }
+
+    &.is-danger {
+      color: var(--color-danger);
+    }
+
+    i {
+      display: flex;
+    }
+  }
+
+  &__buttons {
+    display: flex;
+    gap: 0.5rem;
+    justify-content: flex-end;
+    margin-top: 1rem;
+
+    button {
+      min-height: 2.75rem;
+      padding: 0 1rem;
+      background: transparent;
+      border: 1px solid var(--default-border-color);
+      border-radius: var(--border-radius-lg);
+
+      &.is-primary {
+        color: var(--color-surface-lowest);
+        background: var(--color-primary);
+        border-color: var(--color-primary);
+      }
+
+      &.is-danger {
+        color: var(--color-danger);
+        border-color: var(--color-danger);
+      }
+
+      &:disabled {
+        opacity: 0.5;
+      }
+    }
+  }
+}
+
+.mms-kinds {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+
+  button {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    align-items: center;
+    padding: 1rem 0.5rem;
+    text-align: center;
+    background: transparent;
+    border: 1px solid var(--default-border-color);
+    border-radius: var(--border-radius-lg);
+
+    &:hover {
+      background: var(--button-hover-bg);
+    }
+  }
+
+  .excalidraw & svg {
+    width: 1.75rem;
+    height: 1.75rem;
+    color: var(--color-primary);
+  }
+
+  strong {
+    font-size: 0.875rem;
+  }
+
+  small {
+    font-size: 0.75rem;
+    opacity: 0.7;
+  }
+}
+
+.mms-papers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+  padding: 0;
+  margin: 1rem 0.5rem 0.5rem;
+  font-size: 0.875rem;
+  border: 0;
+
+  legend {
+    padding: 0;
+    opacity: 0.7;
+  }
+
+  label {
+    display: flex;
+    gap: 0.375rem;
+    align-items: center;
+    min-height: 2.75rem;
+  }
+}
+
+// phones, and tablets held upright next to another app
+@media (max-width: 700px) {
+  .excalidraw.mms-home {
+    flex-direction: column;
+  }
+
+  .mms-home__nav {
+    flex-direction: row;
+    width: 100%;
+    padding: 0.5rem 1rem 0;
+    overflow-x: auto;
+    background: transparent;
+    scrollbar-width: none;
+
+    h1 {
+      display: none;
+    }
+
+    button {
+      width: auto;
+      white-space: nowrap;
+
+      .excalidraw & svg {
+        display: none;
+      }
+    }
+  }
+
+  .mms-home__tree {
+    display: none;
+  }
+
+  .mms-home__main {
+    padding-inline: 1rem;
+  }
+
+  .excalidraw.mms-home .mms-home__new {
+    position: fixed;
+    right: 1rem;
+    bottom: calc(1rem + env(safe-area-inset-bottom));
+    height: 3.25rem;
+    padding: 0 1.25rem;
+    box-shadow: var(--shadow-island);
+  }
+
+  .mms-home__items {
+    grid-template-columns: repeat(auto-fill, minmax(8.75rem, 1fr));
+  }
+
+  .mms-sheet {
+    width: 100%;
+    max-width: 100%;
+    margin: auto 0 0;
+    border-radius: 1rem 1rem 0 0;
+
+    &__body {
+      padding-bottom: calc(1rem + env(safe-area-inset-bottom));
+    }
+  }
+}

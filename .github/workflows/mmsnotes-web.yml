@@ -34,9 +34,11 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --dir excalidraw-app/pages install --ignore-workspace --frozen-lockfile
       - run: pnpm test:typecheck
-      - run: pnpm exec vitest run excalidraw-app/shapes
-      - run: >
-          pnpm exec eslint --max-warnings=0 --ext .ts,.tsx,.mjs excalidraw-app/simulations excalidraw-app/pages excalidraw-app/pens excalidraw-app/update excalidraw-app/room excalidraw-app/shapes excalidraw-app/agents excalidraw-app/e2e server/room server/mcp excalidraw-app/App.tsx excalidraw-app/modules.tsx excalidraw-app/native.ts excalidraw-app/hostSlot.ts excalidraw-app/penButton.ts
+      - run: pnpm exec vitest run excalidraw-app/shapes excalidraw-app/documents
+        if: ${{ !cancelled() }}
+      - if: ${{ !cancelled() }}
+        run: >
+          pnpm exec eslint --max-warnings=0 --ext .ts,.tsx,.mjs excalidraw-app/simulations excalidraw-app/pages excalidraw-app/pens excalidraw-app/update excalidraw-app/room excalidraw-app/shapes excalidraw-app/documents excalidraw-app/agents excalidraw-app/e2e server/room server/mcp excalidraw-app/App.tsx excalidraw-app/modules.tsx excalidraw-app/native.ts excalidraw-app/hostSlot.ts excalidraw-app/penButton.ts
 
 
   room:
@@ -91,6 +93,7 @@ jobs:
           until curl -s -o /dev/null http://127.0.0.1:3001/; do sleep 1; done
           failed=0
           test() { echo "== $*"; node "$1" http://127.0.0.1:3001/ "$RUNNER_TEMP" "${@:2}" || failed=1; }
+          test e2e/documents.mjs
           test e2e/pens.mjs
           test e2e/shapes.mjs
           test e2e/pages.mjs

@@ -6,6 +6,8 @@
  */
 import { chromium } from "playwright";
 
+import { newCanvas, readDocument } from "../../e2e/start.mjs";
+
 const url = process.argv[2] ?? "http://127.0.0.1:3001/";
 const out = process.argv[3];
 
@@ -35,7 +37,7 @@ try {
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e)));
   await page.goto(url, { timeout: 60000 });
-  await page.waitForSelector("canvas.interactive", { timeout: 60000 });
+  await newCanvas(page);
   await page.waitForTimeout(1000);
 
   await page.locator(".main-menu-trigger").tap();
@@ -79,14 +81,11 @@ try {
       await page.screenshot({ path: `${out}/${name}.png` });
     }
   };
-  const scene = () =>
-    page.evaluate(() =>
-      JSON.parse(localStorage.getItem("excalidraw"))
-        .filter((el) => !el.isDeleted)
-        .map((el) => `${el.type}${el.locked ? ":locked" : ""}`)
-        .sort()
-        .join(),
-    );
+  const scene = async () =>
+    (await readDocument(page))
+      .map((el) => `${el.type}${el.locked ? ":locked" : ""}`)
+      .sort()
+      .join();
   // colour on screen at a point of the simulation
   const pixel = async (x, y) => {
     const png = await page.screenshot({

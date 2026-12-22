@@ -9,6 +9,8 @@ import http from "http";
 
 import { chromium } from "playwright";
 
+import { newCanvas } from "../../e2e/start.mjs";
+
 const url = process.argv[2] ?? "http://127.0.0.1:3001/";
 const hits = [];
 const server = http.createServer((req, res) => {
@@ -63,7 +65,7 @@ try {
   const popups = [];
   page.on("popup", (p) => popups.push(p.url()));
   await page.goto(url, { timeout: 60000 });
-  await page.waitForSelector("canvas.interactive", { timeout: 60000 });
+  await newCanvas(page);
   await page.waitForTimeout(1000);
 
   // control: the page itself reaches the server, so a zero below means blocked

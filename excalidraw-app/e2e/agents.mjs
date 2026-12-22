@@ -80,4 +80,40 @@ await run(TABLET, async ({ page, check, open, shot, stroke }) => {
       ),
     after.elements?.map((el) => el.type).join() ?? after.error,
   );
+
+  // frames and tied arrows are the editor's own, and everything is the person's
+  const { ids } = await call("add_elements", {
+    elements: [
+      { id: "f", type: "frame", name: "Ajan", x: 700, y: 100, width: 420 },
+      { id: "a", type: "rectangle", x: 730, y: 150, width: 100, frameId: "f" },
+      { id: "b", type: "ellipse", x: 960, y: 250, width: 100, frameId: "f" },
+      { type: "arrow", start: "a", end: "b", frameId: "f" },
+    ],
+  });
+  await page.waitForTimeout(800);
+  await shot("agents-frame");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("1");
+  await page.keyboard.press("Control+a");
+  await page.keyboard.press("ArrowDown");
+  await page.waitForTimeout(1200);
+  const moved = await call("read_note");
+  const arrow = moved.elements?.find((el) => el.id === ids[3]);
+  check(
+    "an arrow stays tied and in its frame when a person moves things",
+    arrow?.start === ids[1] &&
+      arrow.end === ids[2] &&
+      arrow.frameId === ids[0] &&
+      moved.elements.find((el) => el.id === ids[1]).y > 150,
+    JSON.stringify(arrow),
+  );
+  await page.keyboard.press("Control+a");
+  await page.keyboard.press("Delete");
+  await page.waitForTimeout(1200);
+  const empty = await call("read_note");
+  check(
+    "a person can delete everything an agent made",
+    empty.count === 0,
+    empty.elements?.map((el) => el.type).join() ?? empty.error,
+  );
 });

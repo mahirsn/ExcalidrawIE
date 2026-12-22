@@ -1,5 +1,6 @@
 /** Two people draw together; a third opens the link when they have left. */
 import { run, TABLET } from "./run.mjs";
+import { newCanvas } from "./start.mjs";
 
 const SIMULATION =
   "<!doctype html><html><head><title>Shared</title></head><body><p id='shared'>shared</p></body></html>";
@@ -56,7 +57,11 @@ await run(TABLET, async ({ page: a, check, open, shot, stroke }) => {
       await page.addInitScript(script);
     }
     await page.goto(link, { waitUntil: "commit" });
-    await page.waitForSelector("canvas.interactive", { timeout: 60000 });
+    if (link.includes("#")) {
+      await page.waitForSelector("canvas.interactive", { timeout: 60000 });
+    } else {
+      await newCanvas(page);
+    }
     return page;
   };
 
@@ -179,7 +184,7 @@ await run(TABLET, async ({ page: a, check, open, shot, stroke }) => {
   const host = await hostContext.newPage();
   host.setDefaultTimeout(15000);
   await host.goto(process.argv[2], { waitUntil: "commit" });
-  await host.waitForSelector("canvas.interactive", { timeout: 60000 });
+  await newCanvas(host);
   await host.waitForTimeout(800);
   const pen = async (page, y) => {
     await page.keyboard.press("p");

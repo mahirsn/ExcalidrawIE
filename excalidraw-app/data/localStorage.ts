@@ -6,6 +6,7 @@ import {
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 import type { AppState } from "@excalidraw/excalidraw/types";
 
+import { getActiveScene, usesDocuments } from "../documents/session";
 import { STORAGE_KEYS } from "../app_constants";
 
 export const saveUsernameToLocalStorage = (username: string) => {
@@ -35,6 +36,17 @@ export const importUsernameFromLocalStorage = (): string | null => {
 };
 
 export const importFromLocalStorage = () => {
+  if (usesDocuments()) {
+    const { elements, appState } = getActiveScene();
+    return {
+      elements,
+      appState: {
+        ...getDefaultAppState(),
+        ...clearAppStateForLocalStorage(appState),
+      },
+    };
+  }
+
   let savedElements = null;
   let savedState = null;
 

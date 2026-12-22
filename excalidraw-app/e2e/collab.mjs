@@ -1,6 +1,6 @@
 /** Two people draw together; a third opens the link when they have left. */
 import { run, TABLET } from "./run.mjs";
-import { newCanvas } from "./start.mjs";
+import { drawnPdf, newCanvas, samplePdf } from "./start.mjs";
 
 const SIMULATION =
   "<!doctype html><html><head><title>Shared</title></head><body><p id='shared'>shared</p></body></html>";
@@ -149,6 +149,40 @@ await run(TABLET, async ({ page: a, check, open, shot, stroke }) => {
     path: `${process.argv[3] || "/tmp"}/collab-second.png`,
   });
 
+  // a PDF: its pages are in the drawing, the file goes on its own
+  const fileSaves = [];
+  a.on("request", (request) => {
+    if (request.method() === "PUT" && request.url().includes("/files/")) {
+      fileSaves.push(request.postDataBuffer()?.toString("latin1") ?? "");
+    }
+  });
+  await a.locator(".main-menu-trigger").click();
+  await a.getByText("Sayfalar ve PDF").click();
+  await a.locator('.mms-pages-dialog input[type="file"]').setInputFiles({
+    name: "shared.pdf",
+    mimeType: "application/pdf",
+    buffer: samplePdf(),
+  });
+  await a.locator(".mms-pages-dialog").waitFor({ state: "detached" });
+  const arrived = (page) =>
+    drawnPdf(page, 1).then(
+      () => true,
+      () => false,
+    );
+  // the second person has the infinite canvas, and looks at all of it
+  await b.waitForTimeout(3000);
+  await b.keyboard.press("Shift+1");
+  check("a PDF arrives, without the view of pages", await arrived(b));
+  await b.screenshot({ path: `${process.argv[3] || "/tmp"}/collab-pdf.png` });
+  check(
+    "encrypted: the server can't read it",
+    fileSaves.length >= 2 &&
+      fileSaves.every(
+        (body) => !body.includes("%PDF") && !body.includes("pieces"),
+      ),
+    `${fileSaves.length} files`,
+  );
+
   // a room is saved every 20 seconds, and when somebody leaves
   saves.length = 0;
   const saved = await until(
@@ -176,6 +210,8 @@ await run(TABLET, async ({ page: a, check, open, shot, stroke }) => {
       30,
     ),
   );
+  await c.keyboard.press("Shift+1");
+  check("the PDF too", await arrived(c));
   await c.context().close();
 
   // the link is copied, the dialog closed, and the phone goes to the

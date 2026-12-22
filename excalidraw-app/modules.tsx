@@ -19,6 +19,7 @@ import { isNativeApp } from "./native";
 import { Pages, pagesDialogOpenAtom, usePageMessages } from "./pages";
 import { Pens } from "./pens";
 import { RoomLinks } from "./room";
+import { RoomPdfs } from "./room/pdfs";
 import { Shapes } from "./shapes";
 import {
   simulationDialogOpenAtom,
@@ -40,6 +41,7 @@ export const Modules = ({
     <Shapes excalidrawAPI={excalidrawAPI} />
     <Updates />
     <RoomLinks />
+    <RoomPdfs excalidrawAPI={excalidrawAPI} />
     <Agents />
   </>
 );

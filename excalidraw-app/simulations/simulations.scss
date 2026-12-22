@@ -49,46 +49,26 @@
   }
 }
 
-.excalidraw .mms-sim-bar {
+.excalidraw .mms-sim-play {
   position: absolute;
   z-index: var(--zIndex-canvasButtons);
   display: flex;
-  gap: 0.25rem;
-  // the gaps belong to the canvas
-  pointer-events: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  color: var(--color-on-surface);
+  background: var(--island-bg-color);
+  border: 1px solid var(--default-border-color);
+  border-radius: var(--border-radius-lg);
+  box-shadow: var(--shadow-island);
+  touch-action: manipulation;
+  cursor: pointer;
 
-  button {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    height: 2.25rem;
-    padding: 0 0.875rem;
-    font: inherit;
-    font-size: 0.875rem;
-    color: var(--color-on-surface);
-    background: var(--island-bg-color);
-    border: 1px solid var(--default-border-color);
-    border-radius: var(--border-radius-lg);
-    box-shadow: var(--shadow-island);
-    pointer-events: auto;
-    touch-action: manipulation;
-    cursor: pointer;
-
-    &[aria-pressed="true"] {
-      color: #fff;
-      background: var(--color-primary);
-      border-color: var(--color-primary);
-    }
-  }
-
-  .mms-sim-bar__play {
-    width: 2.25rem;
-    padding: 0;
-
-    svg {
-      width: 1.125rem;
-      height: 1.125rem;
-    }
+  svg {
+    width: 1.125rem;
+    height: 1.125rem;
   }
 }
 

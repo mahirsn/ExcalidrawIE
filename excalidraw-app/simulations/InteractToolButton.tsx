@@ -1,49 +1,22 @@
-import { useExcalidrawContainer } from "@excalidraw/excalidraw/components/App.context";
 import { useUIAppState } from "@excalidraw/excalidraw/context/ui-appState";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { createPortal } from "react-dom";
 
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
+
+import { useHostSlot } from "../hostSlot";
 
 import { interactIcon } from "./icons";
 import { isInteractTool, toggleInteractTool } from "./interactTool";
 import { useSimMessages } from "./messages";
 
-/**
- * The toolbar has no slot for a host's tools, so a host element is kept
- * right after the hand tool, also when the toolbar is rebuilt (rotating the
- * device, leaving view mode).
- */
-const useToolbarSlot = () => {
-  const { container } = useExcalidrawContainer();
-  const [slot] = useState(() => {
-    const element = document.createElement("div");
-    element.className = "mms-tool";
-    return element;
-  });
-
-  useEffect(() => {
-    if (!container) {
-      return;
-    }
-    const place = () => {
-      const hand = container
-        .querySelector('[data-testid="toolbar-hand"]')
-        ?.closest(".ToolIcon");
-      if (hand && hand.nextSibling !== slot) {
-        hand.after(slot);
-      }
-    };
-    place();
-    const observer = new MutationObserver(place);
-    observer.observe(container, { childList: true, subtree: true });
-    return () => {
-      observer.disconnect();
-      slot.remove();
-    };
-  }, [container, slot]);
-
-  return slot;
+const placeAfterHand = (container: HTMLElement, slot: HTMLElement) => {
+  const hand = container
+    .querySelector('[data-testid="toolbar-hand"]')
+    ?.closest(".ToolIcon");
+  if (hand && hand.nextSibling !== slot) {
+    hand.after(slot);
+  }
 };
 
 export const InteractToolButton = ({
@@ -51,7 +24,7 @@ export const InteractToolButton = ({
 }: {
   api: ExcalidrawImperativeAPI;
 }) => {
-  const slot = useToolbarSlot();
+  const slot = useHostSlot("mms-tool", placeAfterHand);
   const m = useSimMessages();
   const active = isInteractTool(useUIAppState().activeTool);
 

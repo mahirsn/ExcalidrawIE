@@ -40,9 +40,6 @@ const srcDocOf = (data: SimulationData) => {
   return doc;
 };
 
-/** Tools that don't draw. With the others, only Stop/Start is in the way. */
-const POINTING_TOOLS = ["selection", "lasso", "hand", "laser"];
-
 const SimulationFrame = ({
   element,
   appState,
@@ -57,10 +54,8 @@ const SimulationFrame = ({
 
   const data = element.customData.simulation;
   const paused = element.customData.paused === true;
-  const interacting =
-    isInteractTool(appState.activeTool) || appState.viewModeEnabled;
-  const drawing =
-    !interacting && !POINTING_TOOLS.includes(appState.activeTool.type);
+  const interactMode = isInteractTool(appState.activeTool);
+  const interacting = interactMode || appState.viewModeEnabled;
 
   const sendPaused = () =>
     // the frame's origin is opaque, so there is no target origin to name
@@ -116,35 +111,23 @@ const SimulationFrame = ({
         onLoad={sendPaused}
       />
       {container &&
+        interactMode &&
         onScreen &&
         createPortal(
-          <div
-            className="mms-sim-bar"
+          <button
+            type="button"
+            className="mms-sim-play"
             // above the simulation, kept on screen and off the top toolbar
             style={{
-              left: Math.max(8, Math.min(left, appState.width - 150)),
+              left: Math.max(8, Math.min(left, appState.width - 44)),
               top: Math.max(72, top - 44),
             }}
+            title={paused ? m.play : m.pause}
+            aria-label={paused ? m.play : m.pause}
+            onClick={() => setPaused(!paused)}
           >
-            {!drawing && !appState.viewModeEnabled && (
-              <button
-                type="button"
-                aria-pressed={interacting}
-                onClick={() => api && toggleInteractTool(api)}
-              >
-                {interacting ? m.done : m.interact}
-              </button>
-            )}
-            <button
-              type="button"
-              className="mms-sim-bar__play"
-              title={paused ? m.play : m.pause}
-              aria-label={paused ? m.play : m.pause}
-              onClick={() => setPaused(!paused)}
-            >
-              {paused ? playIcon : pauseIcon}
-            </button>
-          </div>,
+            {paused ? playIcon : pauseIcon}
+          </button>,
           container,
         )}
     </>

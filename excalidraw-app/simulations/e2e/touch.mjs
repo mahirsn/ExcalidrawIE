@@ -114,8 +114,7 @@ try {
   };
 
   const mode = page.locator(".mms-tool__button");
-  const button = page.locator(".mms-sim-bar button").first();
-  const play = page.locator(".mms-sim-bar__play");
+  const play = page.locator(".mms-sim-play");
   const interacting = async () => {
     await page.waitForTimeout(300);
     return (await mode.getAttribute("aria-pressed")) === "true";
@@ -135,17 +134,18 @@ try {
     toolbar.fits && toolbar.second === "mms-tool",
     JSON.stringify(toolbar),
   );
+  check("no buttons on it outside the mode", (await play.count()) === 0);
   await mode.tap();
   check("the toolbar mode turns on", await interacting());
+  check("only Stop shows in the mode", (await play.count()) === 1);
   await drag([0.08, 0.93], [0.8, 0.93]);
   check("a finger moves the slider", (await value()) > 50, `${await value()}`);
   await shot("touch-active");
   await page.touchscreen.tap(192, box.y + box.height + 40);
   check("tapping outside keeps the mode", await interacting());
-  await button.tap();
-  check("the simulation's own button ends it", !(await interacting()));
-  await button.tap();
-  check("and starts it", await interacting());
+  await mode.tap();
+  check("the toolbar mode turns off", !(await interacting()));
+  await mode.tap();
   await drag([0.5, 1.2], [0.5, 1.35]);
   const moved = (await iframe.boundingBox()).y - box.y;
   check("a finger beside it moves the canvas", moved > 20, `${moved}px`);
@@ -164,11 +164,14 @@ try {
   await page.waitForTimeout(300);
   check(
     "leaving the mode returns to the pen",
-    (await page.locator(".mms-sim-bar button").count()) === 1,
+    (await page.locator(".mms-pens").count()) === 1 &&
+      (await play.count()) === 0,
   );
   let frames = await framesIn(500);
   check("keeps running with the pen", frames > 5, `${frames} frames`);
+  await mode.tap();
   await play.tap();
+  await mode.tap();
   await page.waitForTimeout(300);
   frames = await framesIn(500);
   check("Stop stops it", frames <= 1, `${frames} frames`);
@@ -189,6 +192,7 @@ try {
   );
   frames = await framesIn(500);
   check("stays stopped across tools", frames <= 1, `${frames} frames`);
+  await mode.tap();
   await play.tap();
   await page.waitForTimeout(300);
   frames = await framesIn(500);

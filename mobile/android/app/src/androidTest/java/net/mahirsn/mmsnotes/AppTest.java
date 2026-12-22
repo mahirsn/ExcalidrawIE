@@ -1,0 +1,209 @@
+package net.mahirsn.mmsnotes;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
+import android.app.Activity;
+import android.app.Instrumentation;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.net.Uri;
+import androidx.test.core.app.ActivityScenario;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.InputStream;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+import org.junit.After;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+
+/** Updating, saving files and opening a PDF, in the real app and WebView. */
+@RunWith(AndroidJUnit4.class)
+public class AppTest {
+
+    /** one page saying "Page" */
+    private static final String PDF =
+        "JVBERi0xLjQKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2JqCjIgMCBvYmoKPDwgL1R5" +
+        "cGUgL1BhZ2VzIC9Db3VudCAxIC9LaWRzIFszIDAgUl0gPj4KZW5kb2JqCjMgMCBvYmoKPDwgL1R5cGUgL1BhZ2UgL1BhcmVu" +
+        "dCAyIDAgUiAvTWVkaWFCb3ggWzAgMCA1OTUgODQyXSAvQ29udGVudHMgNCAwIFIgL1Jlc291cmNlcyA8PCAvRm9udCA8PCAv" +
+        "RiA1IDAgUiA+PiA+PiA+PgplbmRvYmoKNCAwIG9iago8PCAvTGVuZ3RoIDM0ID4+CnN0cmVhbQpCVCAvRiA0OCBUZiA2MCA3" +
+        "MDAgVGQgKFBhZ2UpIFRqIEVUCmVuZHN0cmVhbQplbmRvYmoKNSAwIG9iago8PCAvVHlwZSAvRm9udCAvU3VidHlwZSAvVHlw" +
+        "ZTEgL0Jhc2VGb250IC9IZWx2ZXRpY2EgPj4KZW5kb2JqCnhyZWYKMCA2CjAwMDAwMDAwMDAgNjU1MzUgZiAKMDAwMDAwMDAw" +
+        "OSAwMDAwMCBuIAowMDAwMDAwMDU4IDAwMDAwIG4gCjAwMDAwMDAxMTUgMDAwMDAgbiAKMDAwMDAwMDI0MCAwMDAwMCBuIAow" +
+        "MDAwMDAwMzI0IDAwMDAwIG4gCnRyYWlsZXIKPDwgL1NpemUgNiAvUm9vdCAxIDAgUiA+PgpzdGFydHhyZWYKMzk0CiUlRU9G" +
+        "Cg==";
+
+    private ActivityScenario<MainActivity> scenario;
+
+    private String js(String code) throws Exception {
+        AtomicReference<String> result = new AtomicReference<>();
+        CountDownLatch done = new CountDownLatch(1);
+        scenario.onActivity((activity) ->
+            activity
+                .getBridge()
+                .getWebView()
+                .evaluateJavascript(code, (value) -> {
+                    result.set(value);
+                    done.countDown();
+                })
+        );
+        assertTrue("no answer to " + code, done.await(30, TimeUnit.SECONDS));
+        return result.get().replace("\"", "");
+    }
+
+    private String waitFor(String code, int seconds) throws Exception {
+        for (int i = 0; i < seconds * 2; i++) {
+            String value = js(code);
+            if (!value.isEmpty() && !"null".equals(value)) {
+                return value;
+            }
+            Thread.sleep(500);
+        }
+        throw new AssertionError("nothing from " + code);
+    }
+
+    private void launch() throws Exception {
+        scenario = ActivityScenario.launch(MainActivity.class);
+        waitFor("document.querySelector('canvas.interactive')?'yes':''", 120);
+        Thread.sleep(2000);
+        js(
+            "window.seen=[];for(const k of ['log','warn','error']){const o=console[k];" +
+                "console[k]=(...a)=>{seen.push(k+': '+a.map((x)=>x&&x.stack||String(x)).join(' '));o(...a)}};" +
+                "addEventListener('unhandledrejection',(e)=>seen.push('rejected: '+(e.reason&&e.reason.stack||e.reason)));" +
+                "window.frames_=0;(function f(){frames_++;requestAnimationFrame(f)})()"
+        );
+    }
+
+    /** Leaves no drawing or settings to the next test. */
+    @After
+    public void clear() throws Exception {
+        js("Storage.prototype.setItem=()=>{};localStorage.clear()");
+        scenario.close();
+    }
+
+    private String state() throws Exception {
+        String before = js("String(window.frames_)");
+        Thread.sleep(1000);
+        return (
+            js("document.visibilityState+' focus='+document.hasFocus()+' p='+window.p+' r='+window.r") +
+            " frames=" +
+            before +
+            ".." +
+            js("String(window.frames_)") +
+            " screen=" +
+            js("(document.querySelector('.Modal')||document.body).innerText.slice(0,300)") +
+            " console=" +
+            js("(window.seen||['page reloaded']).join(' | ').slice(0,2500)")
+        );
+    }
+
+    @Test
+    public void updatesAndSaves() throws Exception {
+        Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
+        // stands in for Android's installer and its file picker
+        IntentFilter installer = new IntentFilter(Intent.ACTION_VIEW);
+        installer.addDataScheme("content");
+        installer.addDataType("application/vnd.android.package-archive");
+        Instrumentation.ActivityMonitor installs = instrumentation.addMonitor(installer, null, true);
+        File saved = new File(instrumentation.getTargetContext().getFilesDir(), "saved.txt");
+        saved.delete();
+        Instrumentation.ActivityMonitor saves = new Instrumentation.ActivityMonitor() {
+            @Override
+            public Instrumentation.ActivityResult onStartActivity(Intent intent) {
+                return Intent.ACTION_CREATE_DOCUMENT.equals(intent.getAction())
+                    ? new Instrumentation.ActivityResult(Activity.RESULT_OK, new Intent().setData(Uri.fromFile(saved)))
+                    : null;
+            }
+        };
+        instrumentation.addMonitor(saves);
+
+        launch();
+
+        // this build is 0.0.1, so any release is newer
+        try {
+            waitFor("document.querySelector('.mms-update')?'yes':''", 45);
+        } catch (AssertionError e) {
+            throw new AssertionError("no notice; " + state());
+        }
+        js(
+            "window.r='';window.p=0;Capacitor.addListener('MmsApp','progress',(d)=>{p=d.percent});" +
+                "Capacitor.nativePromise('MmsApp','installUpdate',{}).then(()=>{r='opened'},(e)=>{r=e.message})"
+        );
+        try {
+            assertEquals("opened", waitFor("r", 60));
+        } catch (AssertionError e) {
+            throw new AssertionError(e.getMessage() + "; " + state());
+        }
+        assertEquals("100", js("String(p)"));
+        assertEquals(1, installs.getHits());
+
+        js(
+            "const a=document.createElement('a');a.download='a.txt';" +
+                "a.href=URL.createObjectURL(new Blob(['x'.repeat(1000000)+'end'],{type:'text/plain'}));a.click()"
+        );
+        for (int i = 0; i < 40 && saved.length() != 1000003; i++) {
+            Thread.sleep(500);
+        }
+        assertEquals(1000003, saved.length());
+        try (InputStream in = new java.io.FileInputStream(saved)) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buffer = new byte[8192];
+            int count;
+            while ((count = in.read(buffer)) > 0) {
+                out.write(buffer, 0, count);
+            }
+            assertTrue(out.toString().endsWith("xend"));
+        }
+
+        // a frame like the simulations' has no way to the app
+        js(
+            "window.seen='';addEventListener('message',(e)=>{if(e.data&&e.data.probe)seen=e.data.probe});" +
+                "const f=document.createElement('iframe');f.sandbox='allow-scripts';" +
+                "f.srcdoc='<script>parent.postMessage({probe:typeof window.androidBridge+\"/\"+typeof window.Capacitor},\"*\")</'+'script>';" +
+                "document.body.append(f)"
+        );
+        assertEquals("undefined/undefined", waitFor("seen", 20));
+    }
+
+    @Test
+    public void opensPdf() throws Exception {
+        launch();
+        for (int i = 1; i <= 3; i++) {
+            openPdf(i);
+        }
+    }
+
+    private void openPdf(int time) throws Exception {
+        js("document.querySelector('.main-menu-trigger').click()");
+        waitFor(
+            "(()=>{const i=[...document.querySelectorAll('.dropdown-menu-item')].find(e=>/PDF/.test(e.textContent));" +
+                "if(!i)return '';i.click();return 'yes'})()",
+            20
+        );
+        waitFor("document.querySelector('.mms-pages-dialog input[type=file]')?'yes':''", 20);
+        js(
+            "{const input=document.querySelector('.mms-pages-dialog input[type=file]');const files=new DataTransfer();" +
+                "files.items.add(new File([Uint8Array.from(atob('" +
+                PDF +
+                "'),(c)=>c.charCodeAt(0))],'a.pdf',{type:'application/pdf'}));" +
+                "input.files=files.files;input.dispatchEvent(new Event('change',{bubbles:true}))}"
+        );
+        try {
+            waitFor(
+                "JSON.parse(localStorage.getItem('excalidraw')||'[]').filter(e=>e.customData&&e.customData.mmsPage).length===" + time + "?'yes':''",
+                45
+            );
+        } catch (AssertionError e) {
+            throw new AssertionError("PDF " + time + " not opened; " + state());
+        }
+        try {
+            waitFor("document.querySelectorAll('.mms-page').length===" + (time + 1) + "?'yes':''", 10);
+        } catch (AssertionError e) {
+            throw new AssertionError("PDF " + time + " has no pages; " + state());
+        }
+    }
+}

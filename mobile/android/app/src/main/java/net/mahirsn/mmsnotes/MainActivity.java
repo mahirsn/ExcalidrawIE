@@ -44,6 +44,7 @@ public class MainActivity extends BridgeActivity {
         // after an update; the files are in the APK, so it isn't needed.
         delete(new File(getDataDir(), "app_webview/Default/Service Worker"));
         delete(new File(getDataDir(), "app_webview/Service Worker"));
+        registerPlugin(MmsAppPlugin.class);
         super.onCreate(savedInstanceState);
         if (bridge != null) {
             bridge.getWebView().addJavascriptInterface(new PenBridge(), "mmsnotesPen");

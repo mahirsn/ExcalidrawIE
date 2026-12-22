@@ -8,6 +8,7 @@ import type {
 import type { BinaryFiles } from "@excalidraw/excalidraw/types";
 
 import { layoutPages } from "../pages/layout";
+import { holdPdfFiles } from "../pages/pdfFiles";
 import { drawPage, withoutSimulations } from "../pages/pdfExport";
 
 import type { PageSettings } from "../pages/state";
@@ -26,6 +27,7 @@ export const makeThumbnail = async (
   );
   let canvas: HTMLCanvasElement;
   if (pages?.enabled) {
+    const release = holdPdfFiles();
     const [page] = layoutPages(elements, pages.origin).pages;
     const scale = SIZE / Math.max(page.width, page.height);
     canvas = await drawPage(
@@ -35,7 +37,7 @@ export const makeThumbnail = async (
       pages.paper,
       background,
       scale,
-    );
+    ).finally(release);
   } else {
     if (!elements.length) {
       return null;

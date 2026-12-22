@@ -2,11 +2,17 @@
 import type { BinaryFileData } from "@excalidraw/excalidraw/types";
 
 import { loadFiles, saveFiles } from "./files";
-import { createMeta, DOCUMENT_TYPES, newDocumentId, summarize } from "./model";
+import {
+  assetsOf,
+  createMeta,
+  DOCUMENT_TYPES,
+  newDocumentId,
+  summarize,
+} from "./model";
 import { documentStore } from "./store";
 import { readZip, ZipWriter } from "./zip";
 
-import type { DocumentMeta, DocumentScene, Folder } from "./model";
+import type { Asset, DocumentMeta, DocumentScene, Folder } from "./model";
 
 const FORMAT = "mmscalidraw-backup";
 const VERSION = 1;
@@ -47,10 +53,14 @@ export const makeBackup = async (
     if (thumbnail) {
       await zip.add(`thumbnails/${meta.id}`, thumbnail);
     }
-    const asset = meta.pdf && (await documentStore.loadAsset(meta.pdf.assetId));
-    if (asset && !written.has(asset.id)) {
-      written.add(asset.id);
-      await zip.add(`assets/${asset.id}`, asset.blob);
+    for (const id of assetsOf(meta)) {
+      const asset = written.has(id)
+        ? undefined
+        : await documentStore.loadAsset(id);
+      if (asset) {
+        written.add(id);
+        await zip.add(`assets/${id}`, asset.blob);
+      }
     }
   }
   const manifest: Manifest = {
@@ -128,7 +138,7 @@ export const restoreBackup = async (
     if (!Array.isArray(scene.elements)) {
       throw new Error("A drawing in the backup can't be read");
     }
-    const { files: ids, text } = summarize(scene.elements);
+    const { files: ids, assets: used, text } = summarize(scene.elements);
     const images: BinaryFileData[] = [];
     for (const id of ids) {
       if (files.has(`files/${id}.json`)) {
@@ -141,7 +151,22 @@ export const restoreBackup = async (
     await saveFiles(images);
     const id = present ? newDocumentId() : string(saved.id, newDocumentId());
     const title = string(saved.title, "?");
-    const asset = saved.pdf && files.get(`assets/${saved.pdf.assetId}`);
+    const assets: Asset[] = [];
+    const wanted = new Set([
+      ...used,
+      ...(saved.pdf ? [String(saved.pdf.assetId)] : []),
+    ]);
+    for (const asset of wanted) {
+      const entry = files.get(`assets/${asset}`);
+      if (entry) {
+        assets.push({
+          id: asset,
+          blob: new Blob([await entry.blob.arrayBuffer()], {
+            type: "application/pdf",
+          }),
+        });
+      }
+    }
     await documentStore.create(
       createMeta({
         id,
@@ -155,18 +180,14 @@ export const restoreBackup = async (
         openedAt: time(saved.openedAt),
         pages: saved.pages ?? null,
         files: ids,
+        assets: used,
         text,
-        pdf: asset ? saved.pdf : null,
+        pdf: assets.some(({ id }) => id === saved.pdf?.assetId)
+          ? saved.pdf
+          : null,
       }),
       { id, elements: scene.elements, view: scene.view ?? null },
-      asset
-        ? {
-            id: saved.pdf!.assetId,
-            blob: new Blob([await asset.blob.arrayBuffer()], {
-              type: "application/pdf",
-            }),
-          }
-        : undefined,
+      assets,
     );
     const thumbnail = files.get(`thumbnails/${saved.id}`);
     if (thumbnail) {

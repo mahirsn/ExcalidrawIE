@@ -196,6 +196,10 @@ public class AppTest {
         }
     }
 
+    /** how many pages the note has: only those in view are in the document */
+    private static final String PAGES =
+        "Number((document.querySelectorAll('.mms-page-pill button')[1]||{textContent:'/0'}).textContent.split('/')[1])";
+
     private void openPdf(int time) throws Exception {
         js("document.querySelector('.main-menu-trigger').click()");
         waitFor(
@@ -213,14 +217,14 @@ public class AppTest {
         );
         try {
             waitFor(
-                "document.querySelectorAll('.mms-page').length>" + time + "?'yes':''",
+                PAGES + ">" + time + "?'yes':''",
                 45
             );
         } catch (AssertionError e) {
             throw new AssertionError("PDF " + time + " not opened; " + state());
         }
         try {
-            waitFor("document.querySelectorAll('.mms-page').length===" + (time + 1) + "?'yes':''", 10);
+            waitFor("document.querySelector('.mms-page__pdf canvas')&&" + PAGES + "===" + (time + 1) + "?'yes':''", 10);
         } catch (AssertionError e) {
             throw new AssertionError("PDF " + time + " has no pages; " + state());
         }

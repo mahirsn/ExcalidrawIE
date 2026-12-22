@@ -1,98 +1,85 @@
-import {
-  CaptureUpdateAction,
-  convertToExcalidrawElements,
-  getDataURL,
-} from "@excalidraw/excalidraw";
+import { CaptureUpdateAction } from "@excalidraw/excalidraw";
 import { randomId } from "@excalidraw/common";
 
-import type { FileId } from "@excalidraw/element/types";
-import type {
-  BinaryFileData,
-  ExcalidrawImperativeAPI,
-} from "@excalidraw/excalidraw/types";
+import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
 import { PAGE_GAP, PAGE_WIDTH } from "./layout";
-import { openPdf } from "./pdfjs";
+import { getPdf, keepPdf, holdPdfFiles } from "./pdfFiles";
+import { createPages } from "./record";
 
 import type { Layout } from "./layout";
 
-/** Pixels per scene unit of the page pictures. */
-const SCALE = 2;
-/** A very long page (a receipt, a web page) gets fewer. */
-const MAX_PIXELS = 8_000_000;
+/** What is asked for at a time: a page is small, a thousand take a while. */
+const AT_ONCE = 32;
 
-/** Adds the pages of a PDF after the pages in use, and returns the first. */
+/**
+ * Adds the pages of a PDF after the pages in use, and returns where they
+ * begin. Only their sizes are read here; pages are drawn when they are seen.
+ * `asset` is the file's name if it is kept already.
+ */
 export const importPdf = async (
   api: ExcalidrawImperativeAPI,
   file: Blob,
   layout: Layout,
   onProgress: (page: number, count: number) => void,
+  asset?: string,
 ) => {
-  const pdf = await openPdf(new Uint8Array(await file.arrayBuffer()));
+  const release = holdPdfFiles();
   try {
-    const { x, y: top } = layout.pages[layout.used];
+    const id = asset ?? randomId();
+    if (!asset) {
+      await keepPdf(id, file);
+    }
+    const pdf = await getPdf(id);
+    const start = layout.pages[layout.used] ?? layout.pages.at(-1)!;
+    const top =
+      layout.used < layout.pages.length
+        ? start.y
+        : start.y + start.height + PAGE_GAP;
+    const middle = start.x + start.width / 2;
     let y = top;
-    const files: BinaryFileData[] = [];
-    const pages: Parameters<typeof convertToExcalidrawElements>[0] & object[] =
-      [];
-    const canvas = document.createElement("canvas");
-    for (let number = 1; number <= pdf.numPages; number++) {
-      onProgress(number, pdf.numPages);
-      const page = await pdf.getPage(number);
-      const natural = page.getViewport({ scale: 1 });
-      const height = Math.round((PAGE_WIDTH * natural.height) / natural.width);
-      const scale = Math.min(
-        SCALE,
-        Math.sqrt(MAX_PIXELS / (PAGE_WIDTH * height)),
+    const pages: Parameters<typeof createPages>[0][number][] = [];
+    for (let first = 1; first <= pdf.numPages; first += AT_ONCE) {
+      onProgress(first, pdf.numPages);
+      const some = await Promise.all(
+        Array.from(
+          { length: Math.min(AT_ONCE, pdf.numPages - first + 1) },
+          (_, i) => pdf.getPage(first + i),
+        ),
       );
-      const viewport = page.getViewport({
-        scale: (PAGE_WIDTH / natural.width) * scale,
-      });
-      canvas.width = Math.round(viewport.width);
-      canvas.height = Math.round(viewport.height);
-      await page.render({ canvas, viewport, background: "#fff" }).promise;
-      page.cleanup();
       if (api.isDestroyed) {
         throw new Error("The document was closed");
       }
-      const blob = await new Promise<Blob>((resolve, reject) =>
-        canvas.toBlob(
-          (result) => (result ? resolve(result) : reject(new Error("toBlob"))),
-          "image/jpeg",
-          0.88,
-        ),
-      );
-      const id = randomId() as FileId;
-      files.push({
-        id,
-        dataURL: await getDataURL(blob),
-        mimeType: "image/jpeg",
-        created: Date.now(),
-      });
-      pages.push({
-        type: "image",
-        fileId: id,
-        x,
-        y,
-        width: PAGE_WIDTH,
-        height,
-        locked: true,
-        customData: { mmsPage: true },
-      });
-      y += height + PAGE_GAP;
+      for (const page of some) {
+        const natural = page.getViewport({ scale: 1 });
+        const height = Math.round(
+          (PAGE_WIDTH * natural.height) / natural.width,
+        );
+        pages.push({
+          x: middle - PAGE_WIDTH / 2,
+          y,
+          width: PAGE_WIDTH,
+          height,
+          background: {
+            kind: "pdf",
+            asset: id,
+            number: page.pageNumber,
+            rotation: 0,
+          },
+          bookmark: false,
+        });
+        y += height + PAGE_GAP;
+      }
     }
-    canvas.width = canvas.height = 0;
-
-    api.addFiles(files);
     api.updateScene({
       elements: [
-        ...convertToExcalidrawElements(pages),
+        ...createPages(pages),
         ...api.getSceneElementsIncludingDeleted(),
       ],
       captureUpdate: CaptureUpdateAction.IMMEDIATELY,
     });
     return top;
   } finally {
-    await pdf.loadingTask.destroy();
+    release();
   }
 };

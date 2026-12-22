@@ -1,6 +1,7 @@
 import {
   GlobalWorkerOptions,
   getDocument,
+  PDFDataRangeTransport,
 } from "pdfjs-dist/legacy/build/pdf.mjs";
 import workerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
 
@@ -39,9 +40,35 @@ class AssetFactory {
 
 GlobalWorkerOptions.workerSrc = workerUrl;
 
-export const openPdf = (data: Uint8Array) =>
+/** Hands the file out in pieces: a large one never is in memory as a whole. */
+class BlobTransport extends PDFDataRangeTransport {
+  private blob: Blob;
+
+  constructor(blob: Blob) {
+    super(blob.size, null);
+    this.blob = blob;
+  }
+
+  requestDataRange(begin: number, end: number) {
+    this.blob
+      .slice(begin, end)
+      .arrayBuffer()
+      .then(
+        (data) => this.onDataRange(begin, new Uint8Array(data)),
+        (error) => {
+          console.error(error);
+          this.onDataRange(begin, null);
+        },
+      );
+  }
+}
+
+export const openPdf = (blob: Blob) =>
   getDocument({
-    data,
+    range: new BlobTransport(blob),
+    rangeChunkSize: 256 * 1024,
+    disableAutoFetch: true,
+    disableStream: true,
     isEvalSupported: false,
     useWorkerFetch: false,
     StandardFontDataFactory: AssetFactory,

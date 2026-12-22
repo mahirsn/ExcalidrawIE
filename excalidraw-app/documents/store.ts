@@ -4,6 +4,8 @@
  * never half of one. The PDF a document came from is written once, apart
  * from the drawing.
  */
+import { assetsOf, summarize } from "./model";
+
 import type {
   Asset,
   DocumentMeta,
@@ -15,7 +17,7 @@ import type { PageSettings } from "../pages/state";
 
 export type SceneChange = {
   scene?: Pick<DocumentScene, "elements"> &
-    Pick<DocumentMeta, "files" | "text">;
+    Pick<DocumentMeta, "files" | "assets" | "text">;
   view: DocumentView;
   pages: PageSettings | null;
   room?: string | null;
@@ -28,7 +30,7 @@ export interface DocumentStore {
   create(
     meta: DocumentMeta,
     scene: DocumentScene,
-    asset?: Asset,
+    assets?: readonly Asset[],
   ): Promise<void>;
   /** changes what the list shows; not the drawing */
   update(
@@ -45,6 +47,9 @@ export interface DocumentStore {
   takeSnapshot(id: string): Promise<void>;
 
   loadAsset(id: string): Promise<Asset | undefined>;
+  putAsset(asset: Asset): Promise<void>;
+  /** deletes PDFs older than a day that no document has */
+  removeUnusedAssets(): Promise<void>;
   loadThumbnails(): Promise<Map<string, Blob>>;
   saveThumbnail(id: string, blob: Blob): Promise<void>;
 
@@ -84,6 +89,21 @@ const open = () =>
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
   });
+
+const DAY = 24 * 3600 * 1000;
+
+/** PDFs of all documents, and of the versions before their last opening. */
+const assetsInUse = async (store: (name: StoreName) => IDBObjectStore) => {
+  const metas = await request<DocumentMeta[]>(store("documents").getAll());
+  const used = new Set(metas.flatMap(assetsOf));
+  for (const { id } of metas) {
+    const snapshot = await request<DocumentScene | undefined>(
+      store("snapshots").get(id),
+    );
+    summarize(snapshot?.elements ?? []).assets.forEach((id) => used.add(id));
+  }
+  return used;
+};
 
 export class IndexedDBStore implements DocumentStore {
   private db: Promise<IDBDatabase> | null = null;
@@ -153,12 +173,19 @@ export class IndexedDBStore implements DocumentStore {
     );
   }
 
-  create(meta: DocumentMeta, scene: DocumentScene, asset?: Asset) {
+  create(
+    meta: DocumentMeta,
+    scene: DocumentScene,
+    assets: readonly Asset[] = [],
+  ) {
     return this.change(["documents", "scenes", "assets"], async (store) => {
       store("documents").add(meta);
       store("scenes").add(scene);
-      if (asset) {
-        store("assets").put(asset);
+      for (const asset of assets) {
+        // files never change, and what is here is known to be good
+        if (!(await request(store("assets").getKey(asset.id)))) {
+          store("assets").put({ createdAt: Date.now(), ...asset });
+        }
       }
     });
   }
@@ -180,7 +207,7 @@ export class IndexedDBStore implements DocumentStore {
 
   remove(ids: readonly string[]) {
     return this.change([...STORES], async (store) => {
-      const documents = store("documents");
+      const before = await assetsInUse(store);
       for (const id of ids) {
         for (const name of [
           "documents",
@@ -192,14 +219,10 @@ export class IndexedDBStore implements DocumentStore {
         }
       }
       // a copy of a document shares its PDF
-      const used = new Set(
-        (await request<DocumentMeta[]>(documents.getAll())).map(
-          ({ pdf }) => pdf?.assetId,
-        ),
-      );
-      for (const key of await request(store("assets").getAllKeys())) {
-        if (!used.has(key as string)) {
-          store("assets").delete(key);
+      const used = await assetsInUse(store);
+      for (const id of before) {
+        if (!used.has(id)) {
+          store("assets").delete(id);
         }
       }
     });
@@ -233,6 +256,10 @@ export class IndexedDBStore implements DocumentStore {
         rev: meta.rev + 1,
         room: room ?? meta.room,
         ...(scene && {
+          // a page that was deleted may still be brought back
+          assets: [
+            ...new Set([...(meta.assets ?? []), ...(scene.assets ?? [])]),
+          ],
           files: scene.files,
           text: scene.text,
           updatedAt: Date.now(),
@@ -261,6 +288,27 @@ export class IndexedDBStore implements DocumentStore {
 
   loadAsset(id: string) {
     return this.read<Asset | undefined>("assets", (store) => store.get(id));
+  }
+
+  putAsset(asset: Asset) {
+    return this.change(["assets"], async (store) => {
+      store("assets").put(asset);
+    });
+  }
+
+  removeUnusedAssets() {
+    return this.change([...STORES], async (store) => {
+      const used = await assetsInUse(store);
+      const assets = store("assets");
+      for (const key of await request(assets.getAllKeys())) {
+        if (!used.has(key as string)) {
+          const asset = await request<Asset>(assets.get(key));
+          if ((asset.createdAt ?? 0) < Date.now() - DAY) {
+            assets.delete(key);
+          }
+        }
+      }
+    });
   }
 
   async loadThumbnails() {

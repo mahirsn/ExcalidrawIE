@@ -206,7 +206,7 @@ export const Home = ({
           pdf: asset ? { assetId: asset.id, opened: false } : null,
         }),
         { id, elements: [], view: null },
-        asset,
+        asset && [asset],
       );
       onOpen(id);
     });

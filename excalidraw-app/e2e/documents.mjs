@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 
 /* eslint-disable no-console */
 import { PHONE, TABLET, run } from "./run.mjs";
-import { newCanvas, readDocument, samplePdf } from "./start.mjs";
+import { drawnPdf, newCanvas, readDocument, samplePdf } from "./start.mjs";
 
 await run(TABLET, async ({ page: first, check }) => {
   const browser = first.context().browser();
@@ -215,7 +215,10 @@ await run(TABLET, async ({ page: first, check }) => {
   });
   await canvas().waitFor();
   await page.waitForFunction(
-    () => document.querySelectorAll(".mms-page").length === 3,
+    () =>
+      document
+        .querySelectorAll(".mms-page-pill button")[1]
+        ?.textContent.trim() === "1 / 2",
   );
   await page.waitForTimeout(900);
   const pdf = await readDocument(page);
@@ -290,24 +293,8 @@ await run(TABLET, async ({ page: first, check }) => {
   await card("Ders notu", other).locator(".mms-card__open").click();
   await canvas(other).waitFor();
   await other.waitForTimeout(1500);
-  const missing = await other.evaluate(
-    async (ids) => {
-      const request = indexedDB.open("files-db");
-      const db = await new Promise((resolve) => {
-        request.onsuccess = () => resolve(request.result);
-      });
-      const keys = await new Promise((resolve) => {
-        db
-          .transaction("files-store")
-          .objectStore("files-store")
-          .getAllKeys().onsuccess = (event) => resolve(event.target.result);
-      });
-      db.close();
-      return ids.filter((id) => !keys.includes(id)).length;
-    },
-    pdf.filter((el) => el.fileId).map((el) => el.fileId),
-  );
-  check("with the pages of the PDF", missing === 0);
+  await drawnPdf(other, 1);
+  check("with the pages of the PDF", true);
   await other.locator(".mms-home-button").click();
   await other.locator("[data-create]").waitFor();
   await other.waitForTimeout(800);

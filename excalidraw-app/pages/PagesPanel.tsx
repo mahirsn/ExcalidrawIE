@@ -1,0 +1,476 @@
+/** The pages at a glance, in the editor's sidebar: to go to and to arrange. */
+import {
+  CaptureUpdateAction,
+  getCommonBounds,
+  newElementWith,
+  Sidebar,
+} from "@excalidraw/excalidraw";
+import {
+  collapseDownIcon,
+  collapseUpIcon,
+  createIcon,
+  DuplicateIcon,
+  PlusIcon,
+  settingsIcon,
+  TrashIcon,
+} from "@excalidraw/excalidraw/components/icons";
+import { useUIAppState } from "@excalidraw/excalidraw/context/ui-appState";
+import clsx from "clsx";
+import throttle from "lodash.throttle";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+
+import type { NonDeletedExcalidrawElement } from "@excalidraw/element/types";
+import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
+
+import { arrangePages } from "./arrange";
+import { usePageMessages } from "./messages";
+import { holdPdfFiles, onPdfArrival } from "./pdfFiles";
+import { createPages, writeRecord } from "./record";
+
+import type { ReactNode } from "react";
+
+import type { Step } from "./arrange";
+import type { Layout, Page } from "./layout";
+import type { Paper } from "./state";
+
+export const PAGES_PANEL = "mms-pages";
+
+/** One row of the grid, in CSS pixels. */
+const ROW = 188;
+const COLUMNS = 2;
+/** The most a thumbnail takes: two fit beside each other. */
+const THUMB = { width: 124, height: 148 };
+
+const stroke = { fill: "none", stroke: "currentColor", strokeWidth: 1.5 };
+const RotateIcon = createIcon(
+  <g {...stroke} strokeLinecap="round" strokeLinejoin="round">
+    <path d="M19.95 11a8 8 0 1 0-.5 4m.5 5v-5h-5" />
+  </g>,
+  { width: 24, height: 24 },
+);
+const BookmarkIcon = createIcon(
+  <path
+    {...stroke}
+    strokeLinejoin="round"
+    d="M18 7v14l-6-4-6 4V7a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4z"
+  />,
+  { width: 24, height: 24 },
+);
+
+/** Thumbnails are made one at a time, so that the editor stays quick. */
+let queue = Promise.resolve();
+
+const Thumbnail = ({
+  api,
+  page,
+  paper,
+  elements,
+  arrived,
+}: {
+  api: ExcalidrawImperativeAPI;
+  page: Page;
+  paper: Paper;
+  /** how many PDFs came since the panel opened */
+  arrived: number;
+  elements: readonly NonDeletedExcalidrawElement[];
+}) => {
+  const ref = useRef<HTMLDivElement>(null);
+  const scale = Math.min(THUMB.width / page.width, THUMB.height / page.height);
+  const onPage = elements.filter((element) => {
+    const [, top, , bottom] = getCommonBounds([element]);
+    return bottom > page.y && top < page.y + page.height;
+  });
+  const key = JSON.stringify([
+    page.background,
+    page.width,
+    page.height,
+    page.background.kind === "paper" ? paper : arrived,
+    // where they are on the page, not on the canvas: pages move
+    onPage.map((el) => [el.id, el.versionNonce]),
+  ]);
+  const latest = useRef({ page, paper, onPage });
+  latest.current = { page, paper, onPage };
+
+  useEffect(() => {
+    let wanted = true;
+    queue = queue.then(async () => {
+      if (!wanted || api.isDestroyed) {
+        return;
+      }
+      try {
+        const { drawPage, withoutSimulations } = await import("./pdfExport");
+        const { page, paper, onPage } = latest.current;
+        const canvas = await drawPage(
+          page,
+          withoutSimulations(onPage),
+          api.getFiles(),
+          paper,
+          undefined,
+          scale * Math.min(2, window.devicePixelRatio),
+        );
+        if (wanted) {
+          ref.current?.replaceChildren(canvas);
+        }
+      } catch (error) {
+        console.error(error);
+      }
+    });
+    return () => {
+      wanted = false;
+    };
+  }, [api, key, scale]);
+
+  return (
+    <div
+      ref={ref}
+      className="mms-pages-panel__sheet"
+      style={{ width: page.width * scale, height: page.height * scale }}
+    />
+  );
+};
+
+/** A page number that is used when it is entered. */
+const NumberField = ({
+  label,
+  value,
+  max,
+  onEnter,
+}: {
+  label: string;
+  value: number;
+  max: number;
+  onEnter: (value: number) => void;
+}) => {
+  const [text, setText] = useState<string | null>(null);
+  const enter = () => {
+    const number = Math.round(Number(text));
+    setText(null);
+    if (text?.trim() && number >= 1 && number !== value) {
+      onEnter(Math.min(number, max));
+    }
+  };
+  return (
+    <input
+      type="text"
+      inputMode="numeric"
+      aria-label={label}
+      title={label}
+      value={text ?? value}
+      onFocus={(event) => event.target.select()}
+      onChange={(event) => setText(event.target.value.replace(/\D/g, ""))}
+      onBlur={enter}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") {
+          event.currentTarget.blur();
+        }
+      }}
+    />
+  );
+};
+
+const Panel = ({
+  api,
+  layout,
+  paper,
+  current,
+  onGo,
+  onFit,
+  onSettings,
+}: {
+  api: ExcalidrawImperativeAPI;
+  layout: Layout;
+  paper: Paper;
+  current: number;
+  onGo: (page: Page) => void;
+  onFit: (page: Page, whole: boolean) => void;
+  onSettings: () => void;
+}) => {
+  const m = usePageMessages();
+  const { pages, used } = layout;
+  const listRef = useRef<HTMLDivElement>(null);
+  const [view, setView] = useState({ top: 0, height: 800 });
+  const [marked, setMarked] = useState(false);
+  const [elements, setElements] = useState(() => api.getSceneElements());
+  // the one that was tapped, until the view moves on to another
+  const [tapped, setTapped] = useState<{ y: number; at: number } | null>(null);
+
+  const [arrived, setArrived] = useState(0);
+
+  useEffect(() => holdPdfFiles(), []);
+  useEffect(() => onPdfArrival(() => setArrived((count) => count + 1)), []);
+  useEffect(() => {
+    const update = throttle(() => setElements(api.getSceneElements()), 600);
+    const unsubscribe = api.onChange(update);
+    return () => {
+      unsubscribe();
+      update.cancel();
+    };
+  }, [api]);
+
+  const found = tapped ? pages.findIndex((page) => page.y === tapped.y) : -1;
+  const selected =
+    found >= 0 && tapped!.at === current
+      ? found
+      : Math.min(current, pages.length - 1);
+  const page = pages[selected];
+
+  const shown = pages
+    .map((page, index) => ({ page, index }))
+    .filter(({ page }) => !marked || page.bookmark);
+  const place = shown.findIndex(({ index }) => index === selected);
+  const row = Math.floor(Math.max(place, 0) / COLUMNS);
+
+  // the list follows the pages
+  useLayoutEffect(() => {
+    const list = listRef.current!;
+    const top = row * ROW;
+    if (
+      top < list.scrollTop ||
+      top + ROW > list.scrollTop + list.clientHeight
+    ) {
+      list.scrollTop = top - (list.clientHeight - ROW) / 2;
+    }
+  }, [row]);
+  useEffect(() => {
+    const list = listRef.current!;
+    const measure = () =>
+      setView({ top: list.scrollTop, height: list.clientHeight });
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(list);
+    list.addEventListener("scroll", measure, { passive: true });
+    return () => {
+      observer.disconnect();
+      list.removeEventListener("scroll", measure);
+    };
+  }, []);
+
+  const go = (page: Page) => {
+    onGo(page);
+    setTapped({ y: page.y, at: -1 });
+  };
+  // going there moves the view: from then on it is where the view is
+  useEffect(() => {
+    setTapped((tapped) =>
+      tapped?.at === -1 ? { ...tapped, at: current } : tapped,
+    );
+  }, [current, tapped]);
+
+  const arrange = (
+    change: (steps: Step[]) => Step[],
+    target: number,
+    move = true,
+  ) => {
+    // an empty last page is there by itself; it is stored when it is used
+    const kept = pages.slice(0, Math.max(used, selected + 1));
+    const next = arrangePages(
+      api.getSceneElementsIncludingDeleted(),
+      { pages: kept },
+      change(kept.map((_, page) => ({ page }))),
+    );
+    api.updateScene({
+      elements: next.elements,
+      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+    });
+    const to = next.pages[Math.min(target, next.pages.length - 1)];
+    if (move && to) {
+      go(to);
+    }
+  };
+  const moveTo = (to: number) =>
+    arrange((steps) => {
+      const [step] = steps.splice(selected, 1);
+      steps.splice(to, 0, step);
+      return steps;
+    }, to);
+
+  const toggleBookmark = () => {
+    const bookmark = !page.bookmark;
+    const all = api.getSceneElementsIncludingDeleted();
+    api.updateScene({
+      elements: page.id
+        ? all.map((element) =>
+            element.id === page.id
+              ? newElementWith(element, {
+                  customData: {
+                    ...element.customData,
+                    ...writeRecord({ ...page, bookmark }),
+                  },
+                })
+              : element,
+          )
+        : [...createPages([{ ...page, bookmark }]), ...all],
+      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+    });
+  };
+
+  const picture = page.background.kind === "picture";
+  const last = Math.max(used, selected + 1) - 1;
+  const action = (
+    name: string,
+    label: string,
+    icon: ReactNode,
+    onClick: () => void,
+    disabled = false,
+    pressed?: boolean,
+  ) => (
+    <button
+      type="button"
+      data-page-action={name}
+      title={label}
+      aria-label={label}
+      aria-pressed={pressed}
+      disabled={disabled}
+      onClick={onClick}
+    >
+      {icon}
+    </button>
+  );
+
+  const firstRow = Math.max(0, Math.floor(view.top / ROW) - 1);
+  const lastRow = Math.ceil((view.top + view.height) / ROW) + 1;
+  return (
+    <>
+      <Sidebar.Header>
+        <div className="mms-pages-panel__where">
+          <NumberField
+            label={m.goTo}
+            value={selected + 1}
+            max={pages.length}
+            onEnter={(number) => go(pages[number - 1])}
+          />
+          / {pages.length}
+        </div>
+      </Sidebar.Header>
+      <div className="mms-pages-panel__bar">
+        <button type="button" onClick={() => onFit(page, false)}>
+          {m.fitWidth}
+        </button>
+        <button type="button" onClick={() => onFit(page, true)}>
+          {m.fitPage}
+        </button>
+        {action(
+          "marked",
+          m.onlyMarked,
+          BookmarkIcon,
+          () => setMarked(!marked),
+          false,
+          marked,
+        )}
+        {action("settings", m.title, settingsIcon, onSettings)}
+      </div>
+      <div ref={listRef} className="mms-pages-panel__list">
+        {!shown.length && <p>{m.noneMarked}</p>}
+        <div style={{ height: Math.ceil(shown.length / COLUMNS) * ROW }}>
+          {shown
+            .slice(firstRow * COLUMNS, lastRow * COLUMNS)
+            .map(({ page, index }, i) => (
+              <button
+                key={page.id ?? page.y}
+                type="button"
+                data-thumbnail={index + 1}
+                aria-label={m.page(index + 1)}
+                aria-current={index === selected ? "page" : undefined}
+                className={clsx("mms-pages-panel__page", {
+                  "is-selected": index === selected,
+                })}
+                style={{
+                  top: (firstRow + Math.floor(i / COLUMNS)) * ROW,
+                  left: `${((i % COLUMNS) * 100) / COLUMNS}%`,
+                  width: `${100 / COLUMNS}%`,
+                  height: ROW,
+                }}
+                onClick={() => go(page)}
+              >
+                <Thumbnail
+                  api={api}
+                  page={page}
+                  paper={paper}
+                  elements={elements}
+                  arrived={arrived}
+                />
+                <span>
+                  {index + 1}
+                  {page.bookmark && BookmarkIcon}
+                </span>
+              </button>
+            ))}
+        </div>
+      </div>
+      <div className="mms-pages-panel__bar mms-pages-panel__actions">
+        {action("add", m.addPage, PlusIcon, () =>
+          arrange((steps) => {
+            steps.splice(selected + 1, 0, "blank");
+            return steps;
+          }, selected + 1),
+        )}
+        {action("copy", m.copyPage, DuplicateIcon, () =>
+          arrange((steps) => {
+            steps.splice(selected + 1, 0, { page: selected, copy: true });
+            return steps;
+          }, selected + 1),
+        )}
+        {action(
+          "turn",
+          m.turnPage,
+          RotateIcon,
+          () =>
+            arrange((steps) => {
+              steps[selected] = { page: selected, turn: true };
+              return steps;
+            }, selected),
+          picture,
+        )}
+        {action(
+          "bookmark",
+          m.bookmark,
+          BookmarkIcon,
+          toggleBookmark,
+          picture,
+          page.bookmark,
+        )}
+        {action(
+          "up",
+          m.moveUp,
+          collapseUpIcon,
+          () => moveTo(selected - 1),
+          selected === 0,
+        )}
+        <NumberField
+          label={m.moveTo}
+          value={selected + 1}
+          max={last + 1}
+          onEnter={(number) => moveTo(number - 1)}
+        />
+        {action(
+          "down",
+          m.moveDown,
+          collapseDownIcon,
+          () => moveTo(selected + 1),
+          selected >= last,
+        )}
+        {action("delete", m.deletePage, TrashIcon, () =>
+          arrange((steps) => {
+            steps.splice(selected, 1);
+            return steps;
+          }, selected),
+        )}
+      </div>
+    </>
+  );
+};
+
+export const PagesPanel = (props: Parameters<typeof Panel>[0]) => {
+  const { openSidebar } = useUIAppState();
+  const [docked, setDocked] = useState(true);
+  return (
+    <Sidebar
+      name={PAGES_PANEL}
+      className="mms-pages-panel"
+      docked={docked}
+      onDock={setDocked}
+    >
+      {openSidebar?.name === PAGES_PANEL && <Panel {...props} />}
+    </Sidebar>
+  );
+};

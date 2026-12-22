@@ -34,7 +34,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --dir excalidraw-app/pages install --ignore-workspace --frozen-lockfile
       - run: pnpm test:typecheck
-      - run: pnpm exec vitest run excalidraw-app/shapes excalidraw-app/documents
+      - run: pnpm exec vitest run excalidraw-app/shapes excalidraw-app/documents excalidraw-app/pages
         if: ${{ !cancelled() }}
       - if: ${{ !cancelled() }}
         run: >
@@ -81,6 +81,7 @@ jobs:
       - run: pnpm --dir excalidraw-app exec vite build
         env:
           NODE_OPTIONS: --max-old-space-size=6144
+          VITE_APP_E2E: "1"
           VITE_APP_WS_SERVER_URL: ${{ env.ROOM_SERVER }}
       - run: npm ci --prefix server/room --omit=dev --ignore-scripts
       - run: npm ci --prefix server/mcp --omit=dev --ignore-scripts
@@ -98,6 +99,8 @@ jobs:
           test e2e/shapes.mjs
           test e2e/pages.mjs
           test e2e/pages.mjs tablet
+          test e2e/big.mjs 300
+          test e2e/big.mjs 1000
           test e2e/update.mjs
           test e2e/collab.mjs
           test e2e/agents.mjs

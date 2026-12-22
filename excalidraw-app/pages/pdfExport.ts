@@ -12,6 +12,7 @@ import type {
 
 import { isSimulationElement } from "../simulations/model";
 
+import { drawPdfPage, MissingPdfError, holdPdfFiles } from "./pdfFiles";
 import { drawPaper } from "./state";
 
 import type { Layout, Page } from "./layout";
@@ -127,7 +128,29 @@ export const drawPage = async (
   canvas.height = Math.round(page.height * scale);
   const ctx = canvas.getContext("2d")!;
   ctx.scale(scale, scale);
-  drawPaper(ctx, page.pdf ? "plain" : paper, page.height);
+  const { background } = page;
+  drawPaper(
+    ctx,
+    background.kind === "paper" ? background.paper ?? paper : "plain",
+    page.width,
+    page.height,
+  );
+  if (background.kind === "pdf") {
+    const sheet = document.createElement("canvas");
+    sheet.width = canvas.width;
+    sheet.height = canvas.height;
+    try {
+      await (
+        await drawPdfPage(sheet, background, page.width, scale)
+      ).promise;
+      ctx.drawImage(sheet, 0, 0, page.width, page.height);
+    } catch (error) {
+      if (!(error instanceof MissingPdfError)) {
+        throw error;
+      }
+    }
+    sheet.width = sheet.height = 0;
+  }
   if (viewBackgroundColor && viewBackgroundColor !== "transparent") {
     ctx.globalCompositeOperation = "multiply";
     ctx.fillStyle = viewBackgroundColor;
@@ -175,31 +198,35 @@ export const exportPdf = async (
   const { viewBackgroundColor } = api.getAppState();
   const pages = layout.pages.slice(0, layout.used);
   const images: PageImage[] = [];
-
-  for (const [i, page] of pages.entries()) {
-    onProgress(i + 1, pages.length);
-    const canvas = await drawPage(
-      page,
-      elements,
-      api.getFiles(),
-      paper,
-      viewBackgroundColor,
-      SCALE,
-    );
-    const blob = await new Promise<Blob>((resolve, reject) =>
-      canvas.toBlob(
-        (result) => (result ? resolve(result) : reject(new Error("toBlob"))),
-        "image/jpeg",
-        0.9,
-      ),
-    );
-    images.push({
-      jpeg: new Uint8Array(await blob.arrayBuffer()),
-      width: canvas.width,
-      height: canvas.height,
-      page,
-    });
-    canvas.width = canvas.height = 0;
+  const release = holdPdfFiles();
+  try {
+    for (const [i, page] of pages.entries()) {
+      onProgress(i + 1, pages.length);
+      const canvas = await drawPage(
+        page,
+        elements,
+        api.getFiles(),
+        paper,
+        viewBackgroundColor,
+        SCALE,
+      );
+      const blob = await new Promise<Blob>((resolve, reject) =>
+        canvas.toBlob(
+          (result) => (result ? resolve(result) : reject(new Error("toBlob"))),
+          "image/jpeg",
+          0.9,
+        ),
+      );
+      images.push({
+        jpeg: new Uint8Array(await blob.arrayBuffer()),
+        width: canvas.width,
+        height: canvas.height,
+        page,
+      });
+      canvas.width = canvas.height = 0;
+    }
+  } finally {
+    release();
   }
   return writePdf(images);
 };

@@ -1,8 +1,6 @@
 import { appJotaiStore, atom } from "../app-jotai";
 import { getActiveDocument, setActivePages } from "../documents/session";
 
-import { PAGE_WIDTH } from "./layout";
-
 export const PAPERS = ["plain", "ruled", "grid", "dots"] as const;
 export type Paper = typeof PAPERS[number];
 
@@ -76,17 +74,18 @@ export const PAGE_MARGIN_TOP = 64;
 export const drawPaper = (
   ctx: CanvasRenderingContext2D,
   paper: Paper,
+  width: number,
   height: number,
 ) => {
   ctx.fillStyle = "#fff";
-  ctx.fillRect(0, 0, PAGE_WIDTH, height);
+  ctx.fillRect(0, 0, width, height);
   if (paper === "plain") {
     return;
   }
   if (paper === "dots") {
     ctx.fillStyle = DOT_COLOR;
     for (let y = LINE_GAP / 2; y < height; y += LINE_GAP) {
-      for (let x = LINE_GAP / 2; x < PAGE_WIDTH; x += LINE_GAP) {
+      for (let x = LINE_GAP / 2; x < width; x += LINE_GAP) {
         ctx.beginPath();
         ctx.arc(x, y, 1.5, 0, Math.PI * 2);
         ctx.fill();
@@ -97,10 +96,10 @@ export const drawPaper = (
   ctx.fillStyle = LINE_COLOR;
   const first = paper === "ruled" ? PAGE_MARGIN_TOP : 0;
   for (let y = first + LINE_GAP - 1.5; y < height; y += LINE_GAP) {
-    ctx.fillRect(0, y, PAGE_WIDTH, 1.5);
+    ctx.fillRect(0, y, width, 1.5);
   }
   if (paper === "grid") {
-    for (let x = LINE_GAP - 1.5; x < PAGE_WIDTH; x += LINE_GAP) {
+    for (let x = LINE_GAP - 1.5; x < width; x += LINE_GAP) {
       ctx.fillRect(x, 0, 1.5, height);
     }
   }

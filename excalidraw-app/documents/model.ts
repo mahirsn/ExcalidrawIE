@@ -25,6 +25,8 @@ export type DocumentMeta = {
   pages: PageSettings | null;
   /** images on it, which are kept as long as it is */
   files: string[];
+  /** PDFs its pages come from, now or since it was opened */
+  assets?: string[];
   /** the PDF it was made from, as it came */
   pdf: { assetId: string; opened: boolean } | null;
   /** what is written on it, to search in */
@@ -61,7 +63,11 @@ export type Folder = {
   createdAt: number;
 };
 
-export type Asset = { id: string; blob: Blob };
+export type Asset = { id: string; blob: Blob; createdAt?: number };
+
+export const assetsOf = (meta: DocumentMeta) => [
+  ...new Set([...(meta.assets ?? []), ...(meta.pdf ? [meta.pdf.assetId] : [])]),
+];
 
 export const newDocumentId = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(12)), (byte) =>
@@ -95,13 +101,20 @@ const MAX_TEXT = 20_000;
 /** What a list needs to know of a drawing without loading it. */
 export const summarize = (elements: readonly ExcalidrawElement[]) => {
   const files = new Set<string>();
+  const assets = new Set<string>();
   let text = "";
   for (const element of elements) {
     if (element.type === "image" && element.fileId) {
       files.add(element.fileId);
+    } else if (typeof element.customData?.mmsPage?.asset === "string") {
+      assets.add(element.customData.mmsPage.asset);
     } else if (element.type === "text" && text.length < MAX_TEXT) {
       text += `${element.originalText ?? element.text}\n`;
     }
   }
-  return { files: [...files], text: text.slice(0, MAX_TEXT) };
+  return {
+    files: [...files],
+    assets: [...assets],
+    text: text.slice(0, MAX_TEXT),
+  };
 };

@@ -162,3 +162,60 @@ describe("a backup", () => {
     expect(await documentStore.list()).toEqual([]);
   });
 });
+
+describe("PDF files", () => {
+  const page = (asset: string) =>
+    ({
+      id: asset,
+      type: "line",
+      customData: { mmsPage: { asset, number: 1 } },
+    } as unknown as ExcalidrawElement);
+  const put = (id: string, createdAt: number) =>
+    documentStore.putAsset({
+      id,
+      createdAt,
+      // blobs can't be stored in the tests' database
+      blob: id as unknown as Blob,
+    });
+  const exists = async (id: string) => !!(await documentStore.loadAsset(id));
+
+  it("stay as long as a document has pages of them", async () => {
+    await put("both", 1);
+    await put("one", 1);
+    const elements = [page("both"), page("one")];
+    const a = newDocumentId();
+    const b = newDocumentId();
+    const meta = { type: "pdf", title: "x" } as const;
+    await documentStore.create(
+      createMeta({ ...meta, id: a, ...summarize(elements) }),
+      { id: a, elements, view: null },
+    );
+    await documentStore.create(
+      createMeta({ ...meta, id: b, ...summarize([page("both")]) }),
+      { id: b, elements: [page("both")], view: null },
+    );
+    await documentStore.remove([a]);
+    expect([await exists("both"), await exists("one")]).toEqual([true, false]);
+    await documentStore.remove([b]);
+    expect(await exists("both")).toBe(false);
+  });
+
+  it("stay when their pages were deleted just now", async () => {
+    await put("gone", 1);
+    const id = newDocumentId();
+    await documentStore.create(
+      createMeta({ id, type: "pdf", title: "x", ...summarize([page("gone")]) }),
+      { id, elements: [page("gone")], view: null },
+    );
+    await save(id, []);
+    await documentStore.removeUnusedAssets();
+    expect(await exists("gone")).toBe(true);
+  });
+
+  it("go when nobody has them, but not at once", async () => {
+    await put("old", 1);
+    await put("new", Date.now());
+    await documentStore.removeUnusedAssets();
+    expect([await exists("old"), await exists("new")]).toEqual([false, true]);
+  });
+});

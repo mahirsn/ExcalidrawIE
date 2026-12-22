@@ -3,7 +3,11 @@
  * opened as pages to write on and pages saved as a PDF. It is a view of the
  * same drawing: turning it off gives the infinite canvas back.
  */
-import { Region, useEditorInterface } from "@excalidraw/excalidraw";
+import {
+  CaptureUpdateAction,
+  Region,
+  useEditorInterface,
+} from "@excalidraw/excalidraw";
 import {
   collapseDownIcon,
   collapseUpIcon,
@@ -22,17 +26,20 @@ import { documentMessages } from "../documents/messages";
 import { getActiveDocument, isFirstShow } from "../documents/session";
 import { documentStore } from "../documents/store";
 
-import { layoutPages, originFor, PAGE_HEIGHT, PAGE_WIDTH } from "./layout";
+import { layoutPages, originFor, storedPages } from "./layout";
 import { usePageMessages } from "./messages";
 import { PageLayer } from "./PageLayer";
 import { PagesDialog } from "./PagesDialog";
+import { PAGES_PANEL, PagesPanel } from "./PagesPanel";
 import { handlePagePointers, limitView, viewOf } from "./pointer";
+import { keepLocked } from "./record";
 import { pagesDialogOpenAtom, pageSettingsAtom } from "./state";
 
 import "./pages.scss";
 
-import type { Layout } from "./layout";
+import type { Layout, Page } from "./layout";
 import type { PageLimits } from "./pointer";
+import type { Paper } from "./state";
 
 export { usePageMessages } from "./messages";
 export { pagesDialogOpenAtom } from "./state";
@@ -53,16 +60,23 @@ const showPage = (
   y: number,
   layout: Layout,
   offsets: typeof OFFSETS,
-  fit = false,
+  fit: false | "start" | "width" | "page" = false,
 ) => {
-  const { width, zoom: current } = api.getAppState();
-  const zoom = fit
-    ? Math.min(1, (width - offsets.left - offsets.right) / PAGE_WIDTH)
-    : current.value;
+  const { width, height, zoom: current } = api.getAppState();
+  const page = layout.pages.find((page) => page.y === y) ?? layout.pages[0];
+  const wide = (width - offsets.left - offsets.right) / page.width;
+  const tall = (height - offsets.top - offsets.bottom) / page.height;
+  const zoom = !fit
+    ? current.value
+    : fit === "start"
+    ? Math.min(1, wide)
+    : fit === "width"
+    ? wide
+    : Math.min(wide, tall);
   api.updateScene({
     appState: {
       zoom: { value: zoom } as typeof current,
-      scrollX: width / 2 / zoom - (layout.pages[0].x + PAGE_WIDTH / 2),
+      scrollX: width / 2 / zoom - (page.x + page.width / 2),
       scrollY: offsets.top / zoom - y,
     },
   });
@@ -71,9 +85,11 @@ const showPage = (
 const PageView = ({
   api,
   layout,
+  paper,
 }: {
   api: ExcalidrawImperativeAPI;
   layout: Layout;
+  paper: Paper;
 }) => {
   const m = usePageMessages();
   const phone = useEditorInterface().formFactor === "phone";
@@ -82,13 +98,15 @@ const PageView = ({
   const [index, setIndex] = useState(0);
   const { pages, bounds } = layout;
   const { width, height } = useUIAppState();
+  const widest = Math.max(...pages.map((page) => page.width));
+  const tallest = Math.max(...pages.map((page) => page.height));
   // zooming out ends where a whole page fits
   const minZoom = Math.max(
     0.1,
     Math.min(
       1,
-      (width - offsets.left - offsets.right) / PAGE_WIDTH,
-      (height - offsets.top - offsets.bottom) / PAGE_HEIGHT,
+      (width - offsets.left - offsets.right) / widest,
+      (height - offsets.top - offsets.bottom) / tallest,
     ),
   );
 
@@ -143,33 +161,50 @@ const PageView = ({
   const go = (to: number) => showPage(api, pages[to].y, layout, offsets);
 
   return (
-    <Region area={phone ? "top-left" : "bottom-left"}>
-      <Region.Item order={20}>
-        <div className="mms-page-pill Island">
-          <button
-            type="button"
-            title={m.previous}
-            aria-label={m.previous}
-            disabled={index === 0}
-            onClick={() => go(index - 1)}
-          >
-            {collapseUpIcon}
-          </button>
-          <button type="button" title={m.title} onClick={() => setOpen(true)}>
-            {Math.min(index, pages.length - 1) + 1} / {pages.length}
-          </button>
-          <button
-            type="button"
-            title={m.next}
-            aria-label={m.next}
-            disabled={index >= pages.length - 1}
-            onClick={() => go(index + 1)}
-          >
-            {collapseDownIcon}
-          </button>
-        </div>
-      </Region.Item>
-    </Region>
+    <>
+      <PagesPanel
+        api={api}
+        layout={layout}
+        paper={paper}
+        current={index}
+        onGo={({ y }) => showPage(api, y, layout, offsets)}
+        onFit={({ y }, whole) =>
+          showPage(api, y, layout, offsets, whole ? "page" : "width")
+        }
+        onSettings={() => setOpen(true)}
+      />
+      <Region area={phone ? "top-left" : "bottom-left"}>
+        <Region.Item order={20}>
+          <div className="mms-page-pill Island">
+            <button
+              type="button"
+              title={m.previous}
+              aria-label={m.previous}
+              disabled={index === 0}
+              onClick={() => go(index - 1)}
+            >
+              {collapseUpIcon}
+            </button>
+            <button
+              type="button"
+              title={m.panel}
+              onClick={() => api.toggleSidebar({ name: PAGES_PANEL })}
+            >
+              {Math.min(index, pages.length - 1) + 1} / {pages.length}
+            </button>
+            <button
+              type="button"
+              title={m.next}
+              aria-label={m.next}
+              disabled={index >= pages.length - 1}
+              onClick={() => go(index + 1)}
+            >
+              {collapseDownIcon}
+            </button>
+          </div>
+        </Region.Item>
+      </Region>
+    </>
   );
 };
 
@@ -180,9 +215,11 @@ const PagesOf = ({ api }: { api: ExcalidrawImperativeAPI }) => {
   const { enabled, origin, paper } = settings;
   const offsets = useOffsets();
 
+  // a PDF ends with its last page
+  const growing = getActiveDocument()?.type !== "pdf";
   const getLayout = useCallback(
-    () => layoutPages(api.getSceneElements(), origin),
-    [api, origin],
+    () => layoutPages(api.getSceneElements(), origin, growing),
+    [api, origin, growing],
   );
   const layoutRef = useRef(layout);
   layoutRef.current = layout;
@@ -193,15 +230,26 @@ const PagesOf = ({ api }: { api: ExcalidrawImperativeAPI }) => {
       return;
     }
     const update = () => {
+      // pages of a drawing that isn't there yet would move the view to them
+      if (api.getAppState().isLoading) {
+        return;
+      }
       const next = getLayout();
       if (!sameLayout(layoutRef.current, next)) {
         setLayout(next);
       }
+      const locked = keepLocked(api.getSceneElementsIncludingDeleted());
+      if (locked) {
+        api.updateScene({
+          elements: locked,
+          captureUpdate: CaptureUpdateAction.NEVER,
+        });
+      }
       // the pages of a PDF are paper: tapping one offers no unlocking
-      const locked = api.getAppState().activeLockedId;
+      const tapped = api.getAppState().activeLockedId;
       if (
-        locked &&
-        api.getSceneElementsMapIncludingDeleted().get(locked as any)?.customData
+        tapped &&
+        api.getSceneElementsMapIncludingDeleted().get(tapped as any)?.customData
           ?.mmsPage
       ) {
         api.updateScene({ appState: { activeLockedId: null } });
@@ -216,12 +264,35 @@ const PagesOf = ({ api }: { api: ExcalidrawImperativeAPI }) => {
     };
   }, [api, enabled, getLayout]);
 
+  // a PDF shows on the infinite canvas too, e.g. where somebody joined
+  const [free, setFree] = useState<Page[]>([]);
+  useEffect(() => {
+    if (enabled) {
+      return;
+    }
+    const update = () => {
+      const pages = storedPages(api.getSceneElements()).filter(
+        ({ background }) => background.kind === "pdf",
+      );
+      setFree((before) =>
+        JSON.stringify(before) === JSON.stringify(pages) ? before : pages,
+      );
+    };
+    update();
+    const later = throttle(update, 150);
+    const unsubscribe = api.onChange(later);
+    return () => {
+      unsubscribe();
+      later.cancel();
+    };
+  }, [api, enabled]);
+
   /** Turns the pages on, starting from what is on the canvas. */
   const enable = (y?: number) => {
     const next = enabled ? origin : originFor(api.getSceneElements());
     setSettings({ enabled: true, origin: next });
-    const pages = layoutPages(api.getSceneElements(), next);
-    showPage(api, y ?? pages.pages[0].y, pages, offsets, true);
+    const pages = layoutPages(api.getSceneElements(), next, growing);
+    showPage(api, y ?? pages.pages[0].y, pages, offsets, "start");
   };
 
   const enableRef = useRef(enable);
@@ -256,6 +327,7 @@ const PagesOf = ({ api }: { api: ExcalidrawImperativeAPI }) => {
           asset!.blob,
           layoutPages(api.getSceneElements(), meta.pages!.origin),
           (page, count) => toast(m.importing(page, count)),
+          meta.pdf.assetId,
         );
         api.setToast(null);
         enableRef.current(y);
@@ -284,9 +356,12 @@ const PagesOf = ({ api }: { api: ExcalidrawImperativeAPI }) => {
     <>
       {enabled && layout && (
         <>
-          <PageLayer api={api} layout={layout} paper={paper} />
-          <PageView api={api} layout={layout} />
+          <PageLayer api={api} pages={layout.pages} paper={paper} />
+          <PageView api={api} layout={layout} paper={paper} />
         </>
+      )}
+      {!enabled && free.length > 0 && (
+        <PageLayer api={api} pages={free} paper={paper} free />
       )}
       {open && (
         <PagesDialog

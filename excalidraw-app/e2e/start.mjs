@@ -49,3 +49,69 @@ export const samplePdf = () => {
     .join("")}trailer\n<< /Size 8 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
   return Buffer.from(text, "latin1");
 };
+
+/** Waits until so many pages of the sample PDF are drawn: its red square. */
+export const drawnPdf = (page, count) =>
+  page.waitForFunction(
+    (count) =>
+      [...document.querySelectorAll(".mms-page__pdf canvas")].filter(
+        (canvas) => {
+          const { width, height } = canvas;
+          const [r, g] = canvas
+            .getContext("2d")
+            .getImageData(width * 0.25, height * 0.55, 1, 1).data;
+          return r > 200 && g < 60;
+        },
+      ).length >= count,
+    count,
+  );
+
+/** A PDF with `count` pages of text and lines, as a book has them. */
+export const bookPdf = (count) => {
+  const parts = ["%PDF-1.4\n"];
+  const offsets = [];
+  let length = parts[0].length;
+  const add = (body) => {
+    const text = `${offsets.length + 1} 0 obj\n${body}\nendobj\n`;
+    offsets.push(length);
+    length += text.length;
+    parts.push(text);
+  };
+  add("<< /Type /Catalog /Pages 2 0 R >>");
+  add(
+    `<< /Type /Pages /Count ${count} /Kids [${Array.from(
+      { length: count },
+      (_, i) => `${4 + i * 2} 0 R`,
+    ).join(" ")}] >>`,
+  );
+  add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>");
+  for (let i = 0; i < count; i++) {
+    const lines = Array.from(
+      { length: 45 },
+      (_, n) =>
+        `(Page ${i + 1} line ${
+          n + 1
+        }: the period of a pendulum depends on its length and on gravity) Tj T*`,
+    ).join("\n");
+    const curves = Array.from(
+      { length: 60 },
+      (_, n) => `${60 + n * 8} 60 m ${64 + n * 8} ${70 + ((n * 7) % 30)} l S`,
+    ).join("\n");
+    const stream = `BT /F 10 Tf 15 TL 60 780 Td\n${lines}\nET\n0.2 0.4 0.9 RG\n${curves}`;
+    add(
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents ${
+        5 + i * 2
+      } 0 R /Resources << /Font << /F 3 0 R >> >> >>`,
+    );
+    add(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);
+  }
+  const xref = length;
+  parts.push(
+    `xref\n0 ${offsets.length + 1}\n0000000000 65535 f \n${offsets
+      .map((at) => `${String(at).padStart(10, "0")} 00000 n \n`)
+      .join("")}trailer\n<< /Size ${
+      offsets.length + 1
+    } /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`,
+  );
+  return Buffer.from(parts.join(""), "latin1");
+};

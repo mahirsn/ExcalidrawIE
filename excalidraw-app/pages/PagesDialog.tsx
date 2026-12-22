@@ -6,8 +6,8 @@ import { useRef, useState } from "react";
 
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
-import { isPdfPage } from "./layout";
 import { usePageMessages } from "./messages";
+import { isPdfPage } from "./record";
 import { PAPERS } from "./state";
 
 import type { Layout } from "./layout";

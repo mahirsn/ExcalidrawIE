@@ -283,7 +283,12 @@ export const openDocument = async (id: string, onLost: () => void) => {
   }
   await documentStore
     .takeSnapshot(id)
-    .then(() => documentStore.update([id], () => ({ openedAt: Date.now() })))
+    .then(() =>
+      documentStore.update([id], () => ({
+        openedAt: Date.now(),
+        assets: summarize(scene.elements).assets,
+      })),
+    )
     .catch((error) => console.error(error)); // a full disk can still be read
   latest = null;
   const opened: Session = {

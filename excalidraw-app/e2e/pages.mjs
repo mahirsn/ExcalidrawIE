@@ -2,7 +2,7 @@
 import { readFile } from "node:fs/promises";
 
 import { PHONE, TABLET, run } from "./run.mjs";
-import { samplePdf } from "./start.mjs";
+import { drawnPdf, samplePdf } from "./start.mjs";
 
 const phone = process.argv[4] !== "tablet";
 
@@ -21,10 +21,16 @@ await run(
         .locator(".mms-pages-dialog .RadioGroup__choice", { hasText: label })
         .tap();
     const close = () => page.keyboard.press("Escape");
-    const sheets = () => page.locator(".mms-page").count();
+    // only pages near the view are in the document
+    const sheets = async () => {
+      const pill = page.locator(".mms-page-pill button").nth(1);
+      return (await pill.count())
+        ? Number((await pill.textContent()).split("/")[1])
+        : 0;
+    };
     const count = async () =>
       (await page.locator(".mms-page-pill button").nth(1).textContent()).trim();
-    const sheet = (i) => page.locator(".mms-page").nth(i).boundingBox();
+    const sheet = (i) => page.locator(`[data-page="${i}"]`).boundingBox();
 
     await openDialog();
     await choose("Sayfalar");
@@ -168,6 +174,24 @@ await run(
     );
     await page.keyboard.press("Control+z");
     check("and is undone", (await scene()).length === elementsBefore);
+    // the same at the bottom, though another page follows
+    const { bottom, next } = await page.evaluate(() => {
+      const [a, b] = document.querySelectorAll(".mms-page");
+      return {
+        bottom: parseFloat(a.style.top) + parseFloat(a.style.height),
+        next: b && b.getBoundingClientRect().top,
+      };
+    });
+    if (next && next < page.viewportSize().height - 160) {
+      await stroke([middle, next - 60], [middle + 10, next + 40]);
+      const ink = (await scene()).at(-1);
+      check(
+        "a stroke doesn't go on to the next page",
+        ink.type === "freedraw" &&
+          Math.max(...ink.points.map(([, y]) => ink.y + y)) <= bottom + 0.01,
+      );
+      await page.keyboard.press("Control+z");
+    }
     // back to the width of the page, on the second one
     await pinch(80, 200);
     await page.waitForTimeout(300);
@@ -200,6 +224,8 @@ await run(
       (await count()) === "2 / 4",
       await count(),
     );
+    await drawnPdf(page, 1);
+    check("the PDF shows, drawn from the file", true);
     await shot(`${prefix}-pdf`);
 
     await page.keyboard.press("p");
@@ -213,7 +239,7 @@ await run(
     check(
       "the eraser leaves the PDF",
       elements.filter((el) => el.type === "freedraw").length === 2 &&
-        elements.filter((el) => el.type === "image").length === 2,
+        elements.filter((el) => el.customData?.mmsPage).length === 2,
     );
     await page.keyboard.press("v");
     await page.waitForTimeout(300);
@@ -223,6 +249,87 @@ await run(
       "tapping a PDF page doesn't offer to unlock it",
       (await page.locator(".UnlockPopup").count()) === 0,
     );
+
+    // ---- the panel: arranging pages, with what is on them ----
+    const before = await scene();
+    const total = await sheets();
+    const panel = page.locator(".mms-pages-panel");
+    const act = async (name) => {
+      await panel.locator(`[data-page-action="${name}"]`).click();
+      await page.waitForTimeout(500);
+    };
+    const pdfPages = async () =>
+      (await scene())
+        .filter((el) => el.customData?.mmsPage?.asset)
+        .sort((a, b) => a.y - b.y);
+    await page.locator(".mms-page-pill button").nth(1).click();
+    await panel.locator('[data-thumbnail="2"] canvas').waitFor();
+    await panel.locator('[data-thumbnail="2"]').click();
+    await page.waitForTimeout(500);
+    await shot(`${prefix}-panel`);
+    const inkOn = async (id) => {
+      const elements = await scene();
+      const at = elements.find((el) => el.id === id);
+      return elements.filter(
+        (el) =>
+          el.type === "freedraw" && el.y > at.y && el.y < at.y + at.height,
+      ).length;
+    };
+    const [one] = await pdfPages();
+    const ink = await inkOn(one.id);
+    await act("down");
+    check(
+      "a page moves down, with its ink",
+      (await pdfPages())[1].id === one.id && (await inkOn(one.id)) === ink,
+      `${ink} strokes`,
+    );
+    await act("copy");
+    check(
+      "a copy has the same ink",
+      (await pdfPages()).length === 3 &&
+        (await scene()).filter((el) => el.type === "freedraw").length ===
+          before.filter((el) => el.type === "freedraw").length + ink,
+    );
+    await act("turn");
+    const lying = (await pdfPages()).at(-1);
+    check(
+      "a page turns",
+      lying.customData.mmsPage.rotation === 90 && lying.width === 1124,
+      JSON.stringify(lying.customData),
+    );
+    await shot(`${prefix}-turned`);
+    await act("bookmark");
+    await act("marked");
+    check(
+      "bookmarks can be looked for",
+      (await panel.locator("[data-thumbnail]").count()) === 1,
+    );
+    await act("marked");
+    await act("add");
+    check("a page is added", (await sheets()) === total + 2, await sheets());
+    await act("delete");
+    await act("up");
+    await page.keyboard.press("Escape");
+    for (let i = 0; i < 7; i++) {
+      await page.keyboard.press("Control+z");
+      await page.waitForTimeout(80);
+    }
+    await page.waitForTimeout(400);
+    const places = (elements) =>
+      JSON.stringify(
+        elements
+          .filter((el) => el.type === "freedraw" || el.customData?.mmsPage)
+          .map((el) => [el.id, el.x, el.y, el.angle, el.width])
+          .sort(),
+      );
+    check(
+      "each is one step to undo",
+      places(await scene()) === places(before),
+      `${(await scene()).length} of ${before.length}`,
+    );
+    if (await panel.isVisible()) {
+      await page.locator(".mms-page-pill button").nth(1).click();
+    }
 
     const saved = page.waitForEvent("download");
     await openDialog();
@@ -250,7 +357,7 @@ await run(
     await page.waitForTimeout(1500);
     check(
       "and it opens again",
-      (await scene()).filter((el) => el.type === "image").length === 5,
+      (await scene()).filter((el) => el.customData?.mmsPage).length === 5,
     );
     await shot(`${prefix}-again`);
 
@@ -261,6 +368,8 @@ await run(
       (await sheets()) === 7,
       `${await sheets()}`,
     );
+    await drawnPdf(page, 1);
+    check("and the PDF, from what is stored", true);
 
     await openDialog();
     await page.getByText("PDF sayfalarını kaldır").tap();

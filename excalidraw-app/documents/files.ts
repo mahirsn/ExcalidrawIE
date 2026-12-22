@@ -34,6 +34,7 @@ export const storedFileIds = async () =>
  * last day: a change that brings them back may still be on its way.
  */
 export const removeUnusedFiles = async () => {
+  await documentStore.removeUnusedAssets();
   const used = new Set((await documentStore.list()).flatMap((m) => m.files));
   for (const { id } of await documentStore.list()) {
     const snapshot = await documentStore.loadSnapshot(id);

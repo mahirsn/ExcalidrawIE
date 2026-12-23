@@ -48,6 +48,8 @@ export interface DocumentStore {
 
   loadAsset(id: string): Promise<Asset | undefined>;
   putAsset(asset: Asset): Promise<void>;
+  /** a file that is still growing: its parts, from 0, are kept apart */
+  putPart(asset: Asset, part: number): Promise<void>;
   /** deletes PDFs older than a day that no document has */
   removeUnusedAssets(): Promise<void>;
   loadThumbnails(): Promise<Map<string, Blob>>;
@@ -91,6 +93,10 @@ const open = () =>
   });
 
 const DAY = 24 * 3600 * 1000;
+
+/** The parts of a file have its id, a slash and their number. */
+const partsOf = (id: string) =>
+  IDBKeyRange.bound(`${id}/`, `${id}0`, true, true);
 
 /** PDFs of all documents, and of the versions before their last opening. */
 const assetsInUse = async (store: (name: StoreName) => IDBObjectStore) => {
@@ -223,6 +229,7 @@ export class IndexedDBStore implements DocumentStore {
       for (const id of before) {
         if (!used.has(id)) {
           store("assets").delete(id);
+          store("assets").delete(partsOf(id));
         }
       }
     });
@@ -286,8 +293,26 @@ export class IndexedDBStore implements DocumentStore {
     });
   }
 
-  loadAsset(id: string) {
-    return this.read<Asset | undefined>("assets", (store) => store.get(id));
+  async loadAsset(id: string) {
+    const whole = await this.read<Asset | undefined>("assets", (store) =>
+      store.get(id),
+    );
+    if (whole) {
+      return whole;
+    }
+    const parts = await this.read<Asset[]>("assets", (store) =>
+      store.getAll(partsOf(id)),
+    );
+    return parts.length
+      ? {
+          id,
+          createdAt: parts[0].createdAt,
+          blob: new Blob(
+            parts.map(({ blob }) => blob),
+            { type: parts[0].blob.type },
+          ),
+        }
+      : undefined;
   }
 
   putAsset(asset: Asset) {
@@ -296,12 +321,18 @@ export class IndexedDBStore implements DocumentStore {
     });
   }
 
+  putPart(asset: Asset, part: number) {
+    // in order, as text
+    const id = `${asset.id}/${String(part).padStart(6, "0")}`;
+    return this.putAsset({ ...asset, id });
+  }
+
   removeUnusedAssets() {
     return this.change([...STORES], async (store) => {
       const used = await assetsInUse(store);
       const assets = store("assets");
       for (const key of await request(assets.getAllKeys())) {
-        if (!used.has(key as string)) {
+        if (!used.has(String(key).split("/")[0])) {
           const asset = await request<Asset>(assets.get(key));
           if ((asset.createdAt ?? 0) < Date.now() - DAY) {
             assets.delete(key);

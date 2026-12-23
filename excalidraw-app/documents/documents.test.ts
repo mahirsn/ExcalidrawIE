@@ -271,4 +271,40 @@ describe("PDF files", () => {
     await documentStore.removeUnusedAssets();
     expect([await exists("old"), await exists("new")]).toEqual([false, true]);
   });
+
+  it("are put together from the parts of a recording", async () => {
+    // fake ones: this database can't keep real ones
+    const part = (blob: string, number: number) =>
+      documentStore.putPart(
+        { id: "voice", blob: blob as unknown as Blob, createdAt: 1 },
+        number,
+      );
+    await part("c", 10);
+    await part("a", 0);
+    await part("b", 2);
+    await put("voice2", Date.now());
+    const asset = await documentStore.loadAsset("voice");
+    expect(await asset!.blob.text()).toBe("abc");
+    const id = newDocumentId();
+    const voice = [
+      {
+        id: "voice",
+        title: "x",
+        createdAt: 1,
+        duration: 1,
+        type: "audio/webm",
+      },
+    ];
+    await documentStore.create(
+      createMeta({ id, type: "canvas", title: "x", voice }),
+      { id, elements: [], view: null },
+    );
+    await documentStore.removeUnusedAssets();
+    expect(await exists("voice")).toBe(true);
+    await documentStore.remove([id]);
+    expect([await exists("voice"), await exists("voice2")]).toEqual([
+      false,
+      true,
+    ]);
+  });
 });

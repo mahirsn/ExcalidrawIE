@@ -1,6 +1,7 @@
 /**
- * Records what is heard into the document, on the device. What there is so
- * far is stored every minute: a crash costs no more than the last one.
+ * Records what is heard into the document, on the device. Every minute is
+ * stored as a part of its own: a crash costs no more than the last one, and
+ * an hour isn't written sixty times.
  */
 import { newDocumentId } from "../documents/model";
 import { getActiveDocument } from "../documents/session";
@@ -64,19 +65,23 @@ export const startRecording = async (
     duration: 0,
     type: recorder.mimeType.split(";")[0],
   };
-  const parts: Blob[] = [];
+  /** what isn't stored yet */
+  const heard: Blob[] = [];
+  let stored = 0;
   let writing: Promise<unknown> = Promise.resolve();
   let listed = false;
 
   const store = () => {
-    const blob = new Blob(parts, { type: recorder.mimeType });
     const now = { ...recording, duration: Math.round(clock.time) };
-    writing = writing.then(async () => {
-      await documentStore.putAsset({
-        id: recording.id,
-        blob,
-        createdAt: recording.createdAt,
-      });
+    const done = writing.then(async () => {
+      const count = heard.length;
+      if (count) {
+        const blob = new Blob(heard, { type: recorder.mimeType });
+        const { id, createdAt } = recording;
+        await documentStore.putPart({ id, blob, createdAt }, stored);
+        stored++;
+        heard.splice(0, count);
+      }
       await changeRecordings(meta, (all) =>
         listed
           ? all.map((other) => (other.id === now.id ? now : other))
@@ -84,14 +89,16 @@ export const startRecording = async (
       );
       listed = true;
     });
-    return writing.then(() => now);
+    // after a full disk, the next one tries again with all that is missing
+    writing = done.catch(() => {});
+    return done.then(() => now);
   };
 
   recorder.ondataavailable = ({ data }) => {
     if (data.size) {
-      parts.push(data);
+      heard.push(data);
     }
-    if (recorder.state === "recording" && parts.length) {
+    if (recorder.state === "recording" && heard.length) {
       store().catch((error) => console.error(error));
     }
   };
@@ -125,7 +132,9 @@ export const startRecording = async (
       }
       await stopped;
       stream.getTracks().forEach((track) => track.stop());
-      return clock.time < SHORTEST || !parts.length ? null : store();
+      return clock.time < SHORTEST || !(stored || heard.length)
+        ? null
+        : store();
     },
   };
 };

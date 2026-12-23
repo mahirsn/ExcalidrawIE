@@ -2,6 +2,13 @@
 import { run, TABLET } from "./run.mjs";
 
 await run(TABLET, async ({ page, check, open, shot, scene, stroke }) => {
+  // a part a second instead of a minute
+  await page.addInitScript(() => {
+    const { start } = MediaRecorder.prototype;
+    MediaRecorder.prototype.start = function () {
+      return start.call(this, 1000);
+    };
+  });
   await open();
   const panel = page.locator(".mms-voice");
   const openPanel = async () => {
@@ -29,6 +36,25 @@ await run(TABLET, async ({ page, check, open, shot, scene, stroke }) => {
   await button("Bitir").tap();
   const entry = panel.locator("[data-recording]");
   await entry.waitFor();
+
+  const parts = await page.evaluate(async () => {
+    const result = (request) =>
+      new Promise((resolve) => {
+        request.onsuccess = () => resolve(request.result);
+      });
+    const db = await result(indexedDB.open("mms-documents"));
+    const all = await result(
+      db.transaction("assets").objectStore("assets").getAll(),
+    );
+    db.close();
+    return all.map(({ id, blob }) => [id.split("/")[1], blob.size]);
+  });
+  check(
+    "each part is stored once, by itself",
+    parts.length >= 3 &&
+      parts.every(([part, size], i) => Number(part) === i && size > 0),
+    JSON.stringify(parts),
+  );
 
   const [first, paused, last] = await scene();
   const at = (el) => el.customData?.mmsVoice?.[1];

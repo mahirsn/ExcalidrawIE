@@ -887,9 +887,16 @@ await run(
     check(
       "saves a PDF with the pages in use",
       file.suggestedFilename().endsWith(".pdf") &&
-        text.startsWith("%PDF-1.4") &&
+        text.startsWith("%PDF-") &&
         text.includes("/Count 3"),
       `${file.suggestedFilename()}, ${bytes.length} bytes`,
+    );
+    check(
+      "its text stays text, and nothing became a picture",
+      text.includes("(First page) Tj") &&
+        text.includes("(Second page) Tj") &&
+        !text.includes("/Subtype /Image"),
+      `${bytes.length} bytes`,
     );
 
     // the saved file opens again, in its turn

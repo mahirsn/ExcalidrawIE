@@ -110,6 +110,7 @@ Sürüm 4.4.48.15. El yazısı motoru, silme ve avuç algılama makine kodundad�
 | Ses dosyası ekleme (Samsung'un ekleme menüsünde resim, PDF, ses kaydı ve ses dosyası var; başka dosya yok) | Var |
 | Notta gezinme çubuğunu gizleme, yanlışlıkla geri gitmeyi engelleme, yeni notta son seçilen kâğıt | Var; ilk ikisi yalnızca Android'de, varsayılan kapalı |
 | Kalem çubuğunu düzenleme: kalemlerin sırası ve hangilerinin görüneceği | Var; Excalidraw'ın kendi araç çubuğu olduğu gibi kalıyor |
+| PDF olarak kaydetme: PDF sayfaları metni ve bağlantılarıyla olduğu gibi, mürekkep şekil olarak (vektör) | Var; yazılar, şekiller ve fotoğraflar resim olarak konur. Şifreli, bozuk veya 150 MB'tan büyük PDF'lerde bütün sayfa resim olur |
 | S Pen'in uzaktan komutları (Air actions): favori kalem, sayfa, geri al, yinele, yakınlaştırma, silgi; hareketler Samsung Notes'taki gibi | Var; gerçek S Pen'le denenmedi, Android ayarlarından açmak gerekebilir |
 | Kolay yazma alanı: altta büyük yazılan kutu, kâğıtta küçük yazı; ileri, geri, alt satır (Samsung'da asıl mantık derlenmiş kütüphanede, ölçüler ve kendiliğinden ilerleme bizim kararımız) | Var; gerçek tablette denenmedi |
 | Tam ekran: üst çubuk ve Android'in durum çubuğu gider, kalem çubuğu kalır, köşedeki düğme geri getirir (Samsung'da da okurken ve yazarken açılıyor) | Var; gerçek tablette denenmedi |

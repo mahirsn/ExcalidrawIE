@@ -1,7 +1,6 @@
 import {
   convertToExcalidrawElements,
   exportScene,
-  getCommonBounds,
 } from "@excalidraw/excalidraw";
 
 import type { NonDeletedExcalidrawElement } from "@excalidraw/element/types";
@@ -12,10 +11,17 @@ import type {
 
 import { isSimulationElement } from "../simulations/model";
 
-import { drawPdfPage, MissingPdfError, holdPdfFiles } from "./pdfFiles";
-import { drawPaper } from "./state";
+import {
+  drawPdfPage,
+  findPdf,
+  MissingPdfError,
+  holdPdfFiles,
+} from "./pdfFiles";
+import { elementsOn, layersOf, readColor } from "./pdfLayers";
+import { drawPaper, paperLines } from "./state";
 
 import type { Layout, Page } from "./layout";
+import type { Base } from "./pdfCompose";
 import type { Paper } from "./state";
 
 /** Pixels per scene unit: about 190 dots per inch. */
@@ -151,24 +157,13 @@ export const drawPage = async (
     }
     sheet.width = sheet.height = 0;
   }
-  if (viewBackgroundColor && viewBackgroundColor !== "transparent") {
-    ctx.globalCompositeOperation = "multiply";
-    ctx.fillStyle = viewBackgroundColor;
-    ctx.fillRect(0, 0, page.width, page.height);
-    ctx.globalCompositeOperation = "source-over";
-  }
-
-  const onPage = elements.filter((element) => {
-    const [x1, y1, x2, y2] = getCommonBounds([element]);
-    // strokes are wider than their bounds
-    const margin = 32;
-    return (
-      x1 - margin < page.x + page.width &&
-      x2 + margin > page.x &&
-      y1 - margin < page.y + page.height &&
-      y2 + margin > page.y
-    );
-  });
+  // what is drawn lies on the page like ink on paper, as it does in the app
+  ctx.globalCompositeOperation = "multiply";
+  const dye =
+    viewBackgroundColor && viewBackgroundColor !== "transparent"
+      ? viewBackgroundColor
+      : false;
+  const onPage = elementsOn(page, elements);
   if (onPage.length) {
     const ink = await exportScene({
       type: "canvas",
@@ -180,15 +175,20 @@ export const drawPage = async (
         height: page.height,
         padding: 0,
         scale,
-        canvasBackgroundColor: false,
+        canvasBackgroundColor: dye,
       },
     });
     ctx.drawImage(ink, 0, 0, page.width, page.height);
+  } else if (dye) {
+    ctx.fillStyle = dye;
+    ctx.fillRect(0, 0, page.width, page.height);
   }
+  ctx.globalCompositeOperation = "source-over";
   return canvas;
 };
 
-export const exportPdf = async (
+/** The pages as pictures: for a PDF that can't be taken apart. */
+const exportPictures = async (
   api: ExcalidrawImperativeAPI,
   layout: Layout,
   paper: Paper,
@@ -229,4 +229,78 @@ export const exportPdf = async (
     release();
   }
   return writePdf(images);
+};
+
+/** A larger file isn't read into memory as a whole. */
+const MAX_FILE = 150 * 1024 * 1024;
+
+/** The pages of PDFs as they are, with what was drawn on them. */
+const exportShapes = async (
+  api: ExcalidrawImperativeAPI,
+  layout: Layout,
+  paper: Paper,
+  onProgress: (page: number, count: number) => void,
+) => {
+  const elements = withoutSimulations(api.getSceneElements());
+  const files = api.getFiles();
+  const { viewBackgroundColor } = api.getAppState();
+  const dye = readColor(viewBackgroundColor || "transparent");
+  const tint =
+    dye.alpha > 0 && dye.color.some((part) => part < 1) ? dye.color : null;
+  const pages = layout.pages.slice(0, layout.used);
+
+  const sources = new Map<string, Blob | undefined>();
+  for (const { background } of pages) {
+    if (background.kind === "pdf" && !sources.has(background.asset)) {
+      sources.set(background.asset, await findPdf(background.asset));
+    }
+  }
+  const bases = pages.map(({ background, width, height }): Base => {
+    if (background.kind === "pdf" && sources.get(background.asset)) {
+      return background;
+    }
+    const lines =
+      background.kind === "paper"
+        ? paperLines(background.paper ?? paper, width, height)
+        : null;
+    return {
+      kind: "paper",
+      width,
+      height,
+      lines: lines && { path: lines.path, color: readColor(lines.color).color },
+    };
+  });
+  const { composePdf } = await import("./pdfCompose");
+  const pdf = await composePdf(bases, async (asset) => {
+    const blob = sources.get(asset)!;
+    if (blob.size > MAX_FILE) {
+      throw new Error("The PDF is too large to be taken apart");
+    }
+    return new Uint8Array(await blob.arrayBuffer());
+  });
+  for (const [i, page] of pages.entries()) {
+    onProgress(i + 1, pages.length);
+    pdf.add({
+      width: page.width,
+      tint,
+      layers: await layersOf(page, elements, files),
+    });
+    // the number of the page is seen in between
+    await new Promise((resolve) => setTimeout(resolve));
+  }
+  return new Blob([(await pdf.save()) as BlobPart], {
+    type: "application/pdf",
+  });
+};
+
+export const exportPdf = async (
+  ...args: Parameters<typeof exportShapes>
+): Promise<Blob> => {
+  try {
+    return await exportShapes(...args);
+  } catch (error) {
+    // one that is locked with a password, or damaged
+    console.warn("The pages are saved as pictures", error);
+    return exportPictures(...args);
+  }
 };

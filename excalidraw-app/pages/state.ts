@@ -92,7 +92,35 @@ export const LINE_COLOR = "#cdd5e6";
 export const DOT_COLOR = "#b4bccd";
 export const PAGE_MARGIN_TOP = 64;
 
-/** The lines of a page, for the PDF: the same as pages.scss shows. */
+/** The lines of a page as the path of an SVG: the same as pages.scss shows. */
+export const paperLines = (paper: Paper, width: number, height: number) => {
+  if (paper === "plain") {
+    return null;
+  }
+  if (isTemplate(paper)) {
+    return { path: templatePath(paper, width, height), color: LINE_COLOR };
+  }
+  const parts: string[] = [];
+  if (paper === "dots") {
+    for (let y = LINE_GAP / 2; y < height; y += LINE_GAP) {
+      for (let x = LINE_GAP / 2; x < width; x += LINE_GAP) {
+        parts.push(`M${x - 1.5} ${y}a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0z`);
+      }
+    }
+    return { path: parts.join(""), color: DOT_COLOR };
+  }
+  const first = paper === "ruled" ? PAGE_MARGIN_TOP : 0;
+  for (let y = first + LINE_GAP - 1.5; y < height; y += LINE_GAP) {
+    parts.push(`M0 ${y}h${width}v1.5h${-width}z`);
+  }
+  if (paper === "grid") {
+    for (let x = LINE_GAP - 1.5; x < width; x += LINE_GAP) {
+      parts.push(`M${x} 0v${height}h1.5v${-height}z`);
+    }
+  }
+  return { path: parts.join(""), color: LINE_COLOR };
+};
+
 export const drawPaper = (
   ctx: CanvasRenderingContext2D,
   paper: Paper,
@@ -101,33 +129,9 @@ export const drawPaper = (
 ) => {
   ctx.fillStyle = "#fff";
   ctx.fillRect(0, 0, width, height);
-  if (paper === "plain") {
-    return;
-  }
-  if (isTemplate(paper)) {
-    ctx.fillStyle = LINE_COLOR;
-    ctx.fill(new Path2D(templatePath(paper, width, height)));
-    return;
-  }
-  if (paper === "dots") {
-    ctx.fillStyle = DOT_COLOR;
-    for (let y = LINE_GAP / 2; y < height; y += LINE_GAP) {
-      for (let x = LINE_GAP / 2; x < width; x += LINE_GAP) {
-        ctx.beginPath();
-        ctx.arc(x, y, 1.5, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-    return;
-  }
-  ctx.fillStyle = LINE_COLOR;
-  const first = paper === "ruled" ? PAGE_MARGIN_TOP : 0;
-  for (let y = first + LINE_GAP - 1.5; y < height; y += LINE_GAP) {
-    ctx.fillRect(0, y, width, 1.5);
-  }
-  if (paper === "grid") {
-    for (let x = LINE_GAP - 1.5; x < width; x += LINE_GAP) {
-      ctx.fillRect(x, 0, 1.5, height);
-    }
+  const lines = paperLines(paper, width, height);
+  if (lines) {
+    ctx.fillStyle = lines.color;
+    ctx.fill(new Path2D(lines.path));
   }
 };

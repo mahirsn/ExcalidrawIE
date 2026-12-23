@@ -118,6 +118,7 @@ jobs:
             pages)
               test e2e/pages.mjs
               test e2e/pages.mjs tablet
+              test e2e/pdfExport.mjs
               test e2e/big.mjs 1000
               ;;
             sharing)

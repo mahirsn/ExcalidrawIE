@@ -1,8 +1,9 @@
 {
   "name": "mmsnotes-pages",
   "private": true,
-  "description": "What this fork needs beyond Excalidraw (PDF files, physics), kept out of upstream's lockfile",
+  "description": "What this fork needs beyond Excalidraw (reading and writing PDF files, physics), kept out of upstream's lockfile",
   "dependencies": {
+    "pdf-lib": "1.17.1",
     "pdfjs-dist": "5.4.624",
     "planck": "1.5.1"
   }

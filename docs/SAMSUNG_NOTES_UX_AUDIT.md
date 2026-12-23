@@ -78,7 +78,11 @@ Sürüm 4.4.48.15. El yazısı motoru, silme ve avuç algılama makine kodundad�
 | Konu | Bulgu |
 | --- | --- |
 | Süreler | Kısa basma 300 ms, basılı tutma 500 ms, uzun basılı tutma 1000 ms, art arda dokunma aralığı 300 ms |
-| Savrulma | Android listelerinin eğrisi; büküm 0,35, frenleme sabiti 3113,4 (cihaz pikseli). 5333 piksel/s hız 686 ms sürer, 1281 piksel gider |
+| Savrulma | Android listelerinin eğrisi. Koddaki bir frenleme sabiti (3113,4) ölçümle uyuşmuyor: 5333 piksel/s için 0,69 s verir. Ekran yoğunluğuna göre hesaplanan standart sabit 1,09 s verir ve tablette ölçülen süreye uyar; bizde o kullanılır |
+| Sayfa ekleme | Yazmak sayfa eklemez. Sonda çekip bırakınca, "+" ile veya yazılan metin taşınca eklenir |
+| Kaydırma çubuğu | 24 dp geniş, en az 50 dp ve yolun onda biri uzun; kaydırınca gelir, 2,5 s kalır, 0,33 s'de söner. Çekerken yanında sayfa numarası yazar. Tuval kilitliyken ve içerik ekranı %5'ten az aşınca çıkmaz |
+| Yakınlaştırma göstergesi | 2 s kalır; sayfa sığmışsa sığdır düğmesi sönüktür |
+| Son konum | 30 gün açılmayan notta unutulur |
 | Tuval kilidi | Yakınlaşmayı ve tek parmakla kaydırmayı kapatır |
 | Yazarken | Kalem yazarken yumuşak kaydırma durur |
 | Silgi | Türü çizgi olarak başlar. Alan silgisinin boyu ayarlanır; yoğun çizimde çizgi silgisi önerilir |
@@ -96,10 +100,14 @@ Sürüm 4.4.48.15. El yazısı motoru, silme ve avuç algılama makine kodundad�
 
 | Özellik | Durum |
 | --- | --- |
-| Alan silgisi, silginin boyu, yalnız vurgulayıcıyı silme, düz çizgi, bant, yakınlaştırma göstergesi, PDF'te arama, tuval kilidi, çekerek sayfa ekleme, şablonlar, savrulma eğrisi | Yazıldı; gerçek tablette denenmedi |
+| Alan silgisi, silginin boyu, yalnız vurgulayıcıyı silme, düz çizgi, bant, kalem boyu sürgüsü, yakınlaştırma göstergesi, tuval kilidi, şablonlar, savrulma eğrisi | Var; gerçek tablette denenmedi |
+| Kaydırma çubuğu, elle sayfa ekleme, sayfa sayfa görünüm, sayfayı sürükleme ve temizleme, birkaç sayfa seçme | Var; gerçek tablette denenmedi |
+| PDF'te arama, metin seçme, kopyalama ve vurgulama, vurgulayıcı kalınlığını metne uydurma | Var; taranmış PDF'te metin yok |
+| Ses kaydı ve yazıyla birlikte oynatma | Var; ekran kapalıyken kayıt denenmedi |
 | Kalem türleri, favoriler, şekil düzeltme, lazer, kement, sayfa düzenleme, yer imi | Var |
-| Yatay ve iki sayfalı görünüm, PDF metni seçme, kesik ve noktalı çizgi, vurgulayıcı kalınlığını metne uydurma | Sırada |
-| Ses kaydı, el yazısını metne çevirme | Büyük iş; yol haritasında ses şimdilik yok |
+| Kesik ve noktalı çizgi | Yazıldı, testte |
+| İki sayfa yan yana, bir sayfaya ayrı şablon, sayfayı paylaşma, el yazısını itip yer açma | Sırada |
+| El yazısını metne ve formüle çevirme, düzeltme | Açık bir model gerekir |
 
 ## Kısmen doğrulanmış
 

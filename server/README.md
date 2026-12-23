@@ -33,7 +33,7 @@ systemctl daemon-reload && systemctl enable --now mmscalidraw-room
 
 ```sh
 mkdir -p /usr/local/lib/mmscalidraw/mcp
-install -m 644 mcp/{http,note,tools,elements,picture,cipher}.mjs mcp/package.json mcp/package-lock.json /usr/local/lib/mmscalidraw/mcp/
+install -m 644 mcp/{http,note,draft,tools,elements,picture,cipher}.mjs mcp/package.json mcp/package-lock.json /usr/local/lib/mmscalidraw/mcp/
 npm ci --prefix /usr/local/lib/mmscalidraw/mcp --omit=dev --ignore-scripts
 install -m 644 mmscalidraw-mcp.service /etc/systemd/system/
 systemctl daemon-reload && systemctl enable --now mmscalidraw-mcp

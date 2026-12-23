@@ -186,6 +186,26 @@
 }
 
 // the pens have what is needed at hand: the panel would lie over the page
-.excalidraw.mms-pens-alone .selected-shape-actions {
+.excalidraw.mms-pens-alone .selected-shape-actions,
+.excalidraw.mms-ink-selected .selected-shape-actions {
   display: none;
+}
+
+.excalidraw .mms-ink-menu {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: var(--zIndex-layerUI);
+
+  > button {
+    width: 2rem;
+    padding: 0;
+  }
+
+  b {
+    width: 1.25rem;
+    height: 1.25rem;
+    border: 1px solid rgb(128 128 128 / 35%);
+    border-radius: 50%;
+  }
 }

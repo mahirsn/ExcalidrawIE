@@ -40,6 +40,7 @@ import {
   styleOf,
   toAppState,
 } from "./pens";
+import { SelectionMenu } from "./SelectionMenu";
 import { keepStraight } from "./straight";
 import { toggleAllTapes, useTapeTaps } from "./tape";
 
@@ -388,4 +389,10 @@ export const Pens = ({
   excalidrawAPI,
 }: {
   excalidrawAPI: ExcalidrawImperativeAPI | null;
-}) => (excalidrawAPI ? <PenBar api={excalidrawAPI} /> : null);
+}) =>
+  excalidrawAPI ? (
+    <>
+      <PenBar api={excalidrawAPI} />
+      <SelectionMenu api={excalidrawAPI} />
+    </>
+  ) : null;

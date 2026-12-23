@@ -105,6 +105,46 @@ await run(
     await page.keyboard.press("Control+z");
     check("and comes back", (await ink()).length === 1);
 
+    // ---- what is done with writing that is selected ----
+    await page.keyboard.press("v");
+    await page.mouse.click(1000, 700);
+    const old = (await ink())[0];
+    await page.mouse.click(400, 300);
+    const menu = page.locator(".mms-ink-menu");
+    await menu.waitFor();
+    check(
+      "selected writing has a menu near it, and no panel over the page",
+      // right above the line, which is at 300
+      (await menu.boundingBox()).y > 180 &&
+        (await menu.boundingBox()).y < 260 &&
+        !(await side.isVisible()),
+      JSON.stringify(await menu.boundingBox()),
+    );
+    await shot("ink-menu");
+    await menu.locator('button[title="Renk #1971c2"]').tap();
+    await menu.locator('button[title="Kalınlaştır"]').tap();
+    const [changed] = await ink();
+    check(
+      "it gets another colour, and thicker",
+      changed.strokeColor === "#1971c2" &&
+        Math.abs(changed.strokeWidth / old.strokeWidth - 1.25) < 0.01,
+      `${changed.strokeColor} ${old.strokeWidth} → ${changed.strokeWidth}`,
+    );
+    await menu.locator('button[title="Sil"]').tap();
+    check(
+      "and is deleted",
+      (await ink()).length === 0 && (await menu.count()) === 0,
+    );
+    for (let i = 0; i < 3; i++) {
+      await page.keyboard.press("Control+z");
+    }
+    check(
+      "each a step to undo",
+      (await ink())[0]?.strokeColor === old.strokeColor,
+    );
+    await page.keyboard.press("e");
+    await page.waitForTimeout(200);
+
     // two fingers don't erase, but zoom
     const zoom = () =>
       page

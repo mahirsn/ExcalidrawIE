@@ -30,6 +30,20 @@ export const fitIcon = icon(
   </>,
 );
 
+export const thinnerIcon = icon(
+  <>
+    <path d="M4 12c4-5 7 3 11-2" strokeWidth="1" />
+    <path d="M17 17h5" />
+  </>,
+);
+
+export const thickerIcon = icon(
+  <>
+    <path d="M4 12c4-5 7 3 11-2" strokeWidth="4" />
+    <path d="M17 17h5m-2.5-2.5v5" />
+  </>,
+);
+
 export const eyeIcon = icon(
   <>
     <path d="M2 12c4-7 16-7 20 0-4 7-16 7-20 0z" />

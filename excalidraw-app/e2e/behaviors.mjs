@@ -30,8 +30,7 @@ await run(TABLET, async ({ page, check, open, shot, scene, fingers }) => {
 
   await page.keyboard.press("Escape");
   await page.keyboard.press("v");
-  await page.locator(".main-menu-trigger").tap();
-  await page.getByText("Daha fazla araç", { exact: true }).tap();
+  await page.locator(".App-toolbar__extra-tools-trigger").tap();
   await page.getByText("Davranışlar").tap();
   await panel.waitFor();
   check(

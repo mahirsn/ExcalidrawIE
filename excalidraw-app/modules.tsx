@@ -3,13 +3,11 @@
  * these three components, so upstream's updates merge without touching it.
  */
 import {
-  DotsHorizontalIcon,
   EmbedIcon,
   file,
   LoadIcon,
   MagicIcon,
 } from "@excalidraw/excalidraw/components/icons";
-import { useI18n } from "@excalidraw/excalidraw/i18n";
 import { MainMenu } from "@excalidraw/excalidraw/index";
 
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
@@ -19,12 +17,12 @@ import { useSetAtom } from "./app-jotai";
 import { BehaviorMenuItem, Behaviors } from "./behaviors";
 import { DocumentBar } from "./documents";
 import { Eraser } from "./eraser";
-import { FullScreen, FullScreenMenuItem } from "./fullScreen";
+import { FullScreen, FullScreenItem } from "./fullScreen";
 import { TextLinks } from "./links";
 import { isNativeApp } from "./native";
 import { Pages, pagesDialogOpenAtom, usePageMessages } from "./pages";
 import { PenRemote } from "./penRemote";
-import { Pens, PensMenuItem } from "./pens";
+import { Pens } from "./pens";
 import { Physics } from "./physics";
 import { RoomLinks } from "./room";
 import { RoomPdfs } from "./room/pdfs";
@@ -34,9 +32,30 @@ import {
   Simulations,
   useSimMessages,
 } from "./simulations";
+import { ToolbarItems } from "./toolbarItems";
 import { updateDialogOpenAtom, Updates, useUpdateMessages } from "./update";
 import { Voice, VoiceMenuItem } from "./voice";
 import { WritingPad, WritingPadMenuItem } from "./writingPad";
+
+const SimulationItem = () => {
+  const open = useSetAtom(simulationDialogOpenAtom);
+  return (
+    <MainMenu.Item icon={EmbedIcon} onSelect={() => open(true)}>
+      {useSimMessages().insert}
+    </MainMenu.Item>
+  );
+};
+
+/** What is put on the page, or done with it, is with the tools. */
+const TOOLS = (
+  <>
+    <SimulationItem />
+    <VoiceMenuItem />
+    <WritingPadMenuItem />
+    <BehaviorMenuItem />
+    <FullScreenItem />
+  </>
+);
 
 export const Modules = ({
   excalidrawAPI,
@@ -57,6 +76,7 @@ export const Modules = ({
     <WritingPad excalidrawAPI={excalidrawAPI} />
     <TextLinks excalidrawAPI={excalidrawAPI} />
     <FullScreen />
+    <ToolbarItems items={TOOLS} />
     <Updates />
     <RoomLinks />
     <RoomPdfs excalidrawAPI={excalidrawAPI} />
@@ -65,33 +85,11 @@ export const Modules = ({
 );
 
 export const ModuleMenuItems = () => {
-  const openSimulations = useSetAtom(simulationDialogOpenAtom);
   const openPages = useSetAtom(pagesDialogOpenAtom);
-  const simulations = useSimMessages();
-  const pages = usePageMessages();
-  const { t } = useI18n();
   return (
-    <>
-      <MainMenu.Item icon={file} onSelect={() => openPages(true)}>
-        {pages.title}
-      </MainMenu.Item>
-      <MainMenu.Sub>
-        <MainMenu.Sub.Trigger icon={DotsHorizontalIcon}>
-          {t("toolBar.extraTools")}
-        </MainMenu.Sub.Trigger>
-        <MainMenu.Sub.Content>
-          <MainMenu.Item
-            icon={EmbedIcon}
-            onSelect={() => openSimulations(true)}
-          >
-            {simulations.insert}
-          </MainMenu.Item>
-          <VoiceMenuItem />
-          <BehaviorMenuItem />
-          <WritingPadMenuItem />
-        </MainMenu.Sub.Content>
-      </MainMenu.Sub>
-    </>
+    <MainMenu.Item icon={file} onSelect={() => openPages(true)}>
+      {usePageMessages().title}
+    </MainMenu.Item>
   );
 };
 
@@ -104,8 +102,6 @@ export const ModulePreferences = () => {
   return (
     <>
       <MainMenu.Separator />
-      <FullScreenMenuItem />
-      <PensMenuItem />
       <MainMenu.Item icon={MagicIcon} onSelect={() => openAgents(true)}>
         {agents.title}
       </MainMenu.Item>

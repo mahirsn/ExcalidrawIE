@@ -8,8 +8,7 @@ await run(
   phone ? PHONE : TABLET,
   async ({ page, check, open, shot, scene, stroke, fingers }) => {
     await open();
-    await page.locator(".main-menu-trigger").tap();
-    await page.getByText("Daha fazla araç", { exact: true }).tap();
+    await page.locator(".App-toolbar__extra-tools-trigger").tap();
     await page.getByText("Yazma alanı", { exact: true }).tap();
     const paper = page.locator(".mms-pad__paper");
     const frame = page.locator(".mms-pad__frame");
@@ -134,8 +133,7 @@ await run(
     const tool = page.getByText("Yazma alanı", { exact: true });
     let stayed = 0;
     for (let i = 0; i < 5; i++) {
-      await page.locator(".main-menu-trigger").tap();
-      await page.getByText("Daha fazla araç", { exact: true }).tap();
+      await page.locator(".App-toolbar__extra-tools-trigger").tap();
       await page.waitForTimeout(500);
       stayed += (await tool.isVisible()) ? 1 : 0;
       await page.keyboard.press("Escape");
@@ -145,8 +143,7 @@ await run(
         .waitFor({ state: "detached" });
     }
     check("the tools in the menu stay open", stayed === 5, `${stayed} of 5`);
-    await page.locator(".main-menu-trigger").tap();
-    await page.getByText("Daha fazla araç", { exact: true }).tap();
+    await page.locator(".App-toolbar__extra-tools-trigger").tap();
     await page.getByText("Yazma alanı", { exact: true }).tap();
     await paper.waitFor();
     await page.waitForTimeout(800);

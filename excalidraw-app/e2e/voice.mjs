@@ -5,8 +5,7 @@ await run(TABLET, async ({ page, check, open, shot, scene, stroke }) => {
   await open();
   const panel = page.locator(".mms-voice");
   const openPanel = async () => {
-    await page.locator(".main-menu-trigger").tap();
-    await page.getByText("Daha fazla araç", { exact: true }).tap();
+    await page.locator(".App-toolbar__extra-tools-trigger").tap();
     await page.getByText("Ses kayıtları").tap();
     await panel.waitFor();
   };

@@ -6,7 +6,11 @@
 import { useExcalidrawContainer } from "@excalidraw/excalidraw/components/App.context";
 import { fullscreenIcon } from "@excalidraw/excalidraw/components/icons";
 import { useI18n } from "@excalidraw/excalidraw/i18n";
-import { MainMenu } from "@excalidraw/excalidraw/index";
+import {
+  MainMenu,
+  Region,
+  useEditorInterface,
+} from "@excalidraw/excalidraw/index";
 import { useEffect } from "react";
 import { createPortal } from "react-dom";
 
@@ -24,11 +28,14 @@ const useMessages = () =>
     ? { enter: "Tam ekran", leave: "Tam ekrandan çık" }
     : { enter: "Full screen", leave: "Leave full screen" };
 
-export const FullScreenMenuItem = () => {
+/** A phone has no room for the button. */
+export const FullScreenItem = () => {
   const setFull = useSetAtom(fullScreenAtom);
-  return (
+  const { formFactor } = useEditorInterface();
+  const { enter } = useMessages();
+  return formFactor !== "phone" ? null : (
     <MainMenu.Item icon={fullscreenIcon} onSelect={() => setFull(true)}>
-      {useMessages().enter}
+      {enter}
     </MainMenu.Item>
   );
 };
@@ -73,7 +80,24 @@ export const FullScreen = () => {
     };
   }, [full, setFull]);
 
-  return full && container
+  if (!full) {
+    return (
+      <Region area="bottom-right">
+        <Region.Item order={90}>
+          <button
+            type="button"
+            className="help-icon mms-full-screen-enter"
+            title={m.enter}
+            aria-label={m.enter}
+            onClick={() => setFull(true)}
+          >
+            {fullscreenIcon}
+          </button>
+        </Region.Item>
+      </Region>
+    );
+  }
+  return container
     ? createPortal(
         <button
           type="button"

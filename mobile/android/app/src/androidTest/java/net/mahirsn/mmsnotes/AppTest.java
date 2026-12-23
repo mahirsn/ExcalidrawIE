@@ -319,15 +319,11 @@ public class AppTest {
         String button = "document.querySelector('.mms-full-screen')";
         launch();
         assertTrue("the clock is there by itself", showsBar(status));
-        js("document.querySelector('.main-menu-trigger').click()");
-        String settings = "document.querySelector('.excalidraw-main-menu-preferences-submenu')";
-        String preferences = "[...document.querySelectorAll('.dropdown-menu__submenu-trigger')].find((item)=>/^(Tercihler|Preferences)$/.test(item.textContent.trim()))";
-        waitFor(preferences + "?'yes':''", 10);
-        js(preferences + ".click()");
-        waitFor(settings + "?'yes':''", 10);
+        // a phone has it with the tools, a tablet in the corner
+        js("(document.querySelector('.mms-full-screen-enter')||document.querySelector('.App-toolbar__extra-tools-trigger')).click()");
         String item = "[...document.querySelectorAll('.dropdown-menu-item')].find((item)=>/^(Tam ekran|Full screen)$/.test(item.textContent.trim()))";
-        waitFor(item + "?'yes':''", 10);
-        js(item + ".click()");
+        waitFor(button + "||" + item + "?'yes':''", 10);
+        js("(" + item + ")?.click()");
         waitFor(button + "?'yes':''", 10);
         Thread.sleep(1000);
         assertTrue("it is gone on the full screen", !showsBar(status));

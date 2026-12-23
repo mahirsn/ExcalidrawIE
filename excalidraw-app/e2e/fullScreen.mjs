@@ -11,9 +11,12 @@ await run(
       page.locator(selector).filter({ visible: true }).count();
     const isFull = () => page.evaluate(() => !!document.fullscreenElement);
     const enter = async () => {
-      await page.locator(".main-menu-trigger").tap();
-      await page.getByText("Tercihler", { exact: true }).tap();
-      await page.getByText("Tam ekran", { exact: true }).tap();
+      if (phone) {
+        await page.locator(".App-toolbar__extra-tools-trigger").tap();
+        await page.getByText("Tam ekran", { exact: true }).tap();
+      } else {
+        await page.locator(".mms-full-screen-enter").tap();
+      }
       await page.waitForTimeout(800);
     };
     const leave = page.locator(".mms-full-screen");

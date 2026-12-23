@@ -29,11 +29,7 @@ await newCanvas(page);
 await page.waitForTimeout(1500);
 
 // main menu → insert simulation → samples
-await page.locator(".main-menu-trigger").click();
-await page
-  .locator(".main-menu")
-  .getByText(/^(More tools|Daha fazla araç)$/)
-  .click();
+await page.locator(".App-toolbar__extra-tools-trigger").click();
 await page
   .getByRole("menuitem", { name: /Insert simulation|Simülasyon ekle/ })
   .click();

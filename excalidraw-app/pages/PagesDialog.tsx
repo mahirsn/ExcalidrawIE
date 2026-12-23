@@ -9,12 +9,17 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { useAtomValue } from "../app-jotai";
 import { canShare } from "../native";
 
+import { arrangePages } from "./arrange";
+import { columnsOf, PAGE_WIDTH } from "./layout";
 import { usePageMessages } from "./messages";
+import { OwnTemplates } from "./OwnTemplates";
 import { PaperPicker } from "./PaperPicker";
 import { changePaper, isPdfPage } from "./record";
 import { currentPageAtom } from "./state";
 
+import type { Step } from "./arrange";
 import type { Layout } from "./layout";
+import type { OwnTemplate } from "./ownTemplates";
 import type { PageSettings } from "./state";
 
 export const PagesDialog = ({
@@ -71,6 +76,45 @@ export const PagesDialog = ({
           setProgress(m.opening(page, count)),
         ),
       );
+    }, m.openFailed);
+
+  /** Its pages, all of them, after the one in view. */
+  const addPages = ({ id, blob, heights }: OwnTemplate) =>
+    run(async () => {
+      setProgress(m.opening(1, heights.length));
+      const { keepPdf } = await import("./pdfFiles");
+      await keepPdf(id, blob);
+      const { pages, used } = getLayout();
+      const at = Math.min(current, pages.length - 1);
+      const kept = pages.slice(0, Math.max(used, at + 1));
+      const steps: Step[] = kept.map((_, page) => ({ page }));
+      steps.splice(
+        at + 1,
+        0,
+        ...heights.map((height, i) => ({
+          blank: {
+            width: PAGE_WIDTH,
+            height,
+            background: {
+              kind: "pdf" as const,
+              asset: id,
+              number: i + 1,
+              rotation: 0 as const,
+            },
+          },
+        })),
+      );
+      const next = arrangePages(
+        api.getSceneElementsIncludingDeleted(),
+        { pages: kept },
+        steps,
+        columnsOf(pages, settings.columns),
+      );
+      api.updateScene({
+        elements: next.elements,
+        captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+      });
+      onOpened(next.pages[at + 1].y);
     }, m.openFailed);
 
   const save = (share = false) =>
@@ -192,6 +236,11 @@ export const PagesDialog = ({
               onChange({ paper });
             }}
           />
+          <OwnTemplates
+            busy={progress !== null}
+            run={run}
+            onUse={(template) => void addPages(template)}
+          />
         </>
       )}
       <h3>PDF</h3>
@@ -199,6 +248,7 @@ export const PagesDialog = ({
         ref={fileRef}
         type="file"
         accept="application/pdf,.pdf"
+        data-open-pdf
         hidden
         onChange={(event) => {
           const file = event.target.files?.[0];

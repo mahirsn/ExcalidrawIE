@@ -22,7 +22,9 @@ export type Step =
   /** a page there is; `turn` makes it lie a quarter further to the right */
   | { page: number; copy?: boolean; turn?: boolean }
   /** a new, empty one */
-  | "blank";
+  | "blank"
+  /** a new one on which something is printed */
+  | { blank: Pick<Page, "width" | "height" | "background"> };
 
 const BLANK = {
   width: PAGE_WIDTH,
@@ -163,9 +165,18 @@ export const arrangePages = (
   const kept = new Set<number>();
 
   for (const step of steps) {
-    const from = step === "blank" ? null : pages[step.page];
-    const turn = step !== "blank" && !!step.turn;
-    const base = from ? (turn ? turned(from) : from) : { ...BLANK, id: null };
+    const old = step !== "blank" && "page" in step ? step : null;
+    const from = old && pages[old.page];
+    const turn = !!old?.turn;
+    const base = from
+      ? turn
+        ? turned(from)
+        : from
+      : {
+          ...BLANK,
+          id: null,
+          ...(step !== "blank" && "blank" in step && step.blank),
+        };
     const isLeft = columns === 2 && result.length % 2 === 0;
     const to: Page = {
       ...base,
@@ -183,9 +194,9 @@ export const arrangePages = (
       rowHeight = 0;
     }
 
-    let content = step === "blank" ? [] : onPage[step.page];
+    let content = old ? onPage[old.page] : [];
     let record = from?.id ? elementsMap.get(from.id)! : null;
-    const copy = step !== "blank" && !!step.copy;
+    const copy = !!old?.copy;
     if (copy) {
       to.bookmark = false;
       record = null;
@@ -199,8 +210,8 @@ export const arrangePages = (
           elements: [elementsMap.get(from!.id!)!],
         }).duplicatedElements;
       }
-    } else if (step !== "blank") {
-      kept.add(step.page);
+    } else if (old) {
+      kept.add(old.page);
     }
 
     const map = copy ? (arrayToMap(content) as ElementsMap) : elementsMap;

@@ -158,7 +158,7 @@ await run(TABLET, async ({ page: a, check, open, shot, stroke }) => {
   });
   await a.locator(".main-menu-trigger").click();
   await a.getByText("Sayfalar ve PDF").click();
-  await a.locator('.mms-pages-dialog input[type="file"]').setInputFiles({
+  await a.locator(".mms-pages-dialog input[data-open-pdf]").setInputFiles({
     name: "shared.pdf",
     mimeType: "application/pdf",
     buffer: samplePdf(),

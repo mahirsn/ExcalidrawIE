@@ -396,7 +396,7 @@ await run(
     check("one page is left", (await count()) === "1 / 1", await count());
 
     await openDialog();
-    await page.locator('.mms-pages-dialog input[type="file"]').setInputFiles({
+    await page.locator(".mms-pages-dialog input[data-open-pdf]").setInputFiles({
       name: "sample.pdf",
       mimeType: "application/pdf",
       buffer: samplePdf(),
@@ -895,7 +895,7 @@ await run(
     // the saved file opens again, in its turn
     await page.waitForTimeout(500);
     await openDialog();
-    await page.locator('.mms-pages-dialog input[type="file"]').setInputFiles({
+    await page.locator(".mms-pages-dialog input[data-open-pdf]").setInputFiles({
       name: "again.pdf",
       mimeType: "application/pdf",
       buffer: bytes,
@@ -923,6 +923,46 @@ await run(
         .filter((el) => el.type !== "line")
         .map((el) => el.type)
         .join() === "freedraw,freedraw",
+    );
+    // ---- templates of one's own ----
+    const sheetsBefore = await sheets();
+    await openDialog();
+    await page.locator("[data-add-template]").setInputFiles({
+      name: "Planım.pdf",
+      mimeType: "application/pdf",
+      buffer: samplePdf(),
+    });
+    const template = page.locator("[data-template]");
+    await template.locator("img").waitFor();
+    await template.locator("input").fill("Haftalık planım");
+    await template.locator("input").blur();
+    await page.locator('[data-template="Haftalık planım"]').waitFor();
+    await page.locator(".mms-own-templates").scrollIntoViewIfNeeded();
+    await shot(`${prefix}-own-templates`);
+    await template.locator(".mms-own-templates__use").tap();
+    await page.locator(".mms-pages-dialog").waitFor({ state: "detached" });
+    await drawnPdf(page, 1);
+    check(
+      "a template of one's own adds its pages",
+      (await sheets()) === sheetsBefore + 2 && (await pdfPages()).length === 2,
+      `${sheetsBefore} → ${await sheets()}`,
+    );
+    await open();
+    await openDialog();
+    await template.locator("img").waitFor();
+    check(
+      "it is there the next time, by the name it got",
+      (await template.locator("input").inputValue()) === "Haftalık planım",
+    );
+    page.once("dialog", (question) => question.accept());
+    await template.locator(".mms-own-templates__remove").tap();
+    await template.waitFor({ state: "detached" });
+    await close();
+    await page.waitForTimeout(500);
+    await drawnPdf(page, 1);
+    check(
+      "without it the note keeps its pages",
+      (await pdfPages()).length === 2,
     );
     await openDialog();
     await choose("Sonsuz tuval");

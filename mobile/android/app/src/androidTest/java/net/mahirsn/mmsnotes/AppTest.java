@@ -67,16 +67,30 @@ public class AppTest {
         throw new AssertionError("nothing from " + code);
     }
 
+    /** Makes a canvas, unless one is open already. */
+    private void openCanvas() throws Exception {
+        String canvas = "document.querySelector('canvas.interactive')";
+        waitFor(canvas + "||document.querySelector('[data-create]')?'yes':''", 120);
+        if ("no".equals(js(canvas + "?'yes':'no'"))) {
+            js("document.querySelector('[data-create]').click()");
+            waitFor("document.querySelector('[data-new=canvas]')?'yes':''", 10);
+            js("document.querySelector('[data-new=canvas]').click()");
+            waitFor(canvas + "?'yes':''", 60);
+        }
+        Thread.sleep(2000);
+        waitFor("document.querySelector('.main-menu-trigger')?'yes':''", 60);
+    }
+
     private void launch() throws Exception {
         scenario = ActivityScenario.launch(MainActivity.class);
-        waitFor("document.querySelector('[data-create]')?'yes':''", 120);
-        js("document.querySelector('[data-create]').click()");
-        waitFor("document.querySelector('[data-new=canvas]')?'yes':''", 10);
-        js("document.querySelector('[data-new=canvas]').click()");
-        waitFor("document.querySelector('canvas.interactive')?'yes':''", 60);
-        Thread.sleep(2000);
-        // the activity may just have started over: see opensPdf
-        waitFor("document.querySelector('.main-menu-trigger')?'yes':''", 60);
+        try {
+            openCanvas();
+        } catch (AssertionError e) {
+            // Android starts the activity over once after the emulator's first
+            // boot, see opensPdf: a second failure is one of the app
+            Log.i("AppTest", "opening again after: " + e.getMessage());
+            openCanvas();
+        }
         js(
             "window.seen=[];for(const k of ['log','warn','error']){const o=console[k];" +
                 "console[k]=(...a)=>{seen.push(k+': '+a.map((x)=>x&&x.stack||String(x)).join(' '));o(...a)}};" +
@@ -260,9 +274,9 @@ public class AppTest {
                 "if(!i)return '';i.click();return 'yes'})()",
             20
         );
-        waitFor("document.querySelector('.mms-pages-dialog input[type=file]')?'yes':''", 20);
+        waitFor("document.querySelector('.mms-pages-dialog input[data-open-pdf]')?'yes':''", 20);
         js(
-            "{const input=document.querySelector('.mms-pages-dialog input[type=file]');const files=new DataTransfer();" +
+            "{const input=document.querySelector('.mms-pages-dialog input[data-open-pdf]');const files=new DataTransfer();" +
                 "files.items.add(new File([Uint8Array.from(atob('" +
                 PDF +
                 "'),(c)=>c.charCodeAt(0))],'a.pdf',{type:'application/pdf'}));" +

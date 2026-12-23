@@ -158,3 +158,21 @@ describe("two side by side", () => {
     expect(rowOf(pages, 3)).toMatchObject({ from: 2, to: 4 });
   });
 });
+
+it("puts a page with something printed on it between two", () => {
+  const { elements, layout } = setup();
+  const background = {
+    kind: "pdf",
+    asset: "own",
+    number: 1,
+    rotation: 0,
+  } as const;
+  const next = arrangePages(elements, layout, [
+    { page: 0 },
+    { blank: { width: 794, height: 300, background } },
+    { page: 1 },
+  ]);
+  expect(next.pages.map(({ height }) => height)).toEqual([500, 300, 700]);
+  expect(next.pages[1].background).toEqual(background);
+  expect(next.pages[2].y).toBe(500 + 300 + 2 * PAGE_GAP);
+});

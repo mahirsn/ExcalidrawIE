@@ -110,7 +110,8 @@ await run(TABLET, async ({ page: first, check }) => {
   await shot("title");
   await page.waitForTimeout(400);
   await page.goBack();
-  await page.locator("[data-create]").waitFor();
+  // the notes come a moment after the page
+  await cards().nth(1).waitFor();
   check("back leads to the list", (await cards().count()) === 2);
   check(
     "a note is renamed where it is open",

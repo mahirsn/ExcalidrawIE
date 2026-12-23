@@ -18,14 +18,12 @@ Etiketler: **VAR** çalışıyor · **KARAR** bu yönde yapılacak · **DENEY** 
 | Yazma alanı, yazıdaki bağlantılar | VAR, `writingPad/`, `links/` |  |
 | Ses kaydı | VAR, `voice/` | Ortak çizimde paylaşılmaz |
 | Fizik ve davranışlar | VAR, `physics/`, `behaviors/` | En çok 80 nesne |
-| Ortak çizim, MCP | VAR, `server/` | Eski odalar silinmez, sınır 5 GB |
+| Ortak çizim, MCP | VAR, `server/` | 180 gün açılmayan oda silinir, sınır 5 GB |
 
 ### Teknik borç
 
-1. Android ekranı baştan kurarsa (tema paketi değişimi) sayfa yeniden yüklenir; o an süren PDF aktarımı kaybolur.
-2. Uzun ses kaydında dosyanın tamamı her dakika yeniden yazılır.
-3. Ajanın yaptığı, insanın geri al sırasına girmez.
-4. Otomatik şekil aracı kalınlık sürgüsünü kullanmaz.
+1. v0.45.0'dan önce çizilmiş kesik çizgilerin aralıkları kalınlıkla değişmez: hangi çizgiden kesildikleri yazılı değildir.
+2. Cihaz uykudayken ajanın yaptığı geri al sırasına girmez; ajan kendisi geri alabilir.
 
 ## Belge modeli — KARAR
 

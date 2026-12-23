@@ -74,6 +74,8 @@ const style = (
 
 type PenState = {
   current: PenType;
+  /** the pens in the bar, from left to right; the others are put away */
+  order: PenType[];
   pens: Record<PenType, PenStyle>;
   favorites: Pen[];
   /** the pens that only draw straight lines */
@@ -88,6 +90,7 @@ type PenState = {
 
 const DEFAULTS: PenState = {
   current: "ballpoint",
+  order: [...PEN_TYPES],
   pens: {
     ballpoint: style("constant"),
     fountain: style("variable"),
@@ -103,6 +106,45 @@ const DEFAULTS: PenState = {
   others: null,
 };
 
+/** As it was stored; there is always one pen to draw with. */
+export const readOrder = (saved: unknown): PenType[] => {
+  const known = Array.isArray(saved)
+    ? PEN_TYPES.filter((type) => saved.includes(type))
+    : [];
+  return known.length
+    ? known.sort(
+        (a, b) =>
+          (saved as unknown[]).indexOf(a) - (saved as unknown[]).indexOf(b),
+      )
+    : [...PEN_TYPES];
+};
+
+export const hiddenPens = (order: readonly PenType[]) =>
+  PEN_TYPES.filter((type) => !order.includes(type));
+
+export const movePen = (
+  order: readonly PenType[],
+  type: PenType,
+  by: 1 | -1,
+) => {
+  const at = order.indexOf(type);
+  const next = [...order];
+  if (at >= 0 && order[at + by]) {
+    [next[at], next[at + by]] = [next[at + by], next[at]];
+  }
+  return next;
+};
+
+/** Puts a pen away, unless it is the last one, or back at the end. */
+export const togglePen = (order: readonly PenType[], type: PenType) => {
+  if (!order.includes(type)) {
+    return [...order, type];
+  }
+  return order.length > 1
+    ? order.filter((other) => other !== type)
+    : [...order];
+};
+
 const STORAGE_KEY = "mms-pens";
 
 const load = (): PenState => {
@@ -114,6 +156,7 @@ const load = (): PenState => {
       current: PEN_TYPES.includes(saved.current)
         ? saved.current
         : DEFAULTS.current,
+      order: readOrder(saved.order),
       pens: { ...DEFAULTS.pens, ...saved.pens },
       favorites: (saved.favorites ?? []).filter((pen: Pen) =>
         PEN_TYPES.includes(pen.type),
@@ -202,3 +245,6 @@ export const isHighlighter = ({
   (customData?.mmsPen
     ? customData.mmsPen === "highlighter"
     : opacity < 100 && strokeWidth >= WIDTHS.highlighter.thin);
+
+/** Whether the bar is being arranged. */
+export const editingPensAtom = atom(false);

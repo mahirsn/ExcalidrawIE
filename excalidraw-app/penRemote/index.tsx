@@ -10,13 +10,7 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { useAtom, useAtomValue } from "../app-jotai";
 import { hearPenRemote } from "../native";
 import { pageTurner } from "../pages/state";
-import {
-  currentPen,
-  isSamePen,
-  PEN_TYPES,
-  penStateAtom,
-  toAppState,
-} from "../pens/pens";
+import { currentPen, isSamePen, penStateAtom, toAppState } from "../pens/pens";
 
 import type { Pen } from "../pens/pens";
 
@@ -37,7 +31,7 @@ const PenRemoteOf = ({ api }: { api: ExcalidrawImperativeAPI }) => {
     // without favourites it goes through all the pens
     const pens: Pen[] = state.favorites.length
       ? state.favorites
-      : PEN_TYPES.map((type) => ({ type, ...state.pens[type] }));
+      : state.order.map((type) => ({ type, ...state.pens[type] }));
     const at = pens.findIndex((other) => isSamePen(other, pen));
     const drawing = api.getAppState().activeTool.type === "freedraw";
     const { type, ...style } =

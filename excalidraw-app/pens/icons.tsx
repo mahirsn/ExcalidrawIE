@@ -1,3 +1,5 @@
+import type { JSX } from "react";
+
 import type { PenType } from "./pens";
 
 const icon = (children: React.ReactNode) => (
@@ -51,7 +53,16 @@ export const eyeIcon = icon(
   </>,
 );
 
-export const PEN_ICONS: Record<PenType, React.ReactNode> = {
+export const hiddenIcon = icon(
+  <>
+    <path d="M2 12c4-7 16-7 20 0-4 7-16 7-20 0z" opacity="0.5" />
+    <path d="m4 20 16-16" />
+  </>,
+);
+
+export const upIcon = icon(<path d="m6 14 6-6 6 6" />);
+
+export const PEN_ICONS: Record<PenType, JSX.Element> = {
   ballpoint: icon(
     <>
       <path d="m14 6 7 7-4 4" />

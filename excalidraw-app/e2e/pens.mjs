@@ -293,4 +293,43 @@ await run(PHONE, async ({ page, check, open, shot, scene, stroke, hold }) => {
   check("the laser leaves nothing", (await scene()).length === drawn);
   await page.keyboard.press("v");
   await page.locator(".mms-laser-bar").waitFor({ state: "detached" });
+
+  // ---- which pens are in the bar ----
+  const inBar = () =>
+    page
+      .locator(".mms-pens > button:not([class])")
+      .evaluateAll((buttons) => buttons.map(({ title }) => title));
+  await page.locator(".main-menu-trigger").tap();
+  await page.getByText("Kalemleri düzenle", { exact: true }).tap();
+  const edit = page.locator(".mms-pens__edit");
+  await edit.waitFor();
+  const all = await inBar();
+  const row = (type) => edit.locator(`[data-pen="${type}"]`);
+  await row("pencil").locator('[title="Çubuktan kaldır"]').tap();
+  await row("fountain").locator('[title="Yukarı taşı"]').tap();
+  await shot("pens-arranged-phone");
+  const box = await edit.boundingBox();
+  check(
+    "the list of pens fits",
+    box.x >= 0 && box.x + box.width <= 384 && box.y >= 0,
+    JSON.stringify(box),
+  );
+  const arranged = await inBar();
+  check(
+    "a pen is put away, and another comes first",
+    all.length === 6 &&
+      arranged.length === 5 &&
+      arranged[0] === "Dolma kalem" &&
+      !arranged.includes("Kurşun kalem"),
+    arranged.join(),
+  );
+  await edit.locator('[title="Bitti"]').tap();
+  await open();
+  await page.keyboard.press("p");
+  await page.locator(".mms-pens").waitFor();
+  check(
+    "and it stays so",
+    (await inBar()).join() === arranged.join(),
+    (await inBar()).join(),
+  );
 });

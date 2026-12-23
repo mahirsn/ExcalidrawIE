@@ -1,5 +1,15 @@
 import { cutDashes } from "./dashes";
-import { isHighlighter, isSamePen, scaleOf, stepOf } from "./pens";
+import {
+  hiddenPens,
+  isHighlighter,
+  isSamePen,
+  movePen,
+  PEN_TYPES,
+  readOrder,
+  scaleOf,
+  stepOf,
+  togglePen,
+} from "./pens";
 import { straighten } from "./straight";
 import { isOnTape } from "./tape";
 
@@ -128,5 +138,31 @@ describe("dashes", () => {
     expect(pieces).toHaveLength(3);
     expect(cutDashes([[1, 1, 1]], 5, 5)).toEqual([]);
     expect(cutDashes([], 5, 5)).toEqual([]);
+  });
+});
+
+describe("the pens in the bar", () => {
+  it("are read as they were stored, and never none", () => {
+    expect(readOrder(undefined)).toEqual([...PEN_TYPES]);
+    expect(readOrder([])).toEqual([...PEN_TYPES]);
+    expect(readOrder(["quill"])).toEqual([...PEN_TYPES]);
+    expect(readOrder(["brush", "quill", "pencil", "brush"])).toEqual([
+      "brush",
+      "pencil",
+    ]);
+  });
+
+  it("are moved, put away and put back", () => {
+    const order = readOrder(["brush", "pencil", "tape"]);
+    expect(movePen(order, "pencil", -1)).toEqual(["pencil", "brush", "tape"]);
+    expect(movePen(order, "brush", -1)).toEqual(order);
+    expect(togglePen(order, "pencil")).toEqual(["brush", "tape"]);
+    expect(togglePen(["brush", "tape"], "pencil")).toEqual([
+      "brush",
+      "tape",
+      "pencil",
+    ]);
+    expect(togglePen(["brush"], "brush")).toEqual(["brush"]);
+    expect(hiddenPens(order)).toEqual(["ballpoint", "fountain", "highlighter"]);
   });
 });

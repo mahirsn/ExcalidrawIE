@@ -11,26 +11,28 @@ import {
 import { useExcalidrawContainer } from "@excalidraw/excalidraw/components/App.context";
 import { adjustmentsIcon } from "@excalidraw/excalidraw/components/icons";
 import { useUIAppState } from "@excalidraw/excalidraw/context/ui-appState";
+import { MainMenu } from "@excalidraw/excalidraw/index";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import type { ExcalidrawFreeDrawElement } from "@excalidraw/element/types";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
-import { useAtom } from "../app-jotai";
+import { useAtom, useSetAtom } from "../app-jotai";
 import { useHostSlot } from "../hostSlot";
 import { textLineAt } from "../pages/pageLetters";
 
 import { dashLater } from "./dashes";
+import { EditPens } from "./EditPens";
 import { eyeIcon, fitIcon, PEN_ICONS, starIcon, straightIcon } from "./icons";
 import { LaserBar, LaserLook } from "./laser";
 import { useMakeRoom } from "./makeRoom";
 import { usePenMessages } from "./messages";
 import {
   currentPen,
+  editingPensAtom,
   isSamePen,
   isSameStyle,
-  PEN_TYPES,
   penStateAtom,
   quickColors,
   SCALE_STEPS,
@@ -71,6 +73,7 @@ const PenBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
   const [state, setState] = useAtom(penStateAtom);
   const pen = currentPen(state);
   const drawing = appState.activeTool.type === "freedraw";
+  const [editing, setEditing] = useAtom(editingPensAtom);
 
   const editorStyle = styleOf(appState);
   const { penDetected } = appState;
@@ -99,6 +102,19 @@ const PenBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
       }
     }
   });
+
+  const wasDrawing = useRef(false);
+  useEffect(() => {
+    if (editing && !drawing) {
+      if (wasDrawing.current) {
+        setEditing(false);
+      } else {
+        // the menu asks for it with any tool in hand
+        api.setActiveTool({ type: "freedraw" });
+      }
+    }
+    wasDrawing.current = drawing;
+  }, [api, drawing, editing, setEditing]);
 
   const { container } = useExcalidrawContainer();
   const containerRef = useRef(container);
@@ -193,7 +209,11 @@ const PenBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
 
   return createPortal(
     <div className="mms-pens Island" role="toolbar" aria-label={m.pens}>
-      {PEN_TYPES.map((type) => (
+      {/* the one in hand may be a favorite that isn't in the bar */}
+      {[
+        ...state.order,
+        ...(state.order.includes(pen.type) ? [] : [pen.type]),
+      ].map((type) => (
         <button
           key={type}
           type="button"
@@ -266,7 +286,14 @@ const PenBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
       >
         {starIcon}
       </button>
-      {sizing && (
+      {editing && (
+        <EditPens
+          order={state.order}
+          onChange={(order) => setState({ order })}
+          onClose={() => setEditing(false)}
+        />
+      )}
+      {sizing && !editing && (
         <div className="mms-pens__size Island">
           <i
             style={{
@@ -396,6 +423,15 @@ const PenBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
       )}
     </div>,
     slot,
+  );
+};
+
+export const PensMenuItem = () => {
+  const setEditing = useSetAtom(editingPensAtom);
+  return (
+    <MainMenu.Item icon={PEN_ICONS.pencil} onSelect={() => setEditing(true)}>
+      {usePenMessages().edit}
+    </MainMenu.Item>
   );
 };
 

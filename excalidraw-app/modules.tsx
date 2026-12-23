@@ -21,7 +21,7 @@ import { FullScreen, FullScreenMenuItem } from "./fullScreen";
 import { isNativeApp } from "./native";
 import { Pages, pagesDialogOpenAtom, usePageMessages } from "./pages";
 import { PenRemote } from "./penRemote";
-import { Pens } from "./pens";
+import { Pens, PensMenuItem } from "./pens";
 import { Physics } from "./physics";
 import { RoomLinks } from "./room";
 import { RoomPdfs } from "./room/pdfs";
@@ -80,6 +80,7 @@ export const ModuleMenuItems = () => {
       </MainMenu.Item>
       <VoiceMenuItem />
       <BehaviorMenuItem />
+      <PensMenuItem />
       <WritingPadMenuItem />
       <FullScreenMenuItem />
       <MainMenu.Item icon={MagicIcon} onSelect={() => openAgents(true)}>

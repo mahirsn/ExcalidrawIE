@@ -1,13 +1,10 @@
-// Excalidraw's interface font draws Ç as a C: the device's own font does it
-@each $weight,
-  $name in (400: "Regular", 500: "Medium", 600: "Bold", 700: "Bold")
-{
+// Excalidraw's interface font draws Ç as a C. The letter is from Source Sans,
+// where the font has its Latin letters from (see cedilla/LICENSE.md).
+@each $weight in (400, 500, 600, 700) {
   @font-face {
     font-family: Assistant;
     font-weight: $weight;
-    src: local("Roboto #{$name}"), local("Roboto"), local("Segoe UI"),
-      local("Helvetica Neue"), local("Arial"), local("Liberation Sans"),
-      local("DejaVu Sans");
+    src: url("./cedilla/cedilla.woff2") format("woff2");
     unicode-range: U+C7;
   }
 }

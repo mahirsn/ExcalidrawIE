@@ -7,14 +7,13 @@
 import { applyDarkModeFilter } from "@excalidraw/excalidraw";
 import { useExcalidrawContainer } from "@excalidraw/excalidraw/components/App.context";
 import { useUIAppState } from "@excalidraw/excalidraw/context/ui-appState";
-import { MainMenu } from "@excalidraw/excalidraw/index";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import type { ExcalidrawFreeDrawElement } from "@excalidraw/element/types";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
-import { useAtom, useSetAtom } from "../app-jotai";
+import { useAtom } from "../app-jotai";
 import { useHostSlot } from "../hostSlot";
 import { textLineAt } from "../pages/pageLetters";
 
@@ -28,20 +27,18 @@ import { usePenMessages } from "./messages";
 import {
   currentPen,
   editingPensAtom,
+  fixStyle,
   isSamePen,
   isSameStyle,
   penStateAtom,
-  SCALE_STEPS,
-  scaleOf,
-  stepOf,
   strokeProps,
-  strokeWidthOf,
   styleOf,
   toAppState,
 } from "./pens";
 import { SelectionMenu } from "./SelectionMenu";
 import { keepStraight } from "./straight";
 import { toggleAllTapes, useTapeTaps } from "./tape";
+import { useWidthSlider } from "./widthSlider";
 
 import "./slimPanel";
 import "./pens.scss";
@@ -93,9 +90,13 @@ const PenBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
         api.updateScene({ appState: toAppState(pen) });
       } else {
         const { scale, dash } = state.pens[pen.type];
+        const style = fixStyle(pen.type, editorStyle);
         setState({
-          pens: { ...state.pens, [pen.type]: { ...editorStyle, scale, dash } },
+          pens: { ...state.pens, [pen.type]: { ...style, scale, dash } },
         });
+        if (style !== editorStyle) {
+          api.updateScene({ appState: toAppState(style) });
+        }
       }
     }
   });
@@ -153,7 +154,7 @@ const PenBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
               },
             });
             keepStraight(api, stroke.id, () => end);
-          } else {
+          } else if (event.pointerType !== "mouse") {
             keepAllPlaces(api, stroke, event.pointerId);
           }
           if (penRef.current.dash) {
@@ -184,6 +185,16 @@ const PenBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
     [api],
   );
 
+  const take = ({ type, ...others }: Pen) => {
+    const style = fixStyle(type, others);
+    setState({ current: type, pens: { ...state.pens, [type]: style } });
+    api.updateScene({ appState: toAppState(style) });
+  };
+
+  useWidthSlider(api, drawing ? pen : null, (scale) =>
+    take({ ...pen, width: "medium", scale }),
+  );
+
   if (appState.viewModeEnabled || appState.zenModeEnabled) {
     return null;
   }
@@ -193,11 +204,6 @@ const PenBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
   if (!drawing) {
     return null;
   }
-
-  const take = ({ type, ...style }: Pen) => {
-    setState({ current: type, pens: { ...state.pens, [type]: style } });
-    api.updateScene({ appState: toAppState(style) });
-  };
 
   const isFavorite = state.favorites.some((other) => isSamePen(other, pen));
   const colorOf = (color: string) =>
@@ -291,32 +297,6 @@ const PenBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
       )}
       {sizing && !editing && (
         <div className="mms-pens__size Island">
-          <i
-            style={{
-              height: Math.max(1, strokeWidthOf(pen) * 2.8),
-              background: colorOf(pen.color),
-              opacity: pen.opacity / 100,
-            }}
-          />
-          <input
-            type="range"
-            aria-label={m.size}
-            title={m.size}
-            min={-SCALE_STEPS}
-            max={SCALE_STEPS}
-            value={stepOf(pen.scale)}
-            onChange={(event) =>
-              setState({
-                pens: {
-                  ...state.pens,
-                  [pen.type]: {
-                    ...state.pens[pen.type],
-                    scale: scaleOf(Number(event.target.value)),
-                  },
-                },
-              })
-            }
-          />
           {pen.type !== "tape" && (
             <div role="group">
               {([null, "dash", "dot"] as const).map((dash) => (
@@ -354,6 +334,16 @@ const PenBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
               ))}
             </div>
           )}
+          <button
+            type="button"
+            className="mms-pens__arrange"
+            onClick={() => {
+              setSizing(false);
+              setEditing(true);
+            }}
+          >
+            {m.edit}
+          </button>
         </div>
       )}
       {state.favorites.length > 0 && (
@@ -381,15 +371,6 @@ const PenBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
       )}
     </div>,
     slot,
-  );
-};
-
-export const PensMenuItem = () => {
-  const setEditing = useSetAtom(editingPensAtom);
-  return (
-    <MainMenu.Item icon={PEN_ICONS.pencil} onSelect={() => setEditing(true)}>
-      {usePenMessages().edit}
-    </MainMenu.Item>
   );
 };
 

@@ -122,12 +122,35 @@ await run(PHONE, async ({ page, check, open, shot, scene, stroke, hold }) => {
     (el) => el.customData?.mmsPen === "ballpoint" && !el.isDeleted,
   ).strokeWidth;
   await pen("Tükenmez kalem").tap();
-  const slider = page.locator('.mms-pens__size input[title="Kalınlık"]');
-  if (!(await slider.count())) {
+  const sizeBox = page.locator(".mms-pens__size");
+  if (!(await sizeBox.count())) {
     await pen("Tükenmez kalem").tap();
   }
-  await slider.fill("10");
+  const slider = page.locator('.mms-width input[title="Kalınlık"]');
+  const panel = async (open) => {
+    if ((await slider.isVisible()) !== open) {
+      await page
+        .locator(
+          ".mobile-shape-actions .compact-action-button.properties-trigger",
+        )
+        .first()
+        .tap();
+      await page.waitForTimeout(200);
+    }
+  };
+  await panel(true);
+  check(
+    "a slider is in place of the three widths",
+    !(await page.locator('[data-testid="strokeWidth-thin"]').isVisible()),
+  );
+  await slider.fill("20");
+  // a real finger along it: the panel stays open
+  const rail = await slider.boundingBox();
+  await page.touchscreen.tap(rail.x + rail.width / 2, rail.y + rail.height / 2);
+  check("a touch on it leaves the panel open", await slider.isVisible());
+  await slider.fill("20");
   await shot("pens-size");
+  await panel(false);
   await stroke([300, 200], [350, 260]);
   const thick = (await scene()).at(-1);
   check(
@@ -136,7 +159,37 @@ await run(PHONE, async ({ page, check, open, shot, scene, stroke, hold }) => {
     `${width_} → ${thick.strokeWidth}`,
   );
   await page.keyboard.press("Control+z");
+
+  // shapes have it too, before they are drawn and when they are selected
+  await page.keyboard.press("r");
+  await panel(true);
+  await slider.fill("-12");
+  await panel(false);
+  await stroke([300, 200], [350, 260]);
+  const shapeOf = async () =>
+    (await scene()).findLast((el) => el.type === "rectangle" && !el.isDeleted);
+  const thin = (await shapeOf()).strokeWidth;
+  await panel(true);
+  const shown = await slider.inputValue();
+  await slider.fill("28");
+  await shot("shape-width");
+  const wide = (await shapeOf()).strokeWidth;
+  check(
+    "a shape is as thick as the slider says",
+    Math.abs(thin - 1.32) < 0.01 &&
+      shown === "-12" &&
+      Math.abs(wide - 5.28) < 0.01,
+    `${thin}, shown as ${shown}, then ${wide}`,
+  );
+  await panel(false);
+  await page.keyboard.press("Delete");
+  await page.keyboard.press("p");
+  await panel(true);
   await slider.fill("0");
+  await panel(false);
+  if (!(await sizeBox.count())) {
+    await pen("Tükenmez kalem").tap();
+  }
   const inkIds = (await scene()).map((el) => el.id);
   await page.locator('.mms-pens__size button[title="Kesik"]').tap();
   await page.mouse.move(290, 180);
@@ -190,7 +243,7 @@ await run(PHONE, async ({ page, check, open, shot, scene, stroke, hold }) => {
   );
   await page.locator('.mms-pens__size button[title="Düz"]').tap();
   await pen("Tükenmez kalem").tap();
-  check("and goes when tapped again", (await slider.count()) === 0);
+  check("and goes when tapped again", (await sizeBox.count()) === 0);
 
   // tape: a finger lifts it while the pen is in hand
   await pen("Bant: altını görmek için üstüne dokun").tap();
@@ -202,6 +255,13 @@ await run(PHONE, async ({ page, check, open, shot, scene, stroke, hold }) => {
     "tape is a straight, opaque strip",
     strip?.points.length <= 3 && strip.opacity === 100 && strip.height === 0,
     JSON.stringify([strip?.points, strip?.opacity]),
+  );
+  check(
+    "tape has no pressure to choose",
+    !(await page
+      .locator('.compact-action-item button[title="Pressure"]')
+      .isVisible()) && strip.strokeOptions.variability === "constant",
+    strip.strokeOptions.variability,
   );
   await shot("tape");
   const pieces = (await scene()).length;
@@ -299,9 +359,12 @@ await run(PHONE, async ({ page, check, open, shot, scene, stroke, hold }) => {
     page
       .locator(".mms-pens > button:not([class])")
       .evaluateAll((buttons) => buttons.map(({ title }) => title));
-  await page.locator(".main-menu-trigger").tap();
-  await page.getByText("Tercihler", { exact: true }).tap();
-  await page.getByText("Kalemleri düzenle", { exact: true }).tap();
+  await page.keyboard.press("p");
+  await pen("Tükenmez kalem").tap();
+  if (!(await page.locator(".mms-pens__arrange").count())) {
+    await pen("Tükenmez kalem").tap();
+  }
+  await page.locator(".mms-pens__arrange").tap();
   const edit = page.locator(".mms-pens__edit");
   await edit.waitFor();
   const all = await inBar();
@@ -398,6 +461,125 @@ await run(PHONE, async ({ page, check, open, shot, scene, stroke, hold }) => {
     );
     await shot("pens-circle-phone");
   })();
+
+  // ---- quick writing: the ink on the screen, not the points ----
+  for (const [name, y] of [
+    ["Tükenmez kalem", 425],
+    ["Dolma kalem", 470],
+  ]) {
+    await page.keyboard.press("p");
+    await pen(name).tap();
+    const { missed, stray, points } = await page.evaluate(
+      async ({ x0, y0 }) => {
+        const canvas = document.querySelector("canvas.interactive");
+        const paper = document.querySelector("canvas.static");
+        const box = paper.getBoundingClientRect();
+        const scale = paper.width / box.width;
+        const dark = () => {
+          const { data, width } = paper
+            .getContext("2d")
+            .getImageData(0, 0, paper.width, paper.height);
+          return (x, y) =>
+            data[(Math.round(y * scale) * width + Math.round(x * scale)) * 4] <
+            140;
+        };
+        const before = dark();
+        // loops as in "eel", four a second, with small letters among them
+        const at = (t) => [
+          x0 + 95 * t - 7 * Math.sin(8 * Math.PI * t),
+          y0 + (t % 0.75 > 0.5 ? 16 : 9) * Math.cos(8 * Math.PI * t),
+        ];
+        const place = (t) => ({
+          bubbles: true,
+          cancelable: true,
+          composed: true,
+          pointerId: 1,
+          isPrimary: true,
+          pointerType: "pen",
+          pressure: 0.6,
+          button: 0,
+          buttons: 1,
+          clientX: at(t)[0],
+          clientY: at(t)[1],
+        });
+        const STEP = 1 / 240;
+        const END = 1.2;
+        canvas.dispatchEvent(new PointerEvent("pointerdown", place(0)));
+        // moves come when they come, not once for each picture
+        const start = performance.now();
+        let told = 0;
+        while (told < END) {
+          const pause = [3, 11, 19, 7, 26][Math.round(told * 97) % 5];
+          await new Promise((done) => setTimeout(done, pause));
+          const now = Math.min(END, (performance.now() - start) / 1000);
+          const coalescedEvents = [];
+          while (told + STEP <= now) {
+            told += STEP;
+            coalescedEvents.push(new PointerEvent("pointermove", place(told)));
+          }
+          if (now >= END) {
+            told = END;
+            coalescedEvents.push(new PointerEvent("pointermove", place(END)));
+          }
+          if (coalescedEvents.length) {
+            canvas.dispatchEvent(
+              new PointerEvent("pointermove", {
+                ...place(told),
+                coalescedEvents,
+              }),
+            );
+          }
+        }
+        canvas.dispatchEvent(
+          new PointerEvent("pointerup", {
+            ...place(END),
+            buttons: 0,
+            pressure: 0,
+          }),
+        );
+        await new Promise((done) => setTimeout(done, 400));
+        const after = dark();
+        const path = Array.from({ length: 1200 }, (_, i) =>
+          at((i / 1199) * END),
+        );
+        // the pen's way has ink on it, but for as much as a pixel
+        const near = (x, y, far) => {
+          for (let dx = -far; dx <= far; dx += 0.5) {
+            for (let dy = -far; dy <= far; dy += 0.5) {
+              if (Math.hypot(dx, dy) <= far && after(x + dx, y + dy)) {
+                return true;
+              }
+            }
+          }
+          return false;
+        };
+        const missed = path.filter(([x, y]) => !near(x, y, 1)).length;
+        // and there is none away from it
+        let stray = 0;
+        for (let x = x0 - 25; x < x0 + 150; x++) {
+          for (let y = y0 - 24; y < y0 + 24; y++) {
+            if (after(x, y) && !before(x, y)) {
+              const away = Math.min(
+                ...path.map(([px, py]) => Math.hypot(px - x, py - y)),
+              );
+              stray = Math.max(stray, away);
+            }
+          }
+        }
+        return { missed, stray, points: path.length };
+      },
+      { x0: 190, y0: y },
+    );
+    const written = (await scene()).at(-1);
+    check(
+      `quick writing is where the pen was: ${name}`,
+      missed === 0 && stray < written.strokeWidth * 4.25 * 0.5 + 2.5,
+      `${missed} of ${points} without ink, ink up to ${stray.toFixed(
+        1,
+      )} px away, ${written.points.length} points`,
+    );
+  }
+  await shot("pens-writing-phone");
 
   // ---- a straight line reaches the pen while it is drawn ----
   for (const [name, y] of [

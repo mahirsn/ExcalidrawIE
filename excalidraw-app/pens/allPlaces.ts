@@ -15,6 +15,10 @@ import type { Sample } from "./between";
 
 /** a place this near to the line isn't missed, in screen pixels */
 const OFF = 0.3;
+/** points aren't further apart, where the pen told of places between */
+const GAP = 4;
+/** with that many points the ink needs little smoothing, which cuts curves */
+const SMOOTHING = 0.1;
 
 /** Keeps to a stroke that has just begun until the pen is lifted. */
 export const keepAllPlaces = (
@@ -23,6 +27,12 @@ export const keepAllPlaces = (
   pointerId: number,
 ) => {
   const { id } = stroke;
+  api.mutateElement(stroke, {
+    strokeOptions: {
+      variability: stroke.strokeOptions?.variability ?? "variable",
+      streamline: SMOOTHING,
+    },
+  });
   let frame = 0;
   let waiting: Sample[] = [];
   /** the editor heard of the last move as it was */
@@ -47,6 +57,7 @@ export const keepAllPlaces = (
       samples.slice(0, -1),
       samples[samples.length - 1],
       OFF / zoom.value,
+      GAP / zoom.value,
     );
     if (kept.length) {
       api.mutateElement(

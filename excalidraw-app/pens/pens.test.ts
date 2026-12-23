@@ -80,7 +80,7 @@ describe("a tap on tape", () => {
 
 describe("the size of a pen", () => {
   it("goes from a quarter to four times, and back to its step", () => {
-    expect([-20, 0, 10, 20].map(scaleOf)).toEqual([0.25, 1, 2, 4]);
+    expect([-40, 0, 20, 40].map(scaleOf)).toEqual([0.25, 1, 2, 4]);
     for (let step = -20; step <= 20; step++) {
       expect(stepOf(scaleOf(step))).toBe(step);
     }

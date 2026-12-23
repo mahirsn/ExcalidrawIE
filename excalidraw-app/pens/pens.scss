@@ -104,13 +104,6 @@
     transform: translateX(-50%);
     pointer-events: var(--ui-pointerEvents);
 
-    i {
-      position: static;
-      max-height: 6rem;
-      margin: auto 1rem;
-      border-radius: 3rem;
-    }
-
     > div {
       display: flex;
       gap: 0.25rem;
@@ -125,12 +118,14 @@
         height: 0.5rem;
       }
     }
+  }
 
-    input {
-      width: 100%;
-      accent-color: var(--color-primary);
-      touch-action: none;
-    }
+  .mms-pens__arrange {
+    width: auto;
+    padding: 0 0.5rem;
+    font: inherit;
+    font-size: 0.875rem;
+    color: var(--color-primary);
   }
 
   .mms-pens__option {
@@ -284,4 +279,39 @@
 .excalidraw .App-bottom-bar .mms-pens .mms-pens__edit {
   top: auto;
   bottom: calc(100% + 0.5rem);
+}
+
+// in the editor's panel, in place of its three widths
+.excalidraw fieldset:has(> .mms-width) > .buttonList {
+  display: none;
+}
+
+.excalidraw .mms-width {
+  display: grid;
+  grid-template-columns: 1fr 2.25rem;
+  gap: 0.25rem 0.5rem;
+  align-items: center;
+  min-width: 10rem;
+
+  i {
+    grid-column: 1 / -1;
+    align-self: center;
+    margin: 0 0.5rem;
+    background: var(--color-on-surface);
+    border-radius: 2rem;
+  }
+
+  input {
+    width: 100%;
+    height: 2rem;
+    margin: 0;
+    accent-color: var(--color-primary);
+    touch-action: none;
+  }
+
+  output {
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    text-align: end;
+  }
 }

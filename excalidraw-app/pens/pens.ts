@@ -34,7 +34,7 @@ export type PenStyle = {
 };
 
 /** the slider goes from a quarter to four times, evenly to the eye */
-export const SCALE_STEPS = 20;
+export const SCALE_STEPS = 40;
 export const scaleOf = (step: number) =>
   Math.round(4 ** (step / SCALE_STEPS) * 100) / 100;
 export const stepOf = (scale = 1) =>
@@ -172,7 +172,7 @@ export const penStateAtom = atom(
 
 export const currentPen = ({ current, pens }: PenState): Pen => ({
   type: current,
-  ...pens[current],
+  ...fixStyle(current, pens[current]),
 });
 
 export const isSameStyle = (a: PenStyle, b: PenStyle) =>
@@ -208,6 +208,15 @@ export const toAppState = (pen: PenStyle): StyleState => ({
   currentItemOpacity: pen.opacity,
   currentItemStrokeVariability: pen.variability,
 });
+
+/** What the slider's middle is with a pen. */
+export const mediumOf = (type: PenType) => WIDTHS[type].medium;
+
+/** Tape is as wide everywhere, however hard the pen is pressed. */
+export const fixStyle = <T extends PenStyle>(type: PenType, style: T): T =>
+  type === "tape" && style.variability !== "constant"
+    ? { ...style, variability: "constant" }
+    : style;
 
 export const strokeWidthOf = ({ type, width, scale = 1 }: Pen) =>
   WIDTHS[type][width] * scale;

@@ -112,10 +112,12 @@ const watchHolds = (api: ExcalidrawImperativeAPI) => {
         )
         .map(boxOf)
         .filter(
-          ({ top, bottom }) =>
+          ({ left, top, right, bottom }) =>
             !page ||
             ((top + bottom) / 2 >= page.y &&
-              (top + bottom) / 2 <= page.y + page.height),
+              (top + bottom) / 2 <= page.y + page.height &&
+              (left + right) / 2 >= page.x &&
+              (left + right) / 2 <= page.x + page.width),
         );
       moving = {
         boxes,

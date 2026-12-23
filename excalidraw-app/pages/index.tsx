@@ -32,7 +32,13 @@ import { getActiveDocument, isFirstShow } from "../documents/session";
 import { documentStore } from "../documents/store";
 
 import { arrangePages } from "./arrange";
-import { layoutPages, originFor, storedPages } from "./layout";
+import {
+  columnsOf,
+  layoutPages,
+  originFor,
+  rowOf,
+  storedPages,
+} from "./layout";
 import { usePageMessages } from "./messages";
 import { PageLayer } from "./PageLayer";
 import { PagesDialog } from "./PagesDialog";
@@ -81,15 +87,21 @@ const sameLayout = (a: Layout | null, b: Layout) =>
 
 const showPage = (
   api: ExcalidrawImperativeAPI,
-  y: number,
+  at: number | Pick<Page, "x" | "y">,
   layout: Layout,
   offsets: typeof OFFSETS,
   fit: false | "start" | "width" | "page" = false,
 ) => {
   const { width, height, zoom: current } = api.getAppState();
-  const page = layout.pages.find((page) => page.y === y) ?? layout.pages[0];
-  const wide = (width - offsets.left - offsets.right) / page.width;
-  const tall = (height - offsets.top - offsets.bottom) / page.height;
+  const found = layout.pages.findIndex((page) =>
+    typeof at === "number" ? page.y === at : page.x === at.x && page.y === at.y,
+  );
+  const page = layout.pages[Math.max(found, 0)];
+  const y = typeof at === "number" ? at : at.y;
+  // two side by side are fitted together
+  const row = rowOf(layout.pages, Math.max(found, 0));
+  const wide = (width - offsets.left - offsets.right) / row.width;
+  const tall = (height - offsets.top - offsets.bottom) / row.height;
   const zoom = !fit
     ? current.value
     : fit === "start"
@@ -97,12 +109,13 @@ const showPage = (
     : fit === "width"
     ? wide
     : Math.min(wide, tall);
+  // zoomed in, only the one that was meant
+  const middle =
+    zoom <= wide * 1.001 ? row.x + row.width / 2 : page.x + page.width / 2;
   api.updateScene({
     appState: {
       zoom: { value: zoom } as typeof current,
-      scrollX:
-        (width + offsets.left - offsets.right) / 2 / zoom -
-        (page.x + page.width / 2),
+      scrollX: (width + offsets.left - offsets.right) / 2 / zoom - middle,
       scrollY: offsets.top / zoom - y,
     },
   });
@@ -113,12 +126,15 @@ const PageView = ({
   layout,
   paper,
   turning,
+  columns,
 }: {
   api: ExcalidrawImperativeAPI;
   layout: Layout;
   paper: Paper;
   /** one page at a time, turned sideways */
   turning: boolean;
+  /** how many are to lie side by side */
+  columns: 1 | 2;
 }) => {
   const m = usePageMessages();
   const phone = useEditorInterface().formFactor === "phone";
@@ -157,7 +173,8 @@ const PageView = ({
   indexRef.current = index;
   const setCurrent = useSetAtom(currentPageAtom);
   useEffect(() => setCurrent(index), [index, setCurrent]);
-  const widest = only?.width ?? Math.max(...pages.map((page) => page.width));
+  const widest =
+    only?.width ?? Math.max(...pages.map((_, i) => rowOf(pages, i).width));
   const tallest = only?.height ?? Math.max(...pages.map((page) => page.height));
   // zooming out ends where a whole page fits
   const minZoom = Math.max(
@@ -175,14 +192,14 @@ const PageView = ({
 
   /** Shows a page, having turned to it if there is one at a time. */
   const show = (
-    y: number,
+    at: number | Pick<Page, "x" | "y">,
     fit: Parameters<typeof showPage>[4] = turning ? "page" : false,
     now: Layout = layout,
   ) => {
     if (turning) {
-      flushSync(() => setShown(y));
+      flushSync(() => setShown(typeof at === "number" ? at : at.y));
     }
-    showPage(api, y, now, offsets, fit);
+    showPage(api, at, now, offsets, fit);
   };
 
   const addLastPage = () => {
@@ -190,13 +207,14 @@ const PageView = ({
       api.getSceneElementsIncludingDeleted(),
       { pages },
       [...pages.map((_, page) => ({ page })), "blank"],
+      columnsOf(pages, columns),
     );
     api.updateScene({
       elements: next.elements,
       captureUpdate: CaptureUpdateAction.IMMEDIATELY,
     });
-    const { y } = next.pages[next.pages.length - 1];
-    show(y, undefined, { ...layout, pages: next.pages });
+    const last = next.pages[next.pages.length - 1];
+    show(last, undefined, { ...layout, pages: next.pages });
   };
   const onPull = (pixels: number, done: boolean) => {
     if (turning) {
@@ -355,10 +373,22 @@ const PageView = ({
 
   useEffect(() => {
     const update = () => {
-      const { scrollY, zoom, height } = api.getAppState();
+      const { scrollX, scrollY, zoom, width, height } = api.getAppState();
       const middle = height / 2 / zoom.value - scrollY;
-      const next = pages.findIndex((page) => page.y + page.height > middle);
-      setIndex(next < 0 ? pages.length - 1 : next);
+      const across = width / 2 / zoom.value - scrollX;
+      let next = pages.findIndex((page) => page.y + page.height > middle);
+      if (next < 0) {
+        next = pages.length - 1;
+      }
+      // of two, the left one, unless only the other is seen
+      const beside = pages[next + 1];
+      if (
+        beside?.y === pages[next].y &&
+        (across - beside.x) * zoom.value > width * 0.1
+      ) {
+        next++;
+      }
+      setIndex(next);
     };
     update();
     return api.onScrollChange(update);
@@ -394,7 +424,8 @@ const PageView = ({
     }
   };
 
-  const go = (to: number) => show(pages[to].y);
+  const row = rowOf(pages, index);
+  const go = (to: number) => show(pages[to]);
 
   return (
     <>
@@ -416,21 +447,19 @@ const PageView = ({
       <ZoomPill
         api={api}
         fitted={
-          turning
-            ? minZoom
-            : (width - offsets.left - offsets.right) /
-              (pages[index] ?? pages[0]).width
+          turning ? minZoom : (width - offsets.left - offsets.right) / row.width
         }
         top={offsets.top}
-        onFit={() => show(pages[index]?.y ?? 0, turning ? "page" : "width")}
+        onFit={() => show(pages[index], turning ? "page" : "width")}
       />
       <PagesPanel
         api={api}
         layout={layout}
         paper={paper}
+        columns={columns}
         current={index}
-        onGo={({ y }) => show(y)}
-        onFit={({ y }, whole) => show(y, whole ? "page" : "width")}
+        onGo={(page) => show(page)}
+        onFit={(page, whole) => show(page, whole ? "page" : "width")}
         onSettings={() => setOpen(true)}
         onAdd={addLastPage}
         onSearch={() => {
@@ -455,8 +484,8 @@ const PageView = ({
               type="button"
               title={m.previous}
               aria-label={m.previous}
-              disabled={index === 0}
-              onClick={() => go(index - 1)}
+              disabled={row.from === 0}
+              onClick={() => go(rowOf(pages, row.from - 1).from)}
             >
               {collapseUpIcon}
             </button>
@@ -480,8 +509,8 @@ const PageView = ({
               type="button"
               title={m.next}
               aria-label={m.next}
-              disabled={index >= pages.length - 1}
-              onClick={() => go(index + 1)}
+              disabled={row.to >= pages.length}
+              onClick={() => go(row.to)}
             >
               {collapseDownIcon}
             </button>
@@ -505,8 +534,9 @@ const PagesOf = ({ api }: { api: ExcalidrawImperativeAPI }) => {
   const [settings, setSettings] = useAtom(pageSettingsAtom);
   const [open, setOpen] = useAtom(pagesDialogOpenAtom);
   const [layout, setLayout] = useState<Layout | null>(null);
-  const { enabled, origin, paper, turning = false } = settings;
+  const { enabled, origin, paper, turning = false, columns = 1 } = settings;
   const offsets = useOffsets();
+  const current = useAtomValue(currentPageAtom);
 
   const getLayout = useCallback(
     () => layoutPages(api.getSceneElements(), origin),
@@ -579,6 +609,22 @@ const PagesOf = ({ api }: { api: ExcalidrawImperativeAPI }) => {
   }, [api, enabled]);
 
   /** Turns the pages on, starting from what is on the canvas. */
+  /** Lays the pages side by side, or below each other, with what is on them. */
+  const relayout = (columns: 1 | 2) => {
+    const { pages } = layoutPages(api.getSceneElements(), origin);
+    const next = arrangePages(
+      api.getSceneElementsIncludingDeleted(),
+      { pages },
+      pages.map((_, page) => ({ page })),
+      columns,
+    );
+    api.updateScene({
+      elements: next.elements,
+      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+    });
+    return next.pages;
+  };
+
   const enable = (y?: number) => {
     const next = enabled ? origin : originFor(api.getSceneElements());
     setSettings({ enabled: true, origin: next });
@@ -652,7 +698,13 @@ const PagesOf = ({ api }: { api: ExcalidrawImperativeAPI }) => {
       {enabled && layout && (
         <>
           <PageLayer api={api} pages={layout.pages} paper={paper} />
-          <PageView api={api} layout={layout} paper={paper} turning={turning} />
+          <PageView
+            api={api}
+            layout={layout}
+            paper={paper}
+            turning={turning}
+            columns={columns}
+          />
         </>
       )}
       {!enabled && free.length > 0 && (
@@ -674,12 +726,29 @@ const PagesOf = ({ api }: { api: ExcalidrawImperativeAPI }) => {
             if (change.enabled) {
               enable();
             } else {
+              const { columns: wanted } = change;
+              if (wanted && getLayout().pages.length > 1) {
+                const { pages } = getLayout();
+                if (columnsOf(pages) !== wanted) {
+                  const next = relayout(wanted);
+                  const layout = layoutPages(api.getSceneElements(), origin);
+                  showPage(
+                    api,
+                    next[Math.min(current, next.length - 1)],
+                    layout,
+                    offsets,
+                    wanted === 2 ? "width" : "start",
+                  );
+                }
+              }
               setSettings(change);
             }
           }}
           onOpened={(y) => {
             setOpen(false);
-            enable(y);
+            // a PDF comes in one column, below the others
+            const at = getLayout().pages.findIndex((page) => page.y === y);
+            enable(enabled && columns === 2 && at >= 0 ? relayout(2)[at].y : y);
           }}
           onClose={() => setOpen(false)}
         />

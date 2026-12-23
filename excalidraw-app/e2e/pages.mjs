@@ -603,6 +603,49 @@ await run(
     await page.keyboard.press("v");
     await page.waitForTimeout(300);
 
+    // ---- two pages side by side ----
+    const before2 = JSON.stringify(
+      (await scene()).map((el) => [el.id, Math.round(el.x), Math.round(el.y)]),
+    );
+    await openDialog();
+    await choose("İki sayfa yan yana");
+    await close();
+    await page.waitForTimeout(600);
+    await page.mouse.move(middle, 400);
+    await page.mouse.wheel(0, -4000);
+    await page.waitForTimeout(600);
+    const [left_, right_] = [await sheet(0), await sheet(1)];
+    check(
+      "two pages lie side by side, and both fit",
+      Math.abs(left_.y - right_.y) < 1 &&
+        left_.x >= 0 &&
+        right_.x > left_.x + left_.width &&
+        right_.x + right_.width <= width + 1,
+      `${JSON.stringify(left_)} ${JSON.stringify(right_)}`,
+    );
+    await shot(`${prefix}-two`);
+    await page.locator(".mms-page-pill button").nth(2).tap();
+    await page.waitForTimeout(400);
+    check("the next row is next", (await count()) === "3 / 3", await count());
+    await openDialog();
+    await choose("Aşağı doğru");
+    await close();
+    await page.waitForTimeout(400);
+    check(
+      "below each other again, all is where it was",
+      JSON.stringify(
+        (await scene()).map((el) => [
+          el.id,
+          Math.round(el.x),
+          Math.round(el.y),
+        ]),
+      ) === before2,
+    );
+    await page.keyboard.press("Control+z");
+    await page.keyboard.press("Control+z");
+    await page.locator(".mms-page-pill button").nth(0).tap();
+    await page.waitForTimeout(400);
+
     // ---- one page at a time ----
     const inkOf = async () => (await scene()).map((el) => [el.id, el.x, el.y]);
     const places_ = JSON.stringify(await inkOf());
@@ -734,7 +777,16 @@ await run(
       JSON.stringify(lying.customData),
     );
     await shot(`${prefix}-turned`);
-    await act("bookmark");
+    const lastOne = (await panel.locator("[data-corner]").count()) - 1;
+    await panel.locator("[data-corner]").nth(lastOne).click();
+    await page.waitForTimeout(300);
+    check(
+      "a page is marked in its corner, without going there",
+      (await panel
+        .locator("[data-corner]")
+        .nth(lastOne)
+        .getAttribute("aria-pressed")) === "true",
+    );
     await act("marked");
     check(
       "bookmarks can be looked for",
@@ -773,6 +825,16 @@ await run(
     await panel.locator('[data-thumbnail="2"]').click();
     await panel.locator('[data-thumbnail="3"]').click();
     await shot(`${prefix}-several`);
+    const part = page.waitForEvent("download");
+    await panel.locator('[data-page-action="save"]').click();
+    const partFile = await part;
+    const partText = (await readFile(await partFile.path())).toString("latin1");
+    check(
+      "only these are saved as a PDF",
+      partFile.suggestedFilename().endsWith("(2, 3).pdf") &&
+        partText.includes("/Count 2"),
+      partFile.suggestedFilename(),
+    );
     await act("copy");
     check(
       "two pages are copied at once",

@@ -3,7 +3,7 @@ import { newElement } from "@excalidraw/element";
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 
 import { arrangePages } from "./arrange";
-import { layoutPages, PAGE_GAP } from "./layout";
+import { columnsOf, layoutPages, PAGE_GAP, rowOf } from "./layout";
 import { createPages } from "./record";
 
 const box = (x: number, y: number, more = {}) =>
@@ -103,5 +103,58 @@ describe("arranging pages", () => {
     ]);
     const moved = [c, d].map(({ id, y }) => find(next.elements, id).y - y);
     expect(moved[0]).toBe(moved[1]);
+  });
+});
+
+describe("two side by side", () => {
+  const five = () => {
+    const pages = createPages(
+      [1, 2, 3, 4, 5].map((number, i) =>
+        pdf(number, i * (500 + PAGE_GAP), 500),
+      ),
+    );
+    const boxes = [0, 1, 2, 3, 4].map((i) =>
+      box(100, 100 + i * (500 + PAGE_GAP)),
+    );
+    return { elements: [...pages, ...boxes] as ExcalidrawElement[], boxes };
+  };
+  const all = [0, 1, 2, 3, 4].map((page) => ({ page }));
+
+  it("lays pages in rows, with what is on them, and back", () => {
+    const { elements, boxes } = five();
+    const two = arrangePages(elements, layout(elements), all, 2);
+    const { pages } = layout(two.elements);
+    expect(numbers(two.elements)).toEqual([1, 2, 3, 4, 5]);
+    expect(columnsOf(pages)).toBe(2);
+    expect(pages.map(({ y }) => y)).toEqual([0, 0, 524, 524, 1048]);
+    expect(pages[1].x - pages[0].x).toBe(794 + PAGE_GAP);
+    boxes.forEach(({ id }, i) => {
+      const { x, y } = find(two.elements, id);
+      expect([x - pages[i].x, y - pages[i].y]).toEqual([100, 100]);
+    });
+    const one = arrangePages(two.elements, layout(two.elements), all, 1);
+    for (const { id, x, y } of elements) {
+      expect(find(one.elements, id)).toMatchObject({ x, y });
+    }
+  });
+
+  it("keeps the rows when a page goes, and knows whose a drawing is", () => {
+    const { elements, boxes } = five();
+    const two = arrangePages(elements, layout(elements), all, 2);
+    const next = arrangePages(two.elements, layout(two.elements), [
+      { page: 0 },
+      { page: 2 },
+      { page: 3 },
+      { page: 4 },
+    ]);
+    const { pages } = layout(next.elements);
+    expect(numbers(next.elements)).toEqual([1, 3, 4, 5]);
+    expect(pages.map(({ y }) => y)).toEqual([0, 0, 524, 524]);
+    expect(find(next.elements, boxes[1].id).isDeleted).toBe(true);
+    expect(find(next.elements, boxes[2].id)).toMatchObject({
+      x: pages[1].x + 100,
+      y: 100,
+    });
+    expect(rowOf(pages, 3)).toMatchObject({ from: 2, to: 4 });
   });
 });

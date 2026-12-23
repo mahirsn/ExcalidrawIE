@@ -12,7 +12,7 @@ import { getCommonBounds, newElementWith } from "@excalidraw/excalidraw";
 
 import type { ElementsMap, ExcalidrawElement } from "@excalidraw/element/types";
 
-import { PAGE_GAP, PAGE_HEIGHT, PAGE_WIDTH } from "./layout";
+import { columnsOf, PAGE_GAP, PAGE_HEIGHT, PAGE_WIDTH } from "./layout";
 import { createPages, writeRecord } from "./record";
 
 import type { Layout, Page } from "./layout";
@@ -58,12 +58,22 @@ const sortByPage = (
   }
   const onPage = pages.map((): ExcalidrawElement[] => []);
   for (const unit of units.values()) {
-    const [, top, , bottom] = getCommonBounds(unit);
-    const middle = (top + bottom) / 2;
-    const index = pages.findIndex(
-      ({ y, height }) => middle < y + height + PAGE_GAP / 2,
-    );
-    onPage[index < 0 ? pages.length - 1 : index].push(...unit);
+    const [left, top, right, bottom] = getCommonBounds(unit);
+    const [x, y] = [(left + right) / 2, (top + bottom) / 2];
+    // the nearest one above or below, and then beside
+    const away = (page: Page) => [
+      Math.max(page.y - y, y - page.y - page.height, 0),
+      Math.max(page.x - x, x - page.x - page.width, 0),
+    ];
+    let nearest = 0;
+    let least = away(pages[0]);
+    pages.forEach((page, i) => {
+      const next = away(page);
+      if (next[0] < least[0] || (next[0] === least[0] && next[1] < least[1])) {
+        [nearest, least] = [i, next];
+      }
+    });
+    onPage[nearest].push(...unit);
   }
   return onPage;
 };
@@ -133,11 +143,18 @@ export const arrangePages = (
   elements: readonly ExcalidrawElement[],
   { pages }: Pick<Layout, "pages">,
   steps: readonly Step[],
+  /** how many lie side by side then */
+  columns: 1 | 2 = columnsOf(pages),
 ): { elements: ExcalidrawElement[]; pages: Page[] } => {
   const onPage = sortByPage(elements, pages);
   const elementsMap = arrayToMap(elements) as ElementsMap;
-  const middle = pages[0].x + pages[0].width / 2;
+  // between the two of a row, or through the middle of a single one
+  const middle =
+    columnsOf(pages) === 2
+      ? pages[1].x - PAGE_GAP / 2
+      : pages[0].x + pages[0].width / 2;
   let { y } = pages[0];
+  let rowHeight = 0;
 
   const changed = new Map<string, ExcalidrawElement>();
   const added: ExcalidrawElement[] = [];
@@ -149,8 +166,22 @@ export const arrangePages = (
     const from = step === "blank" ? null : pages[step.page];
     const turn = step !== "blank" && !!step.turn;
     const base = from ? (turn ? turned(from) : from) : { ...BLANK, id: null };
-    const to: Page = { ...base, x: middle - base.width / 2, y };
-    y += to.height + PAGE_GAP;
+    const isLeft = columns === 2 && result.length % 2 === 0;
+    const to: Page = {
+      ...base,
+      x:
+        columns === 1
+          ? middle - base.width / 2
+          : isLeft
+          ? middle - PAGE_GAP / 2 - base.width
+          : middle + PAGE_GAP / 2,
+      y,
+    };
+    rowHeight = Math.max(rowHeight, to.height);
+    if (!isLeft) {
+      y += rowHeight + PAGE_GAP;
+      rowHeight = 0;
+    }
 
     let content = step === "blank" ? [] : onPage[step.page];
     let record = from?.id ? elementsMap.get(from.id)! : null;

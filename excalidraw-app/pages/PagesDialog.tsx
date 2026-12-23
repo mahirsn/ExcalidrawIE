@@ -79,15 +79,10 @@ export const PagesDialog = ({
         setError(m.nothing);
         return;
       }
-      const { exportPdf } = await import("./pdfExport");
-      const pdf = await exportPdf(api, layout, settings.paper, (page, count) =>
+      const { savePdf } = await import("./savePdf");
+      await savePdf(api, layout, settings.paper, api.getName(), (page, count) =>
         setProgress(m.saving(page, count)),
       );
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(pdf);
-      link.download = `${api.getName()}.pdf`;
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
       onClose();
     }, m.saveFailed);
 
@@ -125,13 +120,25 @@ export const PagesDialog = ({
       {settings.enabled && (
         <>
           <h3>{m.scrolling}</h3>
-          <RadioGroup<boolean>
+          <RadioGroup<"down" | "turning" | "two">
             name="mms-pages-turning"
-            value={!!settings.turning}
-            onChange={(turning) => onChange({ turning })}
+            value={
+              settings.turning
+                ? "turning"
+                : settings.columns === 2
+                ? "two"
+                : "down"
+            }
+            onChange={(way) =>
+              onChange({
+                turning: way === "turning",
+                columns: way === "two" ? 2 : 1,
+              })
+            }
             choices={[
-              { value: false, label: m.down },
-              { value: true, label: m.sideways },
+              { value: "down", label: m.down },
+              { value: "two", label: m.sideBySide },
+              { value: "turning", label: m.sideways },
             ]}
           />
           <h3>{m.paper}</h3>

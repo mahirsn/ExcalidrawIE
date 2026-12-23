@@ -13,6 +13,7 @@ import {
   eraser,
   PlusIcon,
   searchIcon,
+  share,
   settingsIcon,
   TrashIcon,
 } from "@excalidraw/excalidraw/components/icons";
@@ -27,6 +28,7 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { useAtom } from "../app-jotai";
 
 import { arrangePages, clearPage } from "./arrange";
+import { columnsOf } from "./layout";
 import { usePageMessages } from "./messages";
 import { holdPdfFiles, onPdfArrival } from "./pdfFiles";
 import { createPages, writeRecord } from "./record";
@@ -90,8 +92,13 @@ const Thumbnail = ({
   const ref = useRef<HTMLDivElement>(null);
   const scale = Math.min(THUMB.width / page.width, THUMB.height / page.height);
   const onPage = elements.filter((element) => {
-    const [, top, , bottom] = getCommonBounds([element]);
-    return bottom > page.y && top < page.y + page.height;
+    const [left, top, right, bottom] = getCommonBounds([element]);
+    return (
+      bottom > page.y &&
+      top < page.y + page.height &&
+      right > page.x &&
+      left < page.x + page.width
+    );
   });
   const key = JSON.stringify([
     page.background,
@@ -185,6 +192,7 @@ const Panel = ({
   api,
   layout,
   paper,
+  columns,
   current,
   onGo,
   onFit,
@@ -195,6 +203,7 @@ const Panel = ({
   api: ExcalidrawImperativeAPI;
   layout: Layout;
   paper: Paper;
+  columns: 1 | 2;
   current: number;
   onGo: (page: Page) => void;
   onFit: (page: Page, whole: boolean) => void;
@@ -209,7 +218,11 @@ const Panel = ({
   const [marked, setMarked] = useState(false);
   const [elements, setElements] = useState(() => api.getSceneElements());
   // the one that was tapped, until the view moves on to another
-  const [tapped, setTapped] = useState<{ y: number; at: number } | null>(null);
+  const [tapped, setTapped] = useState<{
+    x: number;
+    y: number;
+    at: number;
+  } | null>(null);
 
   const [arrived, setArrived] = useState(0);
   // several at once, by their place; null: only the one in view
@@ -229,7 +242,9 @@ const Panel = ({
     };
   }, [api]);
 
-  const found = tapped ? pages.findIndex((page) => page.y === tapped.y) : -1;
+  const found = tapped
+    ? pages.findIndex((page) => page.y === tapped.y && page.x === tapped.x)
+    : -1;
   const selected =
     found >= 0 && tapped!.at === current
       ? found
@@ -269,7 +284,7 @@ const Panel = ({
 
   const go = (page: Page) => {
     onGo(page);
-    setTapped({ y: page.y, at: -1 });
+    setTapped({ x: page.x, y: page.y, at: -1 });
   };
   // going there moves the view: from then on it is where the view is
   useEffect(() => {
@@ -289,6 +304,7 @@ const Panel = ({
       api.getSceneElementsIncludingDeleted(),
       { pages: kept },
       change(kept.map((_, page) => ({ page }))),
+      columnsOf(pages, columns),
     );
     api.updateScene({
       elements: next.elements,
@@ -312,6 +328,38 @@ const Panel = ({
     onDrop: (from, to) => moveTo(shown[to].index, shown[from].index),
   });
 
+  const [saving, setSaving] = useState(false);
+  const savePages = async (indexes: number[]) => {
+    setSaving(true);
+    const toast = (message: string, duration = Infinity) =>
+      api.setToast({ message, duration });
+    try {
+      const { savePdf } = await import("./savePdf");
+      const numbers = indexes.map((index) => index + 1);
+      await savePdf(
+        api,
+        {
+          ...layout,
+          pages: indexes.map((i) => pages[i]),
+          used: indexes.length,
+        },
+        paper,
+        `${api.getName()} (${
+          numbers.length > 4
+            ? `${numbers[0]}…${numbers[numbers.length - 1]}`
+            : numbers.join(", ")
+        })`,
+        (page, count) => toast(m.saving(page, count)),
+      );
+      api.setToast(null);
+    } catch (error) {
+      console.error(error);
+      toast(m.saveFailed, 5000);
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const clear = () =>
     api.updateScene({
       elements: clearPage(
@@ -322,7 +370,7 @@ const Panel = ({
       captureUpdate: CaptureUpdateAction.IMMEDIATELY,
     });
 
-  const toggleBookmark = () => {
+  const toggleBookmark = (page: Page) => {
     const bookmark = !page.bookmark;
     const all = api.getSceneElementsIncludingDeleted();
     api.updateScene({
@@ -413,12 +461,8 @@ const Panel = ({
           {shown
             .slice(firstRow * COLUMNS, lastRow * COLUMNS)
             .map(({ page, index }, i) => (
-              <button
+              <div
                 key={page.id ?? page.y}
-                type="button"
-                data-thumbnail={index + 1}
-                aria-label={m.page(index + 1)}
-                aria-current={index === selected ? "page" : undefined}
                 className={clsx("mms-pages-panel__page", {
                   "is-selected": chosen
                     ? chosen.has(index)
@@ -436,36 +480,56 @@ const Panel = ({
                   width: `${100 / COLUMNS}%`,
                   height: ROW,
                 }}
-                aria-pressed={chosen ? chosen.has(index) : undefined}
-                onClick={() => {
-                  if (!chosen) {
-                    go(page);
-                    return;
-                  }
-                  const next = new Set(chosen);
-                  if (!next.delete(index)) {
-                    next.add(index);
-                  }
-                  setChosen(next);
-                }}
-                onPointerDown={(event) => {
-                  if (!chosen) {
-                    start(event, firstRow * COLUMNS + i);
-                  }
-                }}
               >
-                <Thumbnail
-                  api={api}
-                  page={page}
-                  paper={paper}
-                  elements={elements}
-                  arrived={arrived}
-                />
-                <span>
-                  {index + 1}
-                  {page.bookmark && BookmarkIcon}
-                </span>
-              </button>
+                <button
+                  type="button"
+                  data-thumbnail={index + 1}
+                  aria-label={m.page(index + 1)}
+                  aria-current={index === selected ? "page" : undefined}
+                  aria-pressed={chosen ? chosen.has(index) : undefined}
+                  onClick={() => {
+                    if (!chosen) {
+                      go(page);
+                      return;
+                    }
+                    const next = new Set(chosen);
+                    if (!next.delete(index)) {
+                      next.add(index);
+                    }
+                    setChosen(next);
+                  }}
+                  onPointerDown={(event) => {
+                    if (!chosen) {
+                      start(event, firstRow * COLUMNS + i);
+                    }
+                  }}
+                >
+                  <Thumbnail
+                    api={api}
+                    page={page}
+                    paper={paper}
+                    elements={elements}
+                    arrived={arrived}
+                  />
+                  <span>
+                    {index + 1}
+                    {page.bookmark && BookmarkIcon}
+                  </span>
+                </button>
+                {page.background.kind !== "picture" && !chosen && (
+                  <button
+                    type="button"
+                    data-corner={index + 1}
+                    className="mms-pages-panel__corner"
+                    title={m.bookmark}
+                    aria-label={`${m.bookmark}: ${m.page(index + 1)}`}
+                    aria-pressed={page.bookmark}
+                    onClick={() => toggleBookmark(page)}
+                  >
+                    {BookmarkIcon}
+                  </button>
+                )}
+              </div>
             ))}
           {drag && (
             <b
@@ -533,6 +597,13 @@ const Panel = ({
             !chosen.size,
           )}
           {action(
+            "save",
+            m.savePages,
+            share,
+            () => void savePages([...chosen].sort((a, b) => a - b)),
+            !chosen.size || saving,
+          )}
+          {action(
             "delete",
             m.deletePage,
             TrashIcon,
@@ -573,7 +644,7 @@ const Panel = ({
             "bookmark",
             m.bookmark,
             BookmarkIcon,
-            toggleBookmark,
+            () => toggleBookmark(page),
             picture,
             page.bookmark,
           )}

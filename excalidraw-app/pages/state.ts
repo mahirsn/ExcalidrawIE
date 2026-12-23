@@ -12,6 +12,8 @@ export type PageSettings = {
   origin: { x: number; y: number };
   /** one page at a time, turned sideways, not all below each other */
   turning?: boolean;
+  /** two lie side by side */
+  columns?: 1 | 2;
 };
 
 const STORAGE_KEY = "mms-pages";
@@ -32,6 +34,7 @@ const load = (): PageSettings => {
           ? { x: saved.origin.x, y: saved.origin.y }
           : defaults.origin,
       turning: saved.turning === true,
+      columns: saved.columns === 2 ? 2 : 1,
     };
   } catch {
     return defaults;

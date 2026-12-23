@@ -43,7 +43,8 @@ export const storedPages = (elements: readonly ExcalidrawElement[]) => {
       pages.push({ id, x, y, width, height, ...record });
     }
   }
-  return pages.sort((a, b) => a.y - b.y);
+  // two may lie side by side
+  return pages.sort((a, b) => a.y - b.y || a.x - b.x);
 };
 
 /**
@@ -126,4 +127,31 @@ export const originFor = (elements: readonly ExcalidrawElement[]) => {
   const margin = 48;
   const [left, top] = getCommonBounds(visible);
   return { x: Math.floor(left - margin), y: Math.floor(top - margin) };
+};
+
+/** How many pages lie side by side; one page alone doesn't tell. */
+export const columnsOf = (pages: readonly Page[], wanted: 1 | 2 = 1): 1 | 2 =>
+  pages.length > 1 ? (pages[0].y === pages[1].y ? 2 : 1) : wanted;
+
+/** Which pages lie beside a page, itself among them. */
+export const rowOf = (pages: readonly Page[], index: number) => {
+  const { y } = pages[index];
+  let [from, to] = [index, index + 1];
+  while (pages[from - 1]?.y === y) {
+    from--;
+  }
+  while (pages[to]?.y === y) {
+    to++;
+  }
+  const row = pages.slice(from, to);
+  const x = row[0].x;
+  const last = row[row.length - 1];
+  return {
+    from,
+    to,
+    x,
+    y,
+    width: last.x + last.width - x,
+    height: Math.max(...row.map(({ height }) => height)),
+  };
 };

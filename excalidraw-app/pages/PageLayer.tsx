@@ -16,7 +16,7 @@ import type { Paper } from "./state";
 
 const PdfPage = ({ view, page }: { view: PdfView; page: Page }) => {
   const ref = useRef<HTMLDivElement>(null);
-  const key = JSON.stringify([page.background, page.y, page.width]);
+  const key = JSON.stringify([page.background, page.x, page.y, page.width]);
   const pageRef = useRef(page);
   pageRef.current = page;
   useLayoutEffect(() => view.show(ref.current!, pageRef.current), [view, key]);

@@ -1,0 +1,1158 @@
+/**
+ * The scenes of a drawing on the screen. A scene that was started is painted
+ * on a canvas above the drawing, and its parts are hidden in the editor for
+ * as long: the document, the history and other people never hear of a frame.
+ * Back at the start, there is only the drawing again.
+ */
+import { applyDarkModeFilter } from "@excalidraw/excalidraw";
+
+import type {
+  ExcalidrawElement,
+  NonDeletedExcalidrawElement,
+} from "@excalidraw/element/types";
+import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
+
+import { say } from "../behaviors/mark";
+import { hearPointersFirst, keepEvent } from "../firstPointer";
+import { takePicture } from "../physics/stage";
+import { overrideRender } from "../renderOverrides";
+import { isInteractTool } from "../simulations/interactTool";
+
+import { fieldOf, layOut } from "./controls";
+import { createFieldPainter } from "./field";
+import { handOf } from "./hands";
+import { paintShapes } from "./look";
+import { childrenOf, isScene, partsOf, readDefinition } from "./model";
+
+import type { Unit } from "../behaviors/play";
+import type { XY } from "../physics/scene";
+import type { Picture } from "../physics/stage";
+import type { Definition } from "./model";
+import type { FieldPainter } from "./field";
+import type { SceneState } from "./player";
+import type { Value } from "./controls";
+import type { Did, Hand } from "./hands";
+import type { Action, Vector } from "./properties";
+import type { Session } from "./session";
+import type { Shape } from "./shapes";
+
+/** a finger may miss a thing by this much, in screen pixels */
+const MISS = 14;
+/** a tap moves less than this, in screen pixels */
+const STILL = 6;
+/** the pictures are taken anew when enlarged by more than this */
+const BLURRED = 1.4;
+/** how many moments of a trail are kept */
+const TRAIL = 600;
+/** an arrow is as long as the way of this time, in seconds */
+const AHEAD = 0.25;
+const ARROW = "#1971c2";
+/** an arrow of a force is as long as this for the weight at the start */
+const WEIGHT = 90;
+/** and one of an acceleration for each m/s² */
+const PER_G = 10;
+const VECTOR: Record<Vector, readonly [string, string]> = {
+  velocity: ["v", ARROW],
+  acceleration: ["a", "#e03131"],
+  weight: ["G", "#495057"],
+  components: ["", "#868e96"],
+  normal: ["N", "#2f9e44"],
+  friction: ["Fs", "#e8590c"],
+  net: ["Fnet", "#9c36b5"],
+};
+/** with these one writes on a scene, also while it plays */
+const WRITING = ["freedraw", "laser", "text", "eraser", "image"];
+
+/**
+ * `ready`: as it was drawn, nothing has happened yet. `asleep` it plays, but
+ * nobody sees it: it goes on when it is in view again.
+ */
+export type Status = "ready" | "playing" | "paused";
+export type SceneInfo = {
+  id: string;
+  name: string;
+  status: Status;
+  asleep: boolean;
+  time: number;
+  parts: number;
+  /** its controls are not as the document has them */
+  changed: boolean;
+  definition: Definition;
+};
+
+type Running = {
+  id: string;
+  session: Session;
+  playing: boolean;
+  asleep: boolean;
+  /** somebody touched it: it is not at the start any more */
+  begun: boolean;
+  definition: Definition;
+  elements: readonly ExcalidrawElement[];
+  version: string;
+  /** the ids of what is painted instead of the editor, back to front */
+  order: readonly (readonly string[])[];
+  boxes: ReadonlyMap<string, ExcalidrawElement>;
+  taken: { theme: string; scale: number; pictures: Picture[] };
+  taking: boolean;
+  /** its frame was moved by so much since the pictures were taken */
+  offset: XY;
+  trails: Map<string, XY[]>;
+  /** a control is held that made it begin anew: it waits for that */
+  waits: boolean;
+};
+
+export type Host = {
+  list(): SceneInfo[];
+  info(id: string): SceneInfo | null;
+  play(id: string): Promise<boolean>;
+  pause(id: string): void;
+  /** by so many steps of its clock; it is paused then */
+  step(id: string, count?: number): Promise<boolean>;
+  reset(id: string): void;
+  /** where everything is, or null when it is at the start */
+  state(id: string): SceneState | null;
+  /** what is known of it in use, opened if need be */
+  open(id: string): Promise<Session | null>;
+  setControl(
+    id: string,
+    control: string,
+    value: Value,
+    axis?: "x" | "y",
+  ): Promise<boolean>;
+  press(id: string, control: string): Promise<boolean>;
+  /** Controls as the document has them. */
+  defaults(id: string): void;
+  /** the frame as it is now, as a PNG in a data URL */
+  picture(id: string, size: number): Promise<string>;
+  /** hears when what a bar shows has changed */
+  watch(listener: () => void): () => void;
+  close(): void;
+};
+
+const versionOf = (elements: readonly ExcalidrawElement[]) =>
+  elements.map(({ id, versionNonce }) => `${id}${versionNonce}`).join();
+
+/** How far all of them were moved, or null if anything else has changed. */
+const movedBy = (
+  before: readonly ExcalidrawElement[],
+  now: readonly ExcalidrawElement[],
+): XY | null => {
+  if (before.length !== now.length || !now.length) {
+    return null;
+  }
+  const [dx, dy] = [now[0].x - before[0].x, now[0].y - before[0].y];
+  const without = (element: ExcalidrawElement) =>
+    JSON.stringify({
+      ...element,
+      x: 0,
+      y: 0,
+      version: 0,
+      versionNonce: 0,
+      updated: 0,
+      index: null,
+    });
+  return now.every(
+    (element, i) =>
+      Math.abs(element.x - before[i].x - dx) < 1e-6 &&
+      Math.abs(element.y - before[i].y - dy) < 1e-6 &&
+      without(element) === without(before[i]),
+  )
+    ? [dx, dy]
+    : null;
+};
+
+export const openHost = (
+  api: ExcalidrawImperativeAPI,
+  container: HTMLElement,
+  onFail: (error: unknown) => void,
+): Host => {
+  const running = new Map<string, Running>();
+  const opening = new Map<string, Promise<Running | null>>();
+  const listeners = new Set<() => void>();
+  /** these are opened to be played */
+  const wanted = new Set<string>();
+  let closed = false;
+  let frame = 0;
+  let before = 0;
+  let held: {
+    pointer: number;
+    scene: Running;
+    from: XY;
+    moved: boolean;
+    /** a control, */
+    hand: Hand | null;
+    /** a thing that is dragged to its place or tapped, or else a body */
+    unit: { unit: Unit; dx: number; dy: number; at: XY } | null;
+  } | null = null;
+  /** what was set at the controls of a scene, for when it is opened again */
+  const kept = new Map<string, ReturnType<Session["values"]>>();
+  const fields = new Map<string, FieldPainter>();
+  /** a list that is open */
+  let list: { scene: string; control: string } | null = null;
+
+  const canvas = document.createElement("canvas");
+  canvas.className = "mms-scene-stage";
+  const context = canvas.getContext("2d");
+
+  const tell = () => listeners.forEach((listener) => listener());
+  const frameOf = (id: string) => {
+    const element = api
+      .getSceneElements()
+      .find((candidate) => candidate.id === id);
+    return element && isScene(element) ? element : null;
+  };
+
+  const isSeen = ({ x, y, width, height }: ExcalidrawElement) => {
+    const { scrollX, scrollY, zoom, ...state } = api.getAppState();
+    const [left, top] = [
+      (x + scrollX) * zoom.value,
+      (y + scrollY) * zoom.value,
+    ];
+    return (
+      left < state.width &&
+      top < state.height &&
+      left + width * zoom.value > 0 &&
+      top + height * zoom.value > 0
+    );
+  };
+
+  const hide = () => {
+    const hidden = new Map<string, { opacity: number }>();
+    for (const { order, session } of running.values()) {
+      for (const id of [...order.flat(), ...session.drawnControls]) {
+        hidden.set(id, { opacity: 0 });
+      }
+    }
+    overrideRender(api, "scenes", hidden.size ? hidden : null);
+  };
+
+  const wantedScale = () =>
+    Math.max(1, api.getAppState().zoom.value) * window.devicePixelRatio;
+  const takePictures = async (
+    elements: readonly ExcalidrawElement[],
+    order: Running["order"],
+  ) => {
+    const { theme } = api.getAppState();
+    const scale = wantedScale();
+    const pictures = await Promise.all(
+      order.map((ids) =>
+        takePicture(
+          api,
+          elements.filter(({ id }) =>
+            ids.includes(id),
+          ) as NonDeletedExcalidrawElement[],
+          theme,
+          scale,
+        ),
+      ),
+    );
+    return { theme, scale, pictures };
+  };
+
+  const build = async (id: string): Promise<Running | null> => {
+    const own = frameOf(id);
+    if (!own) {
+      return null;
+    }
+    const elements = partsOf(api.getSceneElements(), id);
+    const { createSession } = await import("./session");
+    const definition = readDefinition(own)!;
+    const session = createSession(elements, {
+      trails: definition.trails,
+      values: kept.get(id),
+      origin: [own.x, own.y],
+    });
+    const place = new Map(elements.map((element, i) => [element.id, i]));
+    const { parts } = session.player();
+    const moving = new Set(parts.flatMap(({ ids }) => ids));
+    const order = [
+      // a control may move each of them alone
+      ...parts.flatMap(({ ids }) =>
+        ids.some((part) => session.touchable.has(part))
+          ? ids.map((part) => [part])
+          : [ids],
+      ),
+      ...[...session.touchable]
+        .filter((part) => !moving.has(part))
+        .map((part) => [part]),
+    ].sort((a, b) => place.get(a[0])! - place.get(b[0])!);
+    const taken = await takePictures(elements, order);
+    return {
+      id,
+      session,
+      playing: false,
+      asleep: false,
+      begun: false,
+      definition,
+      elements,
+      boxes: new Map(
+        elements
+          .filter((element) => session.controls.has(element.id))
+          .map((element) => [element.id, element]),
+      ),
+      version: versionOf(elements),
+      order,
+      taken,
+      taking: false,
+      offset: [0, 0],
+      trails: new Map(),
+      waits: false,
+    };
+  };
+
+  const wake = () => {
+    if (!frame && running.size && !closed) {
+      before = performance.now();
+      frame = requestAnimationFrame(draw);
+    }
+  };
+
+  /** Puts a scene on the canvas, at its start. */
+  const open = async (id: string) => {
+    const there = running.get(id);
+    if (there) {
+      return there;
+    }
+    const begun = opening.get(id) ?? build(id);
+    opening.set(id, begun);
+    try {
+      const scene = await begun;
+      if (!scene || closed) {
+        return null;
+      }
+      const other = running.get(id);
+      if (other) {
+        return other;
+      }
+      if (versionOf(partsOf(api.getSceneElements(), id)) !== scene.version) {
+        // it was changed meanwhile
+        opening.delete(id);
+        return open(id);
+      }
+      running.set(id, scene);
+      hide();
+      wake();
+      return scene;
+    } catch (error) {
+      onFail(error);
+      return null;
+    } finally {
+      opening.delete(id);
+    }
+  };
+
+  /** So that its things can be taken, for as long as hands are the tool. */
+  const openForHands = async (id: string) => {
+    const scene = await open(id);
+    if (
+      scene &&
+      !scene.begun &&
+      !wanted.has(id) &&
+      !isInteractTool(api.getAppState().activeTool)
+    ) {
+      // another tool was taken while it opened
+      shut(id);
+    }
+  };
+  /** For somebody who plays it, with whatever tool. */
+  const openToPlay = async (id: string) => {
+    wanted.add(id);
+    try {
+      return await open(id);
+    } finally {
+      wanted.delete(id);
+    }
+  };
+
+  const shut = (id: string) => {
+    if (held?.scene.id === id) {
+      held = null;
+    }
+    if (list?.scene === id) {
+      list = null;
+    }
+    if (running.delete(id)) {
+      hide();
+      if (!running.size) {
+        cancelAnimationFrame(frame);
+        frame = 0;
+        context?.clearRect(0, 0, canvas.width, canvas.height);
+      }
+    }
+  };
+
+  // ---- painting ----
+
+  const paintTrails = (scene: Running, unit: number, dark: boolean) => {
+    const painter = context!;
+    painter.lineWidth = 1.5 / unit;
+    painter.globalAlpha = 0.5;
+    for (const [id, points] of scene.trails) {
+      const color =
+        scene.session.context.elements.get(id)?.strokeColor ?? ARROW;
+      painter.strokeStyle = dark ? applyDarkModeFilter(color) : color;
+      painter.beginPath();
+      points.forEach(([x, y]) => painter.lineTo(x, y));
+      painter.stroke();
+    }
+    painter.globalAlpha = 1;
+  };
+
+  /** The arrows of a body, as shapes with a letter at the tip. */
+  const vectorsOf = ({ session, definition }: Running, unit: number) => {
+    const { vectors, motion, massOf, physics } = session.context;
+    const shapes: Shape[] = [];
+    for (const {
+      ids: [id],
+    } of physics?.bodies ?? []) {
+      const wanted = new Set(vectors.get(id));
+      if (definition.arrows) {
+        wanted.add("velocity");
+      }
+      const body = wanted.size ? motion?.read(id) : null;
+      if (!body) {
+        continue;
+      }
+      const [x, y] = [body.at[0] * 100, body.at[1] * 100];
+      const arrow = (
+        what: Vector,
+        [dx, dy]: XY,
+        by: number,
+        name = VECTOR[what][0],
+      ) => {
+        const [tx, ty] = [x + dx * by, y + dy * by];
+        const long = Math.hypot(tx - x, ty - y);
+        if (long < 4 / unit) {
+          return;
+        }
+        const stroke = VECTOR[what][1];
+        shapes.push({
+          kind: "line",
+          points: [
+            [x, y],
+            [tx, ty],
+          ],
+          stroke,
+          thick: 2.5,
+          arrow: true,
+          dashed: what === "components",
+        });
+        if (name) {
+          shapes.push({
+            kind: "text",
+            x: tx + ((tx - x) / long) * 12,
+            y: ty + ((ty - y) / long) * 12,
+            text: name,
+            size: 14,
+            align: "center",
+            stroke,
+          });
+        }
+      };
+      const force = WEIGHT / (massOf(id) * 9.81);
+      for (const what of wanted) {
+        switch (what) {
+          case "velocity":
+            arrow(what, body.speed, 100 * AHEAD);
+            break;
+          case "acceleration":
+            arrow(what, body.acceleration, PER_G);
+            break;
+          case "weight":
+            arrow(what, body.weight, force);
+            break;
+          case "components": {
+            // along the surface it lies on, and straight into it
+            const { weight, normal } = body;
+            const long = Math.hypot(...normal);
+            const [nx, ny] = long
+              ? [normal[0] / long, normal[1] / long]
+              : [Math.sin(body.angle), -Math.cos(body.angle)];
+            const into = weight[0] * nx + weight[1] * ny;
+            arrow(what, [nx * into, ny * into], force);
+            arrow(what, [weight[0] - nx * into, weight[1] - ny * into], force);
+            break;
+          }
+          case "normal":
+            arrow(what, body.normal, force);
+            break;
+          case "friction":
+            arrow(what, body.friction, force);
+            break;
+          case "net":
+            arrow(what, body.acceleration, force * body.mass);
+            break;
+        }
+      }
+    }
+    return shapes;
+  };
+
+  /** All of a scene that isn't as the document has it. */
+  const paintOn = (
+    painter: CanvasRenderingContext2D,
+    scene: Running,
+    unit: number,
+    dark: boolean,
+    toView: () => void,
+  ) => {
+    const { session, order, taken } = scene;
+    const places = session.places();
+    const { opacity } = session.context;
+    toView();
+    for (const [id, box] of scene.boxes) {
+      const control = session.controls.get(id)!;
+      if (control.kind === "field") {
+        const place = fieldOf(control, box);
+        paintShapes(painter, layOut(control, box, session.nowOf(id)), dark);
+        const own = fields.get(id) ?? createFieldPainter();
+        fields.set(id, own);
+        own.paint(
+          painter,
+          place,
+          (columns, rows) => session.paintField(id, place, columns, rows),
+          dark,
+        );
+      }
+    }
+    order.forEach((ids, i) => {
+      const { canvas: picture, x, y, width, height } = taken.pictures[i];
+      toView();
+      painter.globalAlpha = opacity.get(ids[0]) ?? 1;
+      painter.transform(...(places.get(ids[0]) ?? [1, 0, 0, 1, 0, 0]));
+      painter.drawImage(picture, x, y, width, height);
+    });
+    painter.globalAlpha = 1;
+    toView();
+    // what a hand drew lies above, as it does when nothing is played
+    paintShapes(painter, vectorsOf(scene, unit), dark);
+    // an open list lies above the others
+    const isOpen = (id: string) =>
+      (list?.scene === scene.id && list.control === id) ||
+      (held?.scene === scene &&
+        held.hand?.control === id &&
+        held.hand.kind === "button");
+    for (const [id, box] of [...scene.boxes].sort(
+      ([a], [b]) => Number(isOpen(a)) - Number(isOpen(b)),
+    )) {
+      if (session.controls.get(id)!.kind === "field") {
+        continue;
+      }
+      paintShapes(
+        painter,
+        layOut(session.controls.get(id)!, box, {
+          ...session.nowOf(id),
+          open: isOpen(id),
+        }),
+        dark,
+      );
+    }
+  };
+
+  const paint = (scene: Running, unit: number, toView: () => void) => {
+    const own = frameOf(scene.id);
+    if (!own || !context) {
+      return;
+    }
+    const { theme, zoom, frameRendering } = api.getAppState();
+    const dark = theme === "dark";
+    context.save();
+    toView();
+    if (frameRendering.enabled && frameRendering.clip) {
+      context.beginPath();
+      context.rect(own.x, own.y, own.width, own.height);
+      context.clip();
+    }
+    const [ox, oy] = scene.offset;
+    const toScene = () => {
+      toView();
+      context.translate(ox, oy);
+    };
+    toScene();
+    paintTrails(scene, zoom.value, dark);
+    paintOn(context, scene, zoom.value, dark, toScene);
+    context.restore();
+  };
+
+  const draw = (now: number) => {
+    frame = requestAnimationFrame(draw);
+    const seconds = (now - before) / 1000;
+    before = now;
+    const { width, height, scrollX, scrollY, zoom, theme } = api.getAppState();
+    const ratio = window.devicePixelRatio;
+    const [wide, high] = [width * ratio, height * ratio].map(Math.round);
+    if (canvas.width !== wide || canvas.height !== high) {
+      canvas.width = wide;
+      canvas.height = high;
+      canvas.style.width = `${width}px`;
+      canvas.style.height = `${height}px`;
+    }
+    if (!context) {
+      return;
+    }
+    const unit = zoom.value * ratio;
+    const toView = () =>
+      context.setTransform(unit, 0, 0, unit, scrollX * unit, scrollY * unit);
+    context.setTransform(1, 0, 0, 1, 0, 0);
+    context.clearRect(0, 0, wide, high);
+    context.lineCap = "round";
+    context.lineJoin = "round";
+    for (const scene of running.values()) {
+      const own = frameOf(scene.id);
+      const asleep = !own || !isSeen(own);
+      if (asleep !== scene.asleep) {
+        scene.asleep = asleep;
+        tell();
+      }
+      if (asleep) {
+        continue;
+      }
+      const { session } = scene;
+      if (session.restarted()) {
+        // another start: its way until now was that of the old one
+        scene.trails.clear();
+        scene.waits = !!held?.hand && held.scene === scene;
+        tell();
+      } else if (scene.waits && !held?.hand) {
+        scene.waits = false;
+      }
+      if (scene.playing && !scene.waits) {
+        session.advance(seconds * scene.definition.speed);
+        const { trails: leaving } = session.context;
+        for (const {
+          ids: [id],
+          at,
+        } of session.player().motion?.bodies ?? []) {
+          if (leaving.has(id)) {
+            const points = scene.trails.get(id) ?? [];
+            scene.trails.set(id, points);
+            points.push(at());
+            if (points.length > TRAIL) {
+              points.shift();
+            }
+          } else {
+            scene.trails.delete(id);
+          }
+        }
+      }
+      const { taken } = scene;
+      if (
+        !scene.taking &&
+        (theme !== taken.theme || wantedScale() > taken.scale * BLURRED)
+      ) {
+        scene.taking = true;
+        takePictures(scene.elements, scene.order)
+          .then((next) => {
+            scene.taken = next;
+          })
+          .catch(() => {})
+          .finally(() => {
+            scene.taking = false;
+          });
+      }
+      paint(scene, unit, toView);
+    }
+  };
+
+  // ---- hands ----
+
+  const pointOf = ({ clientX, clientY }: PointerEvent): XY => {
+    const { offsetLeft, offsetTop, scrollX, scrollY, zoom } = api.getAppState();
+    return [
+      (clientX - offsetLeft) / zoom.value - scrollX,
+      (clientY - offsetTop) / zoom.value - scrollY,
+    ];
+  };
+  const inScene = ({ offset }: Running, [x, y]: XY): XY => [
+    x - offset[0],
+    y - offset[1],
+  ];
+  const setPlaying = (scene: Running, playing: boolean) => {
+    scene.playing = playing;
+    scene.begun ||= playing;
+    tell();
+  };
+  const keep = ({ id, session }: Running) => {
+    const values = session.values();
+    if (Object.keys(values).length) {
+      kept.set(id, values);
+    } else {
+      kept.delete(id);
+    }
+  };
+  const goBack = (scene: Running) => {
+    scene.session.reset();
+    scene.trails.clear();
+    scene.begun = false;
+    setPlaying(scene, false);
+  };
+  const act = (scene: Running, actions: readonly Action[]) => {
+    for (const action of actions) {
+      switch (action) {
+        case "play":
+          setPlaying(scene, true);
+          break;
+        case "pause":
+          setPlaying(scene, false);
+          break;
+        case "toggle":
+          setPlaying(scene, !scene.playing);
+          break;
+        case "step":
+          scene.session.tick();
+          scene.begun = true;
+          setPlaying(scene, false);
+          break;
+        case "reset":
+          goBack(scene);
+          break;
+        case "defaults":
+          scene.session.defaults();
+          break;
+      }
+    }
+  };
+  /** What a hand did at a control. */
+  const did = (scene: Running, control: string, { set, press, open }: Did) => {
+    for (const [value, axis] of set ?? []) {
+      scene.session.set(control, value, axis);
+    }
+    if (press) {
+      act(scene, scene.session.press(control));
+    }
+    list = open ? { scene: scene.id, control } : null;
+    keep(scene);
+    tell();
+  };
+
+  const unhear = hearPointersFirst({
+    onDown: (event) => {
+      if (
+        !running.size ||
+        !(event.target instanceof HTMLCanvasElement) ||
+        !container.contains(event.target)
+      ) {
+        return;
+      }
+      if (held) {
+        // another finger, while one has something
+        keepEvent(event);
+        return;
+      }
+      const { activeTool, zoom } = api.getAppState();
+      if (event.button !== 0 || WRITING.includes(activeTool.type)) {
+        return;
+      }
+      const point = pointOf(event);
+      const using = isInteractTool(activeTool);
+      for (const scene of [...running.values()].reverse()) {
+        const own = frameOf(scene.id);
+        if (
+          !own ||
+          point[0] < own.x ||
+          point[0] > own.x + own.width ||
+          point[1] < own.y ||
+          point[1] > own.y + own.height
+        ) {
+          continue;
+        }
+        if (!scene.begun && !using) {
+          // it stands there for the values that were set: it is drawn again
+          shut(scene.id);
+          tell();
+          return;
+        }
+        const at = inScene(scene, point);
+        const hand = handOf(scene, list, at, MISS / zoom.value);
+        const unit = hand ? null : scene.session.play.at(at, MISS / zoom.value);
+        const body =
+          hand || unit
+            ? null
+            : scene.session.player().motion?.grab(at, MISS / zoom.value);
+        list = null;
+        if (hand || unit || typeof body === "number") {
+          keepEvent(event);
+          held = {
+            pointer: event.pointerId,
+            scene,
+            from: [event.clientX, event.clientY],
+            moved: false,
+            hand,
+            unit: unit && { unit, dx: unit.dx, dy: unit.dy, at },
+          };
+          if (hand) {
+            const first = hand.down?.(at);
+            if (first) {
+              did(scene, hand.control, first);
+            }
+          }
+        } else if (scene.begun && activeTool.type !== "hand") {
+          // what the editor would find there is where it was at the start
+          keepEvent(event);
+        }
+        return;
+      }
+    },
+    onMove: (event) => {
+      if (held?.pointer !== event.pointerId) {
+        return;
+      }
+      keepEvent(event);
+      const { scene, from, hand } = held;
+      if (hand) {
+        const next = hand.move?.(inScene(scene, pointOf(event)));
+        if (next) {
+          did(scene, hand.control, next);
+        }
+        return;
+      }
+      const { unit } = held;
+      if (
+        !held.moved &&
+        Math.hypot(event.clientX - from[0], event.clientY - from[1]) > STILL
+      ) {
+        held.moved = true;
+        // a body needs time to follow; what is put somewhere doesn't
+        if (unit) {
+          scene.begun = true;
+          tell();
+        } else if (!scene.playing) {
+          setPlaying(scene, true);
+        }
+      }
+      if (held.moved && unit) {
+        const [x, y] = inScene(scene, pointOf(event));
+        scene.session.play.move(
+          unit.unit,
+          unit.dx + x - unit.at[0],
+          unit.dy + y - unit.at[1],
+        );
+        scene.session.played();
+      } else if (held.moved) {
+        scene.session.player().motion?.pull(inScene(scene, pointOf(event)));
+      }
+    },
+    onUp: (event) => {
+      if (held?.pointer === event.pointerId) {
+        keepEvent(event);
+        const { scene, hand, unit, moved } = held;
+        held = null;
+        if (hand) {
+          const last =
+            event.type === "pointercancel"
+              ? null
+              : hand.up?.(inScene(scene, pointOf(event)));
+          if (last === "type") {
+            askNumber(scene, hand.control);
+          } else if (last) {
+            did(scene, hand.control, last);
+          }
+        } else if (unit) {
+          putDown(scene, unit, moved, event.type === "pointercancel");
+        } else {
+          scene.session.player().motion?.release();
+        }
+      }
+    },
+    onOther: (event) => {
+      if (held) {
+        keepEvent(event);
+      }
+    },
+  });
+
+  /** A number is written with the keyboard, where the control shows it. */
+  const askNumber = (scene: Running, id: string) => {
+    const box = scene.boxes.get(id)!;
+    const { scrollX, scrollY, zoom } = api.getAppState();
+    const input = document.createElement("input");
+    input.className = "mms-scene-number";
+    input.inputMode = "decimal";
+    input.setAttribute("aria-label", scene.session.controls.get(id)!.label);
+    input.value = String(scene.session.nowOf(id).value ?? "");
+    const [ox, oy] = scene.offset;
+    Object.assign(input.style, {
+      left: `${(box.x + ox + scrollX) * zoom.value}px`,
+      top: `${(box.y + oy + scrollY) * zoom.value}px`,
+      width: `${box.width * zoom.value}px`,
+      height: `${box.height * zoom.value}px`,
+      fontSize: `${Math.max(16, 18 * zoom.value)}px`,
+    });
+    let done = false;
+    const end = (isMeant: boolean) => {
+      if (done) {
+        return;
+      }
+      done = true;
+      input.remove();
+      // as people write it here, too: 9,81
+      const value = Number(input.value.trim().replace(",", "."));
+      if (isMeant && input.value.trim() && Number.isFinite(value)) {
+        did(scene, id, { set: [[value]] });
+      }
+    };
+    input.addEventListener("keydown", (event) => {
+      event.stopPropagation();
+      if (event.key === "Enter" || event.key === "Escape") {
+        end(event.key === "Enter");
+      }
+    });
+    input.addEventListener("blur", () => end(true));
+    container.append(input);
+    input.focus();
+    input.select();
+  };
+
+  const putDown = (
+    scene: Running,
+    { unit, dx, dy }: { unit: Unit; dx: number; dy: number },
+    moved: boolean,
+    isCancelled: boolean,
+  ) => {
+    const { play, played } = scene.session;
+    if (isCancelled) {
+      play.move(unit, dx, dy);
+    } else if (moved) {
+      const dropped = { dx: unit.dx, dy: unit.dy };
+      const how = play.drop(unit);
+      const { scrollX, scrollY, zoom } = api.getAppState();
+      const [ox, oy] = scene.offset;
+      say(container, unit, how, how === "right" ? unit : dropped, {
+        scrollX: scrollX + ox,
+        scrollY: scrollY + oy,
+        zoom: zoom.value,
+      });
+    } else {
+      play.tap(unit);
+      scene.begun = true;
+    }
+    played();
+    tell();
+  };
+
+  // ---- what happens to the drawing meanwhile ----
+
+  const autoplayed = new Set<string>();
+  let wasUsing = false;
+  const follow = () => {
+    let changed = false;
+    for (const scene of [...running.values()]) {
+      const own = frameOf(scene.id);
+      const elements = own ? partsOf(api.getSceneElements(), scene.id) : [];
+      if (own) {
+        const definition = readDefinition(own)!;
+        if (JSON.stringify(definition) !== JSON.stringify(scene.definition)) {
+          const { trails } = scene.definition;
+          scene.definition = definition;
+          changed = true;
+          if (trails !== definition.trails && !definition.trails) {
+            scene.trails.clear();
+          }
+          if (trails !== definition.trails) {
+            scene.session.setTrails(definition.trails);
+          }
+        }
+      }
+      if (own && versionOf(elements) === scene.version) {
+        continue;
+      }
+      const moved = own ? movedBy(scene.elements, elements) : null;
+      if (moved) {
+        // with its frame: it goes on where it is now
+        scene.offset = [scene.offset[0] + moved[0], scene.offset[1] + moved[1]];
+        scene.elements = elements;
+        scene.version = versionOf(elements);
+      } else {
+        // another start: what was going on is no more
+        shut(scene.id);
+        kept.delete(scene.id);
+        changed = true;
+      }
+    }
+    const using = isInteractTool(api.getAppState().activeTool);
+    if (using !== wasUsing) {
+      wasUsing = using;
+      changed = true;
+      if (!using) {
+        // what nobody has touched is only the drawing
+        for (const scene of [...running.values()]) {
+          if (!scene.begun && !kept.has(scene.id)) {
+            shut(scene.id);
+          }
+        }
+      }
+    }
+    for (const element of api.getSceneElements()) {
+      if (!isScene(element) || running.has(element.id) || !isSeen(element)) {
+        continue;
+      }
+      if (readDefinition(element)!.autoplay && !autoplayed.has(element.id)) {
+        autoplayed.add(element.id);
+        void play(element.id);
+      } else if (using && !opening.has(element.id)) {
+        void openForHands(element.id);
+      }
+    }
+    if (changed) {
+      tell();
+    }
+  };
+
+  const infoOf = (element: ExcalidrawElement): SceneInfo => {
+    const scene = running.get(element.id);
+    return {
+      id: element.id,
+      name: ("name" in element && element.name) || "",
+      status: !scene?.begun ? "ready" : scene.playing ? "playing" : "paused",
+      asleep: !!scene?.playing && scene.asleep,
+      time: scene?.session.player().time() ?? 0,
+      changed: kept.has(element.id),
+      parts: partsOf(api.getSceneElements(), element.id).length,
+      definition: readDefinition(element)!,
+    };
+  };
+
+  const play = async (id: string) => {
+    const scene = await openToPlay(id);
+    if (scene) {
+      setPlaying(scene, true);
+    }
+    return !!scene;
+  };
+
+  container.append(canvas);
+  const unwatch = api.onChange(follow);
+  follow();
+
+  return {
+    list: () => api.getSceneElements().filter(isScene).map(infoOf),
+    info: (id) => {
+      const own = frameOf(id);
+      return own && infoOf(own);
+    },
+    play,
+    pause: (id) => {
+      const scene = running.get(id);
+      if (scene) {
+        setPlaying(scene, false);
+      }
+    },
+    step: async (id, count = 1) => {
+      const scene = await openToPlay(id);
+      if (!scene) {
+        return false;
+      }
+      for (let i = 0; i < count; i++) {
+        scene.session.tick();
+      }
+      scene.begun = true;
+      setPlaying(scene, false);
+      return true;
+    },
+    reset: (id) => {
+      const scene = running.get(id);
+      if (scene && kept.has(id)) {
+        // the document doesn't show what the controls were set to
+        goBack(scene);
+      } else {
+        shut(id);
+      }
+      autoplayed.add(id);
+      follow();
+      tell();
+    },
+    state: (id) => running.get(id)?.session.state() ?? null,
+    open: async (id) => (await openToPlay(id))?.session ?? null,
+    setControl: async (id, control, value, axis) => {
+      const scene = await openToPlay(id);
+      if (!scene?.session.controls.has(control)) {
+        return false;
+      }
+      did(scene, control, { set: [[value, axis]] });
+      return true;
+    },
+    press: async (id, control) => {
+      const scene = await openToPlay(id);
+      if (!scene?.session.controls.has(control)) {
+        return false;
+      }
+      did(scene, control, { press: true });
+      return true;
+    },
+    defaults: (id) => {
+      const scene = running.get(id);
+      kept.delete(id);
+      scene?.session.defaults();
+      follow();
+      tell();
+    },
+    picture: async (id, size) => {
+      const own = frameOf(id);
+      if (!own) {
+        throw new Error("There is no such scene.");
+      }
+      const scene = running.get(id);
+      const scale = size / Math.max(own.width, own.height);
+      const image = document.createElement("canvas");
+      image.width = Math.round(own.width * scale);
+      image.height = Math.round(own.height * scale);
+      const painter = image.getContext("2d")!;
+      const { theme, viewBackgroundColor } = api.getAppState();
+      painter.fillStyle =
+        theme === "dark"
+          ? applyDarkModeFilter(viewBackgroundColor)
+          : viewBackgroundColor;
+      painter.fillRect(0, 0, image.width, image.height);
+      const toFrame = () =>
+        painter.setTransform(
+          scale,
+          0,
+          0,
+          scale,
+          -own.x * scale,
+          -own.y * scale,
+        );
+      const moving = new Set([
+        ...(scene?.order.flat() ?? []),
+        ...(scene?.session.drawnControls ?? []),
+      ]);
+      const still = childrenOf(api.getSceneElements(), id).filter(
+        (element) => !moving.has(element.id),
+      );
+      const put = ({ canvas: picture, x, y, width, height }: Picture) =>
+        painter.drawImage(picture, x, y, width, height);
+      if (still.length) {
+        const picture = await takePicture(
+          api,
+          still as NonDeletedExcalidrawElement[],
+          theme,
+          scale,
+        );
+        toFrame();
+        put(picture);
+      }
+      if (scene) {
+        paintOn(painter, scene, scale, theme === "dark", () => {
+          toFrame();
+          painter.translate(...scene.offset);
+        });
+      }
+      return image.toDataURL("image/png");
+    },
+    watch: (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    close: () => {
+      closed = true;
+      cancelAnimationFrame(frame);
+      unwatch();
+      unhear();
+      listeners.clear();
+      running.clear();
+      overrideRender(api, "scenes", null);
+      canvas.remove();
+    },
+  };
+};

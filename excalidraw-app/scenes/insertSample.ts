@@ -1,0 +1,139 @@
+/** Puts a sample at the middle of what is seen, as one step to undo. */
+import {
+  newArrowElement,
+  newElement,
+  newFrameElement,
+  newLinearElement,
+  newTextElement,
+} from "@excalidraw/element";
+import {
+  CaptureUpdateAction,
+  FONT_FAMILY,
+  ROUNDNESS,
+} from "@excalidraw/excalidraw";
+
+import type { ExcalidrawElement } from "@excalidraw/element/types";
+import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
+
+import {
+  isInteractTool,
+  toggleInteractTool,
+} from "../simulations/interactTool";
+
+import { renamedPlaces } from "./controls";
+import { drawControls } from "./look";
+import { newDefinition } from "./model";
+
+import type { Sample, SampleThing } from "./samples";
+
+const elementOf = (
+  { type, angle = 0, stroke, fill, thick, ...thing }: SampleThing,
+  [dx, dy]: readonly [number, number],
+  frameId: string,
+): ExcalidrawElement => {
+  const shared = {
+    x: thing.x + dx,
+    y: thing.y + dy,
+    angle: ((angle * Math.PI) / 180) as any,
+    frameId,
+    roughness: 0,
+    strokeColor: stroke ?? "#1e1e1e",
+    backgroundColor: fill ?? "transparent",
+    fillStyle: "solid" as const,
+    strokeWidth: thick ?? 2,
+    roundness: null,
+    strokeStyle: thing.dashed ? ("dashed" as const) : ("solid" as const),
+  };
+  if (type === "text") {
+    return newTextElement({
+      ...shared,
+      text: thing.text ?? "",
+      fontSize: thing.size ?? 16,
+      fontFamily: FONT_FAMILY.Nunito,
+    });
+  }
+  if (type === "line" || type === "arrow") {
+    const points = thing.points ?? [];
+    const xs = points.map((point) => point[0]);
+    const ys = points.map((point) => point[1]);
+    const path = {
+      ...shared,
+      points: points as any,
+      width: Math.max(...xs) - Math.min(...xs),
+      height: Math.max(...ys) - Math.min(...ys),
+    };
+    return type === "arrow"
+      ? newArrowElement({ ...path, type, endArrowhead: "arrow" })
+      : newLinearElement({ ...path, type });
+  }
+  return newElement({
+    ...shared,
+    type,
+    width: thing.width ?? 0,
+    height: thing.height ?? 0,
+    ...(thing.control && {
+      groupIds: [Math.random().toString(36).slice(2, 12)],
+      roundness: { type: ROUNDNESS.ADAPTIVE_RADIUS },
+    }),
+  });
+};
+
+/** Returns the id of the scene. */
+export const insertSample = (
+  api: ExcalidrawImperativeAPI,
+  { name, width, height, things }: Sample,
+  isTurkish = true,
+) => {
+  const { scrollX, scrollY, zoom, ...state } = api.getAppState();
+  const x = Math.round(state.width / 2 / zoom.value - scrollX - width / 2);
+  const y = Math.round(state.height / 2 / zoom.value - scrollY - height / 2);
+  const frame = newFrameElement({
+    ...{ x, y, width, height },
+    name: name[isTurkish ? "tr" : "en"],
+  });
+  const made = things.map((thing) => elementOf(thing, [x, y], frame.id));
+  const names = new Map(things.map(({ id }, i) => [id, made[i].id]));
+  const elements = made.map((element, i) => {
+    const { physics, control, behavior, group } = things[i];
+    return {
+      ...element,
+      ...(group && { groupIds: [`${frame.id}-${group}`] }),
+      customData: {
+        scenePart: element.id,
+        ...(physics && { physics }),
+        ...(behavior && {
+          behavior: {
+            ...behavior,
+            ...(typeof behavior.target === "string" && {
+              target: names.get(behavior.target),
+            }),
+          },
+        }),
+        ...(control && { control: renamedPlaces(control, names) }),
+      },
+    } as ExcalidrawElement;
+  });
+  const own = {
+    ...frame,
+    customData: { scene: newDefinition(frame.id) },
+  } as ExcalidrawElement;
+  api.updateScene({
+    elements: [
+      ...api.getSceneElementsIncludingDeleted(),
+      ...(drawControls(elements) ?? elements),
+      own,
+    ],
+    appState: { selectedElementIds: {}, selectedGroupIds: {} },
+    captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+  });
+  api.setViewport({
+    target: [x, y, x + width, y + height],
+    fit: "scale-down",
+    offsets: { ui: true },
+  });
+  // it was asked for to be used: it is ready for hands
+  if (!isInteractTool(api.getAppState().activeTool)) {
+    toggleInteractTool(api);
+  }
+  return frame.id;
+};

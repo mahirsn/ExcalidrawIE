@@ -4,6 +4,8 @@ import { RadioGroup } from "@excalidraw/excalidraw/components/RadioGroup";
 import { TextField } from "@excalidraw/excalidraw/components/TextField";
 import { useRef, useState } from "react";
 
+import { SCENE_SAMPLES } from "../scenes/samples";
+
 import { useSimMessages } from "./messages";
 import {
   isSimulationFile,
@@ -14,6 +16,7 @@ import { SAMPLES } from "./samples";
 
 import "./simulations.scss";
 
+import type { Sample } from "../scenes/samples";
 import type { ImportResult, SimulationData } from "./model";
 
 type Tab = "file" | "paste" | "samples";
@@ -21,9 +24,11 @@ type Tab = "file" | "paste" | "samples";
 export const InsertSimulationDialog = ({
   onClose,
   onInsert,
+  onInsertScene,
 }: {
   onClose: () => void;
   onInsert: (sims: SimulationData[]) => void;
+  onInsertScene: (sample: Sample) => void;
 }) => {
   const m = useSimMessages();
   const [tab, setTab] = useState<Tab>("file");
@@ -143,6 +148,14 @@ export const InsertSimulationDialog = ({
 
       {tab === "samples" && (
         <ul className="mms-sim-dialog__samples">
+          {SCENE_SAMPLES.map((sample) => (
+            <li key={sample.name.en}>
+              <button type="button" onClick={() => onInsertScene(sample)}>
+                <span>{sample.name[m.isTurkish ? "tr" : "en"]}</span>
+                <small>{m.editable}</small>
+              </button>
+            </li>
+          ))}
           {SAMPLES.map((sample) => (
             <li key={sample.title}>
               <button type="button" onClick={() => onInsert([sample])}>

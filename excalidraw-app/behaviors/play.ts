@@ -16,6 +16,8 @@ export type Unit = {
   id: string;
   ids: string[];
   box: Box;
+  /** the middle of what says what it does: a name beside it doesn't count */
+  middle: XY;
   behavior: Behavior | null;
   /** where it is, seen from where it was drawn */
   dx: number;
@@ -64,9 +66,9 @@ const joined = (boxes: readonly Box[]): Box => ({
   y2: Math.max(...boxes.map(({ y2 }) => y2)),
 });
 
-export const middleOf = ({ box, dx, dy }: Unit): XY => [
-  (box.x1 + box.x2) / 2 + dx,
-  (box.y1 + box.y2) / 2 + dy,
+export const middleOf = ({ middle, dx, dy }: Unit): XY => [
+  middle[0] + dx,
+  middle[1] + dy,
 ];
 
 /** Which elements belong together, by the id they are known by. */
@@ -95,10 +97,15 @@ export const createPlay = (elements: readonly ExcalidrawElement[]): Play => {
     const [id, behavior] = own
       .map((element) => [element.id, readBehavior(element)] as const)
       .find((entry) => entry[1]) ?? [own[0].id, null];
+    const box = joined(own.map(boxOf));
+    const core = behavior
+      ? boxOf(own.find((element) => element.id === id)!)
+      : box;
     return {
       id,
       ids: own.map((element) => element.id),
-      box: joined(own.map(boxOf)),
+      box,
+      middle: [(core.x1 + core.x2) / 2, (core.y1 + core.y2) / 2],
       behavior,
       dx: 0,
       dy: 0,

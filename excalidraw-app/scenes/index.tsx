@@ -1,0 +1,463 @@
+/**
+ * Simulations that stay in the drawing. Each has a small bar at its frame:
+ * to play it, to stop it, to go back to its start. The rest is behind the
+ * last button.
+ */
+import { CaptureUpdateAction, newElementWith } from "@excalidraw/excalidraw";
+import { useExcalidrawContainer } from "@excalidraw/excalidraw/components/App.context";
+import {
+  adjustmentsIcon,
+  UndoIcon,
+} from "@excalidraw/excalidraw/components/icons";
+import { useUIAppState } from "@excalidraw/excalidraw/context/ui-appState";
+import { useEffect, useReducer, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+
+import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
+
+import { useHostSlot } from "../hostSlot";
+import { usePhysicsMessages } from "../physics/messages";
+import { readRules } from "../physics/rules";
+import { RulesPanel } from "../physics/RulesPanel";
+import { pauseIcon, playIcon } from "../simulations/icons";
+import {
+  isInteractTool,
+  toggleInteractTool,
+} from "../simulations/interactTool";
+
+import "../physics/physics.scss";
+
+import { serveAgents } from "./agent";
+import { addControl } from "./bind";
+import { ControlPanel } from "./ControlPanel";
+import { KINDS, readControl } from "./controls";
+import {
+  beginEdit,
+  cancelEdit,
+  changeScene,
+  detachScene,
+  saveEdit,
+} from "./convert";
+import { openHost } from "./host";
+import { stepIcon } from "./icons";
+import { drawControls } from "./look";
+import { useTies } from "./ties";
+import { useSceneMessages } from "./messages";
+import { adoptCopies, partsOf, physicsOf, SPEEDS } from "./model";
+
+import "./scenes.scss";
+
+import type { Rules } from "../physics/rules";
+import type { Picking } from "./ControlPanel";
+import type { Edit } from "./convert";
+import type { Host, SceneInfo } from "./host";
+
+/** a frame narrower than this on the screen has no room for a bar */
+const NARROWEST = 90;
+/** how high the bar is, with the room below it */
+const HIGH = 46;
+/** the row of tools at the top */
+const TOOLS = 68;
+
+const place = (container: HTMLElement, slot: HTMLElement) => {
+  if (slot.parentElement !== container) {
+    container.append(slot);
+  }
+};
+
+const SceneBar = ({
+  api,
+  host,
+  info,
+  editing,
+  onEdit,
+}: {
+  api: ExcalidrawImperativeAPI;
+  host: Host;
+  info: SceneInfo;
+  editing: Edit | null;
+  onEdit: (edit: Edit | null) => void;
+}) => {
+  const m = useSceneMessages();
+  const [open, setOpen] = useState(false);
+  const { id, status, definition } = info;
+  const button = (
+    label: string,
+    icon: React.ReactNode,
+    onClick: () => void,
+    more: React.ButtonHTMLAttributes<HTMLButtonElement> = {},
+  ) => (
+    <button
+      type="button"
+      title={label}
+      aria-label={label}
+      onClick={onClick}
+      {...more}
+    >
+      {icon}
+    </button>
+  );
+  const start = () => {
+    if (!isInteractTool(api.getAppState().activeTool)) {
+      // its things can be taken while it plays
+      toggleInteractTool(api);
+    }
+    void host.play(id);
+  };
+
+  if (editing) {
+    return (
+      <div className="mms-scene-bar Island" role="toolbar" aria-label={m.scene}>
+        <button
+          type="button"
+          onClick={() => {
+            saveEdit(api, editing);
+            onEdit(null);
+          }}
+        >
+          {m.save}
+        </button>
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
+          {m.addControl}
+        </button>
+        {open && (
+          <div className="mms-scene-bar__more mms-scene-bar__kinds Island">
+            {KINDS.map((kind) => (
+              <button
+                key={kind}
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  addControl(api, id, kind, m[`kind_${kind}`]);
+                }}
+              >
+                {m[`kind_${kind}`]}
+              </button>
+            ))}
+          </div>
+        )}
+        <button
+          type="button"
+          onClick={() => {
+            cancelEdit(api, editing);
+            onEdit(null);
+          }}
+        >
+          {m.cancel}
+        </button>
+      </div>
+    );
+  }
+  return (
+    <div className="mms-scene-bar Island" role="toolbar" aria-label={m.scene}>
+      {status === "playing"
+        ? button(m.pause, pauseIcon, () => host.pause(id))
+        : button(m.play, playIcon, start)}
+      {status === "paused" &&
+        button(m.step, stepIcon, () => void host.step(id))}
+      {status !== "ready" && button(m.reset, UndoIcon, () => host.reset(id))}
+      {!api.getAppState().viewModeEnabled &&
+        button(m.more, adjustmentsIcon, () => setOpen(!open), {
+          "aria-expanded": open,
+        })}
+      {open && (
+        <div className="mms-scene-bar__more Island">
+          <div role="group" aria-label={m.speed}>
+            {SPEEDS.map((speed) => (
+              <button
+                key={speed}
+                type="button"
+                aria-pressed={definition.speed === speed}
+                onClick={() => changeScene(api, id, { speed })}
+              >
+                {`${speed}×`}
+              </button>
+            ))}
+          </div>
+          {(["trails", "arrows", "autoplay"] as const).map((what) => (
+            <button
+              key={what}
+              type="button"
+              aria-pressed={definition[what]}
+              onClick={() =>
+                changeScene(api, id, { [what]: !definition[what] })
+              }
+            >
+              {m[what]}
+            </button>
+          ))}
+          {info.changed && (
+            <button type="button" onClick={() => host.defaults(id)}>
+              {m.defaults}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(false);
+              host.defaults(id);
+              host.reset(id);
+              api.setActiveTool({ type: "selection" });
+              onEdit(beginEdit(api, id));
+            }}
+          >
+            {m.edit}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              host.defaults(id);
+              host.reset(id);
+              detachScene(api, id);
+            }}
+          >
+            {m.detach}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+};
+
+/** How the one part that is selected behaves, while the start is edited. */
+const PartRules = ({
+  api,
+  frame,
+  slot,
+}: {
+  api: ExcalidrawImperativeAPI;
+  frame: string;
+  slot: HTMLElement;
+}) => {
+  const m = usePhysicsMessages();
+  const { selectedElementIds } = useUIAppState();
+  const ids = Object.keys(selectedElementIds).filter(
+    (id) => selectedElementIds[id],
+  );
+  const parts = partsOf(api.getSceneElements(), frame);
+  const physics = physicsOf(parts);
+  if (!physics || ids.length > 1) {
+    return null;
+  }
+  const [id = null] = ids;
+  if (id !== null && !parts.some((part) => part.id === id)) {
+    return null;
+  }
+  const change = (rules: Rules) => {
+    const wanted =
+      id === null ? physics.bodies.map(({ ids: [own] }) => own) : [id];
+    api.updateScene({
+      elements: api.getSceneElementsIncludingDeleted().map((element) =>
+        wanted.includes(element.id)
+          ? newElementWith(element, {
+              customData: {
+                ...element.customData,
+                physics: { ...readRules(element), ...rules },
+              },
+            })
+          : element,
+      ),
+      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+    });
+  };
+  return createPortal(
+    <div className="mms-physics Island">
+      <RulesPanel scene={physics} id={id} messages={m} onChange={change} />
+    </div>,
+    slot,
+  );
+};
+
+/** The control that is selected, wherever it is selected. */
+const SelectedControl = ({
+  api,
+  slot,
+}: {
+  api: ExcalidrawImperativeAPI;
+  slot: HTMLElement;
+}) => {
+  const { selectedElementIds, activeTool, viewModeEnabled } = useUIAppState();
+  const [picking, setPicking] = useState<Picking | null>(null);
+  const boxes = api
+    .getSceneElements()
+    .filter(
+      ({ id, customData }) => selectedElementIds[id] && readControl(customData),
+    );
+  const box =
+    (picking &&
+      api.getSceneElements().find(({ id }) => id === picking.control)) ??
+    (boxes.length === 1 &&
+    // it alone, not a part of what is moved as a whole
+    api
+      .getSceneElements()
+      .every(
+        ({ id, groupIds }) =>
+          !selectedElementIds[id] || groupIds[0] === boxes[0].groupIds[0],
+      )
+      ? boxes[0]
+      : null);
+  const isShown =
+    !!box?.frameId &&
+    !viewModeEnabled &&
+    (!!picking || activeTool.type === "selection");
+  useTies(api, slot, isShown ? box : null, picking, setPicking);
+  return isShown
+    ? createPortal(
+        <ControlPanel
+          key={box.id}
+          api={api}
+          frame={box.frameId!}
+          box={box}
+          picking={picking}
+          onPick={setPicking}
+        />,
+        slot,
+      )
+    : null;
+};
+
+const ScenesOf = ({ api }: { api: ExcalidrawImperativeAPI }) => {
+  const m = useSceneMessages();
+  const slot = useHostSlot("mms-scene-slot", place);
+  const { container } = useExcalidrawContainer();
+  const { openDialog } = useUIAppState();
+  const [host, setHost] = useState<Host | null>(null);
+  const [editing, setEditing] = useState<Edit | null>(null);
+  const [, again] = useReducer((count: number) => count + 1, 0);
+  const failed = useRef(m.failed);
+  failed.current = m.failed;
+
+  useEffect(() => {
+    if (!container) {
+      return;
+    }
+    const opened = openHost(api, container, (error) => {
+      // eslint-disable-next-line no-console
+      console.error(error);
+      api.setToast({ message: failed.current, duration: 4000 });
+    });
+    setHost(opened);
+    const endAgents = serveAgents(api, opened);
+    return () => {
+      endAgents();
+      opened.close();
+      setHost(null);
+    };
+  }, [api, container]);
+
+  // bars go along with their frames without being rendered anew
+  useEffect(() => {
+    if (!host) {
+      return;
+    }
+    let frame = 0;
+    let shown = "";
+    const put = () => {
+      frame = 0;
+      const { scrollX, scrollY, zoom, width, height } = api.getAppState();
+      const elements = new Map(
+        api.getSceneElements().map((element) => [element.id, element]),
+      );
+      for (const bar of slot.querySelectorAll<HTMLElement>("[data-scene]")) {
+        const own = elements.get(bar.dataset.scene!);
+        if (!own) {
+          bar.hidden = true;
+          continue;
+        }
+        const left = (own.x + scrollX) * zoom.value;
+        const top = (own.y + scrollY) * zoom.value;
+        const right = left + own.width * zoom.value;
+        const bottom = top + own.height * zoom.value;
+        bar.hidden =
+          right - left < NARROWEST ||
+          right < 40 ||
+          left > width - 40 ||
+          bottom < TOOLS + HIGH ||
+          top > height;
+        // at the right end of its frame, or as much of that as is seen
+        const x = Math.min(right, width - 8);
+        const y = Math.max(TOOLS, top - HIGH);
+        bar.style.transform = `translate(${x}px, ${y}px) translateX(-100%)`;
+      }
+    };
+    const later = () => {
+      frame ||= requestAnimationFrame(put);
+    };
+    const follow = () => {
+      const { newElement, selectedElementsAreBeingDragged } = api.getAppState();
+      const { resizingElement, isResizing, isRotating } = api.getAppState();
+      const isBusy =
+        !!newElement ||
+        !!resizingElement ||
+        selectedElementsAreBeingDragged ||
+        isResizing ||
+        isRotating;
+      const elements = api.getSceneElementsIncludingDeleted();
+      const own = isBusy ? null : adoptCopies(elements);
+      const copies = isBusy ? null : drawControls(own ?? elements) ?? own;
+      if (copies) {
+        api.updateScene({
+          elements: copies,
+          captureUpdate: CaptureUpdateAction.NEVER,
+        });
+      }
+      const next = JSON.stringify(host.list());
+      if (next !== shown) {
+        shown = next;
+        again();
+      }
+      later();
+    };
+    follow();
+    const unwatch = [
+      api.onChange(follow),
+      api.onScrollChange(later),
+      host.watch(follow),
+    ];
+    const observer = new MutationObserver(later);
+    observer.observe(slot, { childList: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      unwatch.forEach((stop) => stop());
+    };
+  }, [api, host, slot]);
+
+  if (!host) {
+    return null;
+  }
+  const scenes = host.list();
+  const edited =
+    editing && scenes.some(({ id }) => id === editing.frame) ? editing : null;
+  return (
+    <>
+      {!openDialog &&
+        createPortal(
+          scenes.map((info) => (
+            <div key={info.id} data-scene={info.id} data-status={info.status}>
+              <SceneBar
+                api={api}
+                host={host}
+                info={info}
+                editing={edited?.frame === info.id ? edited : null}
+                onEdit={setEditing}
+              />
+            </div>
+          )),
+          slot,
+        )}
+      {!openDialog && <SelectedControl api={api} slot={slot} />}
+      {edited && <PartRules api={api} frame={edited.frame} slot={slot} />}
+    </>
+  );
+};
+
+export const Scenes = ({
+  excalidrawAPI,
+}: {
+  excalidrawAPI: ExcalidrawImperativeAPI | null;
+}) => (excalidrawAPI ? <ScenesOf api={excalidrawAPI} /> : null);

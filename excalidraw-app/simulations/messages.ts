@@ -8,6 +8,8 @@ const en = {
   file: "File",
   paste: "Paste",
   samples: "Samples",
+  isTurkish: false,
+  editable: "can be edited",
   fileHint:
     "Choose one or more .html or .svg files. Pasting a whole HTML document onto the canvas works too.",
   chooseFile: "Choose files",
@@ -32,6 +34,8 @@ const tr: Messages = {
   file: "Dosya",
   paste: "Yapıştır",
   samples: "Örnekler",
+  isTurkish: true,
+  editable: "düzenlenebilir",
   fileHint:
     "Bir veya daha fazla .html ya da .svg dosyası seç. Tam bir HTML belgesini tuvale yapıştırmak da olur.",
   chooseFile: "Dosya seç",

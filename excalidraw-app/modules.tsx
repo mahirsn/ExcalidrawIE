@@ -27,6 +27,7 @@ import { PhoneMessages } from "./phoneMessages";
 import { Physics } from "./physics";
 import { RoomLinks } from "./room";
 import { RoomPdfs } from "./room/pdfs";
+import { Scenes } from "./scenes";
 import { Shapes } from "./shapes";
 import {
   simulationDialogOpenAtom,
@@ -72,6 +73,7 @@ export const Modules = ({
     <Eraser excalidrawAPI={excalidrawAPI} />
     <Shapes excalidrawAPI={excalidrawAPI} />
     <Physics excalidrawAPI={excalidrawAPI} />
+    <Scenes excalidrawAPI={excalidrawAPI} />
     <Behaviors excalidrawAPI={excalidrawAPI} />
     <Voice excalidrawAPI={excalidrawAPI} />
     <WritingPad excalidrawAPI={excalidrawAPI} />

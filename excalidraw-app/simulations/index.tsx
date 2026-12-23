@@ -3,6 +3,8 @@
  * Everything lives in this folder; the app only wires it in, so upstream
  * Excalidraw updates merge without touching it.
  */
+import { lazy, Suspense } from "react";
+
 import type {
   ExcalidrawImperativeAPI,
   ExcalidrawProps,
@@ -10,12 +12,18 @@ import type {
 
 import { atom, useAtom } from "../app-jotai";
 
-import { InsertSimulationDialog } from "./InsertSimulationDialog";
 import { InteractToolButton } from "./InteractToolButton";
 import { insertSimulations } from "./insert";
 import { isSimLink, simulationFromText } from "./model";
-import { simMessages } from "./messages";
+import { simMessages, useSimMessages } from "./messages";
 import { useEraserGuard } from "./useEraserGuard";
+
+// with all of its samples, which nobody needs before it is opened
+const InsertSimulationDialog = lazy(() =>
+  import("./InsertSimulationDialog").then((module) => ({
+    default: module.InsertSimulationDialog,
+  })),
+);
 
 export { renderSimulationEmbeddable } from "./SimulationFrame";
 export { simMessages, useSimMessages } from "./messages";
@@ -64,6 +72,7 @@ export const Simulations = ({
   excalidrawAPI: ExcalidrawImperativeAPI | null;
 }) => {
   const [open, setOpen] = useAtom(simulationDialogOpenAtom);
+  const { isTurkish } = useSimMessages();
   useEraserGuard(excalidrawAPI);
   if (!excalidrawAPI) {
     return null;
@@ -72,13 +81,21 @@ export const Simulations = ({
     <>
       <InteractToolButton api={excalidrawAPI} />
       {open && (
-        <InsertSimulationDialog
-          onClose={() => setOpen(false)}
-          onInsert={(sims) => {
-            insertSimulations(excalidrawAPI, sims);
-            setOpen(false);
-          }}
-        />
+        <Suspense fallback={null}>
+          <InsertSimulationDialog
+            onClose={() => setOpen(false)}
+            onInsert={(sims) => {
+              insertSimulations(excalidrawAPI, sims);
+              setOpen(false);
+            }}
+            onInsertScene={(sample) => {
+              setOpen(false);
+              void import("../scenes/insertSample").then(({ insertSample }) =>
+                insertSample(excalidrawAPI, sample, isTurkish),
+              );
+            }}
+          />
+        </Suspense>
       )}
     </>
   );

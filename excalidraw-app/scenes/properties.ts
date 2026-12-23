@@ -1,0 +1,830 @@
+/**
+ * What of a scene can be set and read, in one place: controls, graphs and
+ * agents find here what there is, in what unit, and within what limits. A
+ * new kind of property is a new entry; nothing else has to know of it.
+ */
+import type { ExcalidrawElement } from "@excalidraw/element/types";
+
+import { LIMITS, readRules } from "../physics/rules";
+
+import { endsOf, placeOf, tiltOf } from "./start";
+
+import type { LiveRule, Motion, Reading } from "../physics/engine";
+import type { Rules } from "../physics/rules";
+import type { Scene } from "../physics/scene";
+import type { Binding, Control, Kind, Value } from "./controls";
+import type { Change } from "./start";
+
+export const VECTORS = [
+  "velocity",
+  "acceleration",
+  "weight",
+  "components",
+  "normal",
+  "friction",
+  "net",
+] as const;
+export type Vector = typeof VECTORS[number];
+export type Action =
+  | "play"
+  | "pause"
+  | "toggle"
+  | "step"
+  | "reset"
+  | "defaults";
+
+/** What a property is read from and written to, while a scene runs. */
+export type Context = {
+  readonly elements: ReadonlyMap<string, ExcalidrawElement>;
+  readonly controls: ReadonlyMap<string, Control>;
+  readonly physics: Scene | null;
+  readonly motion: Motion | null;
+  time(): number;
+  /** J, m: of a body, against the lowest thing of the scene and its start */
+  potentialOf(id: string): number;
+  distanceOf(id: string): number;
+  displacementOf(id: string): number;
+  /** as it is when nothing sets it, in kg */
+  massOf(id: string): number;
+  /** the corner of the frame, on the canvas */
+  readonly origin: readonly [number, number];
+  /** where it is now, seen from that corner */
+  placeOf(id: string): readonly [number, number];
+  /** m from where it began: to the right and up */
+  awayOf(id: string): readonly [number, number];
+  /** false: it is only drawn, so it may be moved at any time */
+  inPhysics(id: string): boolean;
+  /** begins the scene anew, otherwise than it was drawn */
+  begin(change: Change): void;
+  /** what is set while it runs, by element: see `write` */
+  set(id: string, rule: LiveRule, value: number | boolean): void;
+  readonly frictionless: Set<string>;
+  readonly vectors: Map<string, Set<Vector>>;
+  readonly trails: Set<string>;
+  readonly opacity: Map<string, number>;
+  readonly settings: { speed: number; lean: number };
+  act(action: Action): void;
+  controlValue(id: string, axis?: "x" | "y"): Value;
+  setControl(id: string, value: Value): void;
+};
+
+export type Property = {
+  id: string;
+  name: { en: string; tr: string };
+  group: "start" | "physics" | "look" | "measure" | "scene" | "control";
+  type: "number" | "boolean" | "action" | "text";
+  unit: string;
+  min: number;
+  max: number;
+  step: number;
+  /** what it applies to: an id, or "scene" */
+  isOf(context: Context, id: string): boolean;
+  /** as it was drawn, or as it is by itself */
+  usual(context: Context, id: string): Value;
+  read?(context: Context, id: string): Value;
+  write?(context: Context, id: string, value: Value, binding: Binding): void;
+  /** false: the scene goes back to its start when it is set */
+  live: boolean;
+  controls: readonly Kind[];
+};
+
+const DIALS: readonly Kind[] = [
+  "slider",
+  "number",
+  "stepper",
+  "knob",
+  "xy",
+  "dropdown",
+  "radio",
+  "button",
+];
+const SWITCHES: readonly Kind[] = ["toggle", "checkbox", "button"];
+const SHOWS: readonly Kind[] = ["value", "gauge", "progress", "graph"];
+
+const isBody = ({ physics }: Context, id: string) =>
+  !!physics?.bodies.some(({ ids }) => ids[0] === id);
+const isSurface = (context: Context, id: string) =>
+  isBody(context, id) ||
+  !!context.physics?.grounds.some((one) => one.id === id);
+const linkOf = ({ physics }: Context, id: string) =>
+  physics?.links.find((one) => one.id === id);
+const isThing = ({ elements }: Context, id: string) => elements.has(id);
+const isLine = ({ elements }: Context, id: string) => {
+  const element = elements.get(id);
+  return !!element && !!endsOf(element);
+};
+const isScene = (_: Context, id: string) => id === "scene";
+const isControl = ({ controls }: Context, id: string) => controls.has(id);
+const isKind =
+  (...types: string[]) =>
+  ({ elements }: Context, id: string) =>
+    types.includes(elements.get(id)?.type ?? "");
+
+type Name = readonly [tr: string, en: string];
+type Base = Pick<Property, "id" | "group" | "unit" | "isOf"> & { name: Name };
+const named = ({ name: [tr, en], ...rest }: Base) => ({
+  ...rest,
+  name: { tr, en },
+});
+
+const numberOf = (value: Value) => (value === true ? 1 : Number(value) || 0);
+
+/** A number that decides how the scene begins. */
+const start = (
+  base: Base & { min: number; max: number; step: number },
+  change: (id: string, value: number, binding: Binding) => Change,
+  usual: Property["usual"],
+): Property => ({
+  ...base,
+  ...named(base),
+  type: "number",
+  live: false,
+  controls: DIALS,
+  usual,
+  write: (context, id, value, binding) =>
+    context.begin(change(id, numberOf(value), binding)),
+});
+
+/** A number that a thing keeps, and that may change while it moves. */
+const rule = (
+  id: LiveRule & keyof typeof LIMITS,
+  name: Name,
+  unit: string,
+  usual: number | ((context: Context, id: string) => number),
+  isOf: Property["isOf"],
+  step = 0.01,
+  most?: number,
+): Property => ({
+  ...named({ id, name, group: "physics", unit, isOf }),
+  type: "number",
+  min: LIMITS[id][0],
+  max: most ?? LIMITS[id][1],
+  step,
+  live: true,
+  controls: DIALS,
+  usual: (context, own) =>
+    readRules(context.elements.get(own)!)[id] ??
+    (typeof usual === "number" ? usual : usual(context, own)),
+  write: (context, own, value) => {
+    const [least, limit] = LIMITS[id];
+    context.set(own, id, Math.min(limit, Math.max(least, numberOf(value))));
+  },
+});
+
+const long = ([x, y]: readonly [number, number]) => Math.hypot(x, y);
+
+/** What is measured of a body. */
+const measured = (
+  id: string,
+  name: Name,
+  unit: string,
+  read: (reading: Reading, context: Context, id: string) => number,
+  [min, max]: readonly [number, number] = [0, 10],
+): Property => ({
+  ...named({ id, name, group: "measure", unit, isOf: isBody }),
+  type: "number",
+  ...{ min, max, step: 0 },
+  live: true,
+  controls: SHOWS,
+  usual: () => 0,
+  read: (context, own) => {
+    const reading = context.motion?.read(own);
+    return reading ? read(reading, context, own) : 0;
+  },
+});
+
+const vector = (id: Vector, name: Name): Property => ({
+  ...named({
+    id: `show-${id}`,
+    name,
+    group: "look",
+    unit: "",
+    isOf: isBody,
+  }),
+  type: "boolean",
+  ...{ min: 0, max: 1, step: 1 },
+  live: true,
+  controls: SWITCHES,
+  usual: () => false,
+  read: ({ vectors }, own) => !!vectors.get(own)?.has(id),
+  write: ({ vectors }, own, value) => {
+    const all = vectors.get(own) ?? new Set();
+    vectors.set(own, all);
+    if (value) {
+      all.add(id);
+    } else {
+      all.delete(id);
+    }
+  },
+});
+
+const action = (id: Action, name: Name): Property => ({
+  ...named({ id, name, group: "scene", unit: "", isOf: isScene }),
+  type: "action",
+  ...{ min: 0, max: 1, step: 1 },
+  live: true,
+  controls: ["button"],
+  usual: () => false,
+  write: (context, _, value) => {
+    if (value) {
+      context.act(id);
+    }
+  },
+});
+
+const sum = (context: Context, of: (id: string) => number) =>
+  (context.physics?.bodies ?? []).reduce((all, { ids }) => all + of(ids[0]), 0);
+const kineticOf = ({ mass, inertia, speed, spin }: Reading) =>
+  (mass * long(speed) ** 2 + inertia * spin ** 2) / 2;
+const middle = (context: Context, id: string) => context.elements.get(id)!;
+
+export const PROPERTIES: Property[] = [
+  // ---- how it begins ----
+  start(
+    {
+      id: "tilt",
+      name: ["Eğim açısı", "Slope"],
+      group: "start",
+      unit: "°",
+      isOf: isLine,
+      ...{ min: -90, max: 90, step: 0.5 },
+    },
+    (id, value, { pivot, with: going }) => ({
+      ...{ what: "tilt", id, value, pivot, with: going },
+    }),
+    ({ elements }, id) => tiltOf(elements.get(id)!),
+  ),
+  start(
+    {
+      id: "length",
+      name: ["Uzunluk", "Length"],
+      group: "start",
+      unit: "m",
+      isOf: isLine,
+      ...{ min: 0.1, max: 50, step: 0.05 },
+    },
+    (id, value, { pivot }) => ({ what: "length", id, value, pivot }),
+    ({ elements }, id) => {
+      const [a, b] = endsOf(elements.get(id)!)!;
+      return Math.hypot(b[0] - a[0], b[1] - a[1]) / 100;
+    },
+  ),
+  start(
+    {
+      id: "angle",
+      name: ["Dönme açısı", "Turned by"],
+      group: "start",
+      unit: "°",
+      isOf: isKind("rectangle", "ellipse", "diamond", "text", "image"),
+      ...{ min: -180, max: 180, step: 1 },
+    },
+    (id, value, { with: going }) => ({
+      ...{ what: "angle", id, value, with: going },
+    }),
+    (context, id) => (middle(context, id).angle * 180) / Math.PI,
+  ),
+  start(
+    {
+      id: "radius",
+      name: ["Yarıçap", "Radius"],
+      group: "start",
+      unit: "m",
+      isOf: isKind("ellipse"),
+      ...{ min: 0.03, max: 20, step: 0.01 },
+    },
+    (id, value) => ({ what: "size", id, value }),
+    (context, id) => middle(context, id).width / 200,
+  ),
+  ...(["width", "height"] as const).map((what) =>
+    start(
+      {
+        id: what,
+        name:
+          what === "width" ? ["Genişlik", "Width"] : ["Yükseklik", "Height"],
+        group: "start",
+        unit: "m",
+        isOf: isKind("rectangle", "diamond", "ellipse"),
+        ...{ min: 0.05, max: 50, step: 0.05 },
+      },
+      (id, value) => ({ what, id, value }),
+      (context, id) => middle(context, id)[what] / 100,
+    ),
+  ),
+  ...(["x", "y"] as const).map((what, axis) => ({
+    ...start(
+      {
+        id: what,
+        name: what === "x" ? ["Yatay yer", "Across"] : ["Düşey yer", "Down"],
+        group: "start",
+        unit: "",
+        isOf: isThing,
+        ...{ min: 0, max: 1000, step: 1 },
+      },
+      // in units of the drawing, from the corner of the scene's frame
+      (id, value) => ({ what, id, value }),
+      (context, id) =>
+        placeOf(context.elements.get(id)!)[axis] - context.origin[axis],
+    ),
+    read: (context: Context, id: string) => context.placeOf(id)[axis],
+    write: (context: Context, id: string, value: Value) =>
+      context.begin({
+        what,
+        id,
+        value: numberOf(value) + context.origin[axis],
+      }),
+  })),
+  start(
+    {
+      id: "direction",
+      name: ["Yön", "Direction"],
+      group: "start",
+      unit: "°",
+      isOf: isLine,
+      ...{ min: 0, max: 360, step: 1 },
+    },
+    (id, value, { pivot, with: going }) => ({
+      ...{ what: "direction", id, value, pivot, with: going },
+    }),
+    ({ elements }, id) => {
+      const [a, b] = endsOf(elements.get(id)!)!;
+      return (
+        ((Math.atan2(a[1] - b[1], b[0] - a[0]) * 180) / Math.PI + 360) % 360
+      );
+    },
+  ),
+  start(
+    {
+      id: "startSpeed",
+      name: ["Başlangıç hızı", "Speed at the start"],
+      group: "start",
+      unit: "m/s",
+      isOf: isBody,
+      ...{ min: -20, max: 20, step: 0.1 },
+    },
+    (id, value) => ({ what: "push", id, value }),
+    () => 0,
+  ),
+  ...(
+    [
+      [
+        "startSpeedX",
+        "speedX",
+        ["Başlangıç hızı, yatay", "Start speed across"],
+      ],
+      ["startSpeedY", "speedY", ["Başlangıç hızı, yukarı", "Start speed up"]],
+      ["startSpin", "spin", ["Başlangıç dönmesi", "Spin at the start"]],
+    ] as [string, keyof Rules, Name][]
+  ).map(([id, own, name]) =>
+    start(
+      {
+        id,
+        name,
+        group: "start",
+        unit: own === "spin" ? "rad/s" : "m/s",
+        isOf: isBody,
+        ...{ min: -100, max: 100, step: 0.1 },
+      },
+      (element, value) => ({ what: "rule", id: element, rule: own, value }),
+      (context, element) =>
+        (readRules(context.elements.get(element)!)[own] as number) ?? 0,
+    ),
+  ),
+
+  // ---- how it behaves ----
+  rule(
+    "mass",
+    ["Kütle", "Mass"],
+    "kg",
+    (context, id) => context.massOf(id),
+    isBody,
+    0.1,
+    100,
+  ),
+  rule(
+    "friction",
+    ["Sürtünme (kinetik)", "Friction (kinetic)"],
+    "",
+    0.5,
+    isSurface,
+    0.01,
+    1,
+  ),
+  rule(
+    "staticFriction",
+    ["Sürtünme (statik)", "Friction (static)"],
+    "",
+    (context, id) => readRules(context.elements.get(id)!).friction ?? 0.5,
+    isSurface,
+    0.01,
+    1,
+  ),
+  {
+    ...named({
+      id: "hasFriction",
+      name: ["Sürtünme var", "Has friction"],
+      group: "physics",
+      unit: "",
+      isOf: isSurface,
+    }),
+    type: "boolean",
+    ...{ min: 0, max: 1, step: 1 },
+    live: true,
+    controls: SWITCHES,
+    usual: () => true,
+    read: ({ frictionless }, id) => !frictionless.has(id),
+    write: ({ frictionless }, id, value) => {
+      if (value) {
+        frictionless.delete(id);
+      } else {
+        frictionless.add(id);
+      }
+    },
+  },
+  rule("bounce", ["Zıplama", "Bounce"], "", 0.4, isSurface),
+  rule("gravity", ["Yerçekimi", "Gravity"], "m/s²", 9.81, isBody, 0.01, 30),
+  rule(
+    "drag",
+    ["Hava direnci", "Drag of the air"],
+    "N·s/m",
+    0,
+    isBody,
+    0.01,
+    20,
+  ),
+  rule("forceX", ["Kuvvet, yatay", "Force across"], "N", 0, isBody, 0.1, 200),
+  rule("forceY", ["Kuvvet, yukarı", "Force up"], "N", 0, isBody, 0.1, 200),
+  rule("torque", ["Tork", "Torque"], "N·m", 0, isBody, 0.1, 100),
+  rule(
+    "stiffness",
+    ["Yay sabiti", "Stiffness"],
+    "N/m",
+    20,
+    (context, id) => linkOf(context, id)?.type === "spring",
+    1,
+    500,
+  ),
+  rule(
+    "damping",
+    ["Sönüm", "Damping"],
+    "N·s/m",
+    0,
+    (context, id) => linkOf(context, id)?.type === "spring",
+    0.05,
+    50,
+  ),
+  {
+    ...named({
+      id: "collides",
+      name: ["Çarpışır", "Collides"],
+      group: "physics",
+      unit: "",
+      isOf: isSurface,
+    }),
+    type: "boolean",
+    ...{ min: 0, max: 1, step: 1 },
+    live: true,
+    controls: SWITCHES,
+    usual: (context, id) =>
+      readRules(context.elements.get(id)!).collides !== false,
+    write: (context, id, value) => context.set(id, "collides", !!value),
+  },
+
+  // ---- how it looks ----
+  vector("velocity", ["Hız vektörü", "Velocity vector"]),
+  vector("acceleration", ["İvme vektörü", "Acceleration vector"]),
+  vector("weight", ["Ağırlık vektörü", "Weight vector"]),
+  vector("components", ["Ağırlığın bileşenleri", "Components of weight"]),
+  vector("normal", ["Normal kuvvet", "Normal force"]),
+  vector("friction", ["Sürtünme kuvveti vektörü", "Friction vector"]),
+  vector("net", ["Net kuvvet vektörü", "Net force vector"]),
+  {
+    ...named({
+      id: "trail",
+      name: ["İz", "Trail"],
+      group: "look",
+      unit: "",
+      isOf: isBody,
+    }),
+    type: "boolean",
+    ...{ min: 0, max: 1, step: 1 },
+    live: true,
+    controls: SWITCHES,
+    usual: () => false,
+    read: ({ trails }, id) => trails.has(id),
+    write: ({ trails }, id, value) => {
+      if (value) {
+        trails.add(id);
+      } else {
+        trails.delete(id);
+      }
+    },
+  },
+  {
+    ...named({
+      id: "visible",
+      name: ["Görünür", "Visible"],
+      group: "look",
+      unit: "",
+      isOf: isThing,
+    }),
+    type: "boolean",
+    ...{ min: 0, max: 1, step: 1 },
+    live: true,
+    controls: SWITCHES,
+    usual: () => true,
+    read: ({ opacity }, id) => (opacity.get(id) ?? 1) > 0,
+    write: ({ opacity }, id, value) => void opacity.set(id, value ? 1 : 0),
+  },
+  {
+    ...named({
+      id: "opacity",
+      name: ["Opaklık", "Opacity"],
+      group: "look",
+      unit: "%",
+      isOf: isThing,
+    }),
+    type: "number",
+    ...{ min: 0, max: 100, step: 1 },
+    live: true,
+    controls: DIALS,
+    usual: () => 100,
+    read: ({ opacity }, id) => (opacity.get(id) ?? 1) * 100,
+    write: ({ opacity }, id, value) =>
+      void opacity.set(id, Math.min(1, Math.max(0, numberOf(value) / 100))),
+  },
+
+  // ---- what it does ----
+  measured("speed", ["Hız", "Speed"], "m/s", ({ speed }) => long(speed)),
+  measured(
+    "vx",
+    ["Hız, yatay", "Velocity across"],
+    "m/s",
+    ({ speed }) => speed[0],
+    [-10, 10],
+  ),
+  measured(
+    "vy",
+    ["Hız, yukarı", "Velocity up"],
+    "m/s",
+    ({ speed }) => -speed[1],
+    [-10, 10],
+  ),
+  measured(
+    "acceleration",
+    ["İvme", "Acceleration"],
+    "m/s²",
+    (r) => long(r.acceleration),
+    [0, 20],
+  ),
+  measured(
+    "spinNow",
+    ["Açısal hız", "Angular velocity"],
+    "rad/s",
+    ({ spin }) => spin,
+    [-20, 20],
+  ),
+  measured(
+    "angleNow",
+    ["Açı", "Angle"],
+    "°",
+    ({ angle }) => (angle * 180) / Math.PI,
+    [-180, 180],
+  ),
+  measured(
+    "kinetic",
+    ["Kinetik enerji", "Kinetic energy"],
+    "J",
+    kineticOf,
+    [0, 100],
+  ),
+  measured(
+    "potential",
+    ["Potansiyel enerji", "Potential energy"],
+    "J",
+    (_, context, id) => context.potentialOf(id),
+    [0, 100],
+  ),
+  measured(
+    "energy",
+    ["Mekanik enerji", "Mechanical energy"],
+    "J",
+    (reading, context, id) => kineticOf(reading) + context.potentialOf(id),
+    [0, 100],
+  ),
+  measured(
+    "momentum",
+    ["Momentum", "Momentum"],
+    "kg·m/s",
+    ({ mass, speed }) => mass * long(speed),
+    [0, 100],
+  ),
+  measured(
+    "netForce",
+    ["Net kuvvet", "Net force"],
+    "N",
+    ({ mass, acceleration }) => mass * long(acceleration),
+    [0, 100],
+  ),
+  measured(
+    "weightForce",
+    ["Ağırlık", "Weight"],
+    "N",
+    ({ weight }) => long(weight),
+    [0, 100],
+  ),
+  measured(
+    "normalForce",
+    ["Normal kuvvet", "Normal force"],
+    "N",
+    ({ normal }) => long(normal),
+    [0, 100],
+  ),
+  measured(
+    "frictionForce",
+    ["Sürtünme kuvveti", "Friction force"],
+    "N",
+    ({ friction }) => long(friction),
+    [0, 100],
+  ),
+  measured("distance", ["Alınan yol", "Distance gone"], "m", (_, context, id) =>
+    context.distanceOf(id),
+  ),
+  measured(
+    "awayX",
+    ["Konum, yatay", "Place across"],
+    "m",
+    (_, context, id) => context.awayOf(id)[0],
+    [-10, 10],
+  ),
+  measured(
+    "awayY",
+    ["Konum, yukarı", "Place up"],
+    "m",
+    (_, context, id) => context.awayOf(id)[1],
+    [-10, 10],
+  ),
+  measured(
+    "displacement",
+    ["Yer değiştirme", "Displacement"],
+    "m",
+    (_, context, id) => context.displacementOf(id),
+  ),
+  ...(
+    [
+      ["linkLength", ["Şimdiki uzunluk", "Length now"], "m"],
+      ["tension", ["İçindeki kuvvet", "Force in it"], "N"],
+    ] as [string, Name, string][]
+  ).map(
+    ([id, name, unit]): Property => ({
+      ...named({
+        id,
+        name,
+        group: "measure",
+        unit,
+        isOf: (context, own) => !!linkOf(context, own),
+      }),
+      type: "number",
+      ...{ min: 0, max: 10, step: 0 },
+      live: true,
+      controls: SHOWS,
+      usual: () => 0,
+      read: ({ motion }, own) => {
+        const link = motion?.readLink(own);
+        return !link ? 0 : id === "tension" ? link.force : link.length;
+      },
+    }),
+  ),
+
+  // ---- the whole scene ----
+  {
+    ...named({
+      id: "simulationSpeed",
+      name: ["Simülasyon hızı", "Speed of time"],
+      group: "scene",
+      unit: "×",
+      isOf: isScene,
+    }),
+    type: "number",
+    ...{ min: 0.1, max: 4, step: 0.1 },
+    live: true,
+    controls: DIALS,
+    usual: () => 1,
+    read: ({ settings }) => settings.speed,
+    write: ({ settings }, _, value) => {
+      settings.speed = Math.min(4, Math.max(0, numberOf(value)));
+    },
+  },
+  {
+    ...named({
+      id: "gravity",
+      name: ["Yerçekimi", "Gravity"],
+      group: "scene",
+      unit: "m/s²",
+      isOf: isScene,
+    }),
+    type: "number",
+    ...{ min: 0, max: 30, step: 0.01 },
+    live: true,
+    controls: DIALS,
+    usual: ({ physics }) => physics?.bodies[0]?.rules.gravity ?? 9.81,
+    write: (context, _, value) =>
+      context.physics?.bodies.forEach(({ ids: [id] }) =>
+        context.set(id, "gravity", Math.min(50, Math.max(0, numberOf(value)))),
+      ),
+  },
+  {
+    ...named({
+      id: "gravityAngle",
+      name: ["Yerçekiminin yönü", "Direction of gravity"],
+      group: "scene",
+      unit: "°",
+      isOf: isScene,
+    }),
+    type: "number",
+    ...{ min: -180, max: 180, step: 1 },
+    live: true,
+    controls: DIALS,
+    usual: () => 0,
+    read: ({ settings }) => settings.lean,
+    write: (context, _, value) => {
+      context.settings.lean = numberOf(value);
+      context.motion?.lean((numberOf(value) * Math.PI) / 180);
+    },
+  },
+  ...(
+    [
+      ["time", ["Geçen süre", "Time"], "s", (context) => context.time()],
+      [
+        "kinetic",
+        ["Toplam kinetik enerji", "All kinetic energy"],
+        "J",
+        (context) => sum(context, (id) => kineticOf(context.motion!.read(id)!)),
+      ],
+      [
+        "potential",
+        ["Toplam potansiyel enerji", "All potential energy"],
+        "J",
+        (context) => sum(context, context.potentialOf),
+      ],
+      [
+        "energy",
+        ["Toplam enerji", "All energy"],
+        "J",
+        (context) =>
+          sum(
+            context,
+            (id) =>
+              kineticOf(context.motion!.read(id)!) + context.potentialOf(id),
+          ),
+      ],
+    ] as [string, Name, string, (context: Context) => number][]
+  ).map(
+    ([id, name, unit, read]): Property => ({
+      ...named({ id, name, group: "scene", unit, isOf: isScene }),
+      type: "number",
+      ...{ min: 0, max: id === "time" ? 60 : 100, step: 0 },
+      live: true,
+      controls: [...SHOWS, "stopwatch"],
+      usual: () => 0,
+      read,
+    }),
+  ),
+  action("play", ["Oynat", "Play"]),
+  action("pause", ["Duraklat", "Pause"]),
+  action("toggle", ["Oynat / duraklat", "Play or pause"]),
+  action("step", ["Bir adım", "One step"]),
+  action("reset", ["Başa dön", "Back to the start"]),
+  action("defaults", [
+    "Kontrolleri varsayılana döndür",
+    "Controls as they were",
+  ]),
+
+  // ---- other controls ----
+  {
+    ...named({
+      id: "value",
+      name: ["Değer", "Value"],
+      group: "control",
+      unit: "",
+      isOf: isControl,
+    }),
+    type: "number",
+    ...{ min: -1e9, max: 1e9, step: 0 },
+    live: true,
+    controls: [...DIALS, ...SWITCHES, ...SHOWS],
+    usual: (context, id) => context.controls.get(id)!.value,
+    read: (context, id) => context.controlValue(id),
+    write: (context, id, value) => context.setControl(id, value),
+  },
+];
+
+/** What of a thing can be bound; other modules may add to the list. */
+export const propertiesOf = (context: Context, id: string) =>
+  PROPERTIES.filter((property) => property.isOf(context, id));
+export const findProperty = (context: Context, id: string, property: string) =>
+  PROPERTIES.find(
+    (candidate) => candidate.id === property && candidate.isOf(context, id),
+  ) ?? null;
+/** Known at all, whether or not this thing has it. */
+export const isKnownProperty = (property: string) =>
+  PROPERTIES.some(({ id }) => id === property);

@@ -5,7 +5,10 @@
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
 import { hearPointersFirst, keepEvent } from "../firstPointer";
+import { overrideRender } from "../renderOverrides";
+import { isPart, isScene } from "../scenes/model";
 
+import { say } from "./mark";
 import { readBehavior } from "./model";
 import { createPlay } from "./play";
 
@@ -17,8 +20,6 @@ const MISS = 8;
 const STILL = 6;
 /** how much of the way is left after a frame of 1/60 s */
 const LEFT = 0.75;
-/** how long it says that something was right or wrong, in ms */
-const SAYING = 900;
 
 /** Nearer by all but a share of the way, and there when it is near. */
 const toward = (from: number, to: number, share: number, near: number) => {
@@ -29,6 +30,19 @@ const toward = (from: number, to: number, share: number, near: number) => {
 export type BehaviorStage = {
   reset(): void;
   close(): void;
+};
+
+/** The parts of a simulation are in the hands of its player. */
+const usable = (api: ExcalidrawImperativeAPI) => {
+  const elements = api.getSceneElements();
+  const scenes = new Set(
+    elements.filter((element) => isScene(element)).map(({ id }) => id),
+  );
+  return scenes.size
+    ? elements.filter(
+        (element) => !(isPart(element) && scenes.has(element.frameId ?? "")),
+      )
+    : elements;
 };
 
 export const openBehaviors = (
@@ -45,7 +59,7 @@ export const openBehaviors = (
         7,
       );
   let version = versionOf();
-  let play = createPlay(api.getSceneElements());
+  let play = createPlay(usable(api));
   /** where each is on the screen, on its way to where it belongs */
   let seen = new Map<string, { dx: number; dy: number; opacity: number }>();
   let frame = 0;
@@ -89,7 +103,7 @@ export const openBehaviors = (
         });
       }
     }
-    api.setElementRenderOverrides(overrides.size ? overrides : null);
+    overrideRender(api, "behaviors", overrides);
   };
 
   const follow = (now: number) => {
@@ -138,23 +152,20 @@ export const openBehaviors = (
     count();
   };
 
-  const say = (unit: Unit, how: Dropped, at: { dx: number; dy: number }) => {
-    if (how === "free") {
-      return;
-    }
+  const tellHow = (
+    unit: Unit,
+    how: Dropped,
+    at: { dx: number; dy: number },
+  ) => {
     const { scrollX, scrollY, zoom } = api.getAppState();
-    const { x1, y1, x2, y2 } = unit.box;
-    const mark = document.createElement("div");
-    mark.className = `mms-behavior-mark is-${how}`;
-    mark.setAttribute("role", "status");
-    mark.textContent = how === "right" ? "✓" : "✕";
-    mark.setAttribute("aria-label", labels[how]);
-    mark.style.left = `${(x1 + at.dx + scrollX) * zoom.value}px`;
-    mark.style.top = `${(y1 + at.dy + scrollY) * zoom.value}px`;
-    mark.style.width = `${(x2 - x1) * zoom.value}px`;
-    mark.style.height = `${(y2 - y1) * zoom.value}px`;
-    container.append(mark);
-    window.setTimeout(() => mark.remove(), SAYING);
+    say(
+      container,
+      unit,
+      how,
+      at,
+      { scrollX, scrollY, zoom: zoom.value },
+      labels,
+    );
   };
 
   const pointOf = ({ clientX, clientY }: PointerEvent) => {
@@ -219,7 +230,7 @@ export const openBehaviors = (
       } else if (moved) {
         const dropped = { dx: unit.dx, dy: unit.dy };
         const how = play.drop(unit);
-        say(unit, how, how === "right" ? unit : dropped);
+        tellHow(unit, how, how === "right" ? unit : dropped);
       } else if (
         Math.hypot(event.clientX - from.x, event.clientY - from.y) <= STILL
       ) {
@@ -244,7 +255,7 @@ export const openBehaviors = (
     // somebody draws on: what they didn't touch stays as it is
     const before = new Map(play.units.map((unit) => [unit.id, unit]));
     const rules = (unit: Unit) => JSON.stringify(unit.behavior);
-    play = createPlay(api.getSceneElements());
+    play = createPlay(usable(api));
     for (const unit of play.units) {
       const old = before.get(unit.id);
       if (old && rules(old) === rules(unit)) {
@@ -268,10 +279,10 @@ export const openBehaviors = (
       cancelAnimationFrame(frame);
       unhear();
       unwatch();
-      api.setElementRenderOverrides(null);
+      overrideRender(api, "behaviors", null);
     },
   };
 };
 
 export const hasBehaviors = (api: ExcalidrawImperativeAPI) =>
-  api.getSceneElements().some((element) => readBehavior(element));
+  usable(api).some((element) => readBehavior(element));

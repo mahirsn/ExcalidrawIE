@@ -36,7 +36,11 @@ await page
 await page.locator(".mms-sim-dialog").waitFor();
 check("dialog opens from the main menu", true);
 await page.locator(".mms-sim-dialog .RadioGroup__choice").nth(2).click();
-await page.locator(".mms-sim-dialog__samples button").first().click();
+await page
+  .locator(".mms-sim-dialog__samples button")
+  .filter({ hasText: "HTML" })
+  .first()
+  .click();
 const frame = page.locator("iframe.mms-simulation");
 await frame.first().waitFor({ timeout: 20000 });
 check("sample inserted as a sandboxed frame", (await frame.count()) === 1);

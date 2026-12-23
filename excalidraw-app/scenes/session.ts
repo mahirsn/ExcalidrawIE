@@ -1,0 +1,1022 @@
+/**
+ * A scene in use, without a screen: its player, its controls, and what they
+ * are bound to. What the controls say is reckoned anew as a whole whenever
+ * one of them changes, and put in place between two steps of the clock: so
+ * nothing depends on the order in which things were touched, and what isn't
+ * set any more is as it was drawn again. The document hears nothing of it.
+ */
+import type { ExcalidrawElement } from "@excalidraw/element/types";
+
+import { createPlay } from "../behaviors/play";
+import { readRules } from "../physics/rules";
+
+import { DISPLAYS, NUMERIC, onStep, shareOf } from "./controls";
+import { readFormula } from "./expression";
+import { createPlayer, TICK } from "./player";
+import { findProperty, isKnownProperty } from "./properties";
+import { changed, joined, placeOf as drawnAt } from "./start";
+import { controlsOf, physicsOfThings, thingsOf } from "./things";
+
+import type { Play } from "../behaviors/play";
+import type { LiveRule, Matrix } from "../physics/engine";
+import type { XY } from "../physics/scene";
+import type { Binding, Control, Now, Place, Value } from "./controls";
+import type { Formula } from "./expression";
+import type { Player, SceneState } from "./player";
+import type { Action, Context, Property, Vector } from "./properties";
+import type { Change } from "./start";
+
+/** a graph takes a point at every so many steps */
+const EVERY = 4;
+/** and keeps so many of them */
+const MOST_POINTS = 1800;
+const SAME: Matrix = [1, 0, 0, 1, 0, 0];
+
+export type Problem = {
+  control: string;
+  /** null: of the control itself */
+  binding: string | null;
+  what: /** what it was bound to is gone */
+  | "missing"
+    /** that has no such property */
+    | "property"
+    /** that can't be set, or can't be read */
+    | "way"
+    /** a kind of value that doesn't fit */
+    | "type"
+    | "formula"
+    /** it depends on itself */
+    | "cycle"
+    /** it would begin the scene anew all the time */
+    | "start";
+  detail?: string;
+};
+
+export type Session = {
+  readonly controls: ReadonlyMap<string, Control>;
+  readonly context: Context;
+  readonly problems: readonly Problem[];
+  /** what controls may move or fade: each needs a picture of its own */
+  readonly touchable: ReadonlySet<string>;
+  /** the boxes of controls and the shapes in them */
+  readonly drawnControls: readonly string[];
+  player(): Player;
+  /** Where things are, by element; what isn't in it is where it was drawn. */
+  places(): Map<string, Matrix>;
+  nowOf(id: string): Now;
+  /** What a property is at this moment. */
+  current(place: Place): Value | null;
+  set(id: string, value: Value, axis?: "x" | "y"): void;
+  /** what is dragged to its place, tapped, or comes step by step */
+  readonly play: Play;
+  /** Something of that was moved or tapped. */
+  played(): void;
+  /**
+   * What a field shows, in `columns` times `rows` spots from its left top
+   * corner: -1 to 1, as far as it goes between its least and most.
+   */
+  paintField(
+    id: string,
+    box: { x: number; y: number; width: number; height: number },
+    columns: number,
+    rows: number,
+  ): Float32Array;
+  /** A button. Tells what is to be done with the scene, if anything. */
+  press(id: string): Action[];
+  tick(): void;
+  advance(seconds: number): void;
+  /** Whether it began anew since this was last asked. */
+  restarted(): boolean;
+  /** Back to the start; the controls stay as they were set. */
+  reset(): void;
+  /** The controls as the document has them. */
+  defaults(): void;
+  /** Whether all that moves leaves a trail, when no control says so. */
+  setTrails(shown: boolean): void;
+  /** what was set, to go on with it later */
+  values(): Record<string, readonly [Value, number]>;
+  state(): SceneState;
+};
+
+const numberOf = (value: Value | null) =>
+  value === true ? 1 : value === false || value === null ? 0 : Number(value);
+
+export const createSession = (
+  elements: readonly ExcalidrawElement[],
+  {
+    speed = 1,
+    trails: allTrails = false,
+    values: given = {},
+    origin = [0, 0],
+  }: {
+    /** the corner of the frame: places are told from there */
+    origin?: readonly [number, number];
+    speed?: number;
+    trails?: boolean;
+    values?: Readonly<Record<string, readonly [Value, number]>>;
+  } = {},
+): Session => {
+  const controls = controlsOf(elements);
+  const things = thingsOf(elements);
+  const byId = new Map(things.map((element) => [element.id, element]));
+  const drawn = physicsOfThings(things);
+  const physical = new Set([
+    ...(drawn?.bodies ?? []).flatMap(({ ids }) => ids),
+    ...(drawn?.links ?? []).map(({ id }) => id),
+    ...(drawn?.grounds ?? []).map(({ id }) => id),
+  ]);
+  const play = createPlay(things);
+  const units = play.units.filter(
+    ({ behavior, id }) =>
+      behavior ||
+      // what others show, hide or move
+      play.units.some((other) =>
+        other.behavior?.click.some(({ ids }) => ids.includes(id)),
+      ),
+  );
+  const unitOf = new Map(
+    units.flatMap((unit) => unit.ids.map((id) => [id, unit] as const)),
+  );
+  const names = new Map<string, string>();
+  for (const [id, { name }] of controls) {
+    if (name && !names.has(name)) {
+      names.set(name, id);
+    }
+  }
+
+  let trails = allTrails;
+
+  // ---- what was set ----
+
+  const values = new Map<string, Value>();
+  const valuesY = new Map<string, number>();
+  /** the higher, the later: the last of two controls has its way */
+  const touched = new Map<string, number>();
+  const pressed = new Set<string>();
+  let touches = 0;
+  const toUsual = () => {
+    values.clear();
+    valuesY.clear();
+    touched.clear();
+    pressed.clear();
+    for (const [id, { value, valueY }] of controls) {
+      values.set(id, value);
+      valuesY.set(id, valueY);
+    }
+  };
+  toUsual();
+  /** those that grow by themselves begin anew where they were set */
+  const grown = new Map<string, number>();
+
+  const fit = (id: string, value: Value, axis: "x" | "y" = "x"): Value => {
+    const control = controls.get(id)!;
+    const { kind, min, max, minY, maxY, step, options } = control;
+    if (NUMERIC.includes(kind)) {
+      const number = numberOf(value);
+      const [least, most] = axis === "y" ? [minY, maxY] : [min, max];
+      return Number.isFinite(number)
+        ? onStep(number, least, most, step)
+        : values.get(id)!;
+    }
+    if (kind === "radio" || kind === "dropdown") {
+      return options.some((option) => option.value === value)
+        ? value
+        : values.get(id)!;
+    }
+    return kind === "value" ? numberOf(value) || 0 : numberOf(value) !== 0;
+  };
+
+  // ---- the state that controls decide ----
+
+  let player: Player = createPlayer(null);
+  let geometry = "";
+  let begun: ReturnType<typeof changed> = {
+    elements: things,
+    matrices: new Map(),
+  };
+  let free: ReadonlyMap<string, Matrix> = new Map();
+  let changes: Change[] = [];
+  let live = new Map<string, readonly [string, LiveRule, number | boolean]>();
+  let applied = new Map<
+    string,
+    readonly [string, LiveRule, number | boolean]
+  >();
+  const frictionless = new Set<string>();
+  const vectors = new Map<string, Set<Vector>>();
+  const trailing = new Set<string>();
+  const opacity = new Map<string, number>();
+  const settings = { speed, lean: 0 };
+  let isDirty = true;
+  let isRestarted = false;
+
+  const masses = new Map<string, number>();
+  const starts = new Map<string, XY>();
+  const ways = new Map<string, number>();
+  const lastAt = new Map<string, XY>();
+  let lowest = 0;
+  const graphs = new Map<string, XY[][]>();
+
+  const bodyOf = (id: string) =>
+    player.physics?.bodies.find(({ ids }) => ids.includes(id))?.ids[0] ?? id;
+  const awayOf = (id: string): XY => {
+    const from = starts.get(bodyOf(id));
+    const now = player.motion?.read(id)?.at;
+    return from && now ? [now[0] - from[0], from[1] - now[1]] : [0, 0];
+  };
+  const context: Context = {
+    elements: byId,
+    controls,
+    get physics() {
+      return player.physics;
+    },
+    get motion() {
+      return player.motion;
+    },
+    time: () => player.time(),
+    potentialOf: (id) => {
+      const body = player.motion?.read(id);
+      return body ? Math.hypot(...body.weight) * (lowest - body.at[1]) : 0;
+    },
+    distanceOf: (id) => ways.get(bodyOf(id)) ?? 0,
+    displacementOf: (id) => Math.hypot(...awayOf(id)),
+    awayOf,
+    origin,
+    placeOf: (id) => {
+      const body = player.motion?.read(id);
+      if (body) {
+        return [body.at[0] * 100 - origin[0], body.at[1] * 100 - origin[1]];
+      }
+      const element = byId.get(id);
+      const [x, y] = element ? drawnAt(element) : [0, 0];
+      const set = (what: "x" | "y") =>
+        changes
+          .filter((change) => change.id === id && change.what === what)
+          .pop()?.value;
+      const unit = unitOf.get(id);
+      return [
+        (set("x") ?? x + (unit?.dx ?? 0)) - origin[0],
+        (set("y") ?? y + (unit?.dy ?? 0)) - origin[1],
+      ];
+    },
+    massOf: (id) => masses.get(bodyOf(id)) ?? 1,
+    inPhysics: (id) => physical.has(id),
+    begin: (change) => void changes.push(change),
+    set: (id, rule, value) => void live.set(`${id} ${rule}`, [id, rule, value]),
+    frictionless,
+    vectors,
+    trails: trailing,
+    opacity,
+    settings,
+    act: () => {},
+    controlValue: (id) => valueOf(id) ?? 0,
+    // what is bound to another control is asked for by that one
+    setControl: () => {},
+  };
+
+  // ---- formulas ----
+
+  const formulas = new Map<string, Formula | null>();
+  const formulaOf = (text: string) => {
+    let formula = formulas.get(text);
+    if (formula === undefined) {
+      const read = readFormula(text);
+      formula = "formula" in read ? read.formula : null;
+      formulas.set(text, formula);
+    }
+    return formula;
+  };
+  const isTime = (name: string) => name === "t" || name === "time";
+  const reckon = (text: string, value?: Value | null) =>
+    formulaOf(text)?.value((name) =>
+      name === "value"
+        ? numberOf(value ?? 0)
+        : isTime(name)
+        ? player.time()
+        : names.has(name)
+        ? numberOf(valueOf(names.get(name)!))
+        : NaN,
+    ) ?? NaN;
+
+  // ---- what depends on what ----
+
+  type Wire = { from: string; control: Control; binding: Binding };
+  const wires: Wire[] = [...controls].flatMap(([from, control]) =>
+    control.bindings.map((binding) => ({ from, control, binding })),
+  );
+  /** who sets the value of a control */
+  const settersOf = new Map<string, Wire[]>();
+  for (const wire of wires) {
+    if (wire.binding.way !== "read") {
+      for (const { of, property } of wire.binding.to) {
+        if (property === "value") {
+          settersOf.set(of, [...(settersOf.get(of) ?? []), wire]);
+        }
+      }
+    }
+  }
+  const textsOf = ({ formula, rate }: Control) =>
+    [formula, rate].filter((text) => !!text);
+  const askedBy = (texts: (string | undefined)[]) =>
+    texts.flatMap((text) => (text && formulaOf(text)?.names) || []);
+  /** the controls whose values one needs for its own */
+  const needsOf = (id: string): string[] => {
+    const control = controls.get(id)!;
+    return [
+      ...askedBy(textsOf(control)),
+      ...(settersOf.get(id) ?? []).flatMap(({ binding }) =>
+        askedBy([binding.formula, binding.when]),
+      ),
+    ]
+      .flatMap((name) => names.get(name) ?? [])
+      .concat((settersOf.get(id) ?? []).map(({ from }) => from))
+      .concat(
+        control.bindings.flatMap(({ way, to }) =>
+          way === "read" && to[0].property === "value" ? to[0].of : [],
+        ),
+      )
+      .filter((other) => controls.has(other));
+  };
+  const cyclic = new Set<string>();
+  for (const id of controls.keys()) {
+    const seen = new Set<string>();
+    const queue = needsOf(id);
+    while (queue.length) {
+      const next = queue.pop()!;
+      if (next === id) {
+        cyclic.add(id);
+        break;
+      }
+      if (!seen.has(next)) {
+        seen.add(next);
+        queue.push(...needsOf(next));
+      }
+    }
+  }
+  /** Whether it changes by itself while time goes by. */
+  const moving = new Map<string, boolean>();
+  const isMoving = (id: string): boolean => {
+    const known = moving.get(id);
+    if (known !== undefined) {
+      return known;
+    }
+    moving.set(id, false);
+    const control = controls.get(id)!;
+    const is =
+      !!control.rate ||
+      askedBy(textsOf(control)).some(isTime) ||
+      control.bindings.some(
+        ({ way, to }) => way !== "write" && to[0].property !== "value",
+      ) ||
+      needsOf(id).some(isMoving);
+    moving.set(id, is);
+    return is;
+  };
+  const isMovingWire = ({ from, binding }: Wire) => {
+    const asked = askedBy([binding.formula, binding.when]);
+    return (
+      (binding.way === "write" && isMoving(from)) ||
+      asked.some(
+        (name) =>
+          isTime(name) || (names.has(name) && isMoving(names.get(name)!)),
+      )
+    );
+  };
+
+  // ---- what is wrong ----
+
+  const isLive = (property: Property, id: string) =>
+    property.live || !physical.has(id);
+  const problems: Problem[] = [];
+  const broken = new Set<Binding>();
+
+  const wrongWith = (
+    wire: Wire,
+  ): Omit<Problem, "control" | "binding"> | null => {
+    const { from, control, binding } = wire;
+    for (const text of [binding.formula, binding.when]) {
+      if (!text) {
+        continue;
+      }
+      const read = readFormula(text);
+      if ("wrong" in read) {
+        return { what: "formula", detail: read.wrong };
+      }
+      const unknown = read.formula.names.find(
+        (name) => name !== "value" && !isTime(name) && !names.has(name),
+      );
+      if (unknown) {
+        return { what: "formula", detail: unknown };
+      }
+    }
+    for (const { of, property: name } of binding.to) {
+      if (of !== "scene" && !byId.has(of) && !controls.has(of)) {
+        return { what: "missing", detail: of };
+      }
+      const property = findProperty(context, of, name);
+      if (!property) {
+        return {
+          what: "property",
+          detail: isKnownProperty(name) ? name : `${name}?`,
+        };
+      }
+      const writes = binding.way !== "read";
+      if (
+        (writes && !property.write) ||
+        (!writes && property.type === "action")
+      ) {
+        return { what: "way", detail: name };
+      }
+      if (
+        (property.type === "action") !== (control.kind === "button") &&
+        (property.type === "action" ||
+          (control.kind === "button" &&
+            property.type === "number" &&
+            !binding.formula &&
+            !binding.range))
+      ) {
+        return { what: "type", detail: name };
+      }
+      if (
+        writes &&
+        DISPLAYS.includes(control.kind) &&
+        !control.rate &&
+        !control.formula &&
+        control.kind !== "value"
+      ) {
+        return { what: "way", detail: control.kind };
+      }
+      if (writes && !isLive(property, of) && isMovingWire(wire)) {
+        return { what: "start", detail: name };
+      }
+    }
+    return cyclic.has(from) ? { what: "cycle" } : null;
+  };
+
+  // ---- values ----
+
+  const mapped = ({ control, binding }: Wire, raw: Value | null): Value => {
+    const { min, max, log } = control;
+    const { invert, range, formula } = binding;
+    let value: Value = raw ?? 0;
+    if (typeof value === "boolean") {
+      value = invert ? !value : value;
+      if (range) {
+        value = range[value ? 1 : 0];
+      }
+    } else if (typeof value === "number") {
+      const share = shareOf(value, min, max, log);
+      if (range) {
+        value = range[0] + (range[1] - range[0]) * (invert ? 1 - share : share);
+      } else if (invert) {
+        value = max + min - value;
+      }
+    }
+    return formula ? reckon(formula, value) : value;
+  };
+  /** The way back: what a control shows of what it is bound to. */
+  const shown = ({ control, binding }: Wire, value: Value | null) => {
+    const { min, max } = control;
+    if (typeof value === "boolean") {
+      return binding.invert ? !value : value;
+    }
+    if (typeof value !== "number") {
+      return value;
+    }
+    if (binding.formula && binding.way === "read") {
+      return reckon(binding.formula, value);
+    }
+    if (binding.range && binding.way !== "read") {
+      const [from, to] = binding.range;
+      const share = to === from ? 0 : (value - from) / (to - from);
+      return min + (max - min) * (binding.invert ? 1 - share : share);
+    }
+    return binding.invert ? max + min - value : value;
+  };
+  const isOn = ({ binding }: Wire) =>
+    !binding.when || numberOf(reckon(binding.when)) !== 0;
+  const axisValue = (from: string, { axis }: Binding) =>
+    axis === "y" ? valuesY.get(from)! : valueOf(from);
+
+  const current = ({ of, property: name }: Place): Value | null => {
+    const property = findProperty(context, of, name);
+    if (!property || property.type === "action") {
+      return null;
+    }
+    if (property.read) {
+      return property.read(context, of);
+    }
+    const start = changes.filter(({ id }) => id === of);
+    const set = live.get(`${of} ${name}`);
+    if (set) {
+      return set[2];
+    }
+    for (const change of start.reverse()) {
+      if (
+        change.what === name ||
+        (change.what === "size" && name === "radius") ||
+        (change.what === "push" && name === "startSpeed") ||
+        (change.what === "rule" && isRuleOf(name, change.rule!))
+      ) {
+        return change.value;
+      }
+    }
+    return property.usual(context, of);
+  };
+  const isRuleOf = (name: string, rule: string) =>
+    name ===
+    { speedX: "startSpeedX", speedY: "startSpeedY", spin: "startSpin" }[
+      rule as "spin"
+    ];
+
+  const asked = new Set<string>();
+  const valueOf = (id: string): Value | null => {
+    const control = controls.get(id);
+    if (!control) {
+      return null;
+    }
+    const own = values.get(id)!;
+    if (asked.has(id) || cyclic.has(id)) {
+      return own;
+    }
+    asked.add(id);
+    try {
+      const setter = (settersOf.get(id) ?? [])
+        .filter(
+          (wire) =>
+            !broken.has(wire.binding) &&
+            isOn(wire) &&
+            (wire.control.kind !== "button" || pressed.has(wire.from)),
+        )
+        .sort((a, b) => (touched.get(a.from) ?? 0) - (touched.get(b.from) ?? 0))
+        .pop();
+      if (setter && (touched.get(id) ?? 0) <= (touched.get(setter.from) ?? 0)) {
+        return fit(id, mapped(setter, axisValue(setter.from, setter.binding)));
+      }
+      if (control.formula) {
+        return reckon(control.formula);
+      }
+      if (control.rate) {
+        return numberOf(own) + (grown.get(id) ?? 0);
+      }
+      const reading = control.bindings.find(({ way }) => way === "read");
+      if (reading) {
+        return broken.has(reading)
+          ? null
+          : shown(
+              { from: id, control, binding: reading },
+              current(reading.to[0]),
+            );
+      }
+      return own;
+    } finally {
+      asked.delete(id);
+    }
+  };
+
+  // ---- putting it in place ----
+
+  const remember = () => {
+    masses.clear();
+    starts.clear();
+    ways.clear();
+    lastAt.clear();
+    grown.clear();
+    const { physics, motion } = player;
+    const heights: number[] = [];
+    for (const {
+      ids: [id],
+    } of physics?.bodies ?? []) {
+      const { mass, at } = motion!.read(id)!;
+      masses.set(id, mass);
+      starts.set(id, at);
+      lastAt.set(id, at);
+      ways.set(id, 0);
+      heights.push(at[1]);
+    }
+    for (const { points } of physics?.grounds ?? []) {
+      heights.push(...points.map(([, y]) => y / 100));
+    }
+    lowest = heights.reduce((a, b) => Math.max(a, b), -Infinity);
+    applied = new Map();
+  };
+
+  const usualOf = (id: string, rule: LiveRule): number | boolean | null => {
+    const own = readRules(byId.get(id)!);
+    if (rule === "mass") {
+      return context.massOf(id);
+    }
+    return (
+      own[rule] ??
+      (rule === "collides"
+        ? true
+        : {
+            friction: null,
+            staticFriction: null,
+            bounce: 0.4,
+            gravity: 9.81,
+            stiffness: 20,
+            weight: 1,
+          }[rule as "weight"] ??
+          (rule === "friction" || rule === "staticFriction" ? null : 0))
+    );
+  };
+
+  const settle = () => {
+    if (!isDirty) {
+      return;
+    }
+    isDirty = false;
+    changes = [];
+    live = new Map();
+    frictionless.clear();
+    vectors.clear();
+    trailing.clear();
+    opacity.clear();
+    Object.assign(settings, { speed, lean: 0 });
+    if (trails) {
+      drawn?.bodies.forEach(({ ids: [id] }) => trailing.add(id));
+    }
+    const writing = wires
+      .filter(
+        ({ from, control, binding }) =>
+          !broken.has(binding) &&
+          (binding.way === "write" ||
+            (binding.way === "both" && touched.has(from))) &&
+          (control.kind !== "button" || pressed.has(from)),
+      )
+      .sort((a, b) => (touched.get(a.from) ?? 0) - (touched.get(b.from) ?? 0));
+    for (const wire of writing) {
+      if (!isOn(wire)) {
+        continue;
+      }
+      const value = mapped(wire, axisValue(wire.from, wire.binding));
+      if (typeof value === "number" && !Number.isFinite(value)) {
+        continue;
+      }
+      for (const { of, property: name } of wire.binding.to) {
+        const property = findProperty(context, of, name);
+        if (property && property.type !== "action" && name !== "value") {
+          property.write?.(context, of, value, wire.binding);
+        }
+      }
+    }
+    for (const { ids, shown } of units) {
+      if (!shown) {
+        ids.forEach((id) => opacity.set(id, 0));
+      }
+    }
+    for (const id of frictionless) {
+      context.set(id, "friction", 0);
+      context.set(id, "staticFriction", 0);
+    }
+
+    // pushes go along with how a thing lies by then
+    const isPush = ({ what }: Change) => what === "push" || what === "rule";
+    const inOrder = [
+      ...changes.filter((change) => !isPush(change)),
+      ...changes.filter(isPush),
+    ];
+    const starting = inOrder.filter(({ id }) => physical.has(id));
+    const key = JSON.stringify(starting);
+    if (key !== geometry || !player.motion) {
+      if (key !== geometry || (drawn && !player.motion)) {
+        isRestarted ||= player.steps() > 0;
+        geometry = key;
+        begun = changed(things, starting);
+        player = createPlayer(physicsOfThings(begun.elements));
+        remember();
+        graphs.clear();
+        takePoints();
+      }
+    }
+    const loose = inOrder.filter(({ id }) => !physical.has(id));
+    free = loose.length ? changed(begun.elements, loose).matrices : new Map();
+
+    const { motion } = player;
+    if (motion) {
+      motion.lean((settings.lean * Math.PI) / 180);
+      for (const [own, [id, rule]] of applied) {
+        if (!live.has(own)) {
+          motion.change(id, rule, usualOf(id, rule));
+        }
+      }
+      for (const [own, [id, rule, value]] of live) {
+        if (applied.get(own)?.[2] !== value) {
+          motion.change(id, rule, value);
+        }
+      }
+      applied = new Map(live);
+    }
+  };
+
+  // ---- as time goes by ----
+
+  const takePoints = () => {
+    for (const [id, { kind, series, across }] of controls) {
+      if (kind !== "graph") {
+        continue;
+      }
+      const lines = graphs.get(id) ?? series.map(() => []);
+      graphs.set(id, lines);
+      const x = across ? numberOf(current(across)) : player.time();
+      series.forEach((place, i) => {
+        const y = numberOf(current(place));
+        if (Number.isFinite(x) && Number.isFinite(y)) {
+          lines[i].push([x, y]);
+          if (lines[i].length > MOST_POINTS) {
+            lines[i].shift();
+          }
+        }
+      });
+    }
+  };
+  const rates = [...controls].filter(([, { rate }]) => rate);
+  let movesByItself = false;
+  const after = () => {
+    for (const body of player.motion?.bodies ?? []) {
+      const [id] = body.ids;
+      const [x, y] = body.at();
+      const at: XY = [x / 100, y / 100];
+      const before = lastAt.get(id) ?? at;
+      ways.set(
+        id,
+        (ways.get(id) ?? 0) + Math.hypot(at[0] - before[0], at[1] - before[1]),
+      );
+      lastAt.set(id, at);
+    }
+    for (const [id, { rate }] of rates) {
+      const by = reckon(rate) * TICK;
+      grown.set(id, (grown.get(id) ?? 0) + (Number.isFinite(by) ? by : 0));
+    }
+    if (movesByItself) {
+      isDirty = true;
+      settle();
+    }
+    if (player.steps() % EVERY === 0) {
+      takePoints();
+    }
+  };
+
+  // it has to be there before one can tell what is wrong
+  player = createPlayer(drawn);
+  remember();
+  for (const wire of wires) {
+    const wrong = wrongWith(wire);
+    if (wrong) {
+      broken.add(wire.binding);
+      problems.push({ control: wire.from, binding: wire.binding.id, ...wrong });
+    }
+  }
+  for (const [id, control] of controls) {
+    for (const text of textsOf(control)) {
+      const read = readFormula(text);
+      const detail =
+        "wrong" in read
+          ? read.wrong
+          : read.formula.names.find(
+              (name) =>
+                !isTime(name) &&
+                !names.has(name) &&
+                // a field reckons with the place of each spot
+                !(control.kind === "field" && (name === "x" || name === "y")),
+            );
+      if (detail) {
+        problems.push({ control: id, binding: null, what: "formula", detail });
+      }
+    }
+    if (cyclic.has(id) && !control.bindings.length) {
+      problems.push({ control: id, binding: null, what: "cycle" });
+    }
+    for (const place of [
+      ...control.series,
+      ...(control.across ? [control.across] : []),
+    ]) {
+      if (!findProperty(context, place.of, place.property)) {
+        problems.push({
+          control: id,
+          binding: null,
+          what:
+            byId.has(place.of) || controls.has(place.of) || place.of === "scene"
+              ? "property"
+              : "missing",
+          detail: `${place.of} ${place.property}`,
+        });
+      }
+    }
+  }
+  movesByItself = wires.some(
+    (wire) =>
+      wire.binding.way !== "read" &&
+      !broken.has(wire.binding) &&
+      isMovingWire(wire),
+  );
+  for (const [id, [value, valueY]] of Object.entries(given)) {
+    if (controls.has(id)) {
+      values.set(id, fit(id, value));
+      valuesY.set(id, numberOf(fit(id, valueY, "y")));
+      touched.set(id, ++touches);
+    }
+  }
+  settle();
+  if (!graphs.size) {
+    takePoints();
+  }
+
+  const bound = new Set(
+    wires.flatMap(({ binding }) =>
+      binding.way === "read"
+        ? []
+        : [...binding.to.map(({ of }) => of), ...(binding.with ?? [])],
+    ),
+  );
+  const session: Session = {
+    controls,
+    context,
+    problems,
+    touchable: new Set(
+      things
+        .filter(
+          (element) =>
+            bound.has(element.id) ||
+            unitOf.has(element.id) ||
+            (element.type === "text" &&
+              !!element.containerId &&
+              bound.has(element.containerId)),
+        )
+        .map(({ id }) => id),
+    ),
+    play,
+    played: () => {
+      isDirty = true;
+    },
+    paintField: (id, box, columns, rows) => {
+      settle();
+      const spots = new Float32Array(columns * rows);
+      const control = controls.get(id);
+      const formula = control && formulaOf(control.formula);
+      if (!formula) {
+        return spots;
+      }
+      // all but the place is the same for every spot
+      const known = new Map(
+        formula.names.map((name) => [
+          name,
+          isTime(name)
+            ? player.time()
+            : names.has(name)
+            ? numberOf(valueOf(names.get(name)!))
+            : NaN,
+        ]),
+      );
+      const look = (name: string) => known.get(name)!;
+      const { min, max } = control;
+      const [middle, half] = [(min + max) / 2, (max - min) / 2];
+      for (let row = 0; row < rows; row++) {
+        known.set("y", box.y + ((row + 0.5) * box.height) / rows - origin[1]);
+        for (let column = 0; column < columns; column++) {
+          known.set(
+            "x",
+            box.x + ((column + 0.5) * box.width) / columns - origin[0],
+          );
+          const value = (formula.value(look) - middle) / half;
+          spots[row * columns + column] = Number.isFinite(value)
+            ? Math.max(-1, Math.min(1, value))
+            : 0;
+        }
+      }
+      return spots;
+    },
+    drawnControls: elements
+      .filter((element) => !byId.has(element.id))
+      .map(({ id }) => id),
+    player: () => {
+      settle();
+      return player;
+    },
+    places: () => {
+      settle();
+      const places = new Map<string, Matrix>(begun.matrices);
+      const now = player.places();
+      player.parts.forEach(({ ids }, i) =>
+        ids.forEach((id) =>
+          places.set(id, joined(now[i], begun.matrices.get(id) ?? SAME)),
+        ),
+      );
+      for (const { ids, dx, dy } of units) {
+        if (dx || dy) {
+          ids.forEach((id) =>
+            places.set(
+              id,
+              joined([1, 0, 0, 1, dx, dy], places.get(id) ?? SAME),
+            ),
+          );
+        }
+      }
+      free.forEach((matrix, id) =>
+        places.set(id, joined(matrix, places.get(id) ?? SAME)),
+      );
+      return places;
+    },
+    nowOf: (id) => {
+      settle();
+      const control = controls.get(id)!;
+      if (control.kind === "graph") {
+        return { value: null, points: graphs.get(id) ?? [] };
+      }
+      const both = control.bindings.find(({ way }) => way === "both");
+      const broke = control.bindings.some((binding) => broken.has(binding));
+      if (control.kind === "stopwatch" && !control.bindings.length) {
+        return { value: player.time() };
+      }
+      return {
+        value:
+          both && !broken.has(both) && !both.formula
+            ? shown({ from: id, control, binding: both }, current(both.to[0]))
+            : valueOf(id),
+        valueY: valuesY.get(id),
+        ...(broke && DISPLAYS.includes(control.kind) && { broken: true }),
+      };
+    },
+    current: (place) => {
+      settle();
+      return current(place);
+    },
+    set: (id, value, axis) => {
+      if (!controls.has(id)) {
+        return;
+      }
+      if (axis === "y") {
+        valuesY.set(id, numberOf(fit(id, value, "y")));
+      } else {
+        values.set(id, fit(id, value));
+        grown.delete(id);
+      }
+      touched.set(id, ++touches);
+      isDirty = true;
+    },
+    press: (id) => {
+      const control = controls.get(id);
+      if (control?.kind !== "button") {
+        return [];
+      }
+      values.set(id, !values.get(id));
+      pressed.add(id);
+      touched.set(id, ++touches);
+      isDirty = true;
+      return control.bindings.flatMap((binding) =>
+        broken.has(binding) || !isOn({ from: id, control, binding })
+          ? []
+          : binding.to.flatMap(({ of, property: name }) => {
+              const property = findProperty(context, of, name);
+              return property?.type === "action" ? [property.id as Action] : [];
+            }),
+      );
+    },
+    tick: () => {
+      settle();
+      player.tick();
+      after();
+    },
+    advance: (seconds) => {
+      settle();
+      player.advance(seconds * settings.speed, after);
+    },
+    restarted: () => {
+      settle();
+      const was = isRestarted;
+      isRestarted = false;
+      return was;
+    },
+    reset: () => {
+      settle();
+      player.reset();
+      play.reset();
+      remember();
+      graphs.clear();
+      isDirty = true;
+      settle();
+      takePoints();
+    },
+    defaults: () => {
+      toUsual();
+      grown.clear();
+      isDirty = true;
+    },
+    setTrails: (shown) => {
+      trails = shown;
+      isDirty = true;
+    },
+    values: () =>
+      Object.fromEntries(
+        [...touched.keys()].map((id) => [
+          id,
+          [values.get(id)!, valuesY.get(id)!] as const,
+        ]),
+      ),
+    state: () => {
+      settle();
+      return player.state();
+    },
+  };
+  return session;
+};

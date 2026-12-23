@@ -4,7 +4,11 @@
  */
 import { CaptureUpdateAction, newElementWith } from "@excalidraw/excalidraw";
 import { useExcalidrawContainer } from "@excalidraw/excalidraw/components/App.context";
-import { CloseIcon, UndoIcon } from "@excalidraw/excalidraw/components/icons";
+import {
+  CloseIcon,
+  frameToolIcon,
+  UndoIcon,
+} from "@excalidraw/excalidraw/components/icons";
 import { useUIAppState } from "@excalidraw/excalidraw/context/ui-appState";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -12,6 +16,9 @@ import { createPortal } from "react-dom";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
 import { useHostSlot } from "../hostSlot";
+import { canConvert, convertToScene } from "../scenes/convert";
+import { useSceneMessages } from "../scenes/messages";
+import { isPart } from "../scenes/model";
 import { pauseIcon, playIcon } from "../simulations/icons";
 
 import { arrowIcon, gravityIcon, trailIcon } from "./icons";
@@ -37,6 +44,7 @@ const place = (container: HTMLElement, slot: HTMLElement) => {
 
 const PhysicsBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
   const m = usePhysicsMessages();
+  const { make, makeHint, scene: name } = useSceneMessages();
   const slot = useHostSlot("mms-physics-slot", place);
   const { container } = useExcalidrawContainer();
   const { selectedElementIds, openDialog, viewModeEnabled } = useUIAppState();
@@ -218,21 +226,51 @@ const PhysicsBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
     );
   }
 
-  const scene =
-    !openDialog &&
-    Object.keys(selectedElementIds).length > 1 &&
+  const chosen = Object.keys(selectedElementIds).filter(
+    (id) => selectedElementIds[id],
+  );
+  if (
+    openDialog ||
+    !chosen.length ||
     // a recording that plays hides and shows ink of its own
-    !container?.querySelector(".mms-voice")
-      ? findScene(api.getSceneElements(), selectedElementIds)
+    container?.querySelector(".mms-voice")
+  ) {
+    return null;
+  }
+  const elements = api.getSceneElements();
+  // what is part of a simulation has its own bar
+  const isOthers = elements.some(
+    (element) => selectedElementIds[element.id] && isPart(element),
+  );
+  const scene =
+    chosen.length > 1 && !isOthers
+      ? findScene(elements, selectedElementIds)
       : null;
-  return scene
+  const makes =
+    !viewModeEnabled &&
+    (scene || chosen.length === 1) &&
+    canConvert(elements, selectedElementIds);
+  return scene || makes
     ? createPortal(
         <div className="mms-physics Island">
           <div>
-            <button type="button" onClick={() => begin(scene)}>
-              {playIcon}
-              {m.start}
-            </button>
+            {scene && (
+              <button type="button" onClick={() => begin(scene)}>
+                {playIcon}
+                {m.start}
+              </button>
+            )}
+            {makes && (
+              <button
+                type="button"
+                title={makeHint}
+                data-make-scene
+                onClick={() => convertToScene(api, selectedElementIds, name)}
+              >
+                {frameToolIcon}
+                {make}
+              </button>
+            )}
           </div>
         </div>,
         slot,

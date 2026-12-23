@@ -7,7 +7,9 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
 import { usePageMessages } from "./messages";
 import { holdPdfFiles } from "./pdfFiles";
+import { PdfMarks } from "./PdfMarks";
 import { PdfView } from "./pdfView";
+import { isTemplate, templatePath } from "./templates";
 
 import type { Page } from "./layout";
 import type { Paper } from "./state";
@@ -20,6 +22,21 @@ const PdfPage = ({ view, page }: { view: PdfView; page: Page }) => {
   useLayoutEffect(() => view.show(ref.current!, pageRef.current), [view, key]);
   return <div ref={ref} className="mms-page__pdf" />;
 };
+
+const PaperLines = ({
+  paper,
+  width,
+  height,
+}: {
+  paper: Paper;
+  width: number;
+  height: number;
+}) =>
+  isTemplate(paper) ? (
+    <svg className="mms-page__template" viewBox={`0 0 ${width} ${height}`}>
+      <path d={templatePath(paper, width, height)} />
+    </svg>
+  ) : null;
 
 /** The first and last page to have in the document: a screen more each way. */
 const rangeOf = (api: ExcalidrawImperativeAPI, pages: readonly Page[]) => {
@@ -129,8 +146,18 @@ export const PageLayer = ({
                 height: page.height,
               }}
             >
+              {page.background.kind === "paper" && (
+                <PaperLines
+                  paper={page.background.paper ?? paper}
+                  width={page.width}
+                  height={page.height}
+                />
+              )}
               {page.background.kind === "pdf" && view && (
-                <PdfPage view={view} page={page} />
+                <>
+                  <PdfPage view={view} page={page} />
+                  <PdfMarks page={page} />
+                </>
               )}
             </div>
           ))}

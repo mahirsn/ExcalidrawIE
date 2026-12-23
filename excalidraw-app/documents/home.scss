@@ -561,28 +561,6 @@
   }
 }
 
-.mms-papers {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 1rem;
-  padding: 0;
-  margin: 1rem 0.5rem 0.5rem;
-  font-size: 0.875rem;
-  border: 0;
-
-  legend {
-    padding: 0;
-    opacity: 0.7;
-  }
-
-  label {
-    display: flex;
-    gap: 0.375rem;
-    align-items: center;
-    min-height: 2.75rem;
-  }
-}
-
 // phones, and tablets held upright next to another app
 @media (max-width: 700px) {
   .excalidraw.mms-home {

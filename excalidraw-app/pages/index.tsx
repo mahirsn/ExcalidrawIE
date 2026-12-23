@@ -11,8 +11,11 @@ import {
 import {
   collapseDownIcon,
   collapseUpIcon,
+  LockedIcon,
+  UnlockedIcon,
 } from "@excalidraw/excalidraw/components/icons";
 import { useUIAppState } from "@excalidraw/excalidraw/context/ui-appState";
+import clsx from "clsx";
 import throttle from "lodash.throttle";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -21,23 +24,31 @@ import type {
   ExcalidrawImperativeAPI,
 } from "@excalidraw/excalidraw/types";
 
-import { useAtom } from "../app-jotai";
+import { useAtom, useSetAtom } from "../app-jotai";
 import { documentMessages } from "../documents/messages";
 import { getActiveDocument, isFirstShow } from "../documents/session";
 import { documentStore } from "../documents/store";
 
+import { arrangePages } from "./arrange";
 import { layoutPages, originFor, storedPages } from "./layout";
 import { usePageMessages } from "./messages";
 import { PageLayer } from "./PageLayer";
 import { PagesDialog } from "./PagesDialog";
 import { PAGES_PANEL, PagesPanel } from "./PagesPanel";
+import { PdfSearch } from "./PdfSearch";
 import { handlePagePointers, limitView, viewOf } from "./pointer";
 import { keepLocked } from "./record";
-import { pagesDialogOpenAtom, pageSettingsAtom } from "./state";
+import { NO_SEARCH, pdfSearchAtom } from "./search";
+import {
+  canvasLockedAtom,
+  pagesDialogOpenAtom,
+  pageSettingsAtom,
+} from "./state";
+import { ZoomPill } from "./ZoomPill";
 
 import "./pages.scss";
 
-import type { Layout, Page } from "./layout";
+import type { Layout, Page, Rect } from "./layout";
 import type { PageLimits } from "./pointer";
 import type { Paper } from "./state";
 
@@ -48,6 +59,9 @@ export { pagesDialogOpenAtom } from "./state";
 const OFFSETS = { top: 72, right: 8, bottom: 140, left: 8 };
 /** Off phones, the pens are at the top too. */
 const WIDE_OFFSETS = { ...OFFSETS, top: 128 };
+
+/** So far the end is pulled up for another page, in screen pixels. */
+const PULL = 120;
 
 const useOffsets = () =>
   useEditorInterface().formFactor === "phone" ? OFFSETS : WIDE_OFFSETS;
@@ -86,14 +100,18 @@ const PageView = ({
   api,
   layout,
   paper,
+  growing,
 }: {
   api: ExcalidrawImperativeAPI;
   layout: Layout;
   paper: Paper;
+  /** there is an empty page after the last one anyway */
+  growing: boolean;
 }) => {
   const m = usePageMessages();
   const phone = useEditorInterface().formFactor === "phone";
   const [, setOpen] = useAtom(pagesDialogOpenAtom);
+  const setSearch = useSetAtom(pdfSearchAtom);
   const offsets = useOffsets();
   const [index, setIndex] = useState(0);
   const { pages, bounds } = layout;
@@ -111,7 +129,37 @@ const PageView = ({
   );
 
   const limitsRef = useRef<PageLimits>(null!);
-  limitsRef.current = { pages, bounds, offsets, minZoom };
+  const [locked, setLocked] = useAtom(canvasLockedAtom);
+  const [pulled, setPulled] = useState<"pull" | "release" | null>(null);
+
+  const addLastPage = () => {
+    const next = arrangePages(
+      api.getSceneElementsIncludingDeleted(),
+      { pages },
+      [...pages.map((_, page) => ({ page })), "blank"],
+    );
+    api.updateScene({
+      elements: next.elements,
+      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+    });
+    const { y } = next.pages[next.pages.length - 1];
+    showPage(api, y, { ...layout, pages: next.pages }, offsets);
+  };
+  const onPull = (pixels: number, done: boolean) => {
+    const far = pixels >= PULL;
+    if (done && far) {
+      addLastPage();
+    }
+    setPulled(done || pixels < PULL / 6 ? null : far ? "release" : "pull");
+  };
+  limitsRef.current = {
+    pages,
+    bounds,
+    offsets,
+    minZoom,
+    locked,
+    onPull: growing ? null : onPull,
+  };
   useEffect(() => handlePagePointers(api, () => limitsRef.current), [api]);
 
   // pages are where the canvas ends
@@ -158,10 +206,50 @@ const PageView = ({
     return api.onScrollChange(update);
   }, [api, pages]);
 
+  /** Brings a part of a page into view, a third down, unless it is. */
+  const showPart = (page: Page, part: Rect) => {
+    const state = api.getAppState();
+    const zoom = state.zoom.value;
+    const x = (page.x + part.x + state.scrollX) * zoom;
+    const y = (page.y + part.y + state.scrollY) * zoom;
+    const seen =
+      x >= 0 &&
+      x + part.width * zoom <= state.width &&
+      y >= offsets.top + 56 &&
+      y + part.height * zoom <= state.height - offsets.bottom;
+    if (!seen) {
+      const view = limitView(
+        {
+          zoom,
+          scrollX: state.width / 2 / zoom - page.x - part.x - part.width / 2,
+          scrollY: state.height / 3 / zoom - page.y - part.y,
+        },
+        limitsRef.current,
+        state,
+      );
+      api.updateScene({
+        appState: { scrollX: view.scrollX, scrollY: view.scrollY },
+      });
+    }
+  };
+
   const go = (to: number) => showPage(api, pages[to].y, layout, offsets);
 
   return (
     <>
+      <PdfSearch
+        layout={layout}
+        current={index}
+        top={offsets.top}
+        onShow={showPart}
+      />
+      <ZoomPill
+        api={api}
+        top={offsets.top}
+        onFit={() =>
+          showPage(api, pages[index]?.y ?? 0, layout, offsets, "width")
+        }
+      />
       <PagesPanel
         api={api}
         layout={layout}
@@ -172,10 +260,24 @@ const PageView = ({
           showPage(api, y, layout, offsets, whole ? "page" : "width")
         }
         onSettings={() => setOpen(true)}
+        onSearch={() => {
+          api.toggleSidebar({ name: PAGES_PANEL, force: false });
+          setSearch({ ...NO_SEARCH, open: true });
+        }}
       />
       <Region area={phone ? "top-left" : "bottom-left"}>
         <Region.Item order={20}>
           <div className="mms-page-pill Island">
+            {pulled && (
+              <span
+                role="status"
+                className={clsx("mms-page-pull", {
+                  "is-far": pulled === "release",
+                })}
+              >
+                {m[pulled]}
+              </span>
+            )}
             <button
               type="button"
               title={m.previous}
@@ -200,6 +302,15 @@ const PageView = ({
               onClick={() => go(index + 1)}
             >
               {collapseDownIcon}
+            </button>
+            <button
+              type="button"
+              title={m.lock}
+              aria-label={m.lock}
+              aria-pressed={locked}
+              onClick={() => setLocked(!locked)}
+            >
+              {locked ? LockedIcon : UnlockedIcon}
             </button>
           </div>
         </Region.Item>
@@ -357,7 +468,7 @@ const PagesOf = ({ api }: { api: ExcalidrawImperativeAPI }) => {
       {enabled && layout && (
         <>
           <PageLayer api={api} pages={layout.pages} paper={paper} />
-          <PageView api={api} layout={layout} paper={paper} />
+          <PageView api={api} layout={layout} paper={paper} growing={growing} />
         </>
       )}
       {!enabled && free.length > 0 && (

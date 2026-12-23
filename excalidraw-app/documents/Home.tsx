@@ -9,8 +9,10 @@ import {
 import clsx from "clsx";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { getPreferredLanguage } from "../app-language/language-detector";
 import { useHandleAppTheme } from "../useHandleAppTheme";
-import { PAPERS } from "../pages/state";
+import { pageMessages } from "../pages/messages";
+import { PaperPicker } from "../pages/PaperPicker";
 
 import { AskName, AskSure, Sheet } from "./Ask";
 import { BACKUP_EXTENSION, makeBackup, restoreBackup } from "./backup";
@@ -751,20 +753,12 @@ export const Home = ({
               </button>
             ))}
           </div>
-          <fieldset className="mms-papers">
-            <legend>{`${m.paged}: ${m.paper.toLocaleLowerCase()}`}</legend>
-            {PAPERS.map((kind) => (
-              <label key={kind}>
-                <input
-                  type="radio"
-                  name="paper"
-                  checked={paper === kind}
-                  onChange={() => setPaper(kind)}
-                />
-                {m[kind]}
-              </label>
-            ))}
-          </fieldset>
+          <h4>{`${m.paged}: ${m.paper.toLocaleLowerCase()}`}</h4>
+          <PaperPicker
+            messages={pageMessages(getPreferredLanguage())}
+            value={paper}
+            onChange={setPaper}
+          />
           <Row icon={folderIcon} onClick={askFolder}>
             {m.newFolder}
           </Row>

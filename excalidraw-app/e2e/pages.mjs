@@ -34,7 +34,14 @@ await run(
 
     await openDialog();
     await choose("Sayfalar");
-    await choose("Çizgili");
+    await page.locator("[data-paper=cornell]").tap();
+    await page.waitForTimeout(300);
+    check(
+      "a template is printed on the page",
+      (await page.locator(".mms-page__template path").count()) > 0,
+    );
+    await shot(`${prefix}-template`);
+    await page.locator("[data-paper=ruled]").tap();
     await shot(`${prefix}-dialog`);
     await close();
     await page.waitForTimeout(400);
@@ -134,6 +141,19 @@ await run(
     await page.waitForTimeout(400);
     to = await sheet(0);
     check("two fingers apart zoom in", to.width > from.width * 1.8, to.width);
+    const pill = page.locator(".mms-zoom");
+    const percent = await pill.locator("span").textContent();
+    check("the zoom shows meanwhile", /^\d+%$/.test(percent), percent);
+    await shot(`${prefix}-zoom`);
+    await pill.locator("button").tap();
+    await page.waitForTimeout(200);
+    const fitted = await sheet(0);
+    check(
+      "a tap fits the page to the width",
+      Math.abs(fitted.width - (width - 16)) < 3,
+      `${fitted.width} of ${width}`,
+    );
+    await pill.waitFor({ state: "detached", timeout: 4000 });
     await pinch(300, 20);
     await pinch(300, 20);
     await page.waitForTimeout(400);
@@ -248,6 +268,87 @@ await run(
     check(
       "tapping a PDF page doesn't offer to unlock it",
       (await page.locator(".UnlockPopup").count()) === 0,
+    );
+
+    // ---- searching the PDF ----
+    await page.locator(".mms-page-pill button").nth(1).tap();
+    await page.locator('[data-page-action="search"]').click();
+    const search = page.locator(".mms-search");
+    await search.locator("input").fill("PÁGE");
+    const result = async (text) => {
+      await page.waitForFunction(
+        (text) =>
+          document.querySelector(".mms-search span")?.textContent === text,
+        text,
+      );
+      await page.waitForTimeout(300);
+    };
+    await result("1 / 2");
+    const mark = page.locator(".mms-page__hit.is-current");
+    // where the word is, in units of the page
+    const spot = await mark.evaluate((el) => [
+      el.closest(".mms-page").querySelectorAll(".mms-page__hit").length,
+      ...["left", "top", "width"].map((side) => parseFloat(el.style[side])),
+    ]);
+    check(
+      "a word is found and marked where it stands",
+      spot[0] === 1 &&
+        Math.abs(spot[1] - 233) < 15 &&
+        Math.abs(spot[2] - 131) < 15 &&
+        Math.abs(spot[3] - 143) < 20,
+      spot.map(Math.round).join(),
+    );
+    const { x, y, width: wide, height: high } = await mark.boundingBox();
+    // its lower edge, where no letter is
+    const png = await page.screenshot({
+      clip: { x: x + wide / 2, y: y + high - 4, width: 1, height: 1 },
+    });
+    const colour = await page.evaluate(async (data) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${data}`;
+      await image.decode();
+      const context = document.createElement("canvas").getContext("2d");
+      context.drawImage(image, 0, 0);
+      return [...context.getImageData(0, 0, 1, 1).data].slice(0, 3);
+    }, png.toString("base64"));
+    check(
+      "the mark is seen",
+      colour[0] > 200 && colour[2] < 160,
+      `${colour}, ${await mark.evaluate((el) => {
+        const { background, display, visibility, opacity, zIndex, height } =
+          getComputedStyle(el);
+        return JSON.stringify([
+          el.outerHTML,
+          background,
+          display,
+          visibility,
+          opacity,
+          zIndex,
+          height,
+          [...el.parentElement.children].map((other) => other.className),
+        ]);
+      })}`,
+    );
+    await shot(`${prefix}-search`);
+    await search.locator('button[title="Sonraki sonuç"]').tap();
+    await result("2 / 2");
+    const at = await mark.boundingBox();
+    check(
+      "the next one comes into view",
+      at.y > 100 && at.y < page.viewportSize().height - 100,
+      Math.round(at.y),
+    );
+    await search.locator("input").fill("yok böyle bir şey");
+    await result("Bulunamadı");
+    await search.locator('button[title="Aramayı kapat"]').tap();
+    await page.waitForTimeout(200);
+    check(
+      "closing the search takes the marks away",
+      (await page.locator(".mms-page__hit, .mms-search").count()) === 0,
+    );
+    check(
+      "searching changed nothing in the drawing",
+      (await scene()).length === elements.length,
     );
 
     // ---- the panel: arranging pages, with what is on them ----

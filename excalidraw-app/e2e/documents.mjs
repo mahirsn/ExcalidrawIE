@@ -86,7 +86,13 @@ await run(TABLET, async ({ page: first, check }) => {
   check("renaming", (await names()).join() === "Sarkaç notu");
 
   await page.locator("[data-create]").click();
-  await page.locator(".mms-papers label", { hasText: "Kareli" }).click();
+  const preview = await page.locator("[data-paper=grid] svg").boundingBox();
+  check(
+    "the paper can be seen before it is chosen",
+    preview.width > 60 && preview.height > 60,
+    `${Math.round(preview.width)} × ${Math.round(preview.height)}`,
+  );
+  await page.locator("[data-paper=grid]").click();
   await shot("home-new");
   await page.locator("[data-new=paged]").click();
   await canvas().waitFor();

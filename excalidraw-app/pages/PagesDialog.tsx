@@ -8,10 +8,10 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
 import { usePageMessages } from "./messages";
 import { isPdfPage } from "./record";
-import { PAPERS } from "./state";
+import { PaperPicker } from "./PaperPicker";
 
 import type { Layout } from "./layout";
-import type { PageSettings, Paper } from "./state";
+import type { PageSettings } from "./state";
 
 export const PagesDialog = ({
   api,
@@ -110,11 +110,10 @@ export const PagesDialog = ({
       {settings.enabled && (
         <>
           <h3>{m.paper}</h3>
-          <RadioGroup<Paper>
-            name="mms-pages-paper"
+          <PaperPicker
+            messages={m}
             value={settings.paper}
             onChange={(paper) => onChange({ paper })}
-            choices={PAPERS.map((value) => ({ value, label: m[value] }))}
           />
         </>
       )}

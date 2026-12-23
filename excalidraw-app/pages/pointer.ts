@@ -11,6 +11,8 @@ import type {
   ExcalidrawImperativeAPI,
 } from "@excalidraw/excalidraw/types";
 
+import { glideAt, glideOf } from "./glide";
+
 import type { Page, Rect } from "./layout";
 
 export type PageLimits = {
@@ -18,6 +20,13 @@ export type PageLimits = {
   bounds: Rect;
   offsets: { top: number; right: number; bottom: number; left: number };
   minZoom: number;
+  /** neither zooming nor scrolling with one finger, so that nothing slips */
+  locked: boolean;
+  /**
+   * Told how far the last page is pulled up beyond its end, in screen pixels,
+   * and at last whether it was let go; null where that adds no page.
+   */
+  onPull: ((pixels: number, done: boolean) => void) | null;
 };
 
 type View = { scrollX: number; scrollY: number; zoom: number };
@@ -28,8 +37,8 @@ const MAX_ZOOM = 30;
 const TAP = 6;
 /** fingers whose distance changed less only scroll */
 const PINCH = 0.08;
-/** how fast gliding slows down, in ms */
-const GLIDE = 325;
+/** pages let go slower than this, in screen pixels per ms, just stay */
+const SLOWEST = 0.15;
 
 const NOT_DRAWING = [
   "selection",
@@ -125,6 +134,8 @@ export const handlePagePointers = (
     /** how far they went, and where they were lately: the speed */
     way: Spot;
     trail: (Spot & { at: number })[];
+    /** how far the end is pulled up, in screen pixels */
+    pull: number;
   } | null = null;
   /** where a single finger landed that may move the pages */
   let landed: Spot | null = null;
@@ -167,6 +178,7 @@ export const handlePagePointers = (
       zoomed: false,
       way: { x: 0, y: 0 },
       trail: [],
+      pull: 0,
     };
   };
 
@@ -185,13 +197,17 @@ export const handlePagePointers = (
     const state = api.getAppState();
     const { view } = moving;
     let { zoom } = view;
-    if (moving.spread && spread) {
+    if (moving.spread && spread && !getLimits().locked) {
       const ratio = spread / moving.spread;
       if (moving.pinching) {
         zoom = clamp(zoom * ratio, getLimits().minZoom, MAX_ZOOM);
         moving.spread = spread;
       } else if (Math.abs(ratio - 1) > PINCH) {
         moving.pinching = moving.zoomed = true;
+        if (moving.pull) {
+          moving.pull = 0;
+          getLimits().onPull?.(0, true);
+        }
         moving.spread = spread;
       }
     }
@@ -204,15 +220,31 @@ export const handlePagePointers = (
       center.x - state.offsetLeft,
       center.y - state.offsetTop,
     ];
+    const limits = getLimits();
+    const wanted = view.scrollY + toY / zoom - fromY / view.zoom;
     moving.view = limitView(
       {
         zoom,
         scrollX: view.scrollX + toX / zoom - fromX / view.zoom,
-        scrollY: view.scrollY + toY / zoom - fromY / view.zoom,
+        scrollY: wanted,
       },
-      getLimits(),
+      limits,
       state,
     );
+    if (limits.onPull && !moving.zoomed) {
+      const before = moving.pull;
+      const back = (wanted - view.scrollY) * zoom;
+      if (before && back > 0) {
+        // on the way back the page waits until the pull is used up
+        moving.pull = Math.max(0, before - back);
+        moving.view.scrollY = view.scrollY + Math.max(0, back - before) / zoom;
+      } else {
+        moving.pull = before + Math.max(0, moving.view.scrollY - wanted) * zoom;
+      }
+      if (moving.pull !== before) {
+        limits.onPull(moving.pull, false);
+      }
+    }
     moving.way = {
       x: moving.way.x + toX - fromX,
       y: moving.way.y + toY - fromY,
@@ -225,13 +257,17 @@ export const handlePagePointers = (
     show(moving.view, moving.zoomed);
   };
 
-  const letGo = (at: number) => {
+  const letGo = (at: number, cancelled: boolean) => {
     if (!moving) {
       return;
     }
-    const { trail, zoomed } = moving;
+    const { trail, zoomed, pull } = moving;
     let { view } = moving;
     moving = null;
+    if (pull) {
+      getLimits().onPull?.(cancelled ? 0 : pull, true);
+      return;
+    }
     if (zoomed) {
       show(view, false);
       return;
@@ -240,35 +276,36 @@ export const handlePagePointers = (
     if (!first || last.at - first.at < 10 || at - last.at > 60) {
       return;
     }
-    let vx = (last.x - first.x) / (last.at - first.at);
-    let vy = (last.y - first.y) / (last.at - first.at);
-    if (Math.hypot(vx, vy) < 0.15) {
+    const vx = (last.x - first.x) / (last.at - first.at);
+    const vy = (last.y - first.y) / (last.at - first.at);
+    const speed = Math.hypot(vx, vy);
+    if (speed < SLOWEST) {
       return;
     }
-    let before = performance.now();
+    const pixels = window.devicePixelRatio;
+    const { duration, distance } = glideOf(speed * pixels * 1000);
+    const way = distance / pixels / speed;
+    const began = performance.now();
+    let gone = 0;
     const step = (now: number) => {
-      const passed = clamp(now - before, 0, 50);
-      before = now;
+      const share = glideAt((now - began) / duration);
       const next = limitView(
         {
           zoom: view.zoom,
-          scrollX: view.scrollX + (vx * passed) / view.zoom,
-          scrollY: view.scrollY + (vy * passed) / view.zoom,
+          scrollX: view.scrollX + (vx * way * (share - gone)) / view.zoom,
+          scrollY: view.scrollY + (vy * way * (share - gone)) / view.zoom,
         },
         getLimits(),
         api.getAppState(),
       );
-      const still =
-        passed > 0 &&
+      const stopped =
+        share > gone &&
         next.scrollX === view.scrollX &&
         next.scrollY === view.scrollY;
+      gone = share;
       view = next;
       show(view, false);
-      const slower = Math.exp(-passed / GLIDE);
-      vx *= slower;
-      vy *= slower;
-      glide =
-        still || Math.hypot(vx, vy) < 0.02 ? 0 : requestAnimationFrame(step);
+      glide = stopped || share >= 1 ? 0 : requestAnimationFrame(step);
     };
     glide = requestAnimationFrame(step);
   };
@@ -377,7 +414,12 @@ export const handlePagePointers = (
         state.viewModeEnabled ||
         (state.penMode && !isOneOf(tool, FINGER_TOOLS))
       ) {
-        landed = { x: event.clientX, y: event.clientY };
+        if (getLimits().locked) {
+          hidden.add(event.pointerId);
+          event.stopPropagation();
+        } else {
+          landed = { x: event.clientX, y: event.clientY };
+        }
       }
     }
     drawing =
@@ -431,7 +473,7 @@ export const handlePagePointers = (
         regrip();
       } else {
         landed = null;
-        letGo(event.timeStamp);
+        letGo(event.timeStamp, event.type === "pointercancel");
       }
     }
   };

@@ -11,6 +11,7 @@ import {
   createIcon,
   DuplicateIcon,
   PlusIcon,
+  searchIcon,
   settingsIcon,
   TrashIcon,
 } from "@excalidraw/excalidraw/components/icons";
@@ -176,6 +177,7 @@ const Panel = ({
   onGo,
   onFit,
   onSettings,
+  onSearch,
 }: {
   api: ExcalidrawImperativeAPI;
   layout: Layout;
@@ -184,6 +186,7 @@ const Panel = ({
   onGo: (page: Page) => void;
   onFit: (page: Page, whole: boolean) => void;
   onSettings: () => void;
+  onSearch: () => void;
 }) => {
   const m = usePageMessages();
   const { pages, used } = layout;
@@ -357,6 +360,8 @@ const Panel = ({
           false,
           marked,
         )}
+        {pages.some(({ background }) => background.kind === "pdf") &&
+          action("search", m.searchPdf, searchIcon, onSearch)}
         {action("settings", m.title, settingsIcon, onSettings)}
       </div>
       <div ref={listRef} className="mms-pages-panel__list">

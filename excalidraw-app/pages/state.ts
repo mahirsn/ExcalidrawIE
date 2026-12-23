@@ -1,7 +1,9 @@
 import { appJotaiStore, atom } from "../app-jotai";
 import { getActiveDocument, setActivePages } from "../documents/session";
 
-export const PAPERS = ["plain", "ruled", "grid", "dots"] as const;
+import { isTemplate, TEMPLATES, templatePath } from "./templates";
+
+export const PAPERS = ["plain", "ruled", "grid", "dots", ...TEMPLATES] as const;
 export type Paper = typeof PAPERS[number];
 
 export type PageSettings = {
@@ -64,6 +66,9 @@ export const pageSettingsAtom = atom(
 
 export const pagesDialogOpenAtom = atom(false);
 
+/** The view can't be moved by accident, until the app is opened anew. */
+export const canvasLockedAtom = atom(false);
+
 /** Paper lines, in scene units. */
 export const LINE_GAP = 32;
 export const LINE_COLOR = "#cdd5e6";
@@ -80,6 +85,11 @@ export const drawPaper = (
   ctx.fillStyle = "#fff";
   ctx.fillRect(0, 0, width, height);
   if (paper === "plain") {
+    return;
+  }
+  if (isTemplate(paper)) {
+    ctx.fillStyle = LINE_COLOR;
+    ctx.fill(new Path2D(templatePath(paper, width, height)));
     return;
   }
   if (paper === "dots") {

@@ -18,6 +18,7 @@ import {
   holdPdfFiles,
 } from "./pdfFiles";
 import { elementsOn, layersOf, readColor } from "./pdfLayers";
+import { PICTURE_GAP, pictureSize } from "./pictureScale";
 import { drawPaper, paperLines } from "./state";
 
 import type { Layout, Page } from "./layout";
@@ -302,5 +303,55 @@ export const exportPdf = async (
     // one that is locked with a password, or damaged
     console.warn("The pages are saved as pictures", error);
     return exportPictures(...args);
+  }
+};
+
+/** Pages under each other in one picture, as they look in the app. */
+export const exportPicture = async (
+  api: ExcalidrawImperativeAPI,
+  pages: readonly Page[],
+  paper: Paper,
+  onProgress: (page: number, count: number) => void,
+) => {
+  const elements = withoutSimulations(api.getSceneElements());
+  const { viewBackgroundColor } = api.getAppState();
+  const { width, height, scale } = pictureSize(pages);
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(width * scale);
+  canvas.height = Math.round(height * scale);
+  const ctx = canvas.getContext("2d")!;
+  // seen between the pages, and beside narrow ones
+  ctx.fillStyle = "#e5e5ee";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  const release = holdPdfFiles();
+  try {
+    let y = 0;
+    for (const [i, page] of pages.entries()) {
+      onProgress(i + 1, pages.length);
+      const sheet = await drawPage(
+        page,
+        elements,
+        api.getFiles(),
+        paper,
+        viewBackgroundColor,
+        scale,
+      );
+      ctx.drawImage(
+        sheet,
+        Math.round(((width - page.width) / 2) * scale),
+        Math.round(y * scale),
+      );
+      sheet.width = sheet.height = 0;
+      y += page.height + PICTURE_GAP;
+    }
+    return await new Promise<Blob>((resolve, reject) =>
+      canvas.toBlob(
+        (blob) => (blob ? resolve(blob) : reject(new Error("toBlob"))),
+        "image/png",
+      ),
+    );
+  } finally {
+    release();
+    canvas.width = canvas.height = 0;
   }
 };

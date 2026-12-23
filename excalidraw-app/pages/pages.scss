@@ -197,6 +197,7 @@
   }
 
   &__actions {
+    position: relative;
     flex-wrap: nowrap;
     justify-content: space-between;
     gap: 0;
@@ -307,6 +308,24 @@
     flex-shrink: 1;
     width: 2.5rem;
     min-width: 0;
+  }
+
+  // over the buttons it was asked with
+  &__as {
+    position: absolute;
+    right: 0.5rem;
+    bottom: calc(100% + 0.5rem);
+    display: flex;
+    gap: 0.25rem;
+    align-items: center;
+    padding: 0.25rem 0.25rem 0.25rem 0.75rem;
+
+    button {
+      width: auto;
+      padding: 0 0.75rem;
+      font-weight: 600;
+      color: var(--color-primary);
+    }
   }
 
   &__sheet {

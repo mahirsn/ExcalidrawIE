@@ -842,6 +842,8 @@ await run(
     await shot(`${prefix}-several`);
     const part = page.waitForEvent("download");
     await panel.locator('[data-page-action="save"]').click();
+    await shot(`${prefix}-save-as`);
+    await panel.locator("[data-as=pdf]").click();
     const partFile = await part;
     const partText = (await readFile(await partFile.path())).toString("latin1");
     check(
@@ -850,7 +852,45 @@ await run(
         partText.includes("/Count 2"),
       partFile.suggestedFilename(),
     );
+    const pictureSaved = page.waitForEvent("download");
+    await panel.locator('[data-page-action="save"]').click();
+    await panel.locator("[data-as=picture]").click();
+    const picture = await pictureSaved;
+    const pictureBytes = await readFile(await picture.path());
+    const [pictureWidth, pictureHeight, red] = await page.evaluate(
+      async (data) => {
+        const bitmap = await createImageBitmap(
+          await (await fetch(`data:image/png;base64,${data}`)).blob(),
+        );
+        const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(bitmap, 0, 0);
+        const { data: all } = ctx.getImageData(
+          0,
+          0,
+          bitmap.width,
+          bitmap.height,
+        );
+        let red = 0;
+        for (let i = 0; i < all.length; i += 4) {
+          red += all[i] > 240 && all[i + 1] < 20 && all[i + 2] < 20 ? 1 : 0;
+        }
+        return [bitmap.width, bitmap.height, red];
+      },
+      pictureBytes.toString("base64"),
+    );
+    check(
+      "or as one picture, with what the PDF shows",
+      picture.suggestedFilename().endsWith("(2, 3).png") &&
+        pictureHeight > pictureWidth &&
+        red > 100_000,
+      `${pictureWidth}x${pictureHeight}, ${red} red, ${pictureBytes.length} bytes`,
+    );
+    if (process.argv[3]) {
+      await picture.saveAs(`${process.argv[3]}/${prefix}-as-picture.png`);
+    }
     await panel.locator('[data-page-action="share"]').click();
+    await panel.locator("[data-as=pdf]").click();
     await page.waitForFunction(() => window.shared);
     const [sharedName, sharedText] = await page.evaluate(() => window.shared);
     check(

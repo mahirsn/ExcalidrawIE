@@ -111,6 +111,7 @@ Sürüm 4.4.48.15. El yazısı motoru, silme ve avuç algılama makine kodundad�
 | Notta gezinme çubuğunu gizleme, yanlışlıkla geri gitmeyi engelleme, yeni notta son seçilen kâğıt | Var; ilk ikisi yalnızca Android'de, varsayılan kapalı |
 | Kalem çubuğunu düzenleme: kalemlerin sırası ve hangilerinin görüneceği | Var; Excalidraw'ın kendi araç çubuğu olduğu gibi kalıyor |
 | PDF olarak kaydetme: PDF sayfaları metni ve bağlantılarıyla olduğu gibi, mürekkep şekil olarak (vektör) | Var; yazılar, şekiller ve fotoğraflar resim olarak konur. Şifreli, bozuk veya 150 MB'tan büyük PDF'lerde bütün sayfa resim olur |
+| Seçilen sayfaları resim olarak kaydetme ve paylaşma | Var; birkaç sayfa alt alta tek bir PNG olur |
 | Yazıda web adresi, e-posta ve telefonu kendiliğinden tanıma | Var; dokununca nereye gittiğini gösterir. Tarih (takvim), posta adresi (harita) ve hesap makinesi bağlantıları yok; altı çizilmez |
 | PDF'in kendi bağlantıları | Var: dokununca sayfaya gider ve dönüş yolu sunar; web adresi önce gösterilir, yalnızca http, https, mailto ve tel açılır |
 | Kalem kenarda havada dururken kaydırma (`SmartHoverScrollHelper`: 200 dp/sn, kenarın 1/6'sı) | Samsung bunu yalnızca listelerde açıyor, notun içinde açan kod yok; eklenmedi |

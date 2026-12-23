@@ -331,33 +331,51 @@ const Panel = ({
   });
 
   const [saving, setSaving] = useState(false);
-  const savePages = async (indexes: number[], toShare = false) => {
-    setSaving(true);
+  /** what is to be done with the pages, once it is known as what */
+  const [asking, setAsking] = useState<"save" | "share" | null>(null);
+  useEffect(() => setAsking(null), [chosen]);
+  const savePages = async (as: "pdf" | "picture") => {
+    if (!chosen?.size) {
+      return;
+    }
+    const toShare = asking === "share";
+    const indexes = [...chosen].sort((a, b) => a - b);
+    const numbers = indexes.map((index) => index + 1);
+    const name = `${api.getName()} (${
+      numbers.length > 4
+        ? `${numbers[0]}…${numbers[numbers.length - 1]}`
+        : numbers.join(", ")
+    })`;
+    const those = indexes.map((index) => pages[index]);
     const toast = (message: string, duration = Infinity) =>
       api.setToast({ message, duration });
+    setAsking(null);
+    setSaving(true);
     try {
-      const { savePdf } = await import("./savePdf");
-      const numbers = indexes.map((index) => index + 1);
-      await savePdf(
-        api,
-        {
-          ...layout,
-          pages: indexes.map((i) => pages[i]),
-          used: indexes.length,
-        },
-        paper,
-        `${api.getName()} (${
-          numbers.length > 4
-            ? `${numbers[0]}…${numbers[numbers.length - 1]}`
-            : numbers.join(", ")
-        })`,
-        (page, count) => toast(m.saving(page, count)),
-        toShare,
-      );
+      const { savePdf, savePicture } = await import("./savePdf");
+      if (as === "picture") {
+        await savePicture(
+          api,
+          those,
+          paper,
+          name,
+          (page, count) => toast(m.savingPicture(page, count)),
+          toShare,
+        );
+      } else {
+        await savePdf(
+          api,
+          { ...layout, pages: those, used: those.length },
+          paper,
+          name,
+          (page, count) => toast(m.saving(page, count)),
+          toShare,
+        );
+      }
       api.setToast(null);
     } catch (error) {
       console.error(error);
-      toast(m.saveFailed, 5000);
+      toast(as === "picture" ? m.pictureFailed : m.saveFailed, 5000);
     } finally {
       setSaving(false);
     }
@@ -565,6 +583,25 @@ const Panel = ({
       </div>
       {chosen ? (
         <div className="mms-pages-panel__bar mms-pages-panel__actions">
+          {asking && !!chosen.size && (
+            <div className="mms-pages-panel__as Island">
+              <span>{asking === "save" ? m.saveAs : m.shareAs}</span>
+              <button
+                type="button"
+                data-as="pdf"
+                onClick={() => void savePages("pdf")}
+              >
+                PDF
+              </button>
+              <button
+                type="button"
+                data-as="picture"
+                onClick={() => void savePages("picture")}
+              >
+                {m.asPicture}
+              </button>
+            </div>
+          )}
           <span role="status">{m.selected(chosen.size)}</span>
           {action(
             "copy",
@@ -603,20 +640,18 @@ const Panel = ({
             "save",
             m.savePages,
             downloadIcon,
-            () => void savePages([...chosen].sort((a, b) => a - b)),
+            () => setAsking(asking === "save" ? null : "save"),
             !chosen.size || saving,
+            asking === "save",
           )}
           {canShare("application/pdf") &&
             action(
               "share",
               m.sharePages,
               share,
-              () =>
-                void savePages(
-                  [...chosen].sort((a, b) => a - b),
-                  true,
-                ),
+              () => setAsking(asking === "share" ? null : "share"),
               !chosen.size || saving,
+              asking === "share",
             )}
           {action(
             "delete",

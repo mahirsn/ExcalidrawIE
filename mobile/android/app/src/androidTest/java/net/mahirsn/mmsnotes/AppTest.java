@@ -8,6 +8,7 @@ import android.app.Instrumentation;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.net.Uri;
+import android.os.ParcelFileDescriptor;
 import android.os.SystemClock;
 import android.util.Log;
 import android.view.KeyEvent;
@@ -89,7 +90,7 @@ public class AppTest {
             openCanvas();
         } catch (AssertionError e) {
             // Android starts the activity over once after the emulator's first
-            // boot, see opensPdf: a second failure is one of the app
+            // boot: a second failure is one of the app
             Log.i("AppTest", "opening again after: " + e.getMessage());
             openCanvas();
         }
@@ -367,21 +368,44 @@ public class AppTest {
     public void opensPdf() throws Exception {
         launch();
         for (int i = 1; i <= 3; i++) {
-            try {
-                openPdf(i);
-            } catch (AssertionError e) {
-                // Android starts the activity over when its assets change, as it
-                // does once after the emulator's first boot: the note is open again
-                if (!"gone".equals(js("window.seen?'':'gone'"))) {
-                    throw e;
-                }
-                Log.i("AppTest", "the page was reloaded during PDF " + i);
-                waitFor("document.querySelector('canvas.interactive')?'yes':''", 60);
-                Thread.sleep(3000);
-                js("window.seen=[]");
-                openPdf(i);
+            openPdf(i);
+        }
+    }
+
+    /** A theme or a font size of the system must not start the note over. */
+    @Test
+    public void goesOnWhenTheSystemChanges() throws Exception {
+        String overlay = "com.android.internal.display.cutout.emulation.corner";
+        launch();
+        js("window.same='yes'");
+        String overlays = shell("cmd overlay list");
+        assertTrue("there is a theme to change: " + overlays, overlays.contains(overlay));
+        try {
+            shell("cmd overlay enable --user 0 " + overlay);
+            shell("settings put system font_scale 1.15");
+            Thread.sleep(6000);
+            assertEquals("the page is the same", "yes", js("window.same||'reloaded'"));
+        } finally {
+            shell("cmd overlay disable --user 0 " + overlay);
+            shell("settings put system font_scale 1.0");
+            Thread.sleep(3000);
+        }
+        assertEquals("and after changing back", "yes", js("window.same||'reloaded'"));
+    }
+
+    private static String shell(String command) throws Exception {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try (
+            InputStream in = new ParcelFileDescriptor.AutoCloseInputStream(
+                InstrumentationRegistry.getInstrumentation().getUiAutomation().executeShellCommand(command)
+            )
+        ) {
+            byte[] buffer = new byte[4096];
+            for (int count; (count = in.read(buffer)) > 0; ) {
+                out.write(buffer, 0, count);
             }
         }
+        return out.toString("UTF-8");
     }
 
     /** how many pages the note has: only those in view are in the document */

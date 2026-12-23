@@ -2,9 +2,13 @@
  * What drawn things are when they move. Circles and boxes fall; a line that
  * points at one is a rod, a zigzag a spring; any other line stays where it is
  * and they roll on it, like closed shapes of lines, flat boxes and what is
- * locked.
+ * locked. The rules of an element say it, where that isn't what is meant.
  */
 import type { ExcalidrawElement } from "@excalidraw/element/types";
+
+import { readRules } from "./rules";
+
+import type { Rules } from "./rules";
 
 export type XY = readonly [x: number, y: number];
 
@@ -15,6 +19,7 @@ export type Body = {
   /** of a circle; the corners of anything else, around the middle */
   radius: number | null;
   corners: XY[];
+  rules: Rules;
 };
 /** An end of a rod or spring: on a body, or fixed where it is. */
 export type End = { at: XY; body: number | null };
@@ -23,8 +28,17 @@ export type Link = {
   type: "rod" | "spring";
   from: End;
   to: End;
+  path: XY[];
+  rules: Rules;
 };
-export type Ground = { points: XY[]; closed: boolean };
+export type Ground = {
+  id: string;
+  points: XY[];
+  closed: boolean;
+  /** a circle or a box, which could move */
+  shape: boolean;
+  rules: Rules;
+};
 export type Scene = { bodies: Body[]; links: Link[]; grounds: Ground[] };
 
 /** shorter, in units of the drawing, it is no rod */
@@ -92,7 +106,9 @@ const isClosed = (path: readonly XY[]) => {
   );
 };
 
-const bodyOf = (element: ExcalidrawElement): Omit<Body, "ids"> | null => {
+const bodyOf = (
+  element: ExcalidrawElement,
+): Omit<Body, "ids" | "rules"> | null => {
   const { type, x, y, width, height, angle } = element;
   const middle: XY = [x + width / 2, y + height / 2];
   const [a, b] = [width / 2, height / 2];
@@ -146,8 +162,10 @@ const bodyOf = (element: ExcalidrawElement): Omit<Body, "ids"> | null => {
 const isFlat = ({ width, height }: ExcalidrawElement) =>
   Math.max(width, height) > FLAT * Math.min(width, height);
 
+type Shape = Pick<Body, "middle" | "radius" | "corners">;
+
 /** How far a point is from the edge of a body; 0 inside. */
-const outside = (point: XY, { middle, radius, corners }: Body) => {
+const outside = (point: XY, { middle, radius, corners }: Shape) => {
   if (radius !== null) {
     return Math.max(0, between(point, middle) - radius);
   }
@@ -209,7 +227,8 @@ const holds = (end: XY, other: XY, bodies: readonly Body[]) => {
 
 const linkOf = (
   id: string,
-  path: readonly XY[],
+  path: XY[],
+  rules: Rules,
   bodies: readonly Body[],
 ): Link | null => {
   const [from, to] = [path[0], path[path.length - 1]];
@@ -230,7 +249,14 @@ const linkOf = (
   for (let i = 1; i < path.length; i++) {
     way += between(path[i - 1], path[i]);
   }
-  return { id, type: way > ZIGZAG * straight ? "spring" : "rod", ...link };
+  const { behaves } = rules;
+  const type =
+    behaves === "rod" || behaves === "spring"
+      ? behaves
+      : way > ZIGZAG * straight
+      ? "spring"
+      : "rod";
+  return { id, type, path, rules, ...link };
 };
 
 /** The selected things as a scene, if anything in it can happen. */
@@ -246,10 +272,14 @@ export const findScene = (
   }
   const bodies: Body[] = [];
   const grounds: Ground[] = [];
-  const paths: { id: string; path: XY[]; locked: boolean }[] = [];
+  const paths: { id: string; path: XY[]; stays: boolean; rules: Rules }[] = [];
   for (const element of chosen) {
     const body = bodyOf(element);
-    if (body && (element.locked || isFlat(element))) {
+    const rules = readRules(element);
+    const { behaves } = rules;
+    const stays =
+      behaves === "stays" || (behaves === undefined && element.locked);
+    if (body && (stays || (behaves !== "moves" && isFlat(element)))) {
       const { middle, radius, corners } = body;
       const edge =
         radius === null
@@ -259,6 +289,9 @@ export const findScene = (
               return [radius * Math.cos(at), radius * Math.sin(at)];
             });
       grounds.push({
+        id: element.id,
+        rules,
+        shape: true,
         points: edge.map(([x, y]) => [middle[0] + x, middle[1] + y]),
         closed: true,
       });
@@ -269,24 +302,70 @@ export const findScene = (
           !text.isDeleted &&
           text.containerId === element.id,
       );
-      bodies.push({ ids: [element.id, ...texts.map(({ id }) => id)], ...body });
+      bodies.push({
+        ids: [element.id, ...texts.map(({ id }) => id)],
+        rules,
+        ...body,
+      });
     } else {
       const path = pathOf(element);
       if (path && path.length > 1) {
-        paths.push({ id: element.id, path, locked: element.locked });
+        paths.push({ id: element.id, path, stays, rules });
       }
     }
   }
   const links: Link[] = [];
-  for (const { id, path, locked } of paths) {
-    const link = locked ? null : linkOf(id, path, bodies);
+  for (const { id, path, stays, rules } of paths) {
+    const link = stays ? null : linkOf(id, path, rules, bodies);
     if (link) {
       links.push(link);
     } else {
-      grounds.push({ points: path, closed: isClosed(path) });
+      grounds.push({
+        id,
+        points: path,
+        closed: isClosed(path),
+        shape: false,
+        rules,
+      });
     }
   }
   return bodies.length && (links.length || grounds.length)
     ? { bodies, links, grounds }
     : null;
+};
+
+/** What is at a place, or within `miss` of it, as it was drawn. */
+export const lineAt = (
+  { links, grounds }: Scene,
+  point: XY,
+  miss: number,
+): string | null => {
+  const lines = [
+    ...grounds.map(({ id, points, closed }) => ({
+      id,
+      path: closed ? [...points, points[0]] : points,
+    })),
+    ...links,
+  ];
+  let found: string | null = null;
+  let least = miss;
+  for (const { id, path } of lines) {
+    for (let i = 1; i < path.length; i++) {
+      const [[ax, ay], [bx, by]] = [path[i - 1], path[i]];
+      const [dx, dy] = [bx - ax, by - ay];
+      const along = Math.max(
+        0,
+        Math.min(
+          1,
+          ((point[0] - ax) * dx + (point[1] - ay) * dy) /
+            (dx * dx + dy * dy || 1),
+        ),
+      );
+      const away = between(point, [ax + along * dx, ay + along * dy]);
+      if (away <= least) {
+        [found, least] = [id, away];
+      }
+    }
+  }
+  return found;
 };

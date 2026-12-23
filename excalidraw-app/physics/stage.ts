@@ -12,8 +12,10 @@ import {
 import type { NonDeletedExcalidrawElement } from "@excalidraw/element/types";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
+import { lineAt } from "./scene";
+
 import type { Motion } from "./engine";
-import type { XY } from "./scene";
+import type { Scene, XY } from "./scene";
 
 /** a finger may miss a thing by this much, in screen pixels */
 const MISS = 14;
@@ -25,7 +27,10 @@ const LARGEST = 4096;
 const TRAIL = 600;
 /** an arrow is as long as the way of this time, in seconds */
 const AHEAD = 0.25;
+const PICKED = "#6965db";
 const ARROW = "#1971c2";
+/** a tap moves less than this, in screen pixels */
+const STILL = 6;
 
 type Picture = {
   canvas: HTMLCanvasElement;
@@ -63,6 +68,7 @@ const takePicture = async (
 
 export type Stage = {
   setPlaying(playing: boolean): void;
+  pick(id: string | null): void;
   show(what: "trails" | "arrows", shown: boolean): void;
   reset(): void;
   close(): void;
@@ -71,15 +77,19 @@ export type Stage = {
 export const openStage = async (
   api: ExcalidrawImperativeAPI,
   container: HTMLElement,
+  scene: Scene,
   motion: Motion,
   {
     onEnd,
     onPull,
+    onPick,
   }: {
     /** what is played was changed or deleted, by whoever */
     onEnd: () => void;
     /** something was taken: it plays from then on */
     onPull: () => void;
+    /** something was tapped, or nothing */
+    onPick: (id: string | null) => void;
   },
 ): Promise<Stage> => {
   const ids = new Set(motion.parts.flatMap((part) => part.ids));
@@ -118,8 +128,15 @@ export const openStage = async (
   let closed = false;
   let frame = 0;
   let before = performance.now();
-  /** the finger that has something */
-  let held: number | null = null;
+  /** the finger that has something, or taps a line */
+  let held: {
+    pointer: number;
+    id: string;
+    from: XY;
+    moved: boolean;
+    body: boolean;
+  } | null = null;
+  let picked: string | null = null;
   const shown = { trails: false, arrows: false };
   const colors = motion.bodies.map(
     ({ ids: [id] }) => elements[place.get(id)!].strokeColor,
@@ -171,6 +188,44 @@ export const openStage = async (
       painter.lineTo(tx - (dx + dy * 0.6) * tip, ty - (dy - dx * 0.6) * tip);
       painter.stroke();
     }
+  };
+
+  /** A band around what was tapped, where it is now. */
+  const drawPicked = (
+    painter: CanvasRenderingContext2D,
+    unit: number,
+    toView: () => void,
+  ) => {
+    const line =
+      scene.links.find(({ id }) => id === picked)?.path ??
+      scene.grounds.find(({ id }) => id === picked)?.points;
+    const body = scene.bodies.find(({ ids: [id] }) => id === picked);
+    toView();
+    painter.beginPath();
+    const part = parts.find(({ ids: [id] }) => id === picked);
+    if (part) {
+      painter.transform(...part.matrix());
+    }
+    for (const [x, y] of line ?? []) {
+      painter.lineTo(x, y);
+    }
+    if (body) {
+      const [x, y] = body.middle;
+      if (body.radius !== null) {
+        painter.arc(x, y, body.radius, 0, 2 * Math.PI);
+      }
+      for (const corner of body.corners) {
+        painter.lineTo(x + corner[0], y + corner[1]);
+      }
+    }
+    if (body || scene.grounds.find(({ id }) => id === picked)?.closed) {
+      painter.closePath();
+    }
+    painter.lineWidth = (10 * window.devicePixelRatio) / unit;
+    painter.globalAlpha = 0.3;
+    painter.strokeStyle = PICKED;
+    painter.stroke();
+    painter.globalAlpha = 1;
   };
 
   const draw = (now: number) => {
@@ -238,6 +293,9 @@ export const openStage = async (
         picture.height,
       );
     });
+    if (picked) {
+      drawPicked(context, unit, toView);
+    }
     if (shown.arrows) {
       toView();
       drawArrows(context, zoom.value, theme === "dark");
@@ -255,6 +313,24 @@ export const openStage = async (
     event.preventDefault();
     event.stopImmediatePropagation();
   };
+  const pick = (id: string | null) => {
+    picked = id;
+    onPick(id);
+  };
+  /** A rod may have moved since it was drawn: the tap goes back with it. */
+  const tapped = (point: XY, miss: number) => {
+    for (const link of scene.links) {
+      const part = parts.find(({ ids: [id] }) => id === link.id)!;
+      const drawn = new DOMMatrix([...part.matrix()])
+        .inverse()
+        .transformPoint(new DOMPoint(...point));
+      const only = { ...scene, links: [link], grounds: [] };
+      if (lineAt(only, [drawn.x, drawn.y], miss)) {
+        return link.id;
+      }
+    }
+    return lineAt({ ...scene, links: [] }, point, miss);
+  };
   const onDown = (event: PointerEvent) => {
     if (
       !(event.target instanceof HTMLCanvasElement) ||
@@ -262,34 +338,65 @@ export const openStage = async (
     ) {
       return;
     }
-    if (held !== null) {
+    if (held) {
       // another finger, while one has something
       stop(event);
-    } else if (
-      event.button === 0 &&
-      motion.grab(pointOf(event), MISS / api.getAppState().zoom.value)
-    ) {
+      return;
+    }
+    if (event.button !== 0) {
+      return;
+    }
+    const point = pointOf(event);
+    const miss = MISS / api.getAppState().zoom.value;
+    const body = motion.grab(point, miss);
+    const id = body === null ? tapped(point, miss) : motion.bodies[body].ids[0];
+    if (id) {
       stop(event);
-      held = event.pointerId;
-      playing = true;
-      onPull();
+      held = {
+        pointer: event.pointerId,
+        id,
+        from: [event.clientX, event.clientY],
+        moved: false,
+        body: body !== null,
+      };
+    } else {
+      pick(null);
     }
   };
   const onMove = (event: PointerEvent) => {
-    if (held === event.pointerId) {
-      stop(event);
+    if (held?.pointer !== event.pointerId) {
+      return;
+    }
+    stop(event);
+    const [x, y] = held.from;
+    if (
+      !held.moved &&
+      Math.hypot(event.clientX - x, event.clientY - y) > STILL
+    ) {
+      held.moved = true;
+      if (held.body && !playing) {
+        playing = true;
+        onPull();
+      }
+    }
+    if (held.body && held.moved) {
       motion.pull(pointOf(event));
     }
   };
   const onUp = (event: PointerEvent) => {
-    if (held === event.pointerId) {
-      stop(event);
-      held = null;
-      motion.release();
+    if (held?.pointer !== event.pointerId) {
+      return;
+    }
+    stop(event);
+    const { id, moved } = held;
+    held = null;
+    motion.release();
+    if (!moved && event.type === "pointerup") {
+      pick(id);
     }
   };
   const whileHeld = (event: Event) => {
-    if (held !== null) {
+    if (held) {
       stop(event);
     }
   };
@@ -338,6 +445,9 @@ export const openStage = async (
   return {
     setPlaying: (next) => {
       playing = next;
+    },
+    pick: (id) => {
+      picked = id;
     },
     show: (what, next) => {
       shown[what] = next;

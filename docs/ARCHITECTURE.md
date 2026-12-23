@@ -96,7 +96,8 @@ Excalidraw'ın `data/LocalData` ve `data/localStorage` dosyaları, bugün `data/
 Kurallar gerçek Excalidraw nesnelerinindir. Oynarken nesneler düzenleyicide gizlenir, resimleri onun üstündeki bir tuvalde döner; böylece hiçbir kare belgeye, geri almaya, kayda ya da ortak çizime girmez.
 
 - Seçilen çizimden sahne kendiliğinden kurulur (`physics/scene.ts`): daire ve kutu düşer; ucu birine bakan çizgi çubuk, zikzak olan yaydır; öbür çizgiler, yassı kutular ve kilitli nesneler yerinde durur.
-- Henüz yok: kurallar nesnenin `customData.physics` alanında, sahneler bir frame'in `customData.physicsScene` alanında durur. Belgeyle kaydedilir, eski Excalidraw'da bozulmaz.
+- Kurallar (hareketli/sabit/çubuk/yay, ağırlık, zıplama, sürtünme, sertlik) nesnenin `customData.physics` alanında durur. Belgeyle kaydedilir, eski Excalidraw'da bozulmaz. Okurken yalnız bilinen alanlar, sınırları içinde sayılır (`physics/rules.ts`).
+- Henüz yok: sahneye ait ayarlar (yerçekimi gibi), bir frame'in `customData.physicsScene` alanında.
 - Oynatma sırasında belge değişmez. Duraklatınca nesneler yerinde kalır; sıfırlayınca başlangıca döner.
 - `setElementRenderOverrides` belgeye, geçmişe ve kayda dokunmadan nesne kaydırır ve gizler, **ama döndüremez**. Onunla gizlenir, dönüş ayrı tuvalde çizilir. Bedeli: oynarken nesne, üstünde duran öbür çizimlerin de önünde görünür.
 - Birim: 100 tuval birimi = 1 metre, sahne başına değiştirilebilir. Y aşağı doğrudur.

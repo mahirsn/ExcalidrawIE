@@ -1,7 +1,8 @@
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 
 import { createMotion, STIFFNESS } from "./engine";
-import { findScene } from "./scene";
+import { readRules } from "./rules";
+import { findScene, lineAt } from "./scene";
 
 import type { XY } from "./scene";
 
@@ -142,6 +143,71 @@ describe("what a drawing is made of", () => {
       sceneOf(box, arrow, shape("rectangle", "c", [250, 0], 100, 60)),
     ).toBe(null);
     expect(sceneOf(box)).toBe(null);
+  });
+});
+
+describe("the rules of a thing", () => {
+  it("counts only what it knows, within limits", () => {
+    const of = (physics: unknown) => readRules({ customData: { physics } });
+    expect(
+      of({ behaves: "stays", weight: 1e9, bounce: -1, run: "alert(1)" }),
+    ).toEqual({ behaves: "stays", weight: 50, bounce: 0 });
+    expect(of({ behaves: "explode", friction: "1", weight: NaN })).toEqual({});
+    expect(of("no")).toEqual({});
+    expect(readRules({})).toEqual({});
+  });
+
+  it("makes things what they say", () => {
+    const rule = (element: ExcalidrawElement, physics: {}) => ({
+      ...element,
+      customData: { physics },
+    });
+    const [rod, weight] = pendulum("a", 0, 0);
+    const box = shape("rectangle", "box", [200, 0], 50, 50);
+    const flat = shape("rectangle", "flat", [0, 400], 500, 20);
+    const scene = sceneOf(
+      rule(rod, { behaves: "spring", stiffness: 50 }),
+      weight,
+      rule(box, { behaves: "stays" }),
+      rule(flat, { behaves: "moves" }),
+    )!;
+    expect(scene.links).toMatchObject([
+      { type: "spring", rules: { stiffness: 50 } },
+    ]);
+    expect(scene.bodies.map(({ ids }) => ids[0])).toEqual(["a-ball", "flat"]);
+    expect(scene.grounds).toMatchObject([{ id: "box", shape: true }]);
+    // with nothing left to move it is no scene
+    expect(sceneOf(rod, rule(weight, { behaves: "stays" }))).toBe(null);
+  });
+
+  it("bounces as high as they say", () => {
+    const highest = (bounce: number) => {
+      const motion = play(shape("rectangle", "floor", [0, 300], 600, 20), {
+        ...ball("b", [0, 70], 20),
+        customData: { physics: { bounce } },
+      });
+      let [fallen, top] = [false, 300];
+      for (let i = 0; i < 100; i++) {
+        motion.advance(1 / 60);
+        const [, y] = motion.bodies[0].at();
+        fallen ||= y > 265;
+        top = fallen ? Math.min(top, y) : top;
+      }
+      return (270 - top) / 200;
+    };
+    expect(highest(0)).toBeLessThan(0.03);
+    expect(highest(0.5)).toBeCloseTo(0.25, 1);
+    expect(highest(1)).toBeGreaterThan(0.93);
+  });
+
+  it("finds the line at a finger", () => {
+    const scene = sceneOf(
+      ...pendulum("a", 0, 0),
+      shape("rectangle", "floor", [0, 300], 600, 20),
+    )!;
+    expect(lineAt(scene, [8, 90], 10)).toBe("a-rod");
+    expect(lineAt(scene, [-298, 296], 10)).toBe("floor");
+    expect(lineAt(scene, [100, 90], 10)).toBe(null);
   });
 });
 
@@ -295,8 +361,8 @@ describe("how it moves", () => {
 
   it("goes where it is pulled, and back to the start", () => {
     const motion = play(...pendulum("a", 0, 0));
-    expect(motion.grab([100, 200], 10)).toBe(false);
-    expect(motion.grab([25, 200], 10)).toBe(true);
+    expect(motion.grab([100, 200], 10)).toBe(null);
+    expect(motion.grab([25, 200], 10)).toBe(0);
     motion.pull([146, 141]);
     for (let i = 0; i < 90; i++) {
       motion.advance(1 / 60);

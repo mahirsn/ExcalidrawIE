@@ -2,6 +2,7 @@
  * Physics in the drawing: things that are selected together can fall, roll,
  * swing and hit each other. The engine is loaded when it is first played.
  */
+import { CaptureUpdateAction, newElementWith } from "@excalidraw/excalidraw";
 import { useExcalidrawContainer } from "@excalidraw/excalidraw/components/App.context";
 import { CloseIcon, UndoIcon } from "@excalidraw/excalidraw/components/icons";
 import { useUIAppState } from "@excalidraw/excalidraw/context/ui-appState";
@@ -15,13 +16,18 @@ import { pauseIcon, playIcon } from "../simulations/icons";
 
 import { arrowIcon, trailIcon } from "./icons";
 import { usePhysicsMessages } from "./messages";
+import { readRules } from "./rules";
+import { RulesPanel } from "./RulesPanel";
 import { findScene } from "./scene";
 import { openStage } from "./stage";
 
 import "./physics.scss";
 
+import type { Rules } from "./rules";
 import type { Scene } from "./scene";
 import type { Stage } from "./stage";
+
+type Selection = Readonly<Record<string, boolean>>;
 
 const place = (container: HTMLElement, slot: HTMLElement) => {
   if (slot.parentElement !== container) {
@@ -33,46 +39,105 @@ const PhysicsBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
   const m = usePhysicsMessages();
   const slot = useHostSlot("mms-physics-slot", place);
   const { container } = useExcalidrawContainer();
-  const { selectedElementIds, openDialog } = useUIAppState();
+  const { selectedElementIds, openDialog, viewModeEnabled } = useUIAppState();
   const [playing, setPlaying] = useState(true);
-  const [open, setOpen] = useState(false);
+  /** what is on the stage, and what it was made of */
+  const [open, setOpen] = useState<{ scene: Scene; from: Selection } | null>(
+    null,
+  );
+  const [picked, setPicked] = useState<string | null>(null);
   const [shown, setShown] = useState({ trails: false, arrows: false });
   const stage = useRef<Stage | null>(null);
   const loading = useRef(false);
+  const gone = useRef(false);
 
   // away with the editor
-  useEffect(() => () => stage.current?.close(), []);
+  useEffect(() => {
+    gone.current = false;
+    return () => {
+      gone.current = true;
+      stage.current?.close();
+    };
+  }, []);
 
   const close = () => {
     stage.current?.close();
     stage.current = null;
-    setOpen(false);
+    setOpen(null);
+    setPicked(null);
   };
-  const start = async (scene: Scene) => {
+  const start = async (scene: Scene, from: Selection) => {
     if (!container || loading.current) {
-      return;
+      return null;
     }
     loading.current = true;
     try {
       const { createMotion } = await import("./engine");
-      stage.current = await openStage(api, container, createMotion(scene), {
-        onEnd: () => {
-          stage.current = null;
-          setOpen(false);
-        },
+      const next = await openStage(api, container, scene, createMotion(scene), {
+        onEnd: close,
         onPull: () => setPlaying(true),
+        onPick: setPicked,
       });
-      api.selection.clear();
-      setPlaying(true);
-      setShown({ trails: false, arrows: false });
-      setOpen(true);
+      if (gone.current) {
+        next.close();
+        return null;
+      }
+      stage.current = next;
+      setOpen({ scene, from });
+      return next;
     } catch (error) {
       // eslint-disable-next-line no-console
       console.error(error);
       api.setToast({ message: m.failed, duration: 4000 });
+      return null;
     } finally {
       loading.current = false;
     }
+  };
+  const begin = async (scene: Scene) => {
+    if (await start(scene, { ...selectedElementIds })) {
+      api.selection.clear();
+      setPlaying(true);
+      setPicked(null);
+      setShown({ trails: false, arrows: false });
+    }
+  };
+
+  /** Sets a rule, and begins again with it. */
+  const change = async (id: string, rules: Rules) => {
+    if (!open || loading.current) {
+      return;
+    }
+    const elements = api.getSceneElementsIncludingDeleted().map((element) =>
+      element.id === id
+        ? newElementWith(element, {
+            customData: {
+              ...element.customData,
+              physics: { ...readRules(element), ...rules },
+            },
+          })
+        : element,
+    );
+    const scene = findScene(elements, open.from);
+    if (!scene) {
+      api.setToast({ message: m.nothingMoves, duration: 3000 });
+      return;
+    }
+    stage.current?.close();
+    stage.current = null;
+    api.updateScene({
+      elements,
+      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+    });
+    const next = await start(scene, open.from);
+    if (!next) {
+      close();
+      return;
+    }
+    next.setPlaying(playing);
+    next.show("trails", shown.trails);
+    next.show("arrows", shown.arrows);
+    next.pick(id);
   };
 
   const button = (
@@ -103,19 +168,29 @@ const PhysicsBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
   if (open) {
     return createPortal(
       <div className="mms-physics Island" role="toolbar" aria-label={m.title}>
-        {button(
-          playing ? m.pause : m.play,
-          playing ? pauseIcon : playIcon,
-          () => {
-            stage.current?.setPlaying(!playing);
-            setPlaying(!playing);
-          },
+        {picked && !viewModeEnabled && (
+          <RulesPanel
+            scene={open.scene}
+            id={picked}
+            messages={m}
+            onChange={(rules) => change(picked, rules)}
+          />
         )}
-        {button(m.reset, UndoIcon, () => stage.current?.reset())}
-        {toggle("trails", trailIcon)}
-        {toggle("arrows", arrowIcon)}
-        <span>{m.hint}</span>
-        {button(m.close, CloseIcon, close)}
+        <div>
+          {button(
+            playing ? m.pause : m.play,
+            playing ? pauseIcon : playIcon,
+            () => {
+              stage.current?.setPlaying(!playing);
+              setPlaying(!playing);
+            },
+          )}
+          {button(m.reset, UndoIcon, () => stage.current?.reset())}
+          {toggle("trails", trailIcon)}
+          {toggle("arrows", arrowIcon)}
+          <span>{m.hint}</span>
+          {button(m.close, CloseIcon, close)}
+        </div>
       </div>,
       slot,
     );
@@ -131,10 +206,12 @@ const PhysicsBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
   return scene
     ? createPortal(
         <div className="mms-physics Island">
-          <button type="button" onClick={() => start(scene)}>
-            {playIcon}
-            {m.start}
-          </button>
+          <div>
+            <button type="button" onClick={() => begin(scene)}>
+              {playIcon}
+              {m.start}
+            </button>
+          </div>
         </div>,
         slot,
       )

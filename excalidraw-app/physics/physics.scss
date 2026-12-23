@@ -3,9 +3,6 @@
   bottom: 5rem;
   left: 50%;
   z-index: var(--zIndex-layerUI);
-  display: flex;
-  gap: 0.25rem;
-  align-items: center;
   box-sizing: border-box;
   width: max-content;
   max-width: calc(100% - 1rem);
@@ -14,6 +11,28 @@
   color: var(--color-on-surface);
   transform: translateX(-50%);
   pointer-events: var(--ui-pointerEvents);
+
+  > div {
+    display: flex;
+    gap: 0.25rem;
+    align-items: center;
+  }
+
+  > .mms-physics__rules {
+    flex-direction: column;
+    align-items: stretch;
+    padding-bottom: 0.5rem;
+
+    div {
+      display: flex;
+      gap: 0.25rem;
+      align-items: center;
+    }
+
+    span {
+      flex: 1;
+    }
+  }
 
   span {
     padding: 0 0.5rem;

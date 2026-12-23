@@ -187,7 +187,51 @@ await run(TABLET, async ({ page, check, open, shot, scene, hold }) => {
       (await painted("canvas.static")).count > 0,
     JSON.stringify(rolled),
   );
+
+  // a tap on the slope, and on a ball that stands still, sets them up
+  await page.mouse.click(700, 382);
+  const rules = page.locator(".mms-physics__rules");
+  await rules.waitFor();
+  check(
+    "a tap on the slope shows how it behaves",
+    (await rules.locator('[data-rule="friction"]').count()) === 1 &&
+      (await rules.locator('[data-rule="weight"]').count()) === 0,
+  );
+  await page.locator('.mms-physics button[title="Başa dön"]').tap();
+  await page.mouse.click(431, 244);
+  await rules.locator('[data-rule="weight"]').waitFor();
+  await rules.getByText("Ağır", { exact: true }).tap();
+  await page.waitForTimeout(500);
+  await shot("physics-rules");
+  const ruled = await scene();
+  check(
+    "a rule is kept with the ball",
+    ruled.at(-1).customData?.physics?.weight === 5,
+    JSON.stringify(ruled.at(-1).customData),
+  );
+  check(
+    "it goes on with it, still paused",
+    (await stage.count()) === 1 &&
+      (await page.locator('.mms-physics button[title="Oynat"]').count()) ===
+        1 &&
+      (await rules
+        .locator('button[aria-pressed="true"]', { hasText: "Ağır" })
+        .count()) === 1,
+  );
+  await rules.getByText("Sabit", { exact: true }).tap();
+  await page.waitForTimeout(400);
+  check(
+    "something has to move",
+    (await scene()).at(-1).customData.physics.behaves === undefined &&
+      (await stage.count()) === 1,
+  );
   await page.locator('.mms-physics button[title="Kapat"]').tap();
+  await page.keyboard.press("Control+z");
+  check(
+    "a rule is one step to undo",
+    (await scene()).length === 2 &&
+      (await scene()).at(-1).customData?.physics === undefined,
+  );
   await page.keyboard.press("Control+z");
 
   // ---- on a page of a PDF ----

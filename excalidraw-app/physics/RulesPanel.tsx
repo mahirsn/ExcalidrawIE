@@ -1,0 +1,144 @@
+/** How one thing of a scene behaves: what it is, how heavy, how bouncy. */
+import type { Messages } from "./messages";
+import type { Rules } from "./rules";
+import type { Scene } from "./scene";
+
+type Row = {
+  rule: keyof Rules;
+  now: Rules[keyof Rules];
+  choices: [label: string, value: Rules[keyof Rules]][];
+};
+
+const rowsOf = (scene: Scene, id: string, m: Messages): Row[] => {
+  const friction = (rules: Rules): Row => ({
+    rule: "friction",
+    now: rules.friction ?? 0.5,
+    choices: [
+      [m.slippery, 0],
+      [m.normal, 0.5],
+      [m.grippy, 1.2],
+    ],
+  });
+  const bounce = (rules: Rules, usual: number): Row => ({
+    rule: "bounce",
+    now: rules.bounce ?? usual,
+    choices: [
+      [m.none, 0],
+      [m.little, 0.4],
+      [m.much, 1],
+    ],
+  });
+  const body = scene.bodies.find(({ ids }) => ids[0] === id);
+  if (body) {
+    const { rules } = body;
+    const index = scene.bodies.indexOf(body);
+    const hangs = scene.links.some(
+      ({ type, from, to }) =>
+        type === "rod" && (from.body === index || to.body === index),
+    );
+    return [
+      {
+        rule: "behaves",
+        now: "moves",
+        choices: [
+          [m.moves, "moves"],
+          [m.stays, "stays"],
+        ],
+      },
+      {
+        rule: "weight",
+        now: rules.weight ?? 1,
+        choices: [
+          [m.light, 0.2],
+          [m.normal, 1],
+          [m.heavy, 5],
+        ],
+      },
+      bounce(rules, hangs ? 1 : 0.4),
+      friction(rules),
+    ];
+  }
+  const asLine: Row["choices"] = [
+    [m.rod, "rod"],
+    [m.spring, "spring"],
+    [m.ground, "stays"],
+  ];
+  const link = scene.links.find((one) => one.id === id);
+  if (link) {
+    return [
+      { rule: "behaves", now: link.type, choices: asLine },
+      ...(link.type === "spring"
+        ? [
+            {
+              rule: "stiffness" as const,
+              now: link.rules.stiffness ?? 20,
+              choices: [
+                [m.soft, 8],
+                [m.normal, 20],
+                [m.stiff, 100],
+              ] as Row["choices"],
+            },
+          ]
+        : []),
+    ];
+  }
+  const ground = scene.grounds.find((one) => one.id === id);
+  if (!ground) {
+    return [];
+  }
+  return [
+    ...(ground.shape
+      ? [
+          {
+            rule: "behaves" as const,
+            now: "stays" as const,
+            choices: [
+              [m.moves, "moves"],
+              [m.stays, "stays"],
+            ] as Row["choices"],
+          },
+        ]
+      : ground.rules.behaves === "stays"
+      ? // it was a rod or a spring, and may be again
+        [
+          {
+            rule: "behaves" as const,
+            now: "stays" as const,
+            choices: asLine,
+          },
+        ]
+      : []),
+    bounce(ground.rules, 0),
+    friction(ground.rules),
+  ];
+};
+
+export const RulesPanel = ({
+  scene,
+  id,
+  messages: m,
+  onChange,
+}: {
+  scene: Scene;
+  id: string;
+  messages: Messages;
+  onChange: (rules: Rules) => void;
+}) => (
+  <div className="mms-physics__rules">
+    {rowsOf(scene, id, m).map(({ rule, now, choices }) => (
+      <div key={rule} role="group" aria-label={m[rule]} data-rule={rule}>
+        <span>{m[rule]}</span>
+        {choices.map(([label, value]) => (
+          <button
+            key={label}
+            type="button"
+            aria-pressed={value === now}
+            onClick={() => value !== now && onChange({ [rule]: value })}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+    ))}
+  </div>
+);

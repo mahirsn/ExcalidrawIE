@@ -32,6 +32,7 @@ const APART = 0.06;
 /** what hangs hits like steel balls, what is loose like wood */
 const HANGING = 1;
 const LOOSE = 0.4;
+const FRICTION = 0.5;
 /**
  * Balls that hang side by side don't quite touch: one hit after the other
  * goes through to the last, all at once would push each a little.
@@ -51,8 +52,8 @@ export type Motion = {
   readonly parts: readonly { ids: readonly string[]; matrix(): Matrix }[];
   readonly bodies: readonly { ids: readonly string[]; at(): XY; speed(): XY }[];
   advance(seconds: number): void;
-  /** Takes what is there, or within `miss` of it. */
-  grab(point: XY, miss: number): boolean;
+  /** Takes what is there, or within `miss` of it, and tells which body. */
+  grab(point: XY, miss: number): number | null;
   pull(point: XY): void;
   release(): void;
   reset(): void;
@@ -69,7 +70,7 @@ const toDrawing = ({ x, y }: { x: number; y: number }): XY => [
 const build = ({ bodies, links, grounds }: Scene) => {
   const world = new World({ gravity: new Vec2(0, GRAVITY), allowSleep: false });
   const ground = world.createBody();
-  for (const { points, closed } of grounds) {
+  for (const { points, closed, rules } of grounds) {
     const line: Vec2[] = [];
     for (const point of points) {
       const next = toWorld(point);
@@ -82,8 +83,8 @@ const build = ({ bodies, links, grounds }: Scene) => {
     }
     if (line.length > 1) {
       ground.createFixture(new Chain(line, closed && line.length > 2), {
-        friction: 0.5,
-        restitution: 0,
+        friction: rules.friction ?? FRICTION,
+        restitution: rules.bounce ?? 0,
       });
     }
   }
@@ -93,7 +94,7 @@ const build = ({ bodies, links, grounds }: Scene) => {
       .filter(({ type }) => type === "rod")
       .flatMap(({ from, to }) => [from.body, to.body]),
   );
-  const made = bodies.map(({ middle, radius, corners }, i) => {
+  const made = bodies.map(({ middle, radius, corners, rules }, i) => {
     const body = world.createDynamicBody({ position: toWorld(middle) });
     body.createFixture(
       radius === null
@@ -101,9 +102,11 @@ const build = ({ bodies, links, grounds }: Scene) => {
         : new Circle((radius * (hanging.has(i) ? GAP : 1)) / METRE),
       {
         // as heavy as it was drawn
-        density: radius !== null && hanging.has(i) ? 1 / GAP ** 2 : 1,
-        friction: 0.5,
-        restitution: hanging.has(i) ? HANGING : LOOSE,
+        density:
+          (rules.weight ?? 1) *
+          (radius !== null && hanging.has(i) ? 1 / GAP ** 2 : 1),
+        friction: rules.friction ?? FRICTION,
+        restitution: rules.bounce ?? (hanging.has(i) ? HANGING : LOOSE),
       },
     );
     return body;
@@ -176,7 +179,9 @@ const build = ({ bodies, links, grounds }: Scene) => {
       new DistanceJoint(
         spring
           ? {
-              frequencyHz: Math.sqrt(STIFFNESS * inverse) / (2 * Math.PI),
+              frequencyHz:
+                Math.sqrt((link.rules.stiffness ?? STIFFNESS) * inverse) /
+                (2 * Math.PI),
               dampingRatio: 0,
               collideConnected: true,
             }
@@ -292,10 +297,11 @@ export const createMotion = (scene: Scene): Motion => {
         }),
       );
       for (const spot of near) {
-        const body = now.made.find((candidate) =>
+        const index = now.made.findIndex((candidate) =>
           candidate.getFixtureList()!.testPoint(spot),
         );
-        if (body) {
+        if (index >= 0) {
+          const body = now.made[index];
           pulling = new MouseJoint(
             {
               maxForce: 400 * body.getMass(),
@@ -307,10 +313,10 @@ export const createMotion = (scene: Scene): Motion => {
             spot,
           );
           now.world.createJoint(pulling);
-          return true;
+          return index;
         }
       }
-      return false;
+      return null;
     },
     pull: (point) => pulling?.setTarget(toWorld(point)),
     release,

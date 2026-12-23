@@ -209,3 +209,16 @@
     border-radius: 50%;
   }
 }
+
+.excalidraw .mms-dash-preview {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: var(--zIndex-canvas);
+  pointer-events: none;
+}
+
+// the canvas of the stroke being drawn
+.excalidraw.mms-dashing .excalidraw__canvas:not(.interactive):not(.static) {
+  opacity: 0;
+}

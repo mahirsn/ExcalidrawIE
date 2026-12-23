@@ -99,6 +99,9 @@ const PenBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
     }
   });
 
+  const { container } = useExcalidrawContainer();
+  const containerRef = useRef(container);
+  containerRef.current = container;
   const penRef = useRef(pen);
   penRef.current = pen;
   const isStraight = state.straight.includes(pen.type);
@@ -131,7 +134,12 @@ const PenBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
             keepStraight(api, stroke.id, () => end);
           }
           if (penRef.current.dash) {
-            dashLater(api, stroke.id, penRef.current.dash);
+            dashLater(
+              api,
+              stroke.id,
+              penRef.current.dash,
+              containerRef.current,
+            );
           }
           if (fitRef.current) {
             void textLineAt(api.getSceneElements(), stroke.x, stroke.y).then(
@@ -154,7 +162,6 @@ const PenBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
   );
 
   const phone = useEditorInterface().formFactor === "phone";
-  const { container } = useExcalidrawContainer();
   // the editor's panel lies over the page: the colours are here
   const isAlone = drawing && !phone && !state.panel;
   useEffect(() => {

@@ -12,6 +12,8 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { inkWidth } from "../shapes/ink";
 import { inkOf, shapeOf } from "../shapes/strokeParts";
 
+import { previewDashes } from "./dashPreview";
+
 import type { Ink } from "../shapes/strokeParts";
 import type { Dash } from "./pens";
 
@@ -63,13 +65,24 @@ export const cutDashes = (
   return pieces;
 };
 
+/** However hard the pen is pressed: else the dashes would move meanwhile. */
+const lengthsOf = (dash: Dash, stroke: ExcalidrawFreeDrawElement) => {
+  const width = inkWidth({ ...stroke, pressures: [] });
+  return PATTERNS[dash].map((times) => times * width);
+};
+
 /** Dashes a stroke that has just begun, once the pen is lifted. */
 export const dashLater = (
   api: ExcalidrawImperativeAPI,
   id: string,
   dash: Dash,
+  container: HTMLElement | null,
 ) => {
+  const endPreview =
+    container &&
+    previewDashes(api, container, id, (stroke) => lengthsOf(dash, stroke));
   const stop = (event: PointerEvent) => {
+    endPreview?.();
     window.removeEventListener("pointerup", stop, true);
     window.removeEventListener("pointercancel", stop, true);
     const all = api.getSceneElementsIncludingDeleted();
@@ -85,8 +98,7 @@ export const dashLater = (
     ) {
       return;
     }
-    const width = inkWidth(stroke);
-    const [on, off] = PATTERNS[dash].map((times) => times * width);
+    const [on, off] = lengthsOf(dash, stroke);
     const pieces = cutDashes(inkOf(stroke), on, off);
     if (pieces.length < 2 || pieces.length > MOST) {
       return;

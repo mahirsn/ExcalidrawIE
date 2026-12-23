@@ -139,7 +139,31 @@ await run(PHONE, async ({ page, check, open, shot, scene, stroke, hold }) => {
   await slider.fill("0");
   const inkIds = (await scene()).map((el) => el.id);
   await page.locator('.mms-pens__size button[title="Kesik"]').tap();
-  await stroke([290, 180], [370, 180]);
+  await page.mouse.move(290, 180);
+  await page.mouse.down();
+  await page.mouse.move(370, 180, { steps: 10 });
+  await page.waitForTimeout(100);
+  const seen = await page.evaluate(() => {
+    const canvas = document.querySelector(".mms-dash-preview");
+    if (!canvas) {
+      return null;
+    }
+    const ratio = window.devicePixelRatio;
+    const { top } = canvas.getBoundingClientRect();
+    const row = canvas
+      .getContext("2d")
+      .getImageData(0, Math.round((180 - top) * ratio), canvas.width, 1).data;
+    let starts = 0;
+    for (let i = 7; i < row.length; i += 4) {
+      starts += row[i] > 128 && row[i - 4] <= 128 ? 1 : 0;
+    }
+    const own = document.querySelector(
+      ".excalidraw__canvas:not(.interactive):not(.static)",
+    );
+    return [starts, own && getComputedStyle(own).opacity];
+  });
+  await shot("pens-dashing");
+  await page.mouse.up();
   const dashes = (await scene()).filter((el) => !inkIds.includes(el.id));
   check(
     "dashes belong together",
@@ -147,6 +171,15 @@ await run(PHONE, async ({ page, check, open, shot, scene, stroke, hold }) => {
       new Set(dashes.map((el) => el.groupIds[0])).size === 1 &&
       dashes.every((el) => el.type === "freedraw" && el.width < 15),
     dashes.map((el) => Math.round(el.width)).join(),
+  );
+  check(
+    "they are seen while they are drawn, as many",
+    seen && Math.abs(seen[0] - dashes.length) <= 1 && seen[1] === "0",
+    `${seen} for ${dashes.length}`,
+  );
+  check(
+    "and the preview goes",
+    (await page.locator(".mms-dash-preview").count()) === 0,
   );
   await shot("pens-dashed");
   await page.keyboard.press("Control+z");

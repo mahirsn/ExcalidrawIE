@@ -19,6 +19,7 @@ import type {
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { LocalPoint } from "@excalidraw/math";
 
+import { inkWidth } from "./ink";
 import { recognizeStroke } from "./recognize";
 
 import type { Point, Shape } from "./recognize";
@@ -65,22 +66,6 @@ const placeOf = (shape: Shape) => {
       ? [...shape.points, shape.points[0]]
       : shape.points,
   );
-};
-
-/** How thick the pen's ink is: the editor's numbers (element/src/shape.ts). */
-const inkWidth = ({
-  strokeWidth,
-  strokeOptions,
-  pressures,
-}: ExcalidrawFreeDrawElement) => {
-  if (strokeOptions?.variability === "constant") {
-    return strokeWidth * 2 * 1.4;
-  }
-  const pressure = pressures.length
-    ? pressures.reduce((sum, value) => sum + value, 0) / pressures.length
-    : 0.5;
-  const share = Math.sin(((0.5 - 0.6 * (0.5 - pressure)) * Math.PI) / 2);
-  return strokeWidth * 2 * 4.25 * share;
 };
 
 const toElement = (
@@ -192,6 +177,8 @@ const watchStrokes = (api: ExcalidrawImperativeAPI) => {
       if (
         !stroke ||
         state.newElement?.id !== id ||
+        // it is kept straight as it is (see pens/straight.ts)
+        stroke.points.length < 4 ||
         Math.max(stroke.width, stroke.height) * state.zoom.value < SMALLEST
       ) {
         return;

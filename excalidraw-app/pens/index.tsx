@@ -15,7 +15,7 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { useAtom } from "../app-jotai";
 import { useHostSlot } from "../hostSlot";
 
-import { PEN_ICONS, starIcon } from "./icons";
+import { eyeIcon, PEN_ICONS, starIcon, straightIcon } from "./icons";
 import { usePenMessages } from "./messages";
 import {
   currentPen,
@@ -27,6 +27,8 @@ import {
   styleOf,
   toAppState,
 } from "./pens";
+import { keepStraight } from "./straight";
+import { toggleAllTapes, useTapeTaps } from "./tape";
 
 import "./pens.scss";
 
@@ -82,6 +84,11 @@ const PenBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
 
   const penRef = useRef(pen);
   penRef.current = pen;
+  const isStraight = state.straight.includes(pen.type);
+  const isTapePen = pen.type === "tape";
+  const straightRef = useRef(isStraight);
+  straightRef.current = isStraight || isTapePen;
+  useTapeTaps(api);
   useEffect(
     () =>
       api.onPointerDown((tool) => {
@@ -97,6 +104,9 @@ const PenBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
         // a stroke that has just begun, not one from before (e.g. panning)
         if (stroke?.points.length === 1) {
           api.mutateElement(stroke, strokeProps(penRef.current, stroke));
+          if (straightRef.current) {
+            keepStraight(api, stroke.id);
+          }
         }
       }),
     [api],
@@ -130,6 +140,34 @@ const PenBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
           <i style={{ background: colorOf(state.pens[type].color) }} />
         </button>
       ))}
+      {isTapePen ? (
+        <button
+          type="button"
+          className="mms-pens__option"
+          title={m.allTapes}
+          aria-label={m.allTapes}
+          onClick={() => toggleAllTapes(api)}
+        >
+          {eyeIcon}
+        </button>
+      ) : (
+        <button
+          type="button"
+          className="mms-pens__option"
+          title={m.straight}
+          aria-label={m.straight}
+          aria-pressed={isStraight}
+          onClick={() =>
+            setState({
+              straight: isStraight
+                ? state.straight.filter((type) => type !== pen.type)
+                : [...state.straight, pen.type],
+            })
+          }
+        >
+          {straightIcon}
+        </button>
+      )}
       <button
         type="button"
         className="mms-pens__star"

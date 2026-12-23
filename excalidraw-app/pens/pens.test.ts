@@ -1,0 +1,68 @@
+import { isHighlighter } from "./pens";
+import { straighten } from "./straight";
+import { isOnTape } from "./tape";
+
+describe("straight lines", () => {
+  it("are level or upright when they nearly are", () => {
+    expect(straighten(200, 6)).toEqual([200, 0]);
+    expect(straighten(-5, -200)).toEqual([0, -200]);
+    expect(straighten(200, 40)).toEqual([200, 40]);
+    expect(straighten(0, 0)).toEqual([0, 0]);
+  });
+});
+
+describe("what is a highlighter's", () => {
+  const stroke = (props: object) =>
+    ({ type: "freedraw", opacity: 100, strokeWidth: 1, ...props } as any);
+
+  it("is told by the pen that made it", () => {
+    expect(
+      isHighlighter(stroke({ customData: { mmsPen: "highlighter" } })),
+    ).toBe(true);
+    expect(
+      isHighlighter(
+        stroke({
+          customData: { mmsPen: "brush" },
+          opacity: 45,
+          strokeWidth: 5,
+        }),
+      ),
+    ).toBe(false);
+  });
+
+  it("or by its looks, in drawings from before", () => {
+    expect(isHighlighter(stroke({ opacity: 45, strokeWidth: 8 }))).toBe(true);
+    expect(isHighlighter(stroke({ opacity: 60, strokeWidth: 0.8 }))).toBe(
+      false,
+    );
+    expect(
+      isHighlighter(stroke({ type: "line", opacity: 45, strokeWidth: 8 })),
+    ).toBe(false);
+  });
+});
+
+describe("a tap on tape", () => {
+  const tape = {
+    x: 100,
+    y: 100,
+    width: 200,
+    height: 0,
+    angle: 0,
+    points: [
+      [0, 0],
+      [200, 0],
+    ],
+  } as any;
+
+  it("is on it up to its edge", () => {
+    expect(isOnTape(tape, [200, 109], 10)).toBe(true);
+    expect(isOnTape(tape, [200, 111], 10)).toBe(false);
+    expect(isOnTape(tape, [315, 100], 10)).toBe(false);
+  });
+
+  it("is found when the tape was turned", () => {
+    const upright = { ...tape, angle: Math.PI / 2 };
+    expect(isOnTape(upright, [200, 190], 10)).toBe(true);
+    expect(isOnTape(upright, [110, 100], 10)).toBe(false);
+  });
+});

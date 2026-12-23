@@ -1,4 +1,5 @@
 import type {
+  ExcalidrawElement,
   ExcalidrawFreeDrawElement,
   StrokeVariability,
 } from "@excalidraw/element/types";
@@ -13,6 +14,7 @@ export const PEN_TYPES = [
   "pencil",
   "brush",
   "highlighter",
+  "tape",
 ] as const;
 
 export type PenType = typeof PEN_TYPES[number];
@@ -34,6 +36,7 @@ const WIDTHS: Record<PenType, Record<StrokeWidthKey, number>> = {
   pencil: { thin: 0.4, medium: 0.8, bold: 1.6 },
   brush: { thin: 1.5, medium: 3, bold: 5 },
   highlighter: { thin: 5, medium: 8, bold: 12 },
+  tape: { thin: 6, medium: 10, bold: 16 },
 };
 
 const BLACK = "#1e1e1e";
@@ -48,6 +51,8 @@ type PenState = {
   current: PenType;
   pens: Record<PenType, PenStyle>;
   favorites: Pen[];
+  /** the pens that only draw straight lines */
+  straight: PenType[];
   /** the settings of the other tools, put back when the pen is put down */
   others: PenStyle | null;
 };
@@ -60,8 +65,10 @@ const DEFAULTS: PenState = {
     pencil: style("constant", BLACK, 60),
     brush: style("variable"),
     highlighter: style("constant", "#ffd43b", 45),
+    tape: style("constant", "#ffc9c9"),
   },
   favorites: [],
+  straight: [],
   others: null,
 };
 
@@ -79,6 +86,9 @@ const load = (): PenState => {
       pens: { ...DEFAULTS.pens, ...saved.pens },
       favorites: (saved.favorites ?? []).filter((pen: Pen) =>
         PEN_TYPES.includes(pen.type),
+      ),
+      straight: (saved.straight ?? []).filter((type: PenType) =>
+        PEN_TYPES.includes(type),
       ),
     };
   } catch {
@@ -141,4 +151,17 @@ export const toAppState = (pen: PenStyle): StyleState => ({
 export const strokeProps = (pen: Pen, stroke: ExcalidrawFreeDrawElement) => ({
   strokeWidth: WIDTHS[pen.type][pen.width],
   strokeOptions: { ...stroke.strokeOptions, variability: pen.variability },
+  customData: { ...stroke.customData, mmsPen: pen.type },
 });
+
+/** Strokes from before pens left their name are told by their looks. */
+export const isHighlighter = ({
+  type,
+  customData,
+  opacity,
+  strokeWidth,
+}: ExcalidrawElement) =>
+  type === "freedraw" &&
+  (customData?.mmsPen
+    ? customData.mmsPen === "highlighter"
+    : opacity < 100 && strokeWidth >= WIDTHS.highlighter.thin);

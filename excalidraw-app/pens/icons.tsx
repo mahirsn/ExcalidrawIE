@@ -14,6 +14,21 @@ const icon = (children: React.ReactNode) => (
   </svg>
 );
 
+export const straightIcon = icon(
+  <>
+    <path d="M6 18 18 6" />
+    <circle cx="4.5" cy="19.5" r="2" />
+    <circle cx="19.5" cy="4.5" r="2" />
+  </>,
+);
+
+export const eyeIcon = icon(
+  <>
+    <path d="M2 12c4-7 16-7 20 0-4 7-16 7-20 0z" />
+    <circle cx="12" cy="12" r="3" />
+  </>,
+);
+
 export const PEN_ICONS: Record<PenType, React.ReactNode> = {
   ballpoint: icon(
     <>
@@ -50,6 +65,12 @@ export const PEN_ICONS: Record<PenType, React.ReactNode> = {
       <path d="m12.5 5.5 4 4" />
       <path d="m4.5 13.5 4 4" />
       <path d="M21 15v4h-8l4-4z" />
+    </>,
+  ),
+  tape: icon(
+    <>
+      <path d="m3 15 12-12 6 6L9 21l-1-2-2-1-1-2z" />
+      <path d="m9 13 2 2m1-5 2 2" />
     </>,
   ),
 };

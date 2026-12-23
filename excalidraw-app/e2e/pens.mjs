@@ -1,7 +1,7 @@
 /** Pen types and favourites, on the screen of a phone. */
 import { PHONE, run } from "./run.mjs";
 
-await run(PHONE, async ({ page, check, open, shot, scene, stroke }) => {
+await run(PHONE, async ({ page, check, open, shot, scene, stroke, hold }) => {
   await open();
   const pen = (name) => page.locator(`.mms-pens button[title="${name}"]`);
   check(
@@ -90,4 +90,83 @@ await run(PHONE, async ({ page, check, open, shot, scene, stroke }) => {
   await stroke([220, 320], [300, 380]);
   const other = (await scene()).findLast((el) => el.type === "rectangle");
   check("other tools are right after a reload", other?.opacity === 100);
+
+  // only straight lines, for one pen
+  await page.keyboard.press("p");
+  await page.waitForTimeout(300);
+  await pen("Fosforlu kalem").tap();
+  await pen("Yalnızca düz çizgi").tap();
+  await hold([
+    [60, 480],
+    [130, 440],
+    [260, 484],
+  ]);
+  const straight = (await scene()).findLast((el) => !el.isDeleted);
+  const [end] = straight.points.slice(-1);
+  check(
+    "a straight stroke is level, and stays ink when the pen rests",
+    straight.type === "freedraw" &&
+      straight.points.length <= 3 &&
+      straight.points.every(([, y]) => y === 0) &&
+      Math.abs(end[0] - 200) < 3,
+    JSON.stringify([straight.type, straight.points]),
+  );
+  await pen("Tükenmez kalem").tap();
+  check(
+    "the other pens draw as before",
+    (await pen("Yalnızca düz çizgi").getAttribute("aria-pressed")) === "false",
+  );
+
+  // tape: a finger lifts it while the pen is in hand
+  await pen("Bant: altını görmek için üstüne dokun").tap();
+  await stroke([60, 380], [260, 384]);
+  const tape = async () =>
+    (await scene()).findLast((el) => el.customData?.mmsPen === "tape");
+  let strip = await tape();
+  check(
+    "tape is a straight, opaque strip",
+    strip?.points.length <= 3 && strip.opacity === 100 && strip.height === 0,
+    JSON.stringify([strip?.points, strip?.opacity]),
+  );
+  await shot("tape");
+  const pieces = (await scene()).length;
+  await page.touchscreen.tap(160, 384);
+  strip = await tape();
+  check("a finger lifts it", strip.opacity === 15, strip.opacity);
+  await page.touchscreen.tap(160, 384);
+  strip = await tape();
+  check("and puts it back", strip.opacity === 100, strip.opacity);
+  await pen("Bütün bantları kaldır veya geri koy").tap();
+  strip = await tape();
+  check("all of it is lifted at once", strip.opacity === 15, strip.opacity);
+  check("tapping draws nothing", (await scene()).length === pieces);
+  await page.keyboard.press("Control+z");
+  check(
+    "undo takes the tape, not the tap",
+    !(await tape()) || (await tape()).isDeleted,
+  );
+  await pen("Tükenmez kalem").tap();
+
+  // the eraser for the highlighter only
+  const ink = async (kind) =>
+    (await scene()).filter(
+      (el) => !el.isDeleted && el.customData?.mmsPen === kind,
+    ).length;
+  await stroke([150, 455], [150, 510]);
+  const [pens, marks] = [await ink("ballpoint"), await ink("highlighter")];
+  await page.keyboard.press("e");
+  const only = page.locator(
+    '.mms-eraser button[title="Yalnızca fosforluyu sil"]',
+  );
+  await only.tap();
+  await stroke([100, 482], [200, 482]);
+  check(
+    "only the highlighter is erased",
+    (await ink("ballpoint")) === pens && (await ink("highlighter")) < marks,
+    `${await ink("ballpoint")} of ${pens}, ${await ink(
+      "highlighter",
+    )} of ${marks}`,
+  );
+  await shot("eraser-phone");
+  await only.tap();
 });

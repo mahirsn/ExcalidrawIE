@@ -11,6 +11,13 @@ declare global {
 // `buttons` bits: barrel button, second barrel button, eraser tip
 const PEN_BUTTONS = 2 | 4 | 32;
 
+/** The pen touches with its button held, or with its eraser tip. */
+export const isErasingPress = (event: PointerEvent) =>
+  event.pointerType === "pen" &&
+  (event.button === POINTER_BUTTON.ERASER ||
+    !!(event.buttons & PEN_BUTTONS) ||
+    !!window.mmsnotesPen?.isErasing());
+
 /** Long presses report their context menu this long after the pen lands. */
 const CONTEXT_MENU_MS = 1000;
 
@@ -25,9 +32,8 @@ export const usePenButtonEraser = () => {
 
     const onPointerDown = (event: PointerEvent) => {
       if (
-        event.pointerType !== "pen" ||
         !(event.target instanceof HTMLCanvasElement) ||
-        !(event.buttons & PEN_BUTTONS || window.mmsnotesPen?.isErasing())
+        !isErasingPress(event)
       ) {
         return;
       }

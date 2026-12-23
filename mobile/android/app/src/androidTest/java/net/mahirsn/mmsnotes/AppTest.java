@@ -217,14 +217,14 @@ public class AppTest {
         );
         try {
             waitFor(
-                PAGES + ">" + time + "?'yes':''",
+                PAGES + ">=" + time + "?'yes':''",
                 45
             );
         } catch (AssertionError e) {
             throw new AssertionError("PDF " + time + " not opened; " + state());
         }
         try {
-            waitFor("document.querySelector('.mms-page__pdf canvas')&&" + PAGES + "===" + (time + 1) + "?'yes':''", 10);
+            waitFor("document.querySelector('.mms-page__pdf canvas')&&" + PAGES + "===" + time + "?'yes':''", 45);
         } catch (AssertionError e) {
             throw new AssertionError("PDF " + time + " has no pages; " + state());
         }

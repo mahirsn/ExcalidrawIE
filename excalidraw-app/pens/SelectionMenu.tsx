@@ -38,6 +38,7 @@ import { usePenMessages } from "./messages";
 import "./clipboard";
 import { copyBeside, moveTo } from "./order";
 import { INKS } from "./pens";
+import { openMenuWithRestingFinger } from "./restingFinger";
 
 /** one step thicker */
 const STEP = 1.25;
@@ -233,6 +234,7 @@ export const SelectionMenu = ({ api }: { api: ExcalidrawImperativeAPI }) => {
     openDialog,
     contextMenu,
   } = useUIAppState();
+  useEffect(() => openMenuWithRestingFinger(api), [api]);
   // the editor pastes where the pointer moved last, and a finger held still
   // has not moved: it went to where something was touched before
   const { container } = useExcalidrawContainer();

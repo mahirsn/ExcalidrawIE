@@ -215,6 +215,30 @@ await run(
     await page.keyboard.press("e");
     await page.waitForTimeout(200);
 
+    // ---- with a pen in hand, the finger that rests opens the menu ----
+    await page.keyboard.press("p");
+    await fingers(
+      Array.from({ length: 8 }, (_, i) => [[900 - i * 10, 650]]),
+      { rest: 800 },
+    );
+    check(
+      "a finger that moves opens no menu",
+      (await page.locator(".context-menu").count()) === 0,
+    );
+    const before = await ink();
+    check("nor does it draw", before.length === 1);
+    await pasteAt(900, 650);
+    const after = await ink();
+    check(
+      "what was copied is pasted with the pen in hand too",
+      after.length === before.length + 1,
+      `${before.length} → ${after.length}`,
+    );
+    await page.keyboard.press("Control+z");
+    check("and undone", (await ink()).length === before.length);
+    await page.keyboard.press("e");
+    await page.waitForTimeout(200);
+
     // two fingers don't erase, but zoom
     const zoom = () =>
       page

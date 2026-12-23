@@ -268,6 +268,14 @@ await run(
     for (const y of [120, 200, 280]) {
       await stroke(on2(200, y), on2(400, y));
     }
+    await fingers([[on2(320, 420)]], { rest: 800 });
+    const ownMenu = page.locator(".context-menu");
+    check(
+      "a resting finger opens the menu, with a pen in hand",
+      await ownMenu.getByText("Yapıştır").first().isVisible(),
+    );
+    await fingers([[on2(100, 90)]], { rest: 50 });
+    await ownMenu.waitFor({ state: "detached" });
     const written = async () =>
       (await scene()).filter(
         (el) => el.type === "freedraw" && !known.includes(el.id),

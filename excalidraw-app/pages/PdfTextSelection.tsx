@@ -200,6 +200,9 @@ export const PdfTextSelection = ({
             new Event("touchmove", { bubbles: true }),
           );
           navigator.vibrate?.(10);
+        } else {
+          // nothing to take there: the menu may come
+          taken = -Infinity;
         }
       }, HOLD);
       press = { id, x, y, page, timer };

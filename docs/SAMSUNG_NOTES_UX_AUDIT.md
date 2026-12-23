@@ -101,12 +101,12 @@ Sürüm 4.4.48.15. El yazısı motoru, silme ve avuç algılama makine kodundad�
 | Özellik | Durum |
 | --- | --- |
 | Alan silgisi, silginin boyu, yalnız vurgulayıcıyı silme, düz çizgi, bant, kalem boyu sürgüsü, yakınlaştırma göstergesi, tuval kilidi, şablonlar, savrulma eğrisi | Var; gerçek tablette denenmedi |
-| Kaydırma çubuğu, elle sayfa ekleme, sayfa sayfa görünüm, sayfayı sürükleme ve temizleme, birkaç sayfa seçme | Var; gerçek tablette denenmedi |
+| Kaydırma çubuğu, elle sayfa ekleme, sayfa sayfa görünüm, iki sayfa yan yana, sayfayı sürükleme ve temizleme, birkaç sayfa seçme ve kaydetme, sayfaya ayrı şablon, köşeden yer imi | Var; gerçek tablette denenmedi |
 | PDF'te arama, metin seçme, kopyalama ve vurgulama, vurgulayıcı kalınlığını metne uydurma | Var; taranmış PDF'te metin yok |
 | Ses kaydı ve yazıyla birlikte oynatma | Var; ekran kapalıyken kayıt denenmedi |
 | Kalem türleri, favoriler, şekil düzeltme, lazer, kement, sayfa düzenleme, yer imi | Var |
-| Kesik ve noktalı çizgi | Yazıldı, testte |
-| İki sayfa yan yana, bir sayfaya ayrı şablon, sayfayı paylaşma, el yazısını itip yer açma | Sırada |
+| Kesik ve noktalı çizgi, yazıya yer açma, kalemin yanında renkler, seçilen yazının menüsü | Var; Samsung'un kesik çizgiyi çizerken nasıl gösterdiğine bakılmadı |
+| Seçim menüsünde kopyalama ve sıra, PDF'ten kendi şablonu, sayfaya ses dışında ek | Sırada |
 | El yazısını metne ve formüle çevirme, düzeltme | Açık bir model gerekir |
 
 ## Kısmen doğrulanmış

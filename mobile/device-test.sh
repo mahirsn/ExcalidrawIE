@@ -23,6 +23,8 @@ adb logcat -d -s PenButtonTest:I AppTest:I Capacitor:E TestRunner:I AndroidRunti
 echo "== restarts"
 adb logcat -d -b all | grep -E "wm_relaunch|Config changes|Relaunch" | tail -20 | cut -c1-400
 if [ $code != 0 ]; then
+  echo "== failures"
+  adb logcat -d -s TestRunner:E | grep -vE "at (java|android|androidx|org\.junit|com\.android)\." | head -40
   echo "== system"
   adb logcat -d -b all | grep -iE "mmsnotes|F DEBUG|F libc|chromium|crash|lowmemory|killing|webview" | tail -150 | cut -c1-300
 fi

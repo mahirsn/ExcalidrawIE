@@ -1,0 +1,45 @@
+.excalidraw .mms-full-screen {
+  position: absolute;
+  top: 1rem;
+  inset-inline-end: 1rem;
+  z-index: var(--zIndex-layerUI);
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  color: var(--color-on-surface);
+  background: var(--island-bg-color);
+  border: 0;
+  border-radius: var(--border-radius-lg);
+  box-shadow: var(--shadow-island);
+  touch-action: manipulation;
+  cursor: pointer;
+  animation: mms-full-screen 333ms;
+
+  svg {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+}
+
+// the tools and undo stay
+.excalidraw:has(> .mms-full-screen) {
+  .exc-region-column-left,
+  .exc-region-top-right,
+  .exc-region-bottom-right,
+  .App-top-bar {
+    // they keep their room, or the tools would move
+    &,
+    * {
+      visibility: hidden !important;
+      pointer-events: none !important;
+    }
+  }
+}
+
+@keyframes mms-full-screen {
+  from {
+    opacity: 0;
+  }
+}

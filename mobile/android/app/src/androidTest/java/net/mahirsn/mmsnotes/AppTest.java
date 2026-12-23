@@ -272,6 +272,10 @@ public class AppTest {
     }
 
     private boolean showsBar() {
+        return showsBar(android.view.WindowInsets.Type.navigationBars());
+    }
+
+    private boolean showsBar(int type) {
         boolean[] shown = new boolean[1];
         scenario.onActivity(
             (activity) ->
@@ -279,9 +283,27 @@ public class AppTest {
                     .getWindow()
                     .getDecorView()
                     .getRootWindowInsets()
-                    .isVisible(android.view.WindowInsets.Type.navigationBars())
+                    .isVisible(type)
         );
         return shown[0];
+    }
+
+    @Test
+    public void givesTheWholeScreen() throws Exception {
+        int status = android.view.WindowInsets.Type.statusBars();
+        String button = "document.querySelector('.mms-full-screen')";
+        launch();
+        assertTrue("the clock is there by itself", showsBar(status));
+        js("document.querySelector('.main-menu-trigger').click()");
+        String item = "[...document.querySelectorAll('.dropdown-menu-item')].find((item)=>/^(Tam ekran|Full screen)$/.test(item.textContent.trim()))";
+        waitFor(item + "?'yes':''", 10);
+        js(item + ".click()");
+        waitFor(button + "?'yes':''", 10);
+        Thread.sleep(1000);
+        assertTrue("it is gone on the full screen", !showsBar(status));
+        js(button + ".click()");
+        Thread.sleep(1000);
+        assertTrue("and back after it", showsBar(status));
     }
 
     @Test

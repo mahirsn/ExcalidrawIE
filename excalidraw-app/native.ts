@@ -93,6 +93,11 @@ export const setWriting = (writing: boolean, askAgain: string) => {
   }
 };
 
+/** Android's bar at the top, with the clock; a swipe from the edge shows it. */
+export const setFullScreen = (full: boolean) => {
+  call("setFullScreen", { full }).catch((error) => console.error(error));
+};
+
 const CHUNK = 3 * 256 * 1024;
 
 const toBase64 = (blob: Blob) =>

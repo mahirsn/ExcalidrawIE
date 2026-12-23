@@ -41,6 +41,7 @@ public class MainActivity extends BridgeActivity {
     /** What to say at the first step back out of a note; empty: go at once. */
     private String askAgain = "";
     private long backTime = -BACK_MS;
+    private boolean fullScreen;
 
     void setWriting(boolean hideBar, String askAgain) {
         this.askAgain = askAgain;
@@ -51,13 +52,25 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
+    void setFullScreen(boolean full) {
+        fullScreen = full;
+        showBar();
+    }
+
     private void showBar() {
         WindowInsetsControllerCompat bars = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
-        if (hideBar) {
+        if (hideBar || fullScreen) {
             bars.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
-            bars.hide(WindowInsetsCompat.Type.navigationBars());
+        }
+        showBar(bars, WindowInsetsCompat.Type.navigationBars(), !hideBar);
+        showBar(bars, WindowInsetsCompat.Type.statusBars(), !fullScreen);
+    }
+
+    private static void showBar(WindowInsetsControllerCompat bars, int type, boolean show) {
+        if (show) {
+            bars.show(type);
         } else {
-            bars.show(WindowInsetsCompat.Type.navigationBars());
+            bars.hide(type);
         }
     }
 
@@ -65,7 +78,7 @@ public class MainActivity extends BridgeActivity {
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         // Android brings it back with a keyboard or another window
-        if (hasFocus && hideBar) {
+        if (hasFocus && (hideBar || fullScreen)) {
             showBar();
         }
     }

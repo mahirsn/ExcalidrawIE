@@ -61,6 +61,16 @@ public class MmsAppPlugin extends Plugin {
         });
     }
 
+    /** Whether the note has the whole screen (native.ts). */
+    @PluginMethod
+    public void setFullScreen(PluginCall call) {
+        boolean full = Boolean.TRUE.equals(call.getBoolean("full", false));
+        getActivity().runOnUiThread(() -> {
+            ((MainActivity) getActivity()).setFullScreen(full);
+            call.resolve();
+        });
+    }
+
     /** The newest release, from where its page redirects to: GitHub's API only answers 60 times an hour per address. */
     @PluginMethod
     public void getLatest(PluginCall call) {

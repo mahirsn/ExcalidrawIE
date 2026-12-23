@@ -1,0 +1,70 @@
+/** The whole screen for the paper: what goes, what stays, and the ways back. */
+import { PHONE, TABLET, run } from "./run.mjs";
+
+const phone = process.argv[4] === "phone";
+
+await run(
+  phone ? PHONE : TABLET,
+  async ({ page, check, open, shot, scene }) => {
+    await open();
+    const seen = (selector) =>
+      page.locator(selector).filter({ visible: true }).count();
+    const isFull = () => page.evaluate(() => !!document.fullscreenElement);
+    const enter = async () => {
+      await page.locator(".main-menu-trigger").tap();
+      await page.getByText("Tam ekran", { exact: true }).tap();
+      await page.waitForTimeout(800);
+    };
+    const leave = page.locator(".mms-full-screen");
+    const toolsBefore = await page.locator(".App-toolbar").boundingBox();
+    await enter();
+    await shot(`full-screen${phone ? "-phone" : ""}`);
+    check("the browser gives its whole screen", await isFull());
+    check(
+      "the menu and the way home are gone",
+      (await seen(".main-menu-trigger")) === 0 &&
+        (await seen(".mms-home-button")) === 0,
+    );
+    check(
+      "the tools and undo are there",
+      (await seen(".App-toolbar")) === 1 &&
+        (await seen(".undo-button-container, [data-testid=button-undo]")) > 0,
+    );
+    const [button, tools] = await Promise.all([
+      leave.boundingBox(),
+      page.locator(".App-toolbar").boundingBox(),
+    ]);
+    check(
+      "the button isn't on the tools",
+      button.x >= tools.x + tools.width || button.y + button.height <= tools.y,
+      JSON.stringify([button, tools]),
+    );
+    const middle = ({ x, width }) => x + width / 2;
+    check(
+      "the tools stay where they were",
+      Math.abs(middle(tools) - middle(toolsBefore)) < 2 &&
+        tools.y === toolsBefore.y,
+      JSON.stringify([toolsBefore, tools]),
+    );
+    await page.keyboard.press("p");
+    await page.mouse.move(120, 300);
+    await page.mouse.down();
+    await page.mouse.move(300, 360, { steps: 8 });
+    await page.mouse.up();
+    check("one can write", (await scene()).length === 1);
+
+    await leave.tap();
+    await page.waitForTimeout(500);
+    check(
+      "the button brings everything back",
+      (await seen(".main-menu-trigger")) === 1 && !(await isFull()),
+    );
+    await enter();
+    await page.evaluate(() => document.exitFullscreen());
+    await page.waitForTimeout(500);
+    check(
+      "and so does the browser's own way out",
+      (await seen(".main-menu-trigger")) === 1 && (await leave.count()) === 0,
+    );
+  },
+);

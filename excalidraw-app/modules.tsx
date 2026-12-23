@@ -17,6 +17,7 @@ import { useSetAtom } from "./app-jotai";
 import { BehaviorMenuItem, Behaviors } from "./behaviors";
 import { DocumentBar, DocumentMenuItem } from "./documents";
 import { Eraser } from "./eraser";
+import { FullScreen, FullScreenMenuItem } from "./fullScreen";
 import { isNativeApp } from "./native";
 import { Pages, pagesDialogOpenAtom, usePageMessages } from "./pages";
 import { Pens } from "./pens";
@@ -47,6 +48,7 @@ export const Modules = ({
     <Physics excalidrawAPI={excalidrawAPI} />
     <Behaviors excalidrawAPI={excalidrawAPI} />
     <Voice excalidrawAPI={excalidrawAPI} />
+    <FullScreen />
     <Updates />
     <RoomLinks />
     <RoomPdfs excalidrawAPI={excalidrawAPI} />
@@ -74,6 +76,7 @@ export const ModuleMenuItems = () => {
       </MainMenu.Item>
       <VoiceMenuItem />
       <BehaviorMenuItem />
+      <FullScreenMenuItem />
       <MainMenu.Item icon={MagicIcon} onSelect={() => openAgents(true)}>
         {agents.title}
       </MainMenu.Item>

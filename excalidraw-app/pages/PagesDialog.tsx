@@ -7,6 +7,7 @@ import { useReducer, useRef, useState } from "react";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
 import { useAtomValue } from "../app-jotai";
+import { canShare } from "../native";
 
 import { usePageMessages } from "./messages";
 import { PaperPicker } from "./PaperPicker";
@@ -72,7 +73,7 @@ export const PagesDialog = ({
       );
     }, m.openFailed);
 
-  const save = () =>
+  const save = (share = false) =>
     run(async () => {
       const layout = getLayout();
       if (!layout.used) {
@@ -80,8 +81,13 @@ export const PagesDialog = ({
         return;
       }
       const { savePdf } = await import("./savePdf");
-      await savePdf(api, layout, settings.paper, api.getName(), (page, count) =>
-        setProgress(m.saving(page, count)),
+      await savePdf(
+        api,
+        layout,
+        settings.paper,
+        api.getName(),
+        (page, count) => setProgress(m.saving(page, count)),
+        share,
       );
       onClose();
     }, m.saveFailed);
@@ -214,6 +220,14 @@ export const PagesDialog = ({
           disabled={progress !== null}
           onClick={() => void save()}
         />
+        {canShare("application/pdf") && (
+          <FilledButton
+            label={m.share}
+            variant="outlined"
+            disabled={progress !== null}
+            onClick={() => void save(true)}
+          />
+        )}
         {api.getSceneElements().some(isPdfPage) && (
           <FilledButton
             label={m.remove}

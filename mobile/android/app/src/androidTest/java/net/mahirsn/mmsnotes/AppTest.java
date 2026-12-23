@@ -177,6 +177,41 @@ public class AppTest {
         assertEquals("undefined/undefined", waitFor("seen", 20));
     }
 
+    @Test
+    public void sharesFiles() throws Exception {
+        Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
+        AtomicReference<Intent> chooser = new AtomicReference<>();
+        // stands in for Android's list of apps
+        instrumentation.addMonitor(
+            new Instrumentation.ActivityMonitor() {
+                @Override
+                public Instrumentation.ActivityResult onStartActivity(Intent intent) {
+                    if (!Intent.ACTION_CHOOSER.equals(intent.getAction())) {
+                        return null;
+                    }
+                    chooser.set(intent);
+                    return new Instrumentation.ActivityResult(Activity.RESULT_OK, null);
+                }
+            }
+        );
+        launch();
+        js(
+            "window.r='';Capacitor.nativePromise('MmsApp','write',{data:btoa('%PDF-shared')})" +
+                ".then(()=>Capacitor.nativePromise('MmsApp','share',{name:'../Ders: 1/2.pdf',type:'application/pdf'}))" +
+                ".then(()=>{r='offered'},(e)=>{r='failed '+e.message})"
+        );
+        assertEquals("offered", waitFor("r", 20));
+        Intent sent = chooser.get().getParcelableExtra(Intent.EXTRA_INTENT);
+        assertEquals("application/pdf", sent.getType());
+        Uri uri = sent.getParcelableExtra(Intent.EXTRA_STREAM);
+        assertEquals("content", uri.getScheme());
+        assertEquals(".._Ders_ 1_2.pdf", uri.getLastPathSegment());
+        try (InputStream in = instrumentation.getTargetContext().getContentResolver().openInputStream(uri)) {
+            byte[] buffer = new byte[64];
+            assertEquals("%PDF-shared", new String(buffer, 0, in.read(buffer)));
+        }
+    }
+
     /** The WebView may refuse the clipboard; what was copied in the app is pasted all the same. */
     @Test
     public void pastesWhatWasCopied() throws Exception {

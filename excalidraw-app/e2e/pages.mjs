@@ -10,6 +10,13 @@ await run(
   phone ? PHONE : TABLET,
   async ({ page, check, open, shot, scene, stroke, fingers, penHold }) => {
     const prefix = phone ? "pages-phone" : "pages-tablet";
+    // stands in for the list of apps, which this browser hasn't
+    await page.addInitScript(() => {
+      navigator.canShare = ({ files }) => files.length > 0;
+      navigator.share = async ({ files: [file] }) => {
+        window.shared = [file.name, await file.text()];
+      };
+    });
     await open();
     const openDialog = async () => {
       await page.locator(".main-menu-trigger").tap();
@@ -843,6 +850,16 @@ await run(
         partText.includes("/Count 2"),
       partFile.suggestedFilename(),
     );
+    await panel.locator('[data-page-action="share"]').click();
+    await page.waitForFunction(() => window.shared);
+    const [sharedName, sharedText] = await page.evaluate(() => window.shared);
+    check(
+      "or handed to another app",
+      sharedName.endsWith("(2, 3).pdf") &&
+        sharedText.startsWith("%PDF-") &&
+        sharedText.includes("/Count 2"),
+      sharedName,
+    );
     await act("copy");
     check(
       "two pages are copied at once",
@@ -862,6 +879,7 @@ await run(
 
     const saved = page.waitForEvent("download");
     await openDialog();
+    await shot(`${prefix}-share`);
     await page.getByText("PDF olarak kaydet").tap();
     const file = await saved;
     const bytes = await readFile(await file.path());

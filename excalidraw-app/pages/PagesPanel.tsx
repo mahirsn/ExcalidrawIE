@@ -9,6 +9,7 @@ import {
   collapseDownIcon,
   collapseUpIcon,
   createIcon,
+  downloadIcon,
   DuplicateIcon,
   eraser,
   PlusIcon,
@@ -26,6 +27,7 @@ import type { NonDeletedExcalidrawElement } from "@excalidraw/element/types";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
 import { useAtom } from "../app-jotai";
+import { canShare } from "../native";
 
 import { arrangePages, clearPage } from "./arrange";
 import { columnsOf } from "./layout";
@@ -329,7 +331,7 @@ const Panel = ({
   });
 
   const [saving, setSaving] = useState(false);
-  const savePages = async (indexes: number[]) => {
+  const savePages = async (indexes: number[], toShare = false) => {
     setSaving(true);
     const toast = (message: string, duration = Infinity) =>
       api.setToast({ message, duration });
@@ -350,6 +352,7 @@ const Panel = ({
             : numbers.join(", ")
         })`,
         (page, count) => toast(m.saving(page, count)),
+        toShare,
       );
       api.setToast(null);
     } catch (error) {
@@ -599,10 +602,22 @@ const Panel = ({
           {action(
             "save",
             m.savePages,
-            share,
+            downloadIcon,
             () => void savePages([...chosen].sort((a, b) => a - b)),
             !chosen.size || saving,
           )}
+          {canShare("application/pdf") &&
+            action(
+              "share",
+              m.sharePages,
+              share,
+              () =>
+                void savePages(
+                  [...chosen].sort((a, b) => a - b),
+                  true,
+                ),
+              !chosen.size || saving,
+            )}
           {action(
             "delete",
             m.deletePage,

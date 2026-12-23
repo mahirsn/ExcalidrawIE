@@ -1,6 +1,7 @@
 package net.mahirsn.mmsnotes;
 
 import android.app.Activity;
+import android.content.ClipData;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.net.Uri;
@@ -25,7 +26,7 @@ import java.net.URL;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * What the page asks of the app (excalidraw-app/native.ts): saving files, and
+ * What the page asks of the app (excalidraw-app/native.ts): saving and sharing files, and
  * updating to the newest release. Where an update comes from is fixed here,
  * and Android only installs it if it is signed with the same key.
  */
@@ -173,6 +174,37 @@ public class MmsAppPlugin extends Plugin {
             .setType(call.getString("type", "application/octet-stream"))
             .putExtra(Intent.EXTRA_TITLE, call.getString("name", "mmscalidraw"));
         startActivityForResult(call, intent, "onPlaceChosen");
+    }
+
+    /** Offers the file to other apps, which may read this one file only. */
+    @PluginMethod
+    public void share(PluginCall call) {
+        try {
+            String name = call.getString("name", "mmscalidraw").replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", "_");
+            File folder = new File(getContext().getCacheDir(), "shared");
+            // what was shared before has been read by now
+            File[] old = folder.listFiles();
+            if (old != null) {
+                for (File file : old) {
+                    file.delete();
+                }
+            }
+            File file = new File(folder, name);
+            folder.mkdirs();
+            if (!file.getCanonicalFile().getParentFile().equals(folder.getCanonicalFile()) || !pending().renameTo(file)) {
+                throw new IOException("Not moved");
+            }
+            Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", file);
+            Intent intent = new Intent(Intent.ACTION_SEND)
+                .setType(call.getString("type", "application/octet-stream"))
+                .putExtra(Intent.EXTRA_STREAM, uri)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            intent.setClipData(ClipData.newRawUri(name, uri));
+            getActivity().startActivity(Intent.createChooser(intent, null));
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("Not shared", e);
+        }
     }
 
     @ActivityCallback

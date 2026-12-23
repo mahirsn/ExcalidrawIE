@@ -64,18 +64,53 @@ const toBase64 = (blob: Blob) =>
     reader.readAsDataURL(blob);
   });
 
-/** Asks where to, and saves. */
-const saveFile = async (blob: Blob, name: string) => {
+/** Hands the app a file, for `save` or `share`. */
+const write = async (blob: Blob) => {
   for (let at = 0; at === 0 || at < blob.size; at += CHUNK) {
     await call("write", {
       data: await toBase64(blob.slice(at, at + CHUNK)),
       append: at > 0,
     });
   }
-  await call("save", {
-    name,
-    type: blob.type.split(";")[0] || "application/octet-stream",
-  });
+};
+
+const describe = (blob: Blob, name: string) => ({
+  name,
+  type: blob.type.split(";")[0] || "application/octet-stream",
+});
+
+/** Asks where to, and saves. */
+const saveFile = async (blob: Blob, name: string) => {
+  await write(blob);
+  await call("save", describe(blob, name));
+};
+
+/** Android's list of apps to send a file with. */
+const shareNatively = async (blob: Blob, name: string) => {
+  await write(blob);
+  await call("share", describe(blob, name));
+};
+
+/** Whether files of this kind can be sent to other apps from here. */
+export const canShare = (type: string) =>
+  isNativeApp() ||
+  !!navigator.canShare?.({ files: [new File([], "a", { type })] });
+
+/** Returns whether it was offered to other apps. */
+export const shareFile = async (blob: Blob, name: string) => {
+  if (isNativeApp()) {
+    await shareNatively(blob, name);
+    return true;
+  }
+  try {
+    await navigator.share({
+      files: [new File([blob], name, { type: blob.type })],
+    });
+    return true;
+  } catch (error: any) {
+    // closed again; else the browser found the tap too long ago
+    return error?.name === "AbortError";
+  }
 };
 
 /**

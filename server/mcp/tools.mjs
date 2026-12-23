@@ -178,7 +178,7 @@ export const createServer = (getNote) => {
 
   tool(
     "add_elements",
-    "Draws: boxes, ellipses and diamonds (`text` goes inside), texts, lines, arrows, freehand strokes, and frames, which hold and clip what has their `frameId`. An arrow with `start` and `end` stays tied to two shapes when they move. All of it is one step, and people can edit and erase it. Later ones are in front. A drawing can move by the laws of physics (100 units are a metre): circles and boxes fall and collide; a line whose end points at the middle of one and stops at its edge is a rod to hang it on, a zigzag line a spring; other lines, flat boxes and what is locked stay, as ground, slopes and walls. `physics` says it where that isn't enough. A person starts it: they select the things and press “Hareket ettir” (Set in motion).",
+    "Draws: boxes, ellipses and diamonds (`text` goes inside), texts, lines, arrows, freehand strokes, and frames, which hold and clip what has their `frameId`. An arrow with `start` and `end` stays tied to two shapes when they move. All of it is one step, and people can edit and erase it. Later ones are in front. A drawing can move by the laws of physics (100 units are a metre): circles and boxes fall and collide; a line whose end points at the middle of one and stops at its edge is a rod to hang it on, a zigzag line a spring; other lines, flat boxes and what is locked stay, as ground, slopes and walls. `physics` says it where that isn't enough. A person starts it: they select the things and press “Hareket ettir” (Set in motion). For exercises, `behavior` lets things be dragged to their places, tapped to show others, and come step by step, in the interaction mode.",
     {
       elements: z.array(z.object(addShape)).min(1).max(500),
       behind: z.boolean().optional().describe("behind everything else"),
@@ -200,8 +200,27 @@ export const createServer = (getNote) => {
             return own;
           });
           draft.add(created.flat(), { behind });
-          elements.forEach(({ frameId, start, end }, i) => {
-            const [{ id }] = created[i];
+          elements.forEach(({ frameId, start, end, behavior }, i) => {
+            const [{ id, customData }] = created[i];
+            if (behavior) {
+              // by the names of this call, or the ids of what was there
+              const { target, click } = behavior;
+              draft.set(id, {
+                customData: {
+                  ...customData,
+                  behavior: {
+                    ...behavior,
+                    ...(target && { target: idOf(target) }),
+                    ...(click && {
+                      click: click.map(({ ids, ...action }) => ({
+                        ...action,
+                        ...(ids && { ids: ids.map(idOf) }),
+                      })),
+                    }),
+                  },
+                },
+              });
+            }
             if (frameId) {
               draft.putInFrame([id], idOf(frameId));
             }

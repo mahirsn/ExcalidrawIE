@@ -200,6 +200,48 @@ test("how things move, for a person to start", async () => {
   await agent("delete_elements", { ids });
 });
 
+test("an exercise: pieces, places and a button", async () => {
+  const agent = await overHttp();
+  const { ids } = await agent("add_elements", {
+    elements: [
+      { id: "place", type: "rectangle", x: 0, y: 12000 },
+      {
+        id: "piece",
+        type: "rectangle",
+        x: 0,
+        y: 12200,
+        text: "Ekzon 1",
+        behavior: { drag: true, target: "place", step: 1 },
+      },
+      { id: "hint", type: "text", text: "İpucu", behavior: { hidden: true } },
+      {
+        type: "ellipse",
+        x: 0,
+        y: 12400,
+        behavior: { click: [{ do: "toggle", ids: ["hint"] }] },
+      },
+    ],
+  });
+  const [place, piece, hint, button] = ids;
+  const of = async (id) =>
+    (await stored()).find((element) => element.id === id).customData?.behavior;
+  assert.deepEqual(await of(piece), { drag: true, target: place, step: 1 });
+  assert.deepEqual(await of(hint), { hidden: true });
+  assert.deepEqual(await of(button), {
+    click: [{ do: "toggle", ids: [hint] }],
+  });
+  const read = await agent("read_note", { search: "İpucu" });
+  assert.deepEqual(read.elements[0].behavior, { hidden: true });
+  await agent("update_elements", { updates: [{ id: hint, behavior: null }] });
+  assert.equal(await of(hint), undefined);
+  await assert.rejects(
+    agent("update_elements", {
+      updates: [{ id: hint, behavior: { click: [{ do: "eval" }] } }],
+    }),
+  );
+  await agent("delete_elements", { ids });
+});
+
 test("frames, tied arrows and groups", async () => {
   const agent = await overHttp();
   const at = async (id) =>

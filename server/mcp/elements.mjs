@@ -93,6 +93,48 @@ const physics = z
   })
   .optional()
   .describe("how it behaves when a person sets the drawing in motion");
+/** the limits are the app's own: see behaviors/model.ts there */
+const behavior = z
+  .object({
+    drag: z.boolean().optional().describe("people can drag it"),
+    target: z
+      .string()
+      .max(100)
+      .optional()
+      .describe("with drag: id of the element that is its place, to snap to"),
+    step: z
+      .number()
+      .int()
+      .min(1)
+      .max(20)
+      .optional()
+      .describe("a step is done when all of it are in their places"),
+    click: z
+      .array(
+        z.object({
+          do: z.enum(["show", "hide", "toggle", "move", "reset"]),
+          ids: z.array(z.string().max(100)).max(200).optional(),
+          dx: z.number().min(-1e5).max(1e5).optional(),
+          dy: z.number().min(-1e5).max(1e5).optional(),
+        }),
+      )
+      .max(20)
+      .optional()
+      .describe("what a tap on it does, to the elements with these ids"),
+    hidden: z.boolean().optional().describe("not seen until a tap shows it"),
+    after: z
+      .number()
+      .int()
+      .min(1)
+      .max(20)
+      .optional()
+      .describe("not seen until this step is done"),
+  })
+  .nullable()
+  .optional()
+  .describe(
+    "what it does in the interaction mode; null takes it away. A group acts as one: give it to one of its elements",
+  );
 const tie = (end) =>
   z
     .string()
@@ -144,6 +186,7 @@ export const addShape = {
   start: tie("start"),
   end: tie("end"),
   physics,
+  behavior,
   data,
   x: number().optional(),
   y: number().optional(),
@@ -160,6 +203,7 @@ export const updateShape = {
   start: tie("start"),
   end: tie("end"),
   physics,
+  behavior,
   data,
   locked: z
     .boolean()
@@ -288,8 +332,14 @@ export const createElements = (shape) => {
   const { type, x = 0, y = 0 } = shape;
   const styled = {
     ...styleProps(shape, type),
-    ...(shape.data || shape.physics
-      ? { customData: defined({ data: shape.data, physics: shape.physics }) }
+    ...(shape.data || shape.physics || shape.behavior
+      ? {
+          customData: defined({
+            data: shape.data,
+            physics: shape.physics,
+            behavior: shape.behavior ?? undefined,
+          }),
+        }
       : {}),
   };
   if (type === "frame") {
@@ -389,7 +439,7 @@ export const changeElement = (note, { id, ...shape }) => {
     height: shape.height,
   });
   const props = { ...place, ...styleProps(shape, element.type) };
-  if (shape.data || shape.physics) {
+  if (shape.data || shape.physics || shape.behavior !== undefined) {
     const { customData } = element;
     props.customData = defined({
       ...customData,
@@ -397,6 +447,10 @@ export const changeElement = (note, { id, ...shape }) => {
       physics: shape.physics
         ? { ...customData?.physics, ...shape.physics }
         : customData?.physics,
+      behavior:
+        shape.behavior === undefined
+          ? customData?.behavior
+          : shape.behavior ?? undefined,
     });
   }
   if (shape.name !== undefined) {
@@ -595,6 +649,7 @@ export const describe = (element) => {
     end: element.endBinding?.elementId,
     data: element.customData?.data,
     physics: element.customData?.physics,
+    behavior: element.customData?.behavior,
     running: simulation ? !simulation.paused : undefined,
     strokeColor:
       element.strokeColor === "transparent" ? undefined : element.strokeColor,

@@ -4,6 +4,8 @@ import { foldText, joinItems, locate } from "./search";
 
 import type { Rect } from "./layout";
 import type { PdfBackground } from "./pdfFiles";
+import type { Letter } from "./textSelection";
+import type { PageViewport, PDFPageProxy } from "pdfjs-dist";
 import type { TextItem as PdfItem } from "pdfjs-dist/types/src/display/api";
 
 /** Folded text by page: small enough to keep for the longest book. */
@@ -43,47 +45,78 @@ const shareOf = (text: string, length: number) => {
     : length / text.length;
 };
 
-/** Where the hits are, from the page's corner, for a page so wide. */
+const viewportOf = (page: PDFPageProxy, rotation: number, width: number) => {
+  const turn = (page.rotate + rotation) % 360;
+  const natural = page.getViewport({ scale: 1, rotation: turn });
+  return page.getViewport({ scale: width / natural.width, rotation: turn });
+};
+
+/** The box of some letters of a text, from the page's corner. */
+const boxOf = (
+  { str, transform, width: length }: PdfItem,
+  from: number,
+  to: number,
+  viewport: PageViewport,
+): Rect => {
+  const [a, b, c, d, x, y] = transform as number[];
+  const along = Math.hypot(a, b) || 1;
+  const size = Math.hypot(c, d);
+  const [ux, uy] = [a / along, b / along];
+  const [vx, vy] = size ? [c / size, d / size] : [0, 1];
+  const corners = [
+    [shareOf(str, from) * length, -0.22 * size],
+    [shareOf(str, to) * length, 0.92 * size],
+  ].flatMap(([s], _, all) =>
+    all.map(([, t]) =>
+      viewport.convertToViewportPoint(x + ux * s + vx * t, y + uy * s + vy * t),
+    ),
+  );
+  const xs = corners.map(([left]) => left);
+  const ys = corners.map(([, top]) => top);
+  const [left, top] = [Math.min(...xs), Math.min(...ys)];
+  return {
+    x: left,
+    y: top,
+    width: Math.max(...xs) - left,
+    height: Math.max(...ys) - top,
+  };
+};
+
+/** Where the hits are, for a page so wide. */
 export const pdfHits = async (
   { asset, number, rotation }: PdfBackground,
   width: number,
   query: string,
 ): Promise<Rect[][]> => {
   const { page, items } = await itemsOf(asset, number);
-  const turn = (page.rotate + rotation) % 360;
-  const natural = page.getViewport({ scale: 1, rotation: turn });
-  const viewport = page.getViewport({
-    scale: width / natural.width,
-    rotation: turn,
-  });
+  const viewport = viewportOf(page, rotation, width);
   return locate(items, query).map((parts) =>
-    parts.map(({ item, from, to }) => {
-      const { str, transform, width: length } = items[item];
-      const [a, b, c, d, x, y] = transform as number[];
-      const along = Math.hypot(a, b) || 1;
-      const size = Math.hypot(c, d);
-      const [ux, uy] = [a / along, b / along];
-      const [vx, vy] = size ? [c / size, d / size] : [0, 1];
-      const corners = [
-        [shareOf(str, from) * length, -0.22 * size],
-        [shareOf(str, to) * length, 0.92 * size],
-      ].flatMap(([s], _, all) =>
-        all.map(([, t]) =>
-          viewport.convertToViewportPoint(
-            x + ux * s + vx * t,
-            y + uy * s + vy * t,
-          ),
-        ),
-      );
-      const xs = corners.map(([left]) => left);
-      const ys = corners.map(([, top]) => top);
-      const [left, top] = [Math.min(...xs), Math.min(...ys)];
-      return {
-        x: left,
-        y: top,
-        width: Math.max(...xs) - left,
-        height: Math.max(...ys) - top,
-      };
-    }),
+    parts.map(({ item, from, to }) => boxOf(items[item], from, to, viewport)),
   );
+};
+
+/** Every letter of a page, for a page so wide. */
+export const pdfLetters = async (
+  { asset, number, rotation }: PdfBackground,
+  width: number,
+): Promise<Letter[]> => {
+  const { page, items } = await itemsOf(asset, number);
+  const viewport = viewportOf(page, rotation, width);
+  const letters: Letter[] = [];
+  let line = 0;
+  for (const item of items) {
+    let at = 0;
+    for (const text of item.str) {
+      letters.push({
+        text,
+        line,
+        ...boxOf(item, at, at + text.length, viewport),
+      });
+      at += text.length;
+    }
+    if (item.hasEOL) {
+      line++;
+    }
+  }
+  return letters;
 };

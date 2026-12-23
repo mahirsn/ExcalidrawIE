@@ -22,6 +22,14 @@ export const straightIcon = icon(
   </>,
 );
 
+export const fitIcon = icon(
+  <>
+    <path d="M4 5h9M4 19h9" />
+    <path d="M5.5 15 8.5 8.5 11.5 15M6.6 13h3.8" />
+    <path d="M18 6v12m-2-10 2-2 2 2m-4 8 2 2 2-2" />
+  </>,
+);
+
 export const eyeIcon = icon(
   <>
     <path d="M2 12c4-7 16-7 20 0-4 7-16 7-20 0z" />

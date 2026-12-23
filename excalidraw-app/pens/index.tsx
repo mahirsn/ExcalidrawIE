@@ -14,8 +14,9 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
 import { useAtom } from "../app-jotai";
 import { useHostSlot } from "../hostSlot";
+import { textLineAt } from "../pages/pageLetters";
 
-import { eyeIcon, PEN_ICONS, starIcon, straightIcon } from "./icons";
+import { eyeIcon, fitIcon, PEN_ICONS, starIcon, straightIcon } from "./icons";
 import { usePenMessages } from "./messages";
 import {
   currentPen,
@@ -88,6 +89,8 @@ const PenBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
   const isTapePen = pen.type === "tape";
   const straightRef = useRef(isStraight);
   straightRef.current = isStraight || isTapePen;
+  const fitRef = useRef(false);
+  fitRef.current = state.fit && pen.type === "highlighter";
   useTapeTaps(api);
   useEffect(
     () =>
@@ -104,8 +107,25 @@ const PenBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
         // a stroke that has just begun, not one from before (e.g. panning)
         if (stroke?.points.length === 1) {
           api.mutateElement(stroke, strokeProps(penRef.current, stroke));
-          if (straightRef.current) {
-            keepStraight(api, stroke.id);
+          const straight = straightRef.current;
+          let end: number | null = null;
+          if (straight) {
+            keepStraight(api, stroke.id, () => end);
+          }
+          if (fitRef.current) {
+            void textLineAt(api.getSceneElements(), stroke.x, stroke.y).then(
+              (line) => {
+                if (line && !api.isDestroyed) {
+                  const radius = line.height / 2;
+                  end = straight ? radius : null;
+                  api.mutateElement(stroke, {
+                    // the ink is 2.8 times as wide (see shapes/ink.ts)
+                    strokeWidth: line.height / 2.8,
+                    ...(straight && { x: stroke.x + radius, y: line.middle }),
+                  });
+                }
+              },
+            );
           }
         }
       }),
@@ -166,6 +186,18 @@ const PenBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
           }
         >
           {straightIcon}
+        </button>
+      )}
+      {pen.type === "highlighter" && (
+        <button
+          type="button"
+          className="mms-pens__option"
+          title={m.fit}
+          aria-label={m.fit}
+          aria-pressed={state.fit}
+          onClick={() => setState({ fit: !state.fit })}
+        >
+          {fitIcon}
         </button>
       )}
       <button

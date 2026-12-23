@@ -53,6 +53,8 @@ type PenState = {
   favorites: Pen[];
   /** the pens that only draw straight lines */
   straight: PenType[];
+  /** on the text of a PDF, the highlighter is as thick as the text is high */
+  fit: boolean;
   /** the settings of the other tools, put back when the pen is put down */
   others: PenStyle | null;
 };
@@ -69,6 +71,7 @@ const DEFAULTS: PenState = {
   },
   favorites: [],
   straight: [],
+  fit: true,
   others: null,
 };
 

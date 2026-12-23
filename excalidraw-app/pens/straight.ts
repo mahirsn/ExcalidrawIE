@@ -19,7 +19,15 @@ export const straighten = (x: number, y: number): [number, number] =>
     : [x, y];
 
 /** Keeps a stroke that has just begun straight until the pen is lifted. */
-export const keepStraight = (api: ExcalidrawImperativeAPI, id: string) => {
+export const keepStraight = (
+  api: ExcalidrawImperativeAPI,
+  id: string,
+  /**
+   * When it follows a line of text, which is level: how far its round end
+   * reaches, so that it ends where the pen is.
+   */
+  getEnd: () => number | null = () => null,
+) => {
   let frame = 0;
 
   const strokeOf = () => {
@@ -37,7 +45,16 @@ export const keepStraight = (api: ExcalidrawImperativeAPI, id: string) => {
       return;
     }
     const [endX, endY] = stroke.points[stroke.points.length - 1];
-    const [x, y] = straighten(endX, endY);
+    const end = getEnd();
+    const isNew = stroke.points.length > 2;
+    const [x, y] =
+      end === null
+        ? straighten(endX, endY)
+        : [
+            // only a point the editor has just added is under the pen
+            isNew ? Math.sign(endX) * Math.max(1, Math.abs(endX) - end) : endX,
+            0,
+          ];
     if (stroke.points.length === 2 && x === endX && y === endY) {
       return;
     }

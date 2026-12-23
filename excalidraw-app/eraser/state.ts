@@ -5,12 +5,21 @@ export const ERASER_KINDS = ["whole", "part"] as const;
 export type EraserKind = typeof ERASER_KINDS[number];
 
 /** How wide the area eraser is, in screen pixels. */
-export const ERASER_SIZES = { small: 16, medium: 32, large: 64 } as const;
-export type EraserSize = keyof typeof ERASER_SIZES;
+export const ERASER_SIZE = { min: 8, max: 128, step: 4 } as const;
+const MEDIUM = 32;
+/** before the slider there were three */
+const NAMED: Record<string, number> = { small: 16, medium: MEDIUM, large: 64 };
+
+export const readSize = (saved: unknown) => {
+  const size = typeof saved === "string" ? NAMED[saved] : saved;
+  return typeof size === "number" && Number.isFinite(size)
+    ? Math.max(ERASER_SIZE.min, Math.min(ERASER_SIZE.max, size))
+    : MEDIUM;
+};
 
 export type EraserState = {
   kind: EraserKind;
-  size: EraserSize;
+  size: number;
   /** leaves everything but the highlighter's ink */
   highlighterOnly: boolean;
 };
@@ -22,11 +31,11 @@ const load = (): EraserState => {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}");
     return {
       kind: saved.kind === "part" ? "part" : "whole",
-      size: Object.hasOwn(ERASER_SIZES, saved.size) ? saved.size : "medium",
+      size: readSize(saved.size),
       highlighterOnly: saved.highlighterOnly === true,
     };
   } catch {
-    return { kind: "whole", size: "medium", highlighterOnly: false };
+    return { kind: "whole", size: MEDIUM, highlighterOnly: false };
   }
 };
 

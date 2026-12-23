@@ -15,11 +15,11 @@ import "../pens/pens.scss";
 
 import { handleEraser } from "./erase";
 import { useEraserMessages } from "./messages";
-import { ERASER_KINDS, ERASER_SIZES, eraserStateAtom } from "./state";
+import { ERASER_KINDS, ERASER_SIZE, eraserStateAtom } from "./state";
 
 import "./eraser.scss";
 
-import type { EraserKind, EraserSize } from "./state";
+import type { EraserKind } from "./state";
 
 /** Beside the pens: the two are never shown together. */
 const placeByToolbar = (container: HTMLElement, slot: HTMLElement) => {
@@ -64,8 +64,6 @@ const KIND_ICONS: Record<EraserKind, React.ReactNode> = {
   ),
 };
 
-const DOTS: Record<EraserSize, number> = { small: 3, medium: 5.5, large: 8.5 };
-
 const EraserBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
   const slot = useHostSlot("mms-pens-slot", placeByToolbar);
   const m = useEraserMessages();
@@ -107,20 +105,17 @@ const EraserBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
         {PEN_ICONS.highlighter}
       </button>
       {state.kind === "part" && (
-        <div className="mms-pens__favorites">
-          {(Object.keys(ERASER_SIZES) as EraserSize[]).map((size) => (
-            <button
-              key={size}
-              type="button"
-              title={m[size]}
-              aria-label={m[size]}
-              aria-pressed={size === state.size}
-              onClick={() => setState({ size })}
-            >
-              {icon(<circle cx="12" cy="12" r={DOTS[size]} />)}
-            </button>
-          ))}
-        </div>
+        <label className="mms-eraser__size">
+          {icon(<circle cx="12" cy="12" r={2 + Math.sqrt(state.size) * 0.8} />)}
+          <input
+            type="range"
+            {...ERASER_SIZE}
+            title={m.size}
+            aria-label={m.size}
+            value={state.size}
+            onChange={(event) => setState({ size: Number(event.target.value) })}
+          />
+        </label>
       )}
     </div>,
     slot,

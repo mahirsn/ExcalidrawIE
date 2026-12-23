@@ -43,10 +43,17 @@ await run(
       )) === "true",
     );
     await button("Yalnızca dokunduğu mürekkebi sil").tap();
-    await button("Büyük silgi").waitFor();
+    const size = page.locator(".mms-eraser input[type=range]");
+    await size.fill("96");
     await shot("eraser-bar");
+    await stroke([500, 200], [500, 700]);
+    const wide = await ink();
+    const cut = wide.length === 2 ? ends(wide[1])[0] - ends(wide[0])[1] : 0;
+    check("it erases as wide as was chosen", cut >= 96 && cut <= 102, cut);
+    await page.keyboard.press("Control+z");
+    await size.fill("32");
 
-    // across the stroke and the rectangle, with the medium one: 32 pixels
+    // across the stroke and the rectangle, 32 pixels wide
     await stroke([500, 200], [500, 700]);
     let left = await ink();
     const gap = left.length === 2 ? ends(left[1])[0] - ends(left[0])[1] : 0;

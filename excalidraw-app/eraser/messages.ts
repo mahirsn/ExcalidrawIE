@@ -5,9 +5,7 @@ const en = {
   whole: "Erase whole strokes and shapes",
   part: "Erase only the ink it touches",
   highlighterOnly: "Erase the highlighter only",
-  small: "Small eraser",
-  medium: "Medium eraser",
-  large: "Large eraser",
+  size: "How wide it erases",
 };
 
 const tr: typeof en = {
@@ -15,9 +13,7 @@ const tr: typeof en = {
   whole: "Çizgiyi ve şekli bütün sil",
   part: "Yalnızca dokunduğu mürekkebi sil",
   highlighterOnly: "Yalnızca fosforluyu sil",
-  small: "Küçük silgi",
-  medium: "Orta silgi",
-  large: "Büyük silgi",
+  size: "Silginin boyu",
 };
 
 export const useEraserMessages = () =>

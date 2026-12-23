@@ -1,4 +1,5 @@
 import { eraseFromStroke } from "./split";
+import { readSize } from "./state";
 
 import type { Ink } from "../shapes/strokeParts";
 
@@ -67,5 +68,14 @@ describe("the area eraser", () => {
     )!;
     expect(pieces).toHaveLength(2);
     expect(pieces.flat(2).every(Number.isFinite)).toBe(true);
+  });
+});
+
+describe("the eraser's size", () => {
+  it("is kept from before the slider, and within limits", () => {
+    expect(["small", "medium", "large"].map(readSize)).toEqual([16, 32, 64]);
+    expect([40, 1, 1e4, undefined, "?"].map(readSize)).toEqual([
+      40, 8, 128, 32, 32,
+    ]);
   });
 });

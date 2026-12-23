@@ -19,7 +19,6 @@ import { inkWidth } from "../shapes/ink";
 import { inkOf, shapeOf } from "../shapes/strokeParts";
 
 import { eraseFromStroke } from "./split";
-import { ERASER_SIZES } from "./state";
 
 import type { Spot } from "./split";
 import type { EraserState } from "./state";
@@ -277,7 +276,7 @@ export const handleEraser = (
     event.stopPropagation();
     erasing = {
       down: event,
-      size: eraser.kind === "whole" ? WHOLE_SIZE : ERASER_SIZES[eraser.size],
+      size: eraser.kind === "whole" ? WHOLE_SIZE : eraser.size,
       state: eraser,
       track: [toScene(event)],
       frame: 0,

@@ -93,11 +93,11 @@ Excalidraw'ın `data/LocalData` ve `data/localStorage` dosyaları, bugün `data/
 
 ## Fizik — KARAR + DENEY
 
-Gerçek Excalidraw nesneleri hareket eder; ikinci bir tuval yoktur.
+Kurallar gerçek Excalidraw nesnelerinindir. Oynarken nesneler düzenleyicide gizlenir, resimleri onun üstündeki bir tuvalde döner; böylece hiçbir kare belgeye, geri almaya, kayda ya da ortak çizime girmez.
 
 - Kurallar nesnenin `customData.physics` alanında, sahneler bir frame'in `customData.physicsScene` alanında durur. Belgeyle kaydedilir, eski Excalidraw'da bozulmaz.
 - Oynatma sırasında belge değişmez. Duraklatınca nesneler yerinde kalır; sıfırlayınca başlangıca döner.
-- `setElementRenderOverrides` belgeye, geçmişe ve kayda dokunmadan nesne kaydırır. **Ama döndüremez**, bu yüzden ip ve çubuk için yetmez. DENEY: döndürme için geçici sahne güncellemesi (`CaptureUpdateAction.NEVER`, kayıt ve paylaşım durdurulmuş) kaç nesnede 60 kare/sn verir?
+- `setElementRenderOverrides` belgeye, geçmişe ve kayda dokunmadan nesne kaydırır ve gizler, **ama döndüremez**. Onunla gizlenir, dönüş ayrı tuvalde çizilir. Bedeli: oynarken nesne, üstünde duran öbür çizimlerin de önünde görünür.
 - Birim: 100 tuval birimi = 1 metre, sahne başına değiştirilebilir. Y aşağı doğrudur.
 - Sabit adım, kareler arası ara değer. Sekme gizlenince durur.
 - Motor bir arayüzün arkasındadır. Optik ve devreler aynı "sahne + kural + çalışma zamanı" yapısına ayrı bir çalıştırıcı olarak girer.

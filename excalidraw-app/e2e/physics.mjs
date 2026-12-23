@@ -1,0 +1,201 @@
+/** A drawn line and ball swing, and the document stays as it was. */
+import { TABLET, run } from "./run.mjs";
+import { drawnPdf, samplePdf } from "./start.mjs";
+
+const PIVOT = [600, 200];
+const LONG = 220;
+const ball = Array.from({ length: 25 }, (_, i) => [
+  600 + Math.sin((i / 24) * 2 * Math.PI) * 30,
+  450 - Math.cos((i / 24) * 2 * Math.PI) * 30,
+]);
+
+await run(TABLET, async ({ page, check, open, shot, scene, hold }) => {
+  await open();
+  await page.keyboard.press("p");
+  await page.waitForTimeout(300);
+  await hold([PIVOT, [600, 300], [600, 200 + LONG]]);
+  await hold(ball);
+  const drawn = await scene();
+  check(
+    "a line and a ball are drawn",
+    drawn.map(({ type }) => type).join() === "line,ellipse",
+    drawn.map(({ type }) => type).join(),
+  );
+
+  await page.keyboard.press("v");
+  await page.keyboard.press("Control+a");
+  await page.waitForTimeout(300);
+  await shot("physics-offer");
+  await page.locator(".mms-physics button").tap();
+  const stage = page.locator("canvas.mms-physics-stage");
+  await stage.waitFor();
+  await page.waitForTimeout(500);
+
+  /** The middle of what is painted from the ball's height down. */
+  const painted = (selector) =>
+    page.evaluate((selector) => {
+      const canvas = document.querySelector(selector);
+      const { width, height } = canvas;
+      const { data } = canvas
+        .getContext("2d")
+        .getImageData(0, 0, width, height);
+      const ratio = width / canvas.getBoundingClientRect().width;
+      let [x1, y1, x2, y2, count] = [Infinity, Infinity, -1, -1, 0];
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          const at = (y * width + x) * 4;
+          if (data[at + 3] > 100 && data[at] < 128) {
+            count++;
+            x1 = Math.min(x1, x / ratio);
+            y1 = Math.min(y1, y / ratio);
+            x2 = Math.max(x2, x / ratio);
+            y2 = Math.max(y2, y / ratio);
+          }
+        }
+      }
+      return { x1, y1, x2, y2, count };
+    }, selector);
+  const STAGE = "canvas.mms-physics-stage";
+  const still = await painted(STAGE);
+  check(
+    "it hangs where it was drawn",
+    Math.abs((still.x1 + still.x2) / 2 - 600) < 4 &&
+      Math.abs(still.y1 - 200) < 5 &&
+      Math.abs(still.y2 - 480) < 6,
+    JSON.stringify(still),
+  );
+  check(
+    "and only there, not in the editor too",
+    (await painted("canvas.static")).count === 0,
+  );
+
+  // pulled to the right by the mouse, to about 45 degrees
+  await page.mouse.move(600, 450);
+  await page.mouse.down();
+  await page.mouse.move(777, 377, { steps: 10 });
+  await page.waitForTimeout(300);
+  const pulled = await painted(STAGE);
+  await shot("physics-pulled");
+  check("the ball is pulled", pulled.x2 > 780, JSON.stringify(pulled));
+  await page.mouse.up();
+  // half a swing of 2.5 m takes 1.6 s
+  let left = Infinity;
+  for (let i = 0; i < 30; i++) {
+    await page.waitForTimeout(80);
+    left = Math.min(left, (await painted(STAGE)).x1);
+  }
+  check("and swings as far to the other side", left > 385 && left < 420, left);
+
+  // how steady it is, with nothing else going on
+  const frames = await page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        const times = [];
+        let last = performance.now();
+        const next = (now) => {
+          times.push(now - last);
+          last = now;
+          if (times.length < 180) {
+            requestAnimationFrame(next);
+          } else {
+            times.sort((a, b) => a - b);
+            resolve({ half: times[90], most: times[171] });
+          }
+        };
+        requestAnimationFrame(next);
+      }),
+  );
+  // eslint-disable-next-line no-console
+  console.log(
+    `MEASURED frames of ${frames.half.toFixed(
+      1,
+    )} ms, 95 % below ${frames.most.toFixed(1)} ms`,
+  );
+
+  await page.locator('.mms-physics button[title="Duraklat"]').tap();
+  await page.waitForTimeout(200);
+  const paused = await painted(STAGE);
+  await page.waitForTimeout(400);
+  check(
+    "paused it stays",
+    JSON.stringify(await painted(STAGE)) === JSON.stringify(paused),
+  );
+  await page.locator('.mms-physics button[title="Başa dön"]').tap();
+  await page.waitForTimeout(200);
+  check(
+    "and goes back to the start",
+    Math.abs((await painted(STAGE)).x1 - still.x1) < 1,
+  );
+  check(
+    "nothing of it is in the document",
+    JSON.stringify(await scene()) === JSON.stringify(drawn),
+  );
+
+  await page.locator('.mms-physics button[title="Kapat"]').tap();
+  await page.waitForTimeout(300);
+  check(
+    "closed, the drawing is the editor's again",
+    (await stage.count()) === 0 && (await painted("canvas.static")).count > 0,
+  );
+  await page.keyboard.press("Control+z");
+  check(
+    "undo takes back the drawing, not the swinging",
+    (await scene()).filter(({ type }) => type === "ellipse").length === 0,
+  );
+  await page.keyboard.press("Control+Shift+z");
+
+  // deleted while it swings
+  await page.keyboard.press("v");
+  await page.keyboard.press("Control+a");
+  await page.locator(".mms-physics button").tap();
+  await stage.waitFor();
+  await page.keyboard.press("Control+z");
+  await page.waitForTimeout(300);
+  check(
+    "it ends when its drawing changes",
+    (await stage.count()) === 0 &&
+      (await page.locator(".mms-physics").count()) === 0,
+  );
+
+  // ---- on a page of a PDF ----
+  await page.keyboard.press("Control+z");
+  await page.locator(".main-menu-trigger").tap();
+  await page.getByText("Sayfalar ve PDF").tap();
+  await page.locator(".mms-pages-dialog input[data-open-pdf]").setInputFiles({
+    name: "sample.pdf",
+    mimeType: "application/pdf",
+    buffer: samplePdf(),
+  });
+  await page.locator(".mms-pages-dialog").waitFor({ state: "detached" });
+  await page.waitForTimeout(1000);
+  await drawnPdf(page, 1);
+  await page.keyboard.press("p");
+  await page.waitForTimeout(300);
+  await hold([PIVOT, [600, 300], [600, 200 + LONG]]);
+  await hold(ball);
+  const onPage = await scene();
+  await page.keyboard.press("v");
+  await page.keyboard.press("Control+a");
+  await page.locator(".mms-physics button").tap();
+  await stage.waitFor();
+  await page.mouse.move(600, 450);
+  await page.mouse.down();
+  await page.mouse.move(777, 377, { steps: 10 });
+  await page.waitForTimeout(300);
+  const overPdf = await painted(STAGE);
+  await shot("physics-pdf");
+  check(
+    "it is pulled on a PDF's page too",
+    overPdf.x2 > 780,
+    JSON.stringify(overPdf),
+  );
+  await page.mouse.up();
+  await page.waitForTimeout(1600);
+  const across = await painted(STAGE);
+  check("and swings there", across.x1 < 480, across.x1);
+  await page.locator('.mms-physics button[title="Kapat"]').tap();
+  check(
+    "the page keeps what was drawn",
+    JSON.stringify(await scene()) === JSON.stringify(onPage),
+  );
+});

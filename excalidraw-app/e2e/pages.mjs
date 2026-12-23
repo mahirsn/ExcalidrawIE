@@ -181,19 +181,11 @@ await run(
     await page.waitForTimeout(400);
     to = await sheet(0);
     check("two fingers apart zoom in", to.width > from.width * 1.8, to.width);
-    const pill = page.locator(".mms-zoom");
-    const percent = await pill.locator("span").textContent();
-    check("the zoom shows meanwhile", /^\d+%$/.test(percent), percent);
-    await shot(`${prefix}-zoom`);
-    await pill.locator("button").tap();
-    await page.waitForTimeout(200);
-    const fitted = await sheet(0);
     check(
-      "a tap fits the page to the width",
-      Math.abs(fitted.width - (width - 16)) < 3,
-      `${fitted.width} of ${width}`,
+      "the zoom is told once, by the editor",
+      (await page.getByText(/^\d+%$/).count()) <= 1,
     );
-    await pill.waitFor({ state: "detached", timeout: 4000 });
+    await shot(`${prefix}-zoom`);
     await pinch(300, 20);
     await pinch(300, 20);
     await page.waitForTimeout(400);

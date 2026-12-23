@@ -12,6 +12,7 @@ import {
   downloadIcon,
   DuplicateIcon,
   eraser,
+  LockedIcon,
   PlusIcon,
   searchIcon,
   share,
@@ -34,7 +35,7 @@ import { columnsOf } from "./layout";
 import { usePageMessages } from "./messages";
 import { holdPdfFiles, onPdfArrival } from "./pdfFiles";
 import { createPages, writeRecord } from "./record";
-import { panelDockedAtom } from "./state";
+import { canvasLockedAtom, panelDockedAtom } from "./state";
 import { usePageDrag } from "./usePageDrag";
 
 import type { ReactNode } from "react";
@@ -217,6 +218,7 @@ const Panel = ({
   const { pages, used } = layout;
   const listRef = useRef<HTMLDivElement>(null);
   const [view, setView] = useState({ top: 0, height: 800 });
+  const [locked, setLocked] = useAtom(canvasLockedAtom);
   const [marked, setMarked] = useState(false);
   const [elements, setElements] = useState(() => api.getSceneElements());
   // the one that was tapped, until the view moves on to another
@@ -473,6 +475,14 @@ const Panel = ({
           () => setChosen(chosen ? null : new Set()),
           false,
           !!chosen,
+        )}
+        {action(
+          "lock",
+          m.lock,
+          LockedIcon,
+          () => setLocked(!locked),
+          false,
+          locked,
         )}
         {action("settings", m.title, settingsIcon, onSettings)}
       </div>

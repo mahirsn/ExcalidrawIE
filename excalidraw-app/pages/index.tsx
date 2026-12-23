@@ -13,7 +13,6 @@ import {
   collapseDownIcon,
   collapseUpIcon,
   LockedIcon,
-  UnlockedIcon,
 } from "@excalidraw/excalidraw/components/icons";
 import { useUIAppState } from "@excalidraw/excalidraw/context/ui-appState";
 import clsx from "clsx";
@@ -59,7 +58,6 @@ import {
   pageTurner,
   panelDockedAtom,
 } from "./state";
-import { ZoomPill } from "./ZoomPill";
 
 import "./pages.scss";
 
@@ -481,14 +479,6 @@ const PageView = ({
         count={pages.length}
         top={offsets.top}
       />
-      <ZoomPill
-        api={api}
-        fitted={
-          turning ? minZoom : (width - offsets.left - offsets.right) / row.width
-        }
-        top={offsets.top}
-        onFit={() => show(pages[index], turning ? "page" : "width")}
-      />
       <PagesPanel
         api={api}
         layout={layout}
@@ -506,7 +496,7 @@ const PageView = ({
       />
       <Region area={phone ? "top-left" : "bottom-left"}>
         <Region.Item order={20}>
-          <div className="mms-page-pill Island">
+          <div className="mms-page-pill">
             {pulled && (
               <span
                 role="status"
@@ -551,15 +541,17 @@ const PageView = ({
             >
               {collapseDownIcon}
             </button>
-            <button
-              type="button"
-              title={m.lock}
-              aria-label={m.lock}
-              aria-pressed={locked}
-              onClick={() => setLocked(!locked)}
-            >
-              {locked ? LockedIcon : UnlockedIcon}
-            </button>
+            {locked && (
+              <button
+                type="button"
+                title={m.lock}
+                aria-label={m.lock}
+                aria-pressed
+                onClick={() => setLocked(false)}
+              >
+                {LockedIcon}
+              </button>
+            )}
           </div>
         </Region.Item>
       </Region>

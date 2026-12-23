@@ -55,7 +55,7 @@ Hareketleri kullanıcı yaptı; ekran videosu ve kalem sensörü kaydedildi. Tek
 ### Bizim için sonuçlar
 
 - Şekil için bekleme süremiz 500 ms (`shapes/index.ts`), Samsung'unkine yakın; değişmesi gerekmez.
-- Yakınlaştırırken yüzde ve sığdır düğmesi gösterilecek.
+- Yakınlaştırma yüzdesi için ayrı gösterge yok: Excalidraw'ın kendi sayacı kullanılır. Sığdırma sayfa panelindedir.
 - Silerken silginin boyu görünmeli.
 - Panel belgeyi kapatmadan açılır, sayfa numarası yazılabilir. Bizde sağda, çünkü solda kalem ayarları var.
 - Döndürme Samsung'un okuyucusunda yok, bizde var.
@@ -100,7 +100,7 @@ Sürüm 4.4.48.15. El yazısı motoru, silme ve avuç algılama makine kodundad�
 
 | Özellik | Durum |
 | --- | --- |
-| Alan silgisi, silginin boyu, yalnız vurgulayıcıyı silme, düz çizgi, bant, kalem boyu sürgüsü, yakınlaştırma göstergesi, tuval kilidi, şablonlar, savrulma eğrisi | Var; gerçek tablette denenmedi |
+| Alan silgisi, silginin boyu, yalnız vurgulayıcıyı silme, düz çizgi, bant, kalem boyu sürgüsü, tuval kilidi, şablonlar, savrulma eğrisi | Var; gerçek tablette denenmedi |
 | Kaydırma çubuğu, elle sayfa ekleme, sayfa sayfa görünüm, iki sayfa yan yana, sayfayı sürükleme ve temizleme, birkaç sayfa seçme ve kaydetme, sayfaya ayrı şablon, köşeden yer imi | Var; gerçek tablette denenmedi |
 | PDF'te arama, metin seçme, kopyalama ve vurgulama, vurgulayıcı kalınlığını metne uydurma | Var; taranmış PDF'te metin yok |
 | Ses kaydı ve yazıyla birlikte oynatma | Var; ekran kapalıyken kayıt denenmedi |

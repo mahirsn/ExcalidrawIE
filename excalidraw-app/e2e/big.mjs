@@ -171,8 +171,11 @@ await run(TABLET, async ({ page, check, shot, stroke, fingers }) => {
   );
 
   // ---- the canvas is locked ----
+  await page.locator(".mms-page-pill button").nth(1).click();
+  await page.locator('[data-page-action="lock"]').click();
+  await page.locator(".mms-page-pill button").nth(1).click();
+  await page.waitForTimeout(400);
   const sheet = page.locator(`[data-page="${count}"]`);
-  await page.locator(".mms-page-pill button").nth(3).click();
   const before = await sheet.boundingBox();
   await fingers(
     Array.from({ length: 12 }, (_, i) => [
@@ -187,4 +190,8 @@ await run(TABLET, async ({ page, check, shot, stroke, fingers }) => {
     `${before.width} → ${after.width}`,
   );
   await page.locator(".mms-page-pill button").nth(3).click();
+  check(
+    "the lock shows only while it is locked",
+    (await page.locator(".mms-page-pill button").count()) === 3,
+  );
 });

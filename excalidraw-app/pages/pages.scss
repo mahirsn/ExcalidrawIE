@@ -100,6 +100,10 @@
   height: var(--default-button-size, 2.25rem);
   padding: 0 0.25rem;
   font-size: 0.75rem;
+  // as the zoom and undo beside it
+  background-color: var(--color-surface-low);
+  border-radius: var(--border-radius-lg);
+  box-shadow: 0 0 0 1px var(--color-surface-lowest);
 
   button {
     display: flex;
@@ -414,41 +418,6 @@
   }
 }
 
-// below the search
-.excalidraw .mms-search-slot:not(:empty) ~ .mms-zoom-slot .mms-zoom {
-  margin-top: 3.5rem;
-}
-
-.excalidraw .mms-zoom {
-  position: absolute;
-  right: 1rem;
-  z-index: var(--zIndex-layerUI);
-  display: flex;
-  align-items: center;
-  padding: 0.25rem;
-  font-size: 0.875rem;
-  color: var(--color-on-surface);
-  pointer-events: var(--ui-pointerEvents);
-
-  span {
-    min-width: 3.5rem;
-    text-align: center;
-    font-variant-numeric: tabular-nums;
-  }
-
-  button {
-    height: 2.25rem;
-    padding: 0 0.75rem;
-    font: inherit;
-    color: var(--color-primary);
-    background: transparent;
-    border: 0;
-    border-radius: var(--border-radius-lg);
-    touch-action: manipulation;
-    cursor: pointer;
-  }
-}
-
 // in the middle of the bottom, wherever the page number is
 .excalidraw .mms-page-pull {
   position: fixed;
@@ -627,11 +596,6 @@
   }
 }
 
-.excalidraw .mms-zoom button:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-
 .excalidraw .mms-pages-panel__new i {
   display: flex;
   align-items: center;
@@ -653,7 +617,6 @@
     right: calc(var(--right-sidebar-width) - var(--space-factor) * 2);
   }
 
-  .mms-zoom,
   .mms-search {
     right: calc(var(--right-sidebar-width) + var(--space-factor) * 2);
   }

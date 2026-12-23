@@ -59,6 +59,16 @@ export class Note {
   /** what agents changed: pairs of before and after, the latest last */
   #history = [];
   #saving = Promise.resolve();
+  /** who is in the session, and which of them last answered an agent */
+  #members = [];
+  #device = null;
+  /** what was changed since a device last answered, and to which version */
+  #fresh = new Map();
+  /** what was asked of devices, by the id of the question */
+  #asked = new Map();
+  /** calls that are to be done once, and tests, for tools.mjs */
+  calls = new Map();
+  tests = new Map();
   #reading = Promise.resolve();
 
   /** `origin` is what the room server lets in; the site itself by default */
@@ -90,6 +100,9 @@ export class Note {
           if (type === "SCENE_INIT") {
             resolveScene();
           }
+          if (type === "AGENT_RESULT") {
+            this.#asked.get(payload.id)?.(payload);
+          }
         })
         .catch(() => {}); // not for this key, or not a message
     });
@@ -104,6 +117,7 @@ export class Note {
     // also after the connection was lost for a while
     const joined = new Promise((resolve) => {
       socket.on("room-user-change", (members) => {
+        this.#members = members;
         void this.#greet();
         resolve(members);
       });
@@ -192,6 +206,10 @@ export class Note {
       };
     });
     await this.#commit(pairs);
+    for (const { after } of pairs) {
+      const { version, versionNonce } = this.find(after.id);
+      this.#fresh.set(after.id, [version, versionNonce]);
+    }
     this.#history.push(
       pairs.map(({ before, after }) => ({
         before,
@@ -272,6 +290,71 @@ export class Note {
     );
   }
 
+  /**
+   * Asks a device where the drawing is open to do something with a scene.
+   * Nothing is asked twice: whether to try again is up to who called.
+   */
+  async ask(what, values, { device, seconds = 10 } = {}) {
+    const others = this.#members.filter((id) => id !== this.socket.id);
+    if (!others.length || (device && !others.includes(device))) {
+      return { status: "client_closed" };
+    }
+    if (!device && !others.includes(this.#device)) {
+      // the first that answers: other agents don't, nor do old versions
+      const found = await this.#question("hello", {}, undefined, 4);
+      if (!found) {
+        return { status: "timeout", error: "No open app answered." };
+      }
+      this.#device = found.device;
+    }
+    const to = device ?? this.#device;
+    // a long change may be read later than a short question that followed it
+    const needs = [...this.#fresh]
+      .slice(-500)
+      .map(([id, which]) => [id, ...which]);
+    const answer = await this.#question(
+      what,
+      { ...values, needs },
+      to,
+      seconds,
+    );
+    if (!answer) {
+      this.#device = null;
+      return {
+        status: "timeout",
+        error: "The app didn't answer: it may be in the background.",
+      };
+    }
+    if (!answer.error) {
+      needs.forEach(([id]) => this.#fresh.delete(id));
+    }
+    return answer.error
+      ? { status: "failed", error: String(answer.error), device: to }
+      : { status: "done", value: answer.value, device: to };
+  }
+
+  async #question(what, values, to, seconds) {
+    const id = crypto.randomUUID();
+    let timer;
+    const answered = new Promise((resolve) => {
+      this.#asked.set(id, resolve);
+      timer = setTimeout(() => resolve(null), seconds * 1000);
+    });
+    try {
+      await this.#send(
+        {
+          type: "AGENT_COMMAND",
+          payload: { id, from: this.socket.id, do: what, values },
+        },
+        to,
+      );
+      return await answered;
+    } finally {
+      clearTimeout(timer);
+      this.#asked.delete(id);
+    }
+  }
+
   async addFile(id, dataURL, mimeType) {
     const body = await packFile(this.key, dataURL, {
       id,
@@ -327,11 +410,15 @@ export class Note {
 
   async #change(elements, { save = true } = {}) {
     const now = Date.now();
-    const changed = elements.map((element) => ({
-      ...element,
-      versionNonce: randomInt(),
-      updated: now,
-    }));
+    // back to front: the app gives new places to what comes in another order,
+    // tells nobody of it, and may then take the next change for an older one
+    const changed = elements
+      .map((element) => ({
+        ...element,
+        versionNonce: randomInt(),
+        updated: now,
+      }))
+      .sort(byIndex);
     this.#merge(changed);
     await this.#send({
       type: "SCENE_UPDATE",

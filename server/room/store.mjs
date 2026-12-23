@@ -64,10 +64,10 @@ export const createStore = async (dir, maxBytes) => {
       return { status: 204, etag: etagOf(body) };
     });
 
-  /** Notes that a room was opened: its drawing is as new as today. */
-  const touch = (room) => {
+  /** Notes that something was opened: it is as new as today. */
+  const touch = (name) => {
     const now = new Date();
-    return fs.utimes(path.join(dir, "scenes", room), now, now).catch(missing);
+    return fs.utimes(path.join(dir, name), now, now).catch(missing);
   };
 
   /** Deletes the rooms nobody has opened since `before`, in ms. */
@@ -103,6 +103,14 @@ export const createStore = async (dir, maxBytes) => {
         });
         used -= stats.reduce((sum, stat) => sum + (stat?.size ?? 0), 0);
         count++;
+      }
+      for (const agent of await list("agents")) {
+        const file = path.join(dir, "agents", agent);
+        const stat = await fs.stat(file).catch(missing);
+        if (stat && stat.mtimeMs < before) {
+          await fs.rm(file, { force: true });
+          used -= stat.size;
+        }
       }
       return count;
     });

@@ -10,12 +10,13 @@ await run(TABLET, async ({ page, check, open, shot, stroke }) => {
   await page.locator(".main-menu-trigger").click();
   await page.getByText("Tercihler", { exact: true }).click();
   await page.getByText("Ajan bağla (MCP)").click();
-  await page.getByRole("button", { name: "Oturum başlat" }).click();
+  await page.getByRole("button", { name: "Bu notu ajana aç" }).click();
+  await page.locator('.mms-agents-dialog [data-open="true"]').waitFor();
   const field = page.locator(".mms-agents-dialog input").first();
   const address = await field.inputValue();
   check(
     "the dialog gives an address",
-    /\/mcp\/[\w-]+\/[\w-]{22}$/.test(address),
+    /\/mcp\/me\/[\w-]+\/[\w-]{22}$/.test(address),
   );
   await shot("agents");
 

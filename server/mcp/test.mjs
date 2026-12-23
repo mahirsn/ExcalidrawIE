@@ -10,7 +10,13 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 
-import { importKey, packScene, unpackScene } from "./cipher.mjs";
+import {
+  decrypt,
+  encrypt,
+  importKey,
+  packScene,
+  unpackScene,
+} from "./cipher.mjs";
 import { Note } from "./note.mjs";
 
 const ORIGIN = "https://app.test";
@@ -468,6 +474,327 @@ test("only with the right link, and only what is allowed", async () => {
   assert.equal((await fetch(`${MCP}/${ROOM}/${KEY}`)).status, 405);
 });
 
+test("scenes: made once, asked on a device, and a drawing again", async () => {
+  const agent = await overHttp();
+  const made = await agent("add_elements", {
+    elements: [
+      { type: "ellipse", id: "b", x: 5000, y: 0, width: 40, height: 40 },
+      { type: "rectangle", x: 4900, y: 200, width: 300, height: 10 },
+    ],
+  });
+  const [ball] = made.ids;
+  const call = { ids: made.ids, name: "Düşüş", idempotencyKey: "one" };
+  const [scene, again] = await Promise.all([
+    agent("convert_to_scene", call),
+    agent("convert_to_scene", call),
+  ]);
+  const { sceneId } = scene;
+  assert.equal(again.sceneId, sceneId);
+  const { scenes, live } = await agent("list_scenes");
+  assert.deepEqual(
+    scenes.map(({ sceneId, name, parts }) => [sceneId, name, parts]),
+    [[sceneId, "Düşüş", 2]],
+  );
+  // nobody has it open: that is said, and not that it was played
+  assert.equal(live.status, "client_closed");
+  assert.equal(
+    (await agent("play_scene", { sceneId })).status,
+    "client_closed",
+  );
+  assert.equal(
+    (await agent("run_scene_test", { sceneId })).status,
+    "client_closed",
+  );
+  const { result } = await agent("snapshot_scene", { sceneId, size: 200 });
+  assert.equal(result.content[0].type, "image");
+  assert.equal(JSON.parse(result.content[1].text).source, "placeholder");
+
+  await agent("set_scene_parameter", {
+    sceneId,
+    elementId: ball,
+    parameter: "mass",
+    value: 3,
+  });
+  await assert.rejects(
+    agent("set_scene_parameter", {
+      sceneId,
+      elementId: ball,
+      parameter: "mass",
+      value: -1,
+    }),
+    /from 0.001 to 10000/,
+  );
+  await agent("update_scene", { sceneId, speed: 0.5 });
+  const { definition, parts } = await agent("get_scene", { sceneId });
+  assert.equal(definition.speed, 0.5);
+  assert.equal(definition.frame, sceneId);
+  assert.equal(parts.find(({ id }) => id === ball).physics.mass, 3);
+
+  // a copy is another scene
+  const { ids } = await agent("duplicate_elements", {
+    ids: [sceneId],
+    dx: 900,
+  });
+  const copy = await agent("get_scene", { sceneId: ids[0] });
+  assert.equal(copy.definition.frame, ids[0]);
+  assert.equal(copy.parts.length, 2);
+  await agent("delete_elements", { ids, contents: true });
+
+  // ---- a device that has it open ----
+  const device = await new Note({
+    url: ROOMS,
+    origin: ORIGIN,
+    roomId: ROOM,
+    roomKey: KEY,
+    name: "device",
+  }).open();
+  test.after(() => device.close());
+  const asked = [];
+  const sent = [];
+  device.socket.on("client-broadcast", async (data, iv) => {
+    const { type, payload } = JSON.parse(
+      await decrypt(key, new Uint8Array(iv), new Uint8Array(data)),
+    );
+    if (type === "SCENE_UPDATE") {
+      sent.push(payload.elements.map(({ index }) => index));
+    }
+    if (type !== "AGENT_COMMAND") {
+      return;
+    }
+    asked.push(payload.do);
+    const value = {
+      step: { time: payload.values.count / 120 },
+      test: { id: payload.values.testId, status: "running" },
+      result: {
+        id: payload.values.testId,
+        status: "done",
+        measured: { steps: 5 },
+      },
+    }[payload.do];
+    const reply = await encrypt(
+      key,
+      Buffer.from(
+        JSON.stringify({
+          type: "AGENT_RESULT",
+          payload: {
+            id: payload.id,
+            device: device.socket.id,
+            value: value ?? {},
+          },
+        }),
+      ),
+    );
+    device.socket.emit("server-broadcast", payload.from, reply.data, reply.iv);
+  });
+  const stepped = await agent("step_scene", { sceneId, count: 12 });
+  assert.deepEqual([stepped.status, stepped.time], ["done", 0.1]);
+  const before = (await agent("read_note")).revision;
+  const run = { sceneId, steps: 5, idempotencyKey: "two" };
+  const tested = await agent("run_scene_test", run);
+  assert.deepEqual([tested.status, tested.measured.steps], ["done", 5]);
+  assert.equal((await agent("run_scene_test", run)).testId, tested.testId);
+  assert.equal(asked.filter((what) => what === "test").length, 1);
+  assert.equal(
+    (await agent("get_test_result", { testId: tested.testId })).measured.steps,
+    5,
+  );
+  assert.equal((await agent("read_note")).revision, before);
+  // the app gives new places to what isn't sent back to front
+  const fresh = await agent("add_elements", {
+    elements: [
+      { type: "frame", id: "f", x: 5000, y: 0, width: 300, height: 300 },
+      { type: "ellipse", frameId: "f", x: 5010, y: 0, width: 40, height: 40 },
+      { type: "ellipse", frameId: "f", x: 5110, y: 0, width: 40, height: 40 },
+      {
+        type: "line",
+        frameId: "f",
+        points: [
+          [5000, 200],
+          [5300, 200],
+        ],
+      },
+    ],
+  });
+  await agent("convert_to_scene", { frameId: fresh.ids[0] });
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  assert.ok(sent.length >= 2);
+  for (const places of sent) {
+    assert.deepEqual(places, [...places].sort());
+  }
+  await agent("delete_elements", { ids: [fresh.ids[0]], contents: true });
+  device.close();
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  assert.equal(
+    (await agent("pause_scene", { sceneId })).status,
+    "client_closed",
+  );
+
+  await agent("detach_scene", { sceneId });
+  assert.deepEqual((await agent("list_scenes")).scenes, []);
+  await agent("delete_elements", { ids: [sceneId], contents: true });
+});
+
+test("controls: made, tied, wrong ties told, in one call or many", async () => {
+  const agent = await overHttp();
+  const [cos, sin] = [Math.cos(Math.PI / 6), Math.sin(Math.PI / 6)];
+  // the ramp with its block, slider and display in one call
+  const { ids } = await agent("add_elements", {
+    elements: [
+      { id: "f", type: "frame", x: 9000, y: 0, width: 700, height: 500 },
+      {
+        ...{ id: "ramp", type: "line", frameId: "f" },
+        points: [
+          [9040, 440],
+          [9040 + 500 * cos, 440 - 500 * sin],
+        ],
+      },
+      {
+        ...{ id: "block", type: "rectangle", frameId: "f", angle: -30 },
+        x: 9040 + 300 * cos - 20 * sin - 40,
+        y: 440 - 300 * sin - 20 * cos - 20,
+        ...{ width: 80, height: 40, physics: { mass: 2 } },
+      },
+      {
+        ...{ type: "rectangle", frameId: "f", x: 9400, y: 300 },
+        ...{ width: 260, height: 60 },
+        control: {
+          ...{ kind: "slider", name: "theta", label: "Eğim", unit: "°" },
+          ...{ min: 0, max: 90, step: 1, value: 30 },
+          bindings: [
+            { to: [{ of: "ramp", property: "tilt" }], with: ["block"] },
+          ],
+        },
+      },
+    ],
+  });
+  const [frameId, ramp, block, slider] = ids;
+  const { sceneId } = await agent("convert_to_scene", { frameId });
+  const { controls, problems } = await agent("list_controls", { sceneId });
+  assert.deepEqual(problems, []);
+  assert.equal(controls[0].controlId, slider);
+  assert.equal(controls[0].bindings[0].to[0].of, ramp);
+  assert.deepEqual(controls[0].bindings[0].with, [block]);
+  // it is drawn, and all of it belongs to it
+  const shapes = (await stored()).filter(
+    ({ customData }) => customData?.controlShape,
+  );
+  assert.ok(shapes.length >= 4);
+  assert.ok(
+    shapes.every(
+      ({ frameId: own, id, customData }) =>
+        own === sceneId && customData.scenePart === id,
+    ),
+  );
+
+  const { properties } = await agent("list_bindable_properties", {
+    sceneId,
+    of: [block],
+  });
+  const friction = properties.find(({ property }) => property === "friction");
+  assert.deepEqual(
+    [friction.default, friction.writable, friction.live],
+    [0.5, true, true],
+  );
+  const both = await agent("list_bindable_properties", {
+    sceneId,
+    of: [block, ramp],
+  });
+  assert.ok(both.properties.some(({ property }) => property === "friction"));
+  assert.ok(!both.properties.some(({ property }) => property === "mass"));
+
+  const made = await agent("create_control", {
+    ...{ sceneId, kind: "slider", name: "mu", label: "Sürtünme" },
+    ...{ min: 0, max: 1, step: 0.01, value: 0.2 },
+  });
+  const { bindingId } = await agent("create_binding", {
+    ...{ sceneId, controlId: "mu" },
+    to: [{ of: block, property: "friction" }],
+  });
+  const value = async (property) =>
+    (await agent("get_property_value", { sceneId, of: block, property })).value;
+  assert.equal(await value("friction"), 0.2);
+  const wrong = await agent("update_binding", {
+    ...{ sceneId, controlId: "mu", bindingId },
+    formula: "value * nobody",
+  });
+  assert.equal(wrong.problems[0].what, "formula");
+  assert.equal((await agent("validate_bindings", { sceneId })).valid, false);
+  await agent("update_binding", {
+    ...{ sceneId, controlId: "mu", bindingId },
+    formula: "value * 2",
+  });
+  assert.equal(await value("friction"), 0.4);
+  await agent("set_control_value", {
+    ...{ sceneId, controlId: "mu", value: 0.3, keep: true },
+  });
+  assert.equal(await value("friction"), 0.6);
+  assert.equal(
+    (await agent("get_control_value", { sceneId, controlId: "mu" })).source,
+    "document",
+  );
+  await agent("remove_binding", { sceneId, controlId: "mu", bindingId });
+  assert.equal(await value("friction"), 0.5);
+  assert.equal((await agent("list_bindings", { sceneId })).bindings.length, 1);
+
+  const gauge = await agent("create_measurement", {
+    ...{ sceneId, of: block, property: "speed" },
+  });
+  const graph = await agent("create_live_graph", {
+    sceneId,
+    series: [{ of: block, property: "speed" }],
+  });
+  await agent("bind_graph_axis", {
+    ...{ sceneId, controlId: graph.controlId, axis: "y" },
+    ...{ of: block, property: "kinetic" },
+  });
+  const listed = (await agent("list_controls", { sceneId })).controls;
+  assert.equal(listed.length, 4);
+  assert.equal(
+    listed.find(({ controlId }) => controlId === graph.controlId).series.length,
+    2,
+  );
+  const places = listed.map(({ x, y, width, height }) => [x, y, width, height]);
+  for (const [i, a] of places.entries()) {
+    for (const b of places.slice(i + 1)) {
+      assert.ok(
+        a[0] + a[2] <= b[0] ||
+          b[0] + b[2] <= a[0] ||
+          a[1] + a[3] <= b[1] ||
+          b[1] + b[3] <= a[1],
+        "controls lie on each other",
+      );
+    }
+  }
+
+  // a copy is tied to the copies; what is deleted is told
+  const copied = await agent("duplicate_elements", {
+    ids: [sceneId],
+    dy: 2000,
+  });
+  const [copy] = copied.ids;
+  const other = await agent("list_controls", { sceneId: copy });
+  assert.deepEqual(other.problems, []);
+  assert.ok(!other.controls.some(({ controlId }) => controlId === slider));
+  assert.notEqual(
+    other.controls.find(({ name }) => name === "theta").bindings[0].to[0].of,
+    ramp,
+  );
+  await agent("delete_elements", { ids: [block] });
+  const broken = await agent("validate_bindings", { sceneId });
+  assert.ok(broken.problems.every(({ what }) => what === "missing"));
+  assert.ok(broken.problems.length >= 3);
+  await agent("undo");
+  assert.ok((await agent("validate_bindings", { sceneId })).valid);
+  await agent("update_control", {
+    ...{ sceneId, controlId: made.controlId, label: "Kinetik sürtünme" },
+  });
+  assert.ok(
+    (await stored()).some(({ text }) => /^Kinetik sür/.test(text ?? "")),
+  );
+  assert.ok(gauge.controlId);
+  await agent("delete_elements", { ids: [sceneId, copy], contents: true });
+});
+
 test("schemas that every client can read", async () => {
   const client = new Client({ name: "test", version: "1" });
   await client.connect(
@@ -475,7 +802,7 @@ test("schemas that every client can read", async () => {
   );
   test.after(() => client.close());
   const { tools } = await client.listTools();
-  assert.equal(tools.length, 14);
+  assert.equal(tools.length, 43);
   const check = (schema, where) => {
     assert.ok(!("$ref" in schema), `${where} refers to another part`);
     assert.ok(!Array.isArray(schema.items), `${where} is a tuple`);
@@ -502,4 +829,43 @@ test("on the agent's own computer", async () => {
     }),
   );
   assert.ok((await agent("read_note")).count > 0);
+});
+
+test("one address for good leads to what is open to it, and nowhere else", async () => {
+  const ID = "fedcba98765432100000";
+  const OWN = "BBBBBBBBBBBBBBBBBBBBBA";
+  const leave = async (what) => {
+    const response = await fetch(`${ROOMS}/collab/agents/${ID}`, {
+      method: "PUT",
+      headers: { Origin: ORIGIN },
+      body: await packScene(await importKey(OWN), what),
+    });
+    assert.equal(response.status, 204);
+  };
+  const agent = await overHttp(`me/${ID}`, OWN);
+  await assert.rejects(agent("read_note"), /No drawing is open/);
+
+  // two drawings, one after the other, and the address stays
+  const other = "aaaabbbbccccdddd0000";
+  const otherKey = "CCCCCCCCCCCCCCCCCCCCCA";
+  await fetch(`${ROOMS}/collab/scenes/${other}`, {
+    method: "PUT",
+    headers: { Origin: ORIGIN, "If-None-Match": "*" },
+    body: await packScene(await importKey(otherKey), []),
+  });
+  await leave({ room: other, key: otherKey });
+  assert.equal((await agent("read_note")).count, 0);
+  await agent("add_elements", {
+    elements: [{ type: "rectangle", x: 0, y: 0, width: 10, height: 10 }],
+  });
+  assert.equal((await agent("read_note")).count, 1);
+  await leave({ room: ROOM, key: KEY });
+  const { revision } = await agent("read_note");
+  assert.equal(revision, (await (await overHttp())("read_note")).revision);
+
+  await leave({});
+  await assert.rejects(agent("read_note"), /No drawing is open/);
+  // with another key it is no address at all
+  const wrong = await overHttp(`me/${ID}`, KEY);
+  await assert.rejects(wrong("read_note"));
 });

@@ -29,11 +29,12 @@ systemctl daemon-reload && systemctl enable --now mmscalidraw-room
 
 ## Agents
 
-[`mcp`](mcp) lets AI agents work on a drawing in a live session over the Model Context Protocol, at `https://draw.mahirsn.net/mcp/<room>/<key>` (in the app: menu, Agents). It joins the room like a person does. The address holds the key, so this service does see the drawing while an agent is connected; it keeps nothing and logs no address. `journalctl -u mmscalidraw-mcp` shows which kind of request came from which client, and how it was answered.
+[`mcp`](mcp) lets AI agents work on a drawing in a live session over the Model Context Protocol, at `https://draw.mahirsn.net/mcp/me/<id>/<key>` (in the app: menu, Preferences, Agents). That address is given to an agent once; the app leaves with the room server, encrypted with the key in the address, which one drawing it leads to now (`/collab/agents/<id>`). `/mcp/<room>/<key>` leads to one drawing for good. The service joins the room like a person does. The address holds the key, so this service does see the drawing while an agent is connected; it keeps nothing and logs no address. `journalctl -u mmscalidraw-mcp` shows which kind of request came from which client, and how it was answered.
 
 ```sh
 mkdir -p /usr/local/lib/mmscalidraw/mcp
-install -m 644 mcp/{http,note,draft,tools,elements,picture,cipher}.mjs mcp/package.json mcp/package-lock.json /usr/local/lib/mmscalidraw/mcp/
+npm ci --prefix mcp --ignore-scripts && npm run build --prefix mcp
+install -m 644 mcp/{http,note,draft,tools,elements,picture,cipher,scenes,controls,scene-model}.mjs mcp/package.json mcp/package-lock.json /usr/local/lib/mmscalidraw/mcp/
 npm ci --prefix /usr/local/lib/mmscalidraw/mcp --omit=dev --ignore-scripts
 install -m 644 mmscalidraw-mcp.service /etc/systemd/system/
 systemctl daemon-reload && systemctl enable --now mmscalidraw-mcp

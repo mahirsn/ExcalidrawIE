@@ -1,5 +1,8 @@
 /**
- * The same for agents that connect by address: /mcp/<room>/<key>. Here the
+ * The same for agents that connect by address: /mcp/<room>/<key> for one
+ * drawing, or /mcp/me/<id>/<key> for the one that somebody has opened to their
+ * agent just now. That address stays the same; which drawing it is, the app
+ * leaves with the room server, encrypted with the key of the address. Here the
  * server does see the key, and so the drawing, while an agent is at work.
  * Nothing of it is written down: addresses must stay out of every log.
  */
@@ -7,6 +10,7 @@ import http from "node:http";
 
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 
+import { importKey, unpackScene } from "./cipher.mjs";
 import { Note } from "./note.mjs";
 import { createServer } from "./tools.mjs";
 
@@ -18,7 +22,7 @@ const {
   MAX_NOTES = "30",
   IDLE_SECONDS = "300",
 } = process.env;
-const PATH = /^\/mcp\/([\w-]{8,64})\/([\w-]{22})\/?$/;
+const PATH = /^\/mcp\/(me\/)?([\w-]{8,64})\/([\w-]{22})\/?$/;
 const MAX_BODY = 8 * 1024 * 1024;
 
 /** @type {Map<string, { note: Promise<Note>, usedAt: number }>} */
@@ -51,6 +55,30 @@ const openNote = (roomId, roomKey) => {
   }
   entry.usedAt = Date.now();
   return entry.note;
+};
+
+const CLOSED =
+  "No drawing is open to agents. Ask the person to open one in the app: menu, Preferences, Agents (MCP), “Open this drawing to the agent”. The address stays the same.";
+
+/** The drawing that is open to the agent with this address now. */
+const openOwn = async (id, key) => {
+  const response = await fetch(`${ROOM_URL}/collab/agents/${id}`);
+  if (response.status === 404) {
+    throw new Error(CLOSED);
+  }
+  if (!response.ok) {
+    throw new Error(
+      "The server that knows which drawing it is doesn't answer.",
+    );
+  }
+  const { room, key: roomKey } = await unpackScene(
+    await importKey(key),
+    Buffer.from(await response.arrayBuffer()),
+  );
+  if (!/^[\w-]{8,64}$/.test(room) || !/^[\w-]{22}$/.test(roomKey)) {
+    throw new Error(CLOSED);
+  }
+  return openNote(room, roomKey);
 };
 
 setInterval(() => {
@@ -122,7 +150,8 @@ const handle = async (req, res) => {
   } catch {
     return end(400);
   }
-  const server = createServer(() => openNote(match[1], match[2]));
+  const [, isOwn, id, key] = match;
+  const server = createServer(() => (isOwn ? openOwn : openNote)(id, key));
   const transport = new StreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
     enableJsonResponse: true,

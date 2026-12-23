@@ -64,35 +64,47 @@ const data = z
   .optional()
   .describe("your own notes about it, told again by read_note");
 /** the limits are the app's own: see physics/rules.ts there */
+const between = (least, most, what) =>
+  z.number().min(least).max(most).optional().describe(what);
 const physics = z
   .object({
     behaves: z
-      .enum(["moves", "stays", "rod", "spring"])
+      .enum(["moves", "stays", "rod", "spring", "rope"])
       .optional()
-      .describe("shapes: moves or stays; lines: stays (ground), rod or spring"),
-    weight: z
-      .number()
-      .min(0.05)
-      .max(50)
-      .optional()
-      .describe("how heavy it is for its size, 1 by default"),
-    bounce: z.number().min(0).max(1).optional().describe("1 loses nothing"),
-    friction: z.number().min(0).max(2).optional().describe("0.5 by default"),
-    gravity: z
-      .number()
-      .min(0)
-      .max(50)
-      .optional()
-      .describe("m/s², 9.81 by default; give all that moves the same"),
-    stiffness: z
-      .number()
-      .min(1)
-      .max(2000)
-      .optional()
-      .describe("of a spring, in N/m, 20 by default"),
+      .describe(
+        "shapes: moves or stays; lines: stays (ground), rod, spring, or rope (which only pulls)",
+      ),
+    weight: between(
+      0.05,
+      50,
+      "how heavy it is for its size, in kg for each m²; 1 by default",
+    ),
+    mass: between(0.001, 10_000, "in kg, whatever its size: instead of weight"),
+    bounce: between(0, 1, "1 loses nothing"),
+    friction: between(
+      0,
+      2,
+      "0.5 by default; between two surfaces √(a·b), or the one that is given",
+    ),
+    staticFriction: between(0, 3, "while it doesn't slip, if it is another"),
+    gravity: between(
+      0,
+      50,
+      "m/s², 9.81 by default; give all that moves the same",
+    ),
+    stiffness: between(1, 2000, "of a spring, in N/m, 20 by default"),
+    damping: between(0, 1000, "of a spring, in N for each m/s"),
+    drag: between(0, 1000, "of the air, in N for each m/s"),
+    speedX: between(-100, 100, "at the start, in m/s to the right"),
+    speedY: between(-100, 100, "at the start, in m/s up"),
+    spin: between(-100, 100, "at the start, in rad/s clockwise"),
+    forceX: between(-10_000, 10_000, "pushes all the time: N to the right"),
+    forceY: between(-10_000, 10_000, "N up"),
+    torque: between(-10_000, 10_000, "N·m clockwise"),
+    collides: z.boolean().optional().describe("false goes through everything"),
   })
   .optional()
-  .describe("how it behaves when a person sets the drawing in motion");
+  .describe("how it behaves in a scene, or when a person sets it in motion");
 /** the limits are the app's own: see behaviors/model.ts there */
 const behavior = z
   .object({

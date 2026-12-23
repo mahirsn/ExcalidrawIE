@@ -5,6 +5,7 @@
   "type": "module",
   "bin": "stdio.mjs",
   "scripts": {
+    "build": "esbuild ../../excalidraw-app/scenes/forAgents.ts --bundle --platform=node --format=esm --external:planck --outfile=scene-model.mjs",
     "start": "node http.mjs",
     "test": "node --test --test-force-exit test.mjs"
   },
@@ -13,7 +14,11 @@
     "@resvg/resvg-js": "2.6.2",
     "dejavu-fonts-ttf": "2.37.3",
     "fractional-indexing": "3.2.0",
+    "planck": "1.5.1",
     "socket.io-client": "4.8.1",
     "zod": "3.25.76"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.10"
   }
 }

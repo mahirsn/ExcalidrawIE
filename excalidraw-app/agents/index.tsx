@@ -1,7 +1,7 @@
 /**
- * Agents (MCP): the address with which an agent works on the drawing. It
- * joins the live session like a person does (server/mcp), so there has to be
- * one.
+ * Agents (MCP): one address for good, and which drawing is open to it. The
+ * agent joins the live session of that like a person does (server/mcp), so
+ * there has to be one.
  */
 import { copyTextToSystemClipboard } from "@excalidraw/excalidraw/clipboard";
 import { Dialog } from "@excalidraw/excalidraw/components/Dialog";
@@ -13,31 +13,61 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
 import { atom, useAtom, useAtomValue } from "../app-jotai";
 import { activeRoomLinkAtom, collabAPIAtom } from "../collab/Collab";
+import { getCollaborationLinkData } from "../data";
 
 import { useAgentMessages } from "./messages";
+import { addressOf, makeAgent, openTo, ownAgentAtom } from "./own";
 import { recordAgents } from "./undo";
 
 import "./agents.scss";
+
+import type { OwnAgent } from "./own";
 
 export { useAgentMessages } from "./messages";
 
 export const agentsDialogOpenAtom = atom(false);
 
-export const agentAddress = (roomLink: string) => {
-  const room = /#room=([\w-]+),([\w-]+)$/.exec(roomLink);
-  return (
-    room &&
-    `${import.meta.env.VITE_APP_WS_SERVER_URL}/mcp/${room[1]}/${room[2]}`
-  );
-};
-
 const AgentsDialog = ({ onClose }: { onClose: () => void }) => {
   const m = useAgentMessages();
   const collabAPI = useAtomValue(collabAPIAtom);
   const roomLink = useAtomValue(activeRoomLinkAtom);
+  const [agent, setAgent] = useAtom(ownAgentAtom);
   const [copied, setCopied] = useState<string | null>(null);
-  const address = roomLink && agentAddress(roomLink);
+  /** waits for a session, which this drawing doesn't have yet */
+  const [isOpening, setIsOpening] = useState(false);
+  const [hasFailed, setHasFailed] = useState(false);
+  const room = roomLink ? getCollaborationLinkData(roomLink) : null;
+  const isHere = !!agent?.room && agent.room === room?.roomId;
 
+  const attempt = async (work: () => Promise<OwnAgent>) => {
+    setHasFailed(false);
+    try {
+      setAgent(await work());
+    } catch {
+      setHasFailed(true);
+    }
+  };
+  useEffect(() => {
+    if (!agent) {
+      void makeAgent().then(setAgent);
+    }
+  }, [agent, setAgent]);
+  useEffect(() => {
+    const opened = roomLink ? getCollaborationLinkData(roomLink) : null;
+    if (!isOpening || !agent || !opened) {
+      return;
+    }
+    setIsOpening(false);
+    openTo(agent, opened).then(setAgent, () => setHasFailed(true));
+  }, [isOpening, agent, roomLink, setAgent]);
+
+  const open = () => {
+    setHasFailed(false);
+    setIsOpening(true);
+    if (!roomLink) {
+      void collabAPI?.startCollaboration(null);
+    }
+  };
   const row = (label: string, value: string) => (
     <div className="mms-agents-dialog__row">
       <TextField label={label} readonly fullWidth value={value} />
@@ -59,24 +89,47 @@ const AgentsDialog = ({ onClose }: { onClose: () => void }) => {
       className="mms-agents-dialog"
       onCloseRequest={onClose}
     >
-      <p>{m.about}</p>
-      {address ? (
-        <>
-          {row(m.address, address)}
-          {row(
-            "Claude Code",
-            `claude mcp add --transport http mmscalidraw ${address}`,
-          )}
-          <p>{m.privacy}</p>
-        </>
-      ) : (
-        <>
-          <p>{m.session}</p>
+      <p role="status" data-open={isHere}>
+        {isHere ? m.here : agent?.room ? m.elsewhere : m.nowhere}
+      </p>
+      <div className="mms-agents-dialog__row">
+        {!isHere && (
           <FilledButton
             size="large"
-            label={m.start}
-            disabled={!collabAPI}
-            onClick={() => void collabAPI?.startCollaboration(null)}
+            label={m.open}
+            disabled={!collabAPI || !agent || isOpening}
+            onClick={open}
+          />
+        )}
+        {agent?.room && (
+          <FilledButton
+            size="large"
+            variant="outlined"
+            label={m.close}
+            onClick={() => attempt(() => openTo(agent, null))}
+          />
+        )}
+      </div>
+      {hasFailed && <p role="alert">{m.failed}</p>}
+      {agent && (
+        <>
+          <p>{m.once}</p>
+          {row(m.address, addressOf(agent))}
+          {row(
+            "Claude Code",
+            `claude mcp add --transport http mmscalidraw ${addressOf(agent)}`,
+          )}
+          <p>{m.privacy}</p>
+          <FilledButton
+            variant="outlined"
+            label={m.renew}
+            onClick={() =>
+              // the old address leads nowhere before there is a new one
+              attempt(async () => {
+                await openTo(agent, null);
+                return makeAgent();
+              })
+            }
           />
         </>
       )}

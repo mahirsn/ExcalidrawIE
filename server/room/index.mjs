@@ -29,6 +29,9 @@ const isAllowed = (origin) => !origins.length || origins.includes(origin);
 
 const store = await createStore(STATE_DIRECTORY, Number(MAX_STORED_MB) * MB);
 
+const MAX_AGENT = 1024;
+/** which drawing somebody's agent works on; encrypted like all the rest */
+const AGENT = /^\/collab\/agents\/([\w-]{16,64})$/;
 const SCENE = /^\/collab\/scenes\/([\w-]{8,64})$/;
 const FILE =
   /^\/collab\/files\/(rooms|shareLinks)\/([\w-]{8,64})\/([\w-]{8,64})$/;
@@ -58,10 +61,13 @@ const handle = async (req, res) => {
 
   const scene = SCENE.exec(req.url);
   const file = FILE.exec(req.url.replace(/\?.*$/, ""));
-  if (!scene && !file) {
+  const agent = AGENT.exec(req.url);
+  if (!scene && !file && !agent) {
     return end(404);
   }
-  const name = scene
+  const name = agent
+    ? `agents/${agent[1]}`
+    : scene
     ? `scenes/${scene[1]}`
     : `files/${file[1]}/${file[2]}/${file[3]}`;
 
@@ -70,13 +76,13 @@ const handle = async (req, res) => {
     if (!stored) {
       return end(404);
     }
-    if (scene) {
-      await store.touch(scene[1]);
+    if (!file) {
+      await store.touch(name);
     }
     res.writeHead(200, {
       "Content-Type": "application/octet-stream",
       "Content-Length": stored.body.length,
-      "Cache-Control": scene ? "no-store" : "private, max-age=31536000",
+      "Cache-Control": !file ? "no-store" : "private, max-age=31536000",
       ETag: stored.etag,
     });
     return res.end(stored.body);
@@ -96,7 +102,10 @@ const handle = async (req, res) => {
   if (req.method !== "PUT") {
     return end(405);
   }
-  const body = await readBody(req, scene ? MAX_SCENE : MAX_FILE);
+  const body = await readBody(
+    req,
+    agent ? MAX_AGENT : scene ? MAX_SCENE : MAX_FILE,
+  );
   if (!body) {
     res.setHeader("Connection", "close");
     return end(413);
@@ -108,7 +117,11 @@ const handle = async (req, res) => {
   const { status, etag } = await store.write(
     name,
     body,
-    scene ? { ifMatch, ifNoneMatch: ifMatch ? "" : "*" } : { ifNoneMatch: "*" },
+    agent
+      ? {} // the last one counts
+      : scene
+      ? { ifMatch, ifNoneMatch: ifMatch ? "" : "*" }
+      : { ifNoneMatch: "*" },
   );
   if (etag) {
     res.setHeader("ETag", etag);
@@ -152,7 +165,7 @@ io.on("connection", (socket) => {
       return;
     }
     await socket.join(room);
-    store.touch(room).catch((error) => console.error(error));
+    store.touch(`scenes/${room}`).catch((error) => console.error(error));
     if (members(room).length <= 1) {
       socket.emit("first-in-room");
     } else {

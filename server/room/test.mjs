@@ -73,6 +73,19 @@ test("a scene is only replaced by who has seen it", async () => {
   assert.equal(await (await fetch(`${URL}/collab/${url}`)).text(), "two");
 });
 
+test("where an agent works is replaced each time, and small", async () => {
+  const url = "agents/0123456789abcdef4567";
+  assert.equal((await fetch(`${URL}/collab/${url}`)).status, 404);
+  assert.equal((await put(url, "one")).status, 204);
+  assert.equal((await put(url, "two")).status, 204);
+  assert.equal(await (await fetch(`${URL}/collab/${url}`)).text(), "two");
+  assert.equal((await put(url, "x".repeat(2000))).status, 413);
+  assert.equal(
+    (await put(url, "x", { Origin: "https://other.test" })).status,
+    403,
+  );
+});
+
 test("files stay as they were first saved", async () => {
   const url = `files/rooms/${ROOM}/aaaaaaaaaaaa`;
   assert.equal((await put(url, "image")).status, 204);
@@ -164,8 +177,8 @@ test("rooms nobody opens go, with their files", async (t) => {
   }
   const more = Buffer.alloc(40);
   assert.equal((await store.write("scenes/more", more, {})).status, 507);
-  await store.touch("opened01");
-  await store.touch("missing1");
+  await store.touch("scenes/opened01");
+  await store.touch("scenes/missing1");
   const now = new Date();
   await fs.utimes(path.join(place, names[7]), now, now);
   const count = await store.expire(Date.now() - 1e8, (r) => r === "within01");

@@ -18,6 +18,7 @@ Etiketler: **VAR** çalışıyor · **KARAR** bu yönde yapılacak · **DENEY** 
 | Yazma alanı, yazıdaki bağlantılar | VAR, `writingPad/`, `links/` |  |
 | Ses kaydı | VAR, `voice/` | Ortak çizimde paylaşılmaz |
 | Fizik ve davranışlar | VAR, `physics/`, `behaviors/` | En çok 80 nesne |
+| Kalıcı sahneler ve kontroller | VAR, `scenes/` | Bir sahnede en çok 1000 parça |
 | Ortak çizim, MCP | VAR, `server/` | 180 gün açılmayan oda silinir, sınır 5 GB |
 
 ### Teknik borç
@@ -145,8 +146,23 @@ Olay → koşul → eylem listesi, veri olarak saklanır. Kod çalıştırılmaz
 - Yapay zekânın eklediği her şey düzenlenebilir ve silinebilir olur.
 - Bir araç çağrısı tek değişikliktir: ya tamamı uygulanır ya hiçbiri.
 - Fizik araçları kuralı yazar; simülasyon cihazda çalışır.
+- Her cihazın ajan adresi birdir ve değişmez; hangi notu göstereceğini kullanıcı uygulamada seçer, aynı anda yalnızca biri açıktır (`agents/own.ts`). Odaya giden öğeler hep tuval sırasında gönderilir: karışık gelirse uygulama onları sessizce yeniden numaralar ve sonraki değişiklikler kaybolabilir.
 - Bağlantı yalnızca kullanıcının paylaştığı belgeyi görür. Diğer belgelerin adları dahil hiçbir şeyi görmez; klasör paylaşımı ayrı ve açık bir izindir.
 
 ## Güvenlik
 
 İçe aktarılan HTML ve JavaScript güvenilmezdir: `sandbox="allow-scripts"`, aynı kaynak yok, ağ kapalı. Uygulamanın CSP'si yoktur; simülasyonun kendi çerçevesini başka adrese götürmesi ve WebRTC açıktır. Tam yalıtım iddia edilmez.
+
+## Sahneler ve kontroller (`scenes/`)
+
+- Sahne, çerçevenin `customData.scene` alanındaki sürümlü tanımdır; parçaları `customData.scenePart` ile bilinir. Oynarken belgeye, geçmişe ve MCP sürümüne hiçbir şey yazılmaz: hareket `renderOverrides` ve ayrı bir tuval katmanıyla gösterilir.
+- Zaman 1/120 s'lik adımlarla ilerler (`player.ts`). Motor her adımı 8'e, 12'den çok cisim varsa 4'e böler. Ekranın hızı sonucu değiştirmez; ekrandan uzak kalan süre atlanır.
+- Birimler: 100 tuval birimi = 1 m, kg, s, N. y yukarı doğru artar; ekran yönüne yalnızca sınırda çevrilir.
+- `mass` kilogramdır. Verilmezse kütle = alan (m²) × `weight`; `weight` yani "ağırlık" çizilen büyüklüğe göre yoğunluktur, newton değildir. İkisi de varsa `mass` geçerlidir.
+- İki yüzeyin sürtünmesi √(a·b) alınır; yalnız biri verilmişse o, hiçbiri verilmemişse 0,5 geçerlidir. Zıplamada büyük olan geçerlidir.
+- Çarpışan cisimler arasında en çok 3 mm'lik bir temas payı kalır; enerji karşılaştırmaları ilk adımdan sonra yapılır.
+- Sürekli çarpışma denetimi az cisimli sahnelerde hep açıktır; 12'den çok cisimde yalnızca bir cisim bir alt adımda yarıçapının dörtte birinden çok yol alırken açılır.
+- Kontroller (`controls.ts`) sıradan şekillerdir; bağları `customData.control.bindings` içinde kalıcı kimlikle durur ve kopyalanınca yeniden eşlenir. Bağlanabilen özellikler tek kayıttadır (`properties.ts`). Formülleri `expression.ts` okur; kod çalıştırılmaz.
+- "Başa dön" yerleri, hızları, zamanı, izleri, grafikleri ve adımları geri alır, kontrollerin değerine dokunmaz. "Varsayılanlar" kontrolleri de ilk değerine döndürür. Açı, uzunluk ve başlangıç hızı gibi özellikler değişince sahne başa döner; sürtünme, kütle ve yerçekimi oynarken değişir.
+- Alan (`field`) formülünü her karede küçük bir resme boyar; çözünürlüğü kare başına 5 ms'lik bütçeye göre kendisi ayarlar.
+- Kabul testleri: `scenes.test.ts` (10–15), `chains.test.ts` (01–06), `session.test.ts` (kontroller ve 07–09), `e2e/sceneAgents.mjs`, `e2e/controls.mjs`, `e2e/samples.mjs`. MCP sunucusunun sahne modeli `server/mcp` içinde `npm run build` ile derlenir.

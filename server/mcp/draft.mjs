@@ -147,6 +147,11 @@ export class Draft {
     return this.elements().filter(({ id }) => wanted.has(id));
   }
 
+  /** Around all of them: left, top, right, bottom. */
+  bounds(ids) {
+    return around(ids.map((id) => outerBounds(this.get(id))));
+  }
+
   /** What moves as one: groups stay together, texts go with their shapes. */
   #units(ids) {
     const units = new Map();

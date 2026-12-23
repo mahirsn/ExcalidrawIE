@@ -2,6 +2,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 
+import { controlSchema, drawControl, setControl } from "./controls.mjs";
 import {
   addShape,
   boundsOf,
@@ -17,6 +18,7 @@ import {
   updateShape,
 } from "./elements.mjs";
 import { drawPicture } from "./picture.mjs";
+import { addSceneTools, copiedData } from "./scenes.mjs";
 
 const INSTRUCTIONS = `This is one shared drawing (a note) in mmscalidraw, an Excalidraw with live simulations and PDF pages. People may be looking at it: every change shows on their screens at once. Each change is one step of their undo button, too; you can take your own back with undo.
 Units are canvas units, x to the right and y down. Start with read_note, and view_note to see handwriting and layout. Put new things in free space, 40 units from what is there, unless asked otherwise. Pages are 794 wide.
@@ -178,9 +180,12 @@ export const createServer = (getNote) => {
 
   tool(
     "add_elements",
-    "Draws: boxes, ellipses and diamonds (`text` goes inside), texts, lines, arrows, freehand strokes, and frames, which hold and clip what has their `frameId`. An arrow with `start` and `end` stays tied to two shapes when they move. All of it is one step, and people can edit and erase it. Later ones are in front. A drawing can move by the laws of physics (100 units are a metre): circles and boxes fall and collide; a line whose end points at the middle of one and stops at its edge is a rod to hang it on, a zigzag line a spring; other lines, flat boxes and what is locked stay, as ground, slopes and walls. `physics` says it where that isn't enough. A person starts it: they select the things and press “Hareket ettir” (Set in motion). For exercises, `behavior` lets things be dragged to their places, tapped to show others, and come step by step, in the interaction mode.",
+    "Draws: boxes, ellipses and diamonds (`text` goes inside), texts, lines, arrows, freehand strokes, and frames, which hold and clip what has their `frameId`. An arrow with `start` and `end` stays tied to two shapes when they move. All of it is one step, and people can edit and erase it. Later ones are in front. A drawing can move by the laws of physics (100 units are a metre): circles and boxes fall and collide; a line whose end points at the middle of one and stops at its edge is a rod to hang it on, a zigzag line a spring; other lines, flat boxes and what is locked stay, as ground, slopes and walls. `physics` says it where that isn't enough. convert_to_scene makes a lasting simulation of it, which run_scene_test can test; else a person starts it: they select the things and press “Hareket ettir” (Set in motion). For exercises, `behavior` lets things be dragged to their places, tapped to show others, and come step by step, in the interaction mode.",
     {
-      elements: z.array(z.object(addShape)).min(1).max(500),
+      elements: z
+        .array(z.object({ ...addShape, control: controlSchema() }))
+        .min(1)
+        .max(500),
       behind: z.boolean().optional().describe("behind everything else"),
       ifRevision,
     },
@@ -231,6 +236,12 @@ export const createServer = (getNote) => {
               draft.bind(id, "end", idOf(end));
             }
           });
+          // tied to things of this call, which all are there now
+          elements.forEach(({ control }, i) => {
+            if (control) {
+              setControl(draft, created[i][0].id, control, real);
+            }
+          });
           return created.map(([element]) => element.id);
         },
         { ifRevision },
@@ -266,6 +277,8 @@ export const createServer = (getNote) => {
             if (frameId !== undefined) {
               draft.putInFrame([id], frameId);
             }
+            // the shapes of a control go where its box is
+            drawControl(draft, id);
             if (start !== undefined) {
               draft.bind(id, "start", start);
             }
@@ -364,6 +377,11 @@ export const createServer = (getNote) => {
         (draft) => {
           const originals = draft.whole(ids);
           const names = new Map(originals.map(({ id }) => [id, newId()]));
+          // a copy of a scene is a scene of its own
+          const dataOf = ({ customData, frameId, id }) =>
+            names.has(frameId) || names.has(id)
+              ? copiedData(customData, names)
+              : customData;
           const groups = new Map();
           const groupOf = (id) => {
             groups.set(id, groups.get(id) ?? newId());
@@ -377,6 +395,7 @@ export const createServer = (getNote) => {
             originals.map((element) => ({
               ...structuredClone(element),
               id: names.get(element.id),
+              customData: dataOf(element),
               x: element.x + dx,
               y: element.y + dy,
               locked: false,
@@ -516,6 +535,8 @@ export const createServer = (getNote) => {
       return json({ id: element.id });
     },
   );
+
+  addSceneTools({ tool, json, drawPicture, READ, CHANGE, ifRevision });
 
   return server;
 };

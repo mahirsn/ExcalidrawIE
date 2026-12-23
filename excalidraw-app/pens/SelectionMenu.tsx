@@ -9,10 +9,13 @@ import {
   newElementWith,
   useEditorInterface,
 } from "@excalidraw/excalidraw";
+import { copyToClipboard } from "@excalidraw/excalidraw/clipboard";
 import { useExcalidrawContainer } from "@excalidraw/excalidraw/components/App.context";
 import {
   adjustmentsIcon,
   BringToFrontIcon,
+  copyIcon,
+  cutIcon,
   DuplicateIcon,
   SendToBackIcon,
   TrashIcon,
@@ -24,6 +27,7 @@ import { createPortal } from "react-dom";
 import type {
   ExcalidrawElement,
   ExcalidrawFreeDrawElement,
+  NonDeleted,
 } from "@excalidraw/element/types";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
@@ -31,6 +35,7 @@ import { useHostSlot } from "../hostSlot";
 
 import { thickerIcon, thinnerIcon } from "./icons";
 import { usePenMessages } from "./messages";
+import "./clipboard";
 import { copyBeside, moveTo } from "./order";
 import { INKS } from "./pens";
 
@@ -58,7 +63,7 @@ const inkOf = (
     .getSceneElements()
     .filter((element) => selected[element.id] && !element.locked);
   return all.length && all.every((element) => element.type === "freedraw")
-    ? (all as unknown as ExcalidrawFreeDrawElement[])
+    ? (all as NonDeleted<ExcalidrawFreeDrawElement>[])
     : null;
 };
 
@@ -67,7 +72,7 @@ const Menu = ({
   ink,
 }: {
   api: ExcalidrawImperativeAPI;
-  ink: readonly ExcalidrawFreeDrawElement[];
+  ink: readonly NonDeleted<ExcalidrawFreeDrawElement>[];
 }) => {
   const m = usePenMessages();
   const { theme } = useUIAppState();
@@ -143,6 +148,17 @@ const Menu = ({
       captureUpdate: CaptureUpdateAction.IMMEDIATELY,
     });
   };
+  const copy = () => {
+    // where the clipboard is refused, ./clipboard still has it
+    copyToClipboard(ink, null).catch(() => {});
+    api.setToast({ message: m.copied, duration: 4000 });
+  };
+  const remove = () => {
+    change(() => ({ isDeleted: true }));
+    api.updateScene({
+      appState: { selectedElementIds: {}, selectedGroupIds: {} },
+    });
+  };
   const thicken = (by: number) =>
     change(({ strokeWidth }) => ({
       strokeWidth: Math.min(THICKEST, Math.max(THINNEST, strokeWidth * by)),
@@ -193,16 +209,16 @@ const Menu = ({
       ))}
       {button(m.thinner, thinnerIcon, () => thicken(1 / STEP))}
       {button(m.thicker, thickerIcon, () => thicken(STEP))}
+      {button(m.copy, copyIcon, copy)}
+      {button(m.cut, cutIcon, () => {
+        copy();
+        remove();
+      })}
       {button(m.duplicate, DuplicateIcon, duplicate)}
       {button(m.toFront, BringToFrontIcon, () => reorder("front"))}
       {button(m.toBack, SendToBackIcon, () => reorder("back"))}
       {button(m.panel, adjustmentsIcon, () => setPanel(!panel))}
-      {button(m.remove, TrashIcon, () => {
-        change(() => ({ isDeleted: true }));
-        api.updateScene({
-          appState: { selectedElementIds: {}, selectedGroupIds: {} },
-        });
-      })}
+      {button(m.remove, TrashIcon, remove)}
     </div>
   );
 };
@@ -217,6 +233,20 @@ export const SelectionMenu = ({ api }: { api: ExcalidrawImperativeAPI }) => {
     openDialog,
     contextMenu,
   } = useUIAppState();
+  // the editor pastes where the pointer moved last, and a finger held still
+  // has not moved: it went to where something was touched before
+  const { container } = useExcalidrawContainer();
+  useEffect(() => {
+    if (contextMenu && container) {
+      const { left, top } = container.getBoundingClientRect();
+      container.ownerDocument.dispatchEvent(
+        new PointerEvent("pointermove", {
+          clientX: left + contextMenu.left,
+          clientY: top + contextMenu.top,
+        }),
+      );
+    }
+  }, [contextMenu, container]);
   // the drawing changes without the state telling: colours, undo, moves
   const [, setChanges] = useState(0);
   const selecting =

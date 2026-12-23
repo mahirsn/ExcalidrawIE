@@ -172,6 +172,46 @@ await run(
       "each a step to undo",
       (await ink())[0]?.strokeColor === old.strokeColor,
     );
+
+    // ---- cut, and pasted with a finger; this browser refuses the clipboard ----
+    if ((await menu.count()) === 0) {
+      await page.mouse.click(400, 300);
+      await menu.waitFor();
+    }
+    check(
+      "the clipboard can't be read here, as in the app",
+      await page.evaluate(() =>
+        navigator.clipboard.read().then(
+          () => false,
+          () => true,
+        ),
+      ),
+    );
+    const pasteAt = async (x, y) => {
+      await fingers([[[x, y]]], { rest: 900 });
+      await page.locator(".context-menu").getByText("Yapıştır").first().tap();
+      await page.waitForTimeout(300);
+    };
+    await menu.locator('button[title="Kes"]').tap();
+    check("what is cut is gone", (await ink()).length === 0);
+    await pasteAt(900, 650);
+    const pasted = await ink();
+    check(
+      "and is pasted where the finger was held",
+      pasted.length === 1 &&
+        Math.abs(pasted[0].x + 200 - 900) < 20 &&
+        Math.abs(pasted[0].y - 650) < 20,
+      JSON.stringify(pasted.map(({ x, y }) => [x, y])),
+    );
+    for (let i = 0; i < 2; i++) {
+      await page.keyboard.press("Control+z");
+    }
+    check("both are undone", (await ink())[0]?.y === old.y);
+    if ((await menu.count()) === 0) {
+      await page.mouse.click(400, 300);
+      await menu.waitFor();
+    }
+    await menu.locator('button[title="Kopyala"]').tap();
     await page.keyboard.press("e");
     await page.waitForTimeout(200);
 
@@ -207,6 +247,33 @@ await run(
     check(
       "the drawing is still whole",
       ends(box).join() === ends(whole).join(),
+    );
+
+    // ---- from one note to another ----
+    await page.locator(".mms-home-button").click();
+    await page.locator("[data-create]").click();
+    await page.locator("[data-new=canvas]").click();
+    await page.waitForSelector("canvas.interactive");
+    await page.waitForTimeout(1000);
+    const empty = (await ink()).length;
+    await page.keyboard.press("v");
+    await shot("ink-other-note");
+    // the middle has the buttons of the welcome screen
+    check(
+      "a corner of the new note is empty",
+      await page.evaluate(() =>
+        document.elementFromPoint(950, 650).matches("canvas.interactive"),
+      ),
+      await page.evaluate(() => {
+        const { tagName, className } = document.elementFromPoint(700, 400);
+        return `in the middle: ${tagName} ${className}`;
+      }),
+    );
+    await pasteAt(950, 650);
+    check(
+      "writing is copied from one note to another",
+      empty === 0 && (await ink()).length === 1,
+      `${empty} → ${(await ink()).length}`,
     );
 
     await open();

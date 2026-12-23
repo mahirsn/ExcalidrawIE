@@ -75,6 +75,8 @@ public class AppTest {
         js("document.querySelector('[data-new=canvas]').click()");
         waitFor("document.querySelector('canvas.interactive')?'yes':''", 60);
         Thread.sleep(2000);
+        // the activity may just have started over: see opensPdf
+        waitFor("document.querySelector('.main-menu-trigger')?'yes':''", 60);
         js(
             "window.seen=[];for(const k of ['log','warn','error']){const o=console[k];" +
                 "console[k]=(...a)=>{seen.push(k+': '+a.map((x)=>x&&x.stack||String(x)).join(' '));o(...a)}};" +
@@ -173,6 +175,22 @@ public class AppTest {
                 "document.body.append(f)"
         );
         assertEquals("undefined/undefined", waitFor("seen", 20));
+    }
+
+    /** The WebView may refuse the clipboard; what was copied in the app is pasted all the same. */
+    @Test
+    public void pastesWhatWasCopied() throws Exception {
+        launch();
+        js(
+            "window.r='';window.own='';Clipboard.prototype.readText.call(navigator.clipboard)" +
+                ".then(()=>{own='allowed'},(e)=>{own=e.name})"
+        );
+        Log.i("AppTest", "the WebView's own clipboard: " + waitFor("own", 20));
+        js(
+            "navigator.clipboard.writeText('copied ink').catch(()=>{}).then(()=>navigator.clipboard.readText())" +
+                ".then((t)=>{r=t},(e)=>{r='refused '+e.name})"
+        );
+        assertEquals("copied ink", waitFor("r", 20));
     }
 
     @Test

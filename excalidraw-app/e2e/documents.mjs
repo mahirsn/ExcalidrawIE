@@ -118,6 +118,13 @@ await run(TABLET, async ({ page: first, check }) => {
     (await names()).join(),
   );
 
+  await page.locator("[data-create]").click();
+  check(
+    "the next notebook gets the paper of the last",
+    await page.locator("[data-paper=grid] input").isChecked(),
+  );
+  await page.keyboard.press("Escape");
+  await page.locator(".mms-sheet").waitFor({ state: "detached" });
   await card("Sarkaç notu").locator(".mms-card__open").click();
   await canvas().waitFor();
   await page.waitForTimeout(800);

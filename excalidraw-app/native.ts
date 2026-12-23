@@ -51,6 +51,48 @@ export const installUpdate = async (onProgress: (percent: number) => void) => {
   }
 };
 
+/** How the app holds still while there is a note to write on. */
+export type WritingSettings = {
+  /** Android's bar at the bottom; a swipe from the edge shows it */
+  hideBar: boolean;
+  /** the first of two steps back only asks */
+  holdBack: boolean;
+};
+
+const WRITING_KEY = "mms-writing";
+
+export const loadWritingSettings = (): WritingSettings => {
+  let saved: Partial<WritingSettings> | null = null;
+  try {
+    saved = JSON.parse(localStorage.getItem(WRITING_KEY) ?? "null");
+  } catch {
+    // as if nothing was chosen
+  }
+  return {
+    hideBar: saved?.hideBar === true,
+    holdBack: saved?.holdBack === true,
+  };
+};
+
+export const saveWritingSettings = (settings: WritingSettings) => {
+  try {
+    localStorage.setItem(WRITING_KEY, JSON.stringify(settings));
+  } catch {
+    // a full storage only costs the choice
+  }
+};
+
+/** With a note open, or without one. */
+export const setWriting = (writing: boolean, askAgain: string) => {
+  if (isNativeApp()) {
+    const { hideBar, holdBack } = loadWritingSettings();
+    call("setWriting", {
+      hideBar: writing && hideBar,
+      askAgain: writing && holdBack ? askAgain : "",
+    }).catch((error) => console.error(error));
+  }
+};
+
 const CHUNK = 3 * 256 * 1024;
 
 const toBase64 = (blob: Blob) =>

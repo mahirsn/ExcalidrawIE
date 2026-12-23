@@ -4,7 +4,11 @@ import android.os.Bundle;
 import android.os.SystemClock;
 import android.view.MotionEvent;
 import android.webkit.JavascriptInterface;
+import android.widget.Toast;
 import androidx.activity.OnBackPressedCallback;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
 import java.io.File;
 
@@ -29,6 +33,42 @@ public class MainActivity extends BridgeActivity {
     private volatile boolean penErasing = false;
 
     private long buttonHoverTime = -HOVER_MS;
+
+    /** Two steps back within this time leave a note that asks. */
+    private static final long BACK_MS = 2500;
+
+    private boolean hideBar = false;
+    /** What to say at the first step back out of a note; empty: go at once. */
+    private String askAgain = "";
+    private long backTime = -BACK_MS;
+
+    void setWriting(boolean hideBar, String askAgain) {
+        this.askAgain = askAgain;
+        backTime = -BACK_MS;
+        if (this.hideBar != hideBar) {
+            this.hideBar = hideBar;
+            showBar();
+        }
+    }
+
+    private void showBar() {
+        WindowInsetsControllerCompat bars = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+        if (hideBar) {
+            bars.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            bars.hide(WindowInsetsCompat.Type.navigationBars());
+        } else {
+            bars.show(WindowInsetsCompat.Type.navigationBars());
+        }
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        // Android brings it back with a keyboard or another window
+        if (hasFocus && hideBar) {
+            showBar();
+        }
+    }
 
     /** Read by excalidraw-app/penButton.ts. Any frame can call it, so it only ever tells this. */
     private class PenBridge {
@@ -58,6 +98,12 @@ public class MainActivity extends BridgeActivity {
                 @Override
                 public void handleOnBackPressed() {
                     if (bridge != null && bridge.getWebView().canGoBack()) {
+                        long now = SystemClock.uptimeMillis();
+                        if (!askAgain.isEmpty() && now - backTime > BACK_MS) {
+                            backTime = now;
+                            Toast.makeText(MainActivity.this, askAgain, Toast.LENGTH_SHORT).show();
+                            return;
+                        }
                         bridge.getWebView().goBack();
                     } else {
                         moveTaskToBack(true);

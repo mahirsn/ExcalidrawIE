@@ -242,6 +242,79 @@ public class AppTest {
         assertEquals("copied ink", waitFor("r", 20));
     }
 
+    /** A finger on an empty spot: the web view skips pages nobody has touched on the way back. */
+    private void touch() throws Exception {
+        long time = android.os.SystemClock.uptimeMillis();
+        for (int action : new int[] { android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_UP }) {
+            // to the app itself: a window of the system may lie over it
+            scenario.onActivity((activity) -> {
+                android.view.View all = activity.getWindow().getDecorView();
+                android.view.MotionEvent event = android.view.MotionEvent.obtain(
+                    time,
+                    android.os.SystemClock.uptimeMillis(),
+                    action,
+                    all.getWidth() * 0.15f,
+                    all.getHeight() * 0.2f,
+                    0
+                );
+                event.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);
+                activity.dispatchTouchEvent(event);
+                event.recycle();
+            });
+            Thread.sleep(80);
+        }
+        Thread.sleep(500);
+    }
+
+    private void goBack() throws Exception {
+        Log.i("AppTest", "back from " + js("location.pathname+' '+JSON.stringify(history.state)+' '+history.length"));
+        scenario.onActivity((activity) -> activity.getOnBackPressedDispatcher().onBackPressed());
+    }
+
+    private boolean showsBar() {
+        boolean[] shown = new boolean[1];
+        scenario.onActivity(
+            (activity) ->
+                shown[0] = activity
+                    .getWindow()
+                    .getDecorView()
+                    .getRootWindowInsets()
+                    .isVisible(android.view.WindowInsets.Type.navigationBars())
+        );
+        return shown[0];
+    }
+
+    @Test
+    public void holdsStillWhileWriting() throws Exception {
+        String home = "document.querySelector('[data-create]')?'yes':''";
+        launch();
+        assertTrue("the bar is there by itself", showsBar());
+        touch();
+        goBack();
+        waitFor(home, 20);
+        js("document.querySelector('[data-tools]').click()");
+        for (String name : new String[] { "gezinme|navigation", "iki kez|twice" }) {
+            String row = "[...document.querySelectorAll('.mms-row')].find((row)=>/" + name + "/.test(row.textContent))";
+            waitFor(row + "?'yes':''", 10);
+            js(row + ".click()");
+        }
+        js("document.querySelector('.mms-sheet').dispatchEvent(new Event('cancel',{cancelable:true}))");
+        Thread.sleep(500);
+        openCanvas();
+        assertTrue("the bar is hidden in a note", !showsBar());
+        touch();
+        goBack();
+        Thread.sleep(1500);
+        assertEquals("a step back stays", "yes", js("document.querySelector('canvas.interactive')?'yes':'no'"));
+        Thread.sleep(2000);
+        goBack();
+        Thread.sleep(300);
+        goBack();
+        waitFor(home, 20);
+        Thread.sleep(500);
+        assertTrue("the bar is back", showsBar());
+    }
+
     @Test
     public void opensPdf() throws Exception {
         launch();

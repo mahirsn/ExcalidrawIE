@@ -50,6 +50,17 @@ public class MmsAppPlugin extends Plugin {
         }
     }
 
+    /** Whether a note is open that wants the screen for itself (native.ts). */
+    @PluginMethod
+    public void setWriting(PluginCall call) {
+        boolean hideBar = Boolean.TRUE.equals(call.getBoolean("hideBar", false));
+        String askAgain = call.getString("askAgain", "");
+        getActivity().runOnUiThread(() -> {
+            ((MainActivity) getActivity()).setWriting(hideBar, askAgain);
+            call.resolve();
+        });
+    }
+
     /** The newest release, from where its page redirects to: GitHub's API only answers 60 times an hour per address. */
     @PluginMethod
     public void getLatest(PluginCall call) {

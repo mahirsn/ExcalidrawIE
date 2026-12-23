@@ -11,8 +11,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { getPreferredLanguage } from "../app-language/language-detector";
 import { useHandleAppTheme } from "../useHandleAppTheme";
+import {
+  isNativeApp,
+  loadWritingSettings,
+  saveWritingSettings,
+} from "../native";
 import { pageMessages } from "../pages/messages";
 import { PaperPicker } from "../pages/PaperPicker";
+import { PAPERS } from "../pages/state";
 
 import { AskName, AskSure, Sheet } from "./Ask";
 import { BACKUP_EXTENSION, makeBackup, restoreBackup } from "./backup";
@@ -42,14 +48,27 @@ const SORTS = ["updated", "opened", "created", "title"] as const;
 type Sort = typeof SORTS[number];
 type Section = "notes" | "recent" | "favorites" | "trash";
 
-type Settings = { sort: Sort; list: boolean; hideNote: boolean };
+type Settings = {
+  sort: Sort;
+  list: boolean;
+  hideNote: boolean;
+  /** of the next note with pages: the one chosen last */
+  paper: Paper;
+};
 const SETTINGS_KEY = "mms-home";
 const loadSettings = (): Settings => {
-  const defaults: Settings = { sort: "updated", list: false, hideNote: false };
+  const defaults: Settings = {
+    sort: "updated",
+    list: false,
+    hideNote: false,
+    paper: "plain",
+  };
   try {
+    const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? "{}");
     return {
       ...defaults,
-      ...JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? "{}"),
+      ...saved,
+      paper: PAPERS.includes(saved.paper) ? saved.paper : defaults.paper,
     };
   } catch {
     return defaults;
@@ -125,7 +144,7 @@ export const Home = ({
   const [selection, setSelection] = useState<Set<string> | null>(null);
   const [asking, setAsking] = useState<Asking | null>(null);
   const [message, setMessage] = useState(notice);
-  const [paper, setPaper] = useState<Paper>("plain");
+  const [writing, setWritingSettings] = useState(loadWritingSettings);
   const pdfRef = useRef<HTMLInputElement>(null);
   const backupRef = useRef<HTMLInputElement>(null);
 
@@ -202,7 +221,7 @@ export const Home = ({
               ? null
               : {
                   enabled: true,
-                  paper: kind === "paged" ? paper : "plain",
+                  paper: kind === "paged" ? settings.paper : "plain",
                   origin: { x: 0, y: 0 },
                 },
           pdf: asset ? { assetId: asset.id, opened: false } : null,
@@ -758,8 +777,8 @@ export const Home = ({
           <h4>{`${m.paged}: ${m.paper.toLocaleLowerCase()}`}</h4>
           <PaperPicker
             messages={pageMessages(getPreferredLanguage())}
-            value={paper}
-            onChange={setPaper}
+            value={settings.paper}
+            onChange={(paper) => change({ paper })}
           />
           <Row icon={folderIcon} onClick={askFolder}>
             {m.newFolder}
@@ -799,6 +818,20 @@ export const Home = ({
           >
             {m.restoreBackup}
           </Row>
+          {isNativeApp() &&
+            (["hideBar", "holdBack"] as const).map((key) => (
+              <Row
+                key={key}
+                checked={writing[key]}
+                onClick={() => {
+                  const next = { ...writing, [key]: !writing[key] };
+                  setWritingSettings(next);
+                  saveWritingSettings(next);
+                }}
+              >
+                {m[key]}
+              </Row>
+            ))}
         </Sheet>
       )}
 

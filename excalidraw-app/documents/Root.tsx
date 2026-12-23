@@ -13,7 +13,7 @@ import { appJotaiStore } from "../app-jotai";
 import { APP_ROUTES } from "../app_routes";
 import { activeRoomLinkAtom, isCollaboratingAtom } from "../collab/Collab";
 import { LocalData } from "../data/LocalData";
-import { isNativeApp } from "../native";
+import { isNativeApp, setWriting } from "../native";
 import { showPageSettings } from "../pages/state";
 
 import { saveFiles } from "./files";
@@ -134,6 +134,10 @@ const Documents = () => {
   const [view, setView] = useState<View>({ kind: "loading" });
   const viewRef = useRef(view);
   viewRef.current = view;
+  const isWriting = view.kind === "document" || view.kind === "plain";
+  useEffect(() => {
+    setWriting(isWriting, documentMessages().backAgain);
+  }, [isWriting]);
   const startedRef = useRef(false);
   const openRef = useRef<(id: string) => void>(() => {});
 

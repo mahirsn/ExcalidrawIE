@@ -76,6 +76,10 @@ const en = {
       templates ? ` Templates: ${templates}.` : ""
     }`,
   restoreFailed: "This file can't be read as a backup. Nothing was changed.",
+  restoreStopped: (count: number) =>
+    `Not all of the backup is back, the device may be full. Notes that are: ${count}. Make room and try again.`,
+  startHere: "Choose a pen and write.",
+  savedHere: "What you write is saved on this device by itself.",
   failed: "That didn't work. Is there room left on the device?",
   empty: "No notes yet",
   emptyHint: "Make one, or open a PDF to write on.",
@@ -171,6 +175,10 @@ const tr: typeof en = {
       templates ? ` Şablon: ${templates}.` : ""
     }`,
   restoreFailed: "Bu dosya yedek olarak okunamadı. Hiçbir şey değişmedi.",
+  restoreStopped: (count: number) =>
+    `Yedeğin hepsi gelmedi, cihazda yer kalmamış olabilir. Geri gelen not: ${count}. Yer açıp yeniden dene.`,
+  startHere: "Bir kalem seç ve yaz.",
+  savedHere: "Yazdıkların kendiliğinden bu cihaza kaydedilir.",
   failed: "Olmadı. Cihazda yer kalmamış olabilir.",
   empty: "Henüz not yok",
   emptyHint: "Yeni bir not oluştur ya da üstüne yazmak için bir PDF aç.",

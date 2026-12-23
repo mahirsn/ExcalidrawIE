@@ -29,7 +29,12 @@ import { PAPERS } from "../pages/state";
 
 import { AskName, AskSure, Sheet } from "./Ask";
 import { arrangeList } from "./arrangeList";
-import { BACKUP_EXTENSION, makeBackup, restoreBackup } from "./backup";
+import {
+  BACKUP_EXTENSION,
+  makeBackup,
+  restoreBackup,
+  RestoreStopped,
+} from "./backup";
 import { removeUnusedFiles } from "./files";
 import {
   canvasIcon,
@@ -97,7 +102,8 @@ const download = (blob: Blob, name: string) => {
   setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
 };
 
-const day = () => new Date().toISOString().slice(0, 10);
+/** Here, not in Greenwich. Swedes write it like ISO. */
+const day = () => new Date().toLocaleDateString("sv");
 
 type Asking =
   | { kind: "create" }
@@ -256,8 +262,18 @@ export const Home = ({
       return false;
     }
     const id = newDocumentId();
+    const now = Date.now();
     await documentStore.create(
-      createMeta({ ...meta, id, title, room: null, favorite: false, rev: 1 }),
+      createMeta({
+        ...meta,
+        id,
+        title,
+        room: null,
+        favorite: false,
+        rev: 1,
+        createdAt: now,
+        updatedAt: now,
+      }),
       { ...scene, id },
     );
     const picture = (await documentStore.loadThumbnails()).get(meta.id);
@@ -768,11 +784,19 @@ export const Home = ({
           event.target.value = "";
           if (file) {
             void act(async () => {
-              const { restored, same, templates } = await restoreBackup(
-                file,
-                m.fromBackup,
-              );
-              setMessage(m.restored(restored, same, templates));
+              try {
+                const { restored, same, templates } = await restoreBackup(
+                  file,
+                  m.fromBackup,
+                );
+                setMessage(m.restored(restored, same, templates));
+              } catch (error) {
+                if (!(error instanceof RestoreStopped)) {
+                  throw error;
+                }
+                console.error(error);
+                setMessage(m.restoreStopped(error.restored));
+              }
             }, m.restoreFailed);
           }
         }}

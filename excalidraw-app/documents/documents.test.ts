@@ -153,6 +153,58 @@ describe("a backup", () => {
     expect(all.map(({ title }) => title).sort()).toEqual(["a", "a (yedek)"]);
   });
 
+  it("brings back a recording that was deleted since", async () => {
+    const recording = { id: "sound", title: "Ders", createdAt: 1, duration: 5 };
+    const a = await add("a", ["x"], { voice: [recording] });
+    // files can't be stored here
+    const blob = new Blob(["la"]);
+    const load = vi
+      .spyOn(documentStore, "loadAsset")
+      .mockResolvedValue({ id: "sound", blob });
+    const put = vi.spyOn(documentStore, "putAsset").mockResolvedValue();
+    const file = await makeBackup([a]);
+    await documentStore.update([a], () => ({ voice: [] }));
+    expect(await restoreBackup(file, (t) => t)).toMatchObject({
+      restored: 1,
+      same: 0,
+    });
+    expect((await documentStore.get(a))?.voice).toMatchObject([
+      { id: "sound", title: "Ders" },
+    ]);
+    expect(await documentStore.list()).toHaveLength(1);
+    expect(put).toHaveBeenCalledTimes(1);
+    expect((await restoreBackup(file, (t) => t)).same).toBe(1);
+    load.mockRestore();
+    put.mockRestore();
+  });
+
+  it("saves nothing if a later drawing can't be read", async () => {
+    const [a, b] = [await add("a", ["x"]), await add("b", ["y"])];
+    const zip = new ZipWriter();
+    for (const [name, { blob }] of await readZip(await makeBackup([a, b]))) {
+      await zip.add(name, name === `scenes/${b}.json` ? "{}" : blob);
+    }
+    await documentStore.remove([a, b]);
+    await expect(restoreBackup(zip.finish(), (t) => t)).rejects.toThrow();
+    expect(await documentStore.list()).toEqual([]);
+  });
+
+  it("says how many are back when there is no more room", async () => {
+    const [a, b] = [await add("a", ["x"]), await add("b", ["y"])];
+    const file = await makeBackup([a, b]);
+    await documentStore.remove([a, b]);
+    const create = documentStore.create.bind(documentStore);
+    const full = vi
+      .spyOn(documentStore, "create")
+      .mockImplementationOnce(create)
+      .mockRejectedValueOnce(new Error("full"));
+    await expect(restoreBackup(file, (t) => t)).rejects.toMatchObject({
+      restored: 1,
+    });
+    full.mockRestore();
+    expect(await documentStore.list()).toHaveLength(1);
+  });
+
   it("changes nothing when the file is broken", async () => {
     const a = await add("a", ["x"]);
     const file = await makeBackup([a]);

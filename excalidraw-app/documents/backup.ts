@@ -15,6 +15,7 @@ import { documentStore } from "./store";
 import { readZip, ZipWriter } from "./zip";
 
 import type { OwnTemplate } from "../pages/ownTemplates";
+import type { Recording } from "../voice/timeline";
 import type { Asset, DocumentMeta, DocumentScene, Folder } from "./model";
 
 const FORMAT = "mmscalidraw-backup";
@@ -94,6 +95,13 @@ const string = (value: unknown, or: string) =>
 const time = (value: unknown) =>
   Number.isFinite(value) ? (value as number) : Date.now();
 
+/** Something went wrong when some were back already. */
+export class RestoreStopped extends Error {
+  constructor(readonly restored: number, cause: unknown) {
+    super("Not everything of the backup could be saved", { cause });
+  }
+}
+
 /**
  * Brings the documents of a backup back, next to what is here: a document
  * that is here and different gets a copy, and nothing is overwritten. The
@@ -125,7 +133,60 @@ export const restoreBackup = async (
   for (const { check } of files.values()) {
     await check();
   }
+  const sceneOf = async (id: string) => {
+    const scene = await json<DocumentScene>(`scenes/${id}.json`);
+    if (!Array.isArray(scene?.elements)) {
+      throw new Error("A drawing in the backup can't be read");
+    }
+    return scene;
+  };
+  const imagesOf = async (ids: readonly string[]) => {
+    const images: BinaryFileData[] = [];
+    for (const id of ids) {
+      if (files.has(`files/${id}.json`)) {
+        const image = await json<BinaryFileData>(`files/${id}.json`);
+        if (image?.id === id && /^data:image\//.test(image.dataURL)) {
+          images.push(image);
+        }
+      }
+    }
+    return images;
+  };
+  for (const { id } of manifest.documents) {
+    await imagesOf(summarize((await sceneOf(id)).elements).files);
+  }
+  const done = { restored: 0 };
+  try {
+    return await restoreAll(manifest, files, copyName, sceneOf, imagesOf, done);
+  } catch (error) {
+    throw new RestoreStopped(done.restored, error);
+  }
+};
 
+const voiceOf = (
+  saved: DocumentMeta,
+  files: Awaited<ReturnType<typeof readZip>>,
+): Recording[] =>
+  (Array.isArray(saved.voice) ? saved.voice : [])
+    .filter(({ id }) => files.has(`assets/${id}`))
+    .map((recording) => ({
+      id: string(recording.id, newDocumentId()),
+      title: string(recording.title, "?"),
+      createdAt: time(recording.createdAt),
+      duration: Math.max(0, Number(recording.duration) || 0),
+      type: /^audio\/[\w.+-]+$/.test(recording.type ?? "")
+        ? recording.type
+        : "audio/webm",
+    }));
+
+const restoreAll = async (
+  manifest: Manifest,
+  files: Awaited<ReturnType<typeof readZip>>,
+  copyName: (title: string) => string,
+  sceneOf: (id: string) => Promise<DocumentScene>,
+  imagesOf: (ids: readonly string[]) => Promise<BinaryFileData[]>,
+  done: { restored: number },
+) => {
   const here = new Map((await documentStore.list()).map((m) => [m.id, m]));
   const folders = new Set((await documentStore.listFolders()).map((f) => f.id));
   const known = new Set(manifest.folders.map((folder) => folder.id));
@@ -141,42 +202,37 @@ export const restoreBackup = async (
     folders.add(id);
   }
 
-  let restored = 0;
   let same = 0;
   for (const saved of manifest.documents) {
     const present = here.get(saved.id);
+    const voice = voiceOf(saved, files);
     if (present && present.updatedAt === saved.updatedAt) {
-      same++;
+      // the drawing is the same, but a recording may have been deleted
+      const known = new Set((present.voice ?? []).map(({ id }) => id));
+      const gone = voice.filter(({ id }) => !known.has(id));
+      for (const { id, type } of gone) {
+        const buffer = await files.get(`assets/${id}`)!.blob.arrayBuffer();
+        await documentStore.putAsset({
+          id,
+          blob: new Blob([buffer], { type }),
+          createdAt: Date.now(),
+        });
+      }
+      if (gone.length) {
+        await documentStore.update([present.id], (meta) => ({
+          voice: [...(meta.voice ?? []), ...gone],
+        }));
+        done.restored++;
+      } else {
+        same++;
+      }
       continue;
     }
-    const scene = await json<DocumentScene>(`scenes/${saved.id}.json`);
-    if (!Array.isArray(scene.elements)) {
-      throw new Error("A drawing in the backup can't be read");
-    }
+    const scene = await sceneOf(saved.id);
     const { files: ids, assets: used, text } = summarize(scene.elements);
-    const images: BinaryFileData[] = [];
-    for (const id of ids) {
-      if (files.has(`files/${id}.json`)) {
-        const image = await json<BinaryFileData>(`files/${id}.json`);
-        if (image.id === id && /^data:image\//.test(image.dataURL)) {
-          images.push(image);
-        }
-      }
-    }
-    await saveFiles(images);
+    await saveFiles(await imagesOf(ids));
     const id = present ? newDocumentId() : string(saved.id, newDocumentId());
     const title = string(saved.title, "?");
-    const voice = (Array.isArray(saved.voice) ? saved.voice : [])
-      .filter(({ id }) => files.has(`assets/${id}`))
-      .map((recording) => ({
-        id: string(recording.id, newDocumentId()),
-        title: string(recording.title, "?"),
-        createdAt: time(recording.createdAt),
-        duration: Math.max(0, Number(recording.duration) || 0),
-        type: /^audio\/[\w.+-]+$/.test(recording.type ?? "")
-          ? recording.type
-          : "audio/webm",
-      }));
     const recorded = new Map(voice.map(({ id, type }) => [id, type]));
     const assets: Asset[] = [];
     const wanted = new Set([
@@ -225,7 +281,7 @@ export const restoreBackup = async (
         new Blob([await thumbnail.blob.arrayBuffer()], { type: "image/jpeg" }),
       );
     }
-    restored++;
+    done.restored++;
   }
 
   let templates = 0;
@@ -257,5 +313,5 @@ export const restoreBackup = async (
       templates++;
     }
   }
-  return { restored, same, templates };
+  return { restored: done.restored, same, templates };
 };

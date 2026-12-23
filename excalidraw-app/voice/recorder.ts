@@ -62,6 +62,7 @@ export const startRecording = async (
     title,
     createdAt: Date.now(),
     duration: 0,
+    type: recorder.mimeType.split(";")[0],
   };
   const parts: Blob[] = [];
   let writing: Promise<unknown> = Promise.resolve();
@@ -142,18 +143,17 @@ export const renameRecording = (id: string, title: string) =>
     ),
   );
 
-/** What was recorded, ready to play from any moment. */
-export const loadRecording = async (id: string) => {
-  const asset = await documentStore.loadAsset(id);
-  if (!asset) {
-    throw new Error("The recording isn't on this device");
-  }
-  const url = URL.createObjectURL(asset.blob);
+/** Ready to play from any moment. */
+const openAudio = async (blob: Blob) => {
+  const url = URL.createObjectURL(blob);
   const audio = new Audio(url);
   audio.preload = "auto";
   await new Promise<void>((resolve, reject) => {
     audio.onloadedmetadata = () => resolve();
     audio.onerror = () => reject(new Error("The recording can't be played"));
+  }).catch((error) => {
+    URL.revokeObjectURL(url);
+    throw error;
   });
   if (!Number.isFinite(audio.duration)) {
     // recorded files don't say how long they are, until read to the end
@@ -177,4 +177,38 @@ export const loadRecording = async (id: string) => {
       URL.revokeObjectURL(url);
     },
   };
+};
+
+export const loadRecording = async (id: string) => {
+  const asset = await documentStore.loadAsset(id);
+  if (!asset) {
+    throw new Error("The recording isn't on this device");
+  }
+  return openAudio(asset.blob);
+};
+
+/** An audio file from elsewhere, beside what was recorded here. */
+export const addAudioFile = async (file: File) => {
+  const meta = getActiveDocument()!;
+  // not the file itself: it may change or go
+  const blob = new Blob([await file.arrayBuffer()], { type: file.type });
+  const { audio, close } = await openAudio(blob);
+  const { duration } = audio;
+  close();
+  if (!Number.isFinite(duration) || duration <= 0) {
+    throw new Error("The file doesn't say how long it is");
+  }
+  const recording: Recording = {
+    id: newDocumentId(),
+    title: file.name.replace(/\.[^.]+$/, "").slice(0, 120) || "?",
+    createdAt: Date.now(),
+    duration: Math.round(duration * 1000),
+    type: file.type,
+  };
+  await documentStore.putAsset({
+    id: recording.id,
+    blob,
+    createdAt: recording.createdAt,
+  });
+  await changeRecordings(meta, (all) => [...all, recording]);
 };

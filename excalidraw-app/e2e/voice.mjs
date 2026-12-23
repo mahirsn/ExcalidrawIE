@@ -92,4 +92,45 @@ await run(TABLET, async ({ page, check, open, shot, scene, stroke }) => {
   await panel.getByText("Kalıcı olarak silinsin mi?").tap();
   await page.waitForTimeout(400);
   check("it is deleted when asked twice", (await entry.count()) === 0);
+
+  // ---- a file from elsewhere: three seconds of a tone ----
+  const rate = 8000;
+  const wav = Buffer.alloc(44 + 3 * rate, 128);
+  wav.write("RIFF", 0);
+  wav.writeUInt32LE(wav.length - 8, 4);
+  wav.write("WAVEfmt ", 8);
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20);
+  wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(rate, 24);
+  wav.writeUInt32LE(rate, 28);
+  wav.writeUInt16LE(1, 32);
+  wav.writeUInt16LE(8, 34);
+  wav.write("data", 36);
+  wav.writeUInt32LE(3 * rate, 40);
+  for (let i = 0; i < 3 * rate; i++) {
+    wav[44 + i] = 128 + 60 * Math.sin((i * 440 * 2 * Math.PI) / rate);
+  }
+  const add = (name, mimeType, buffer) =>
+    panel.locator("[data-add-audio]").setInputFiles({ name, mimeType, buffer });
+  await add("bozuk.mp3", "audio/mpeg", Buffer.from("not audio"));
+  await page.getByText("Bu dosya bu cihazda oynatılamıyor.").waitFor();
+  check("a broken file is not added", (await entry.count()) === 0);
+  await add("Ders 3.wav", "audio/wav", wav);
+  await entry.waitFor();
+  await shot("voice-file");
+  const label = await entry.textContent();
+  check("an audio file is added", label === "Ders 300:03", label);
+  await open();
+  await openPanel();
+  await entry.tap();
+  const slider = panel.locator('input[type="range"]');
+  await page.waitForFunction(
+    () => document.querySelector('.mms-voice input[type="range"]')?.value > 500,
+  );
+  check(
+    "it is kept, and plays",
+    (await slider.getAttribute("max")) === "3000",
+    await slider.getAttribute("max"),
+  );
 });

@@ -107,7 +107,7 @@ Sürüm 4.4.48.15. El yazısı motoru, silme ve avuç algılama makine kodundad�
 | Kalem türleri, favoriler, şekil düzeltme, lazer (düz, kenarlı, nokta; gökkuşağı), kement, sayfa düzenleme, yer imi | Var |
 | Kesik ve noktalı çizgi (çizerken de), yazıya yer açma, kalemin yanında renkler, seçilen yazının menüsü (kopyala, kes, çoğalt, sıra), kalem eldeyken parmakla açılan menü | Var; gerçek tablette denenmedi |
 | PDF'ten kendi şablonu, sayfaları başka uygulamayla paylaşma | Var; şablonlar "Hepsini yedekle" ile yedeğe girer |
-| Sayfaya ses dışında ek | Sırada |
+| Ses dosyası ekleme (Samsung'un ekleme menüsünde resim, PDF, ses kaydı ve ses dosyası var; başka dosya yok) | Var |
 | El yazısını metne ve formüle çevirme, düzeltme | Açık bir model gerekir |
 
 ## Kısmen doğrulanmış

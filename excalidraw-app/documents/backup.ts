@@ -173,13 +173,16 @@ export const restoreBackup = async (
         title: string(recording.title, "?"),
         createdAt: time(recording.createdAt),
         duration: Math.max(0, Number(recording.duration) || 0),
+        type: /^audio\/[\w.+-]+$/.test(recording.type ?? "")
+          ? recording.type
+          : "audio/webm",
       }));
-    const recorded = new Set(voice.map(({ id }) => id));
+    const recorded = new Map(voice.map(({ id, type }) => [id, type]));
     const assets: Asset[] = [];
     const wanted = new Set([
       ...used,
       ...(saved.pdf ? [String(saved.pdf.assetId)] : []),
-      ...recorded,
+      ...recorded.keys(),
     ]);
     for (const asset of wanted) {
       const entry = files.get(`assets/${asset}`);
@@ -187,7 +190,7 @@ export const restoreBackup = async (
         assets.push({
           id: asset,
           blob: new Blob([await entry.blob.arrayBuffer()], {
-            type: recorded.has(asset) ? "audio/webm" : "application/pdf",
+            type: recorded.get(asset) ?? "application/pdf",
           }),
         });
       }

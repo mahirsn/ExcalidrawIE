@@ -9,6 +9,8 @@ export type Recording = {
   createdAt: number;
   /** in ms */
   duration: number;
+  /** what kind of audio file it is; older ones are WebM */
+  type?: string;
 };
 
 export class Clock {

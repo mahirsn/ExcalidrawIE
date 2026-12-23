@@ -6,6 +6,7 @@
 import {
   CloseIcon,
   microphoneIcon,
+  PlusIcon,
   TrashIcon,
 } from "@excalidraw/excalidraw/components/icons";
 import { MainMenu } from "@excalidraw/excalidraw/index";
@@ -35,6 +36,7 @@ import {
 } from "./icons";
 import { useVoiceMessages } from "./messages";
 import {
+  addAudioFile,
   loadRecording,
   recordingsOf,
   removeRecording,
@@ -321,6 +323,7 @@ const VoicePanel = ({ api }: { api: ExcalidrawImperativeAPI }) => {
   const recorderRef = useRef(recorder);
   recorderRef.current = recorder;
   const [starting, setStarting] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
   const [paused, setPaused] = useState(false);
   const [playing, setPlaying] = useState<Recording | null>(null);
   const [asked, setAsked] = useState<string | null>(null);
@@ -397,6 +400,18 @@ const VoicePanel = ({ api }: { api: ExcalidrawImperativeAPI }) => {
     }
   };
 
+  const addFile = async (file: File) => {
+    setStarting(true);
+    try {
+      await addAudioFile(file);
+    } catch (error: any) {
+      console.error(error);
+      toast(error?.name === "QuotaExceededError" ? m.notSaved : m.cantAdd);
+    } finally {
+      setStarting(false);
+    }
+  };
+
   if (!open) {
     return null;
   }
@@ -452,6 +467,29 @@ const VoicePanel = ({ api }: { api: ExcalidrawImperativeAPI }) => {
               {recordIcon}
               {m.record}
             </button>
+            <button
+              type="button"
+              title={m.addFile}
+              aria-label={m.addFile}
+              disabled={starting}
+              onClick={() => fileRef.current?.click()}
+            >
+              {PlusIcon}
+            </button>
+            <input
+              ref={fileRef}
+              type="file"
+              accept="audio/*"
+              data-add-audio
+              hidden
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = "";
+                if (file) {
+                  void addFile(file);
+                }
+              }}
+            />
             <button
               type="button"
               className="mms-voice__close"

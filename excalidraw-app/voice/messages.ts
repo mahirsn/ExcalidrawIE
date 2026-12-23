@@ -3,6 +3,8 @@ import { useI18n } from "@excalidraw/excalidraw/i18n";
 const en = {
   title: "Voice recordings",
   record: "Record",
+  addFile: "Add an audio file",
+  cantAdd: "This file can't be played on this device.",
   recording: "Recording",
   pause: "Pause",
   resume: "Go on",
@@ -30,6 +32,8 @@ const en = {
 const tr: typeof en = {
   title: "Ses kayıtları",
   record: "Kaydet",
+  addFile: "Ses dosyası ekle",
+  cantAdd: "Bu dosya bu cihazda oynatılamıyor.",
   recording: "Kaydediliyor",
   pause: "Duraklat",
   resume: "Devam et",

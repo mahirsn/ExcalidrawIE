@@ -63,6 +63,30 @@ const data = z
   .refine((value) => Object.keys(value).length <= 20, "20 entries at most")
   .optional()
   .describe("your own notes about it, told again by read_note");
+/** the limits are the app's own: see physics/rules.ts there */
+const physics = z
+  .object({
+    behaves: z
+      .enum(["moves", "stays", "rod", "spring"])
+      .optional()
+      .describe("shapes: moves or stays; lines: stays (ground), rod or spring"),
+    weight: z
+      .number()
+      .min(0.05)
+      .max(50)
+      .optional()
+      .describe("how heavy it is for its size, 1 by default"),
+    bounce: z.number().min(0).max(1).optional().describe("1 loses nothing"),
+    friction: z.number().min(0).max(2).optional().describe("0.5 by default"),
+    stiffness: z
+      .number()
+      .min(1)
+      .max(2000)
+      .optional()
+      .describe("of a spring, in N/m, 20 by default"),
+  })
+  .optional()
+  .describe("how it behaves when a person sets the drawing in motion");
 const tie = (end) =>
   z
     .string()
@@ -113,6 +137,7 @@ export const addShape = {
   frameId: inFrame,
   start: tie("start"),
   end: tie("end"),
+  physics,
   data,
   x: number().optional(),
   y: number().optional(),
@@ -128,6 +153,7 @@ export const updateShape = {
   frameId: inFrame,
   start: tie("start"),
   end: tie("end"),
+  physics,
   data,
   locked: z
     .boolean()
@@ -256,7 +282,9 @@ export const createElements = (shape) => {
   const { type, x = 0, y = 0 } = shape;
   const styled = {
     ...styleProps(shape, type),
-    ...(shape.data ? { customData: { data: shape.data } } : {}),
+    ...(shape.data || shape.physics
+      ? { customData: defined({ data: shape.data, physics: shape.physics }) }
+      : {}),
   };
   if (type === "frame") {
     const { width = 640, height = 480, name } = shape;
@@ -355,8 +383,15 @@ export const changeElement = (note, { id, ...shape }) => {
     height: shape.height,
   });
   const props = { ...place, ...styleProps(shape, element.type) };
-  if (shape.data) {
-    props.customData = { ...element.customData, data: shape.data };
+  if (shape.data || shape.physics) {
+    const { customData } = element;
+    props.customData = defined({
+      ...customData,
+      data: shape.data ?? customData?.data,
+      physics: shape.physics
+        ? { ...customData?.physics, ...shape.physics }
+        : customData?.physics,
+    });
   }
   if (shape.name !== undefined) {
     if (element.type !== "frame") {
@@ -553,6 +588,7 @@ export const describe = (element) => {
     start: element.startBinding?.elementId,
     end: element.endBinding?.elementId,
     data: element.customData?.data,
+    physics: element.customData?.physics,
     running: simulation ? !simulation.paused : undefined,
     strokeColor:
       element.strokeColor === "transparent" ? undefined : element.strokeColor,

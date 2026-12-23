@@ -163,6 +163,43 @@ test("an agent and a person work on one drawing", async () => {
 
 const near = (a, b) => assert.ok(Math.abs(a - b) < 0.01, `${a} is not ${b}`);
 
+test("how things move, for a person to start", async () => {
+  const agent = await overHttp();
+  const { ids } = await agent("add_elements", {
+    elements: [
+      {
+        type: "line",
+        points: [
+          [0, 9000],
+          [0, 9180],
+        ],
+        physics: { behaves: "spring", stiffness: 40 },
+        data: { part: "spring" },
+      },
+      { type: "ellipse", x: -20, y: 9180, width: 40, height: 40 },
+    ],
+  });
+  const of = async (id) =>
+    (await stored()).find((element) => element.id === id).customData;
+  assert.deepEqual(await of(ids[0]), {
+    data: { part: "spring" },
+    physics: { behaves: "spring", stiffness: 40 },
+  });
+  await agent("update_elements", {
+    updates: [
+      { id: ids[0], physics: { stiffness: 80 } },
+      { id: ids[1], physics: { weight: 3 } },
+    ],
+  });
+  assert.deepEqual((await of(ids[0])).physics, {
+    behaves: "spring",
+    stiffness: 80,
+  });
+  assert.equal((await of(ids[0])).data.part, "spring");
+  assert.deepEqual(await of(ids[1]), { physics: { weight: 3 } });
+  await agent("delete_elements", { ids });
+});
+
 test("frames, tied arrows and groups", async () => {
   const agent = await overHttp();
   const at = async (id) =>

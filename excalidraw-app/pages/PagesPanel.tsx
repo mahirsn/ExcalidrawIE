@@ -51,6 +51,13 @@ const RotateIcon = createIcon(
   </g>,
   { width: 24, height: 24 },
 );
+const selectIcon = createIcon(
+  <g {...stroke} strokeLinecap="round" strokeLinejoin="round">
+    <rect x="4" y="4" width="16" height="16" rx="3" />
+    <path d="m8 12 3 3 5-6" />
+  </g>,
+  { width: 24, height: 24 },
+);
 const BookmarkIcon = createIcon(
   <path
     {...stroke}
@@ -202,6 +209,11 @@ const Panel = ({
   const [tapped, setTapped] = useState<{ y: number; at: number } | null>(null);
 
   const [arrived, setArrived] = useState(0);
+  // several at once, by their place; null: only the one in view
+  const [chosen, setChosen] = useState<ReadonlySet<number> | null>(null);
+  useEffect(() => {
+    setChosen((chosen) => chosen && new Set());
+  }, [pages.length]);
 
   useEffect(() => holdPdfFiles(), []);
   useEffect(() => onPdfArrival(() => setArrived((count) => count + 1)), []);
@@ -382,6 +394,14 @@ const Panel = ({
         )}
         {pages.some(({ background }) => background.kind === "pdf") &&
           action("search", m.searchPdf, searchIcon, onSearch)}
+        {action(
+          "select",
+          m.select,
+          selectIcon,
+          () => setChosen(chosen ? null : new Set()),
+          false,
+          !!chosen,
+        )}
         {action("settings", m.title, settingsIcon, onSettings)}
       </div>
       <div ref={listRef} className="mms-pages-panel__list">
@@ -397,7 +417,9 @@ const Panel = ({
                 aria-label={m.page(index + 1)}
                 aria-current={index === selected ? "page" : undefined}
                 className={clsx("mms-pages-panel__page", {
-                  "is-selected": index === selected,
+                  "is-selected": chosen
+                    ? chosen.has(index)
+                    : index === selected,
                   "is-held": drag && shown[drag.from]?.index === index,
                   "is-target":
                     drag &&
@@ -411,8 +433,23 @@ const Panel = ({
                   width: `${100 / COLUMNS}%`,
                   height: ROW,
                 }}
-                onClick={() => go(page)}
-                onPointerDown={(event) => start(event, firstRow * COLUMNS + i)}
+                aria-pressed={chosen ? chosen.has(index) : undefined}
+                onClick={() => {
+                  if (!chosen) {
+                    go(page);
+                    return;
+                  }
+                  const next = new Set(chosen);
+                  if (!next.delete(index)) {
+                    next.add(index);
+                  }
+                  setChosen(next);
+                }}
+                onPointerDown={(event) => {
+                  if (!chosen) {
+                    start(event, firstRow * COLUMNS + i);
+                  }
+                }}
               >
                 <Thumbnail
                   api={api}
@@ -456,66 +493,116 @@ const Panel = ({
           )}
         </div>
       </div>
-      <div className="mms-pages-panel__bar mms-pages-panel__actions">
-        {action("add", m.addPage, PlusIcon, () =>
-          arrange((steps) => {
-            steps.splice(selected + 1, 0, "blank");
-            return steps;
-          }, selected + 1),
-        )}
-        {action("copy", m.copyPage, DuplicateIcon, () =>
-          arrange((steps) => {
-            steps.splice(selected + 1, 0, { page: selected, copy: true });
-            return steps;
-          }, selected + 1),
-        )}
-        {action(
-          "turn",
-          m.turnPage,
-          RotateIcon,
-          () =>
+      {chosen ? (
+        <div className="mms-pages-panel__bar mms-pages-panel__actions">
+          <span role="status">{m.selected(chosen.size)}</span>
+          {action(
+            "copy",
+            m.copyPage,
+            DuplicateIcon,
+            () => {
+              const last = Math.max(...chosen);
+              arrange((steps) => {
+                const copies = [...chosen]
+                  .sort((a, b) => a - b)
+                  .map((page) => ({ page, copy: true }));
+                steps.splice(last + 1, 0, ...copies);
+                return steps;
+              }, last + 1);
+            },
+            !chosen.size,
+          )}
+          {action(
+            "turn",
+            m.turnPage,
+            RotateIcon,
+            () =>
+              arrange(
+                (steps) =>
+                  steps.map((step, i) =>
+                    chosen.has(i) && pages[i].background.kind !== "picture"
+                      ? { page: i, turn: true }
+                      : step,
+                  ),
+                selected,
+                false,
+              ),
+            !chosen.size,
+          )}
+          {action(
+            "delete",
+            m.deletePage,
+            TrashIcon,
+            () =>
+              arrange(
+                (steps) => steps.filter((_, i) => !chosen.has(i)),
+                Math.max(0, Math.min(...chosen) - 1),
+              ),
+            !chosen.size,
+          )}
+        </div>
+      ) : (
+        <div className="mms-pages-panel__bar mms-pages-panel__actions">
+          {action("add", m.addPage, PlusIcon, () =>
             arrange((steps) => {
-              steps[selected] = { page: selected, turn: true };
+              steps.splice(selected + 1, 0, "blank");
+              return steps;
+            }, selected + 1),
+          )}
+          {action("copy", m.copyPage, DuplicateIcon, () =>
+            arrange((steps) => {
+              steps.splice(selected + 1, 0, { page: selected, copy: true });
+              return steps;
+            }, selected + 1),
+          )}
+          {action(
+            "turn",
+            m.turnPage,
+            RotateIcon,
+            () =>
+              arrange((steps) => {
+                steps[selected] = { page: selected, turn: true };
+                return steps;
+              }, selected),
+            picture,
+          )}
+          {action(
+            "bookmark",
+            m.bookmark,
+            BookmarkIcon,
+            toggleBookmark,
+            picture,
+            page.bookmark,
+          )}
+          {action(
+            "up",
+            m.moveUp,
+            collapseUpIcon,
+            () => moveTo(selected - 1),
+            selected === 0,
+          )}
+          <NumberField
+            label={m.moveTo}
+            value={selected + 1}
+            max={last + 1}
+            onEnter={(number) => moveTo(number - 1)}
+          />
+          {action(
+            "down",
+            m.moveDown,
+            collapseDownIcon,
+            () => moveTo(selected + 1),
+            selected >= last,
+          )}
+          {action("clear", m.clearPage, eraser, clear)}
+          {action("delete", m.deletePage, TrashIcon, () =>
+            arrange((steps) => {
+              steps.splice(selected, 1);
               return steps;
             }, selected),
-          picture,
-        )}
-        {action(
-          "bookmark",
-          m.bookmark,
-          BookmarkIcon,
-          toggleBookmark,
-          picture,
-          page.bookmark,
-        )}
-        {action(
-          "up",
-          m.moveUp,
-          collapseUpIcon,
-          () => moveTo(selected - 1),
-          selected === 0,
-        )}
-        <NumberField
-          label={m.moveTo}
-          value={selected + 1}
-          max={last + 1}
-          onEnter={(number) => moveTo(number - 1)}
-        />
-        {action(
-          "down",
-          m.moveDown,
-          collapseDownIcon,
-          () => moveTo(selected + 1),
-          selected >= last,
-        )}
-        {action("clear", m.clearPage, eraser, clear)}
-        {action("delete", m.deletePage, TrashIcon, () =>
-          arrange((steps) => {
-            steps.splice(selected, 1);
-            return steps;
-          }, selected),
-        )}
-      </div>
+          )}
+        </div>
+      )}
     </>
   );
 };

@@ -652,6 +652,29 @@ await run(
       await page.locator(".mms-page-pill button").nth(1).click();
     }
 
+    // several pages at once
+    await togglePanel();
+    await panel.locator('[data-page-action="select"]').click();
+    await panel.locator('[data-thumbnail="2"]').click();
+    await panel.locator('[data-thumbnail="3"]').click();
+    await shot(`${prefix}-several`);
+    await act("copy");
+    check(
+      "two pages are copied at once",
+      (await sheets()) === total + 2 && (await pdfPages()).length === 4,
+      `${await sheets()}`,
+    );
+    await panel.locator('[data-thumbnail="4"]').click();
+    await panel.locator('[data-thumbnail="5"]').click();
+    await act("delete");
+    check(
+      "and deleted",
+      (await sheets()) === total && (await pdfPages()).length === 2,
+      `${await sheets()}`,
+    );
+    await panel.locator('[data-page-action="select"]').click();
+    await togglePanel();
+
     const saved = page.waitForEvent("download");
     await openDialog();
     await page.getByText("PDF olarak kaydet").tap();

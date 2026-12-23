@@ -200,6 +200,24 @@ describe("the rules of a thing", () => {
     expect(highest(1)).toBeGreaterThan(0.93);
   });
 
+  it("swings slower on the moon, and not at all without gravity", () => {
+    const after = (gravity: number) => {
+      const [rod, weight] = pendulum("a", 0, 0.1);
+      const motion = play(rod, {
+        ...weight,
+        customData: { physics: { gravity } },
+      } as ExcalidrawElement);
+      let frames = 0;
+      while (motion.bodies[0].at()[0] > 0 && frames < 2000) {
+        motion.advance(1 / 240);
+        frames++;
+      }
+      return frames / 240;
+    };
+    expect(after(1.62) / after(9.81)).toBeCloseTo(Math.sqrt(9.81 / 1.62), 1);
+    expect(after(0)).toBeGreaterThan(8);
+  });
+
   it("finds the line at a finger", () => {
     const scene = sceneOf(
       ...pendulum("a", 0, 0),

@@ -78,6 +78,12 @@ const physics = z
       .describe("how heavy it is for its size, 1 by default"),
     bounce: z.number().min(0).max(1).optional().describe("1 loses nothing"),
     friction: z.number().min(0).max(2).optional().describe("0.5 by default"),
+    gravity: z
+      .number()
+      .min(0)
+      .max(50)
+      .optional()
+      .describe("m/s², 9.81 by default; give all that moves the same"),
     stiffness: z
       .number()
       .min(1)

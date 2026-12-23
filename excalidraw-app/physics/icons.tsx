@@ -20,6 +20,14 @@ export const trailIcon = icon(
   </>,
 );
 
+/** a ball that is pulled to the ground */
+export const gravityIcon = icon(
+  <>
+    <circle cx="12" cy="5.5" r="2.5" />
+    <path d="M12 10.5v6M9.5 14l2.5 2.5 2.5-2.5M5 20.5h14" />
+  </>,
+);
+
 /** a ball and where it goes */
 export const arrowIcon = icon(
   <>

@@ -14,7 +14,7 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { useHostSlot } from "../hostSlot";
 import { pauseIcon, playIcon } from "../simulations/icons";
 
-import { arrowIcon, trailIcon } from "./icons";
+import { arrowIcon, gravityIcon, trailIcon } from "./icons";
 import { usePhysicsMessages } from "./messages";
 import { readRules } from "./rules";
 import { RulesPanel } from "./RulesPanel";
@@ -46,6 +46,7 @@ const PhysicsBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
     null,
   );
   const [picked, setPicked] = useState<string | null>(null);
+  const [gravity, setGravity] = useState(false);
   const [shown, setShown] = useState({ trails: false, arrows: false });
   const stage = useRef<Stage | null>(null);
   const loading = useRef(false);
@@ -65,6 +66,7 @@ const PhysicsBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
     stage.current = null;
     setOpen(null);
     setPicked(null);
+    setGravity(false);
   };
   const start = async (scene: Scene, from: Selection) => {
     if (!container || loading.current) {
@@ -76,7 +78,10 @@ const PhysicsBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
       const next = await openStage(api, container, scene, createMotion(scene), {
         onEnd: close,
         onPull: () => setPlaying(true),
-        onPick: setPicked,
+        onPick: (id) => {
+          setPicked(id);
+          setGravity(false);
+        },
       });
       if (gone.current) {
         next.close();
@@ -103,13 +108,15 @@ const PhysicsBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
     }
   };
 
-  /** Sets a rule, and begins again with it. */
-  const change = async (id: string, rules: Rules) => {
+  /** Sets a rule, of one thing or of all that move, and begins again. */
+  const change = async (id: string | null, rules: Rules) => {
     if (!open || loading.current) {
       return;
     }
+    const ids =
+      id === null ? open.scene.bodies.map(({ ids: [own] }) => own) : [id];
     const elements = api.getSceneElementsIncludingDeleted().map((element) =>
-      element.id === id
+      ids.includes(element.id)
         ? newElementWith(element, {
             customData: {
               ...element.customData,
@@ -168,12 +175,12 @@ const PhysicsBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
   if (open) {
     return createPortal(
       <div className="mms-physics Island" role="toolbar" aria-label={m.title}>
-        {picked && !viewModeEnabled && (
+        {(picked || gravity) && !viewModeEnabled && (
           <RulesPanel
             scene={open.scene}
-            id={picked}
+            id={gravity ? null : picked}
             messages={m}
-            onChange={(rules) => change(picked, rules)}
+            onChange={(rules) => change(gravity ? null : picked, rules)}
           />
         )}
         <div>
@@ -186,6 +193,21 @@ const PhysicsBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
             },
           )}
           {button(m.reset, UndoIcon, () => stage.current?.reset())}
+          {!viewModeEnabled && (
+            <button
+              type="button"
+              title={m.gravity}
+              aria-label={m.gravity}
+              aria-pressed={gravity}
+              onClick={() => {
+                stage.current?.pick(null);
+                setPicked(null);
+                setGravity(!gravity);
+              }}
+            >
+              {gravityIcon}
+            </button>
+          )}
           {toggle("trails", trailIcon)}
           {toggle("arrows", arrowIcon)}
           <span>{m.hint}</span>

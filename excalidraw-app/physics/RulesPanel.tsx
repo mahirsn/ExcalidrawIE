@@ -113,6 +113,19 @@ const rowsOf = (scene: Scene, id: string, m: Messages): Row[] => {
   ];
 };
 
+/** What pulls everything down. */
+const gravityRow = ({ bodies }: Scene, m: Messages): Row => ({
+  rule: "gravity",
+  now: bodies[0].rules.gravity ?? 9.81,
+  choices: [
+    [m.none, 0],
+    [m.moon, 1.62],
+    [m.earth, 9.81],
+    [m.jupiter, 24.79],
+  ],
+});
+
+/** `id`: of one thing, or null for the whole scene. */
 export const RulesPanel = ({
   scene,
   id,
@@ -120,25 +133,27 @@ export const RulesPanel = ({
   onChange,
 }: {
   scene: Scene;
-  id: string;
+  id: string | null;
   messages: Messages;
   onChange: (rules: Rules) => void;
 }) => (
   <div className="mms-physics__rules">
-    {rowsOf(scene, id, m).map(({ rule, now, choices }) => (
-      <div key={rule} role="group" aria-label={m[rule]} data-rule={rule}>
-        <span>{m[rule]}</span>
-        {choices.map(([label, value]) => (
-          <button
-            key={label}
-            type="button"
-            aria-pressed={value === now}
-            onClick={() => value !== now && onChange({ [rule]: value })}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-    ))}
+    {(id === null ? [gravityRow(scene, m)] : rowsOf(scene, id, m)).map(
+      ({ rule, now, choices }) => (
+        <div key={rule} role="group" aria-label={m[rule]} data-rule={rule}>
+          <span>{m[rule]}</span>
+          {choices.map(([label, value]) => (
+            <button
+              key={label}
+              type="button"
+              aria-pressed={value === now}
+              onClick={() => value !== now && onChange({ [rule]: value })}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      ),
+    )}
   </div>
 );

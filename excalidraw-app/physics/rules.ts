@@ -12,6 +12,8 @@ const LIMITS = {
   /** 0 stays where it falls, 1 comes back as high */
   bounce: [0, 1],
   friction: [0, 2],
+  /** what pulls it down, in m/s²: the same for all of a scene, as set here */
+  gravity: [0, 50],
   /** of a spring, in newtons for each metre */
   stiffness: [1, 2000],
 } as const;

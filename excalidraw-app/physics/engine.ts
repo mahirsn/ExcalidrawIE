@@ -18,7 +18,7 @@ import type { Link, Scene, XY } from "./scene";
 
 /** units of the drawing in a metre */
 export const METRE = 100;
-const GRAVITY = 9.81;
+export const GRAVITY = 9.81;
 /** a frame of 1/60 s in 16 parts: fewer lose the energy of a swing */
 const STEP = 1 / 960;
 /** more things than this get half of them, to keep up */
@@ -95,7 +95,10 @@ const build = ({ bodies, links, grounds }: Scene) => {
       .flatMap(({ from, to }) => [from.body, to.body]),
   );
   const made = bodies.map(({ middle, radius, corners, rules }, i) => {
-    const body = world.createDynamicBody({ position: toWorld(middle) });
+    const body = world.createDynamicBody({
+      position: toWorld(middle),
+      gravityScale: (rules.gravity ?? GRAVITY) / GRAVITY,
+    });
     body.createFixture(
       radius === null
         ? new Polygon(corners.map(toWorld))

@@ -225,7 +225,16 @@ await run(TABLET, async ({ page, check, open, shot, scene, hold }) => {
     (await scene()).at(-1).customData.physics.behaves === undefined &&
       (await stage.count()) === 1,
   );
+  await page.locator('.mms-physics button[title="Yerçekimi"]').tap();
+  await rules.getByText("Yok", { exact: true }).tap();
+  await page.waitForTimeout(400);
+  check(
+    "gravity is set for what moves, not for the slope",
+    (await scene()).map((el) => el.customData?.physics?.gravity).join() ===
+      ",0",
+  );
   await page.locator('.mms-physics button[title="Kapat"]').tap();
+  await page.keyboard.press("Control+z");
   await page.keyboard.press("Control+z");
   check(
     "a rule is one step to undo",

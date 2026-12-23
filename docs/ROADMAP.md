@@ -10,7 +10,7 @@ Her aşama kendi başına yayınlanabilir ve geri alınabilir. Sıra bağımlıl
 | 3 | Ana sayfa | Üç tür, klasörler, arama, favori, çöp, küçük resim, çoklu seçim, kaldığı yer | Telefon ve tablet ekranında uçtan uca test | ✅ gerçek tablette denenmedi |
 | 4 | Sayfa modeli ve PDF | Sayfa ekle/sil/çoğalt/sırala/döndür, orijinalden çizim, sanallaştırma, küçük resim paneli, metin arama ve seçme, yer imi | 300 ve 1000 sayfalık belge Tab S9'da ölçüldü | Özellikler tamam; 300 ve 1000 sayfa Tab S9'da ölçülecek |
 | 5 | Fizik prototipi | Çizgi + daire = sarkaç; oynat, duraklat, sıfırla, kalemle çek bırak | PDF üstünde de çalışıyor; kare süresi ölçüldü | Var, PDF üstünde de; kare 17 ms (GitHub'ın bilgisayarı, tablette ölçülmedi) |
-| 6 | Fizik genişletme | Çift sarkaç, yay, eğik düzlem, çarpışma, Newton beşiği, iz ve vektörler, MCP araçları | Bilinen sonuçlarla karşılaştırma testleri | Çift sarkaç, yay, eğik düzlem, çarpışma, Newton beşiği, iz, hız okları, nesne kuralları ve MCP'den kural yazma var; sahne ayarları (yerçekimi) kaldı |
+| 6 | Fizik genişletme | Çift sarkaç, yay, eğik düzlem, çarpışma, Newton beşiği, iz ve vektörler, MCP araçları | Bilinen sonuçlarla karşılaştırma testleri | Çift sarkaç, yay, eğik düzlem, çarpışma, Newton beşiği, iz, hız okları, nesne kuralları, yerçekimi ve MCP'den kural yazma var; MCP kısmı sunucuya kurulmadı |
 | 7 | Kalem kalitesi | Gecikme ölçümü, kısmi silgi, hover, avuç reddi | Samsung Notes ile yan yana ölçüm |  |
 | 8 | Davranışlar | Sürükle-yerleştir, aşamalar, düğmeler; MCP araçları | Güvenilmeyen belge kod çalıştıramıyor |  |
 | 9 | MCP görüntü ve çoklu belge | Simülasyon görüntüsü, hata raporu, paylaşılan belge kapsamı | İzin verilmeyen belge görünmüyor |  |

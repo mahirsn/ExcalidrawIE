@@ -1,6 +1,6 @@
 import { eraseFromStroke } from "./split";
 
-import type { Ink } from "./split";
+import type { Ink } from "../shapes/strokeParts";
 
 const line: Ink[] = [
   [0, 0, 0],

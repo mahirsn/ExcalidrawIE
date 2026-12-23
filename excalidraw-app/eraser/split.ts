@@ -2,9 +2,9 @@
  * The geometry of the area eraser: what is left of a stroke after a round
  * eraser went over it from one spot to another.
  */
+import type { Ink } from "../shapes/strokeParts";
+
 export type Spot = readonly [x: number, y: number];
-/** a point of a stroke with the pen's pressure there */
-export type Ink = readonly [x: number, y: number, pressure: number];
 
 type Interval = readonly [from: number, to: number];
 

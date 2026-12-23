@@ -6,23 +6,22 @@
 import { randomId } from "@excalidraw/common";
 import { CaptureUpdateAction, newElementWith } from "@excalidraw/excalidraw";
 import { newFreeDrawElement } from "@excalidraw/element";
-import { pointFrom, pointRotateRads } from "@excalidraw/math";
 
 import type {
   ExcalidrawElement,
   ExcalidrawFreeDrawElement,
 } from "@excalidraw/element/types";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
-import type { GlobalPoint, LocalPoint } from "@excalidraw/math";
 
 import { isErasingPress } from "../penButton";
 import { isHighlighter } from "../pens/pens";
 import { inkWidth } from "../shapes/ink";
+import { inkOf, shapeOf } from "../shapes/strokeParts";
 
 import { eraseFromStroke } from "./split";
 import { ERASER_SIZES } from "./state";
 
-import type { Ink, Spot } from "./split";
+import type { Spot } from "./split";
 import type { EraserState } from "./state";
 
 /** how near a whole stroke has to be touched, in screen pixels */
@@ -32,45 +31,6 @@ const isInk = (
   element: ExcalidrawElement,
 ): element is ExcalidrawFreeDrawElement =>
   element.type === "freedraw" && !element.isDeleted && !element.locked;
-
-/** The points of a stroke where they are on the canvas. */
-const inkOf = (stroke: ExcalidrawFreeDrawElement): Ink[] => {
-  const { x, y, angle, points, pressures } = stroke;
-  const xs = points.map((point) => point[0]);
-  const ys = points.map((point) => point[1]);
-  const [left, top] = [xs, ys].map((all) =>
-    all.reduce((a, b) => Math.min(a, b), Infinity),
-  );
-  const center = pointFrom<GlobalPoint>(
-    x + left + stroke.width / 2,
-    y + top + stroke.height / 2,
-  );
-  return points.map((point, i) => {
-    let at = pointFrom<GlobalPoint>(x + point[0], y + point[1]);
-    if (angle) {
-      at = pointRotateRads(at, center, angle);
-    }
-    return [at[0], at[1], pressures[i] ?? 0.5];
-  });
-};
-
-const shapeOf = (ink: readonly Ink[], pressed: boolean) => {
-  const [[x, y]] = ink;
-  let [x1, y1, x2, y2] = [x, y, x, y];
-  for (const [px, py] of ink) {
-    [x1, y1] = [Math.min(x1, px), Math.min(y1, py)];
-    [x2, y2] = [Math.max(x2, px), Math.max(y2, py)];
-  }
-  return {
-    x,
-    y,
-    width: x2 - x1,
-    height: y2 - y1,
-    angle: 0 as ExcalidrawElement["angle"],
-    points: ink.map(([px, py]) => pointFrom<LocalPoint>(px - x, py - y)),
-    pressures: pressed ? ink.map(([, , pressure]) => pressure) : [],
-  };
-};
 
 /** The drawing after the eraser went from one spot to another, or null. */
 const eraseAlong = (

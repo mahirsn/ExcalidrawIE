@@ -137,6 +137,25 @@ await run(PHONE, async ({ page, check, open, shot, scene, stroke, hold }) => {
   );
   await page.keyboard.press("Control+z");
   await slider.fill("0");
+  const inkIds = (await scene()).map((el) => el.id);
+  await page.locator('.mms-pens__size button[title="Kesik"]').tap();
+  await stroke([290, 180], [370, 180]);
+  const dashes = (await scene()).filter((el) => !inkIds.includes(el.id));
+  check(
+    "dashes belong together",
+    dashes.length > 3 &&
+      new Set(dashes.map((el) => el.groupIds[0])).size === 1 &&
+      dashes.every((el) => el.type === "freedraw" && el.width < 15),
+    dashes.map((el) => Math.round(el.width)).join(),
+  );
+  await shot("pens-dashed");
+  await page.keyboard.press("Control+z");
+  check(
+    "and are one step to undo",
+    (await scene()).filter((el) => !el.isDeleted).length === inkIds.length,
+    `${(await scene()).length} of ${inkIds.length}`,
+  );
+  await page.locator('.mms-pens__size button[title="Düz"]').tap();
   await pen("Tükenmez kalem").tap();
   check("and goes when tapped again", (await slider.count()) === 0);
 

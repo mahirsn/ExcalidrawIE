@@ -1,3 +1,4 @@
+import { cutDashes } from "./dashes";
 import { isHighlighter, isSamePen, scaleOf, stepOf } from "./pens";
 import { straighten } from "./straight";
 import { isOnTape } from "./tape";
@@ -86,5 +87,46 @@ describe("the size of a pen", () => {
     } as const;
     expect(isSamePen(pen, { ...pen, scale: 1 })).toBe(true);
     expect(isSamePen(pen, { ...pen, scale: 2 })).toBe(false);
+  });
+});
+
+describe("dashes", () => {
+  it("are as long and as far apart as asked, around corners too", () => {
+    const corner = [
+      [0, 0, 0],
+      [15, 0, 0.5],
+      [15, 20, 1],
+    ] as const;
+    const pieces = cutDashes(corner, 10, 5);
+    expect(pieces.map((piece) => piece.map(([x, y]) => [x, y]))).toEqual([
+      [
+        [0, 0],
+        [10, 0],
+      ],
+      [
+        [15, 0],
+        [15, 10],
+      ],
+      [
+        [15, 15],
+        [15, 20],
+      ],
+    ]);
+    expect(pieces[2][1][2]).toBe(1);
+  });
+
+  it("stand repeated points and dots", () => {
+    const pieces = cutDashes(
+      [
+        [0, 0, 1],
+        [0, 0, 1],
+        [30, 0, 1],
+      ],
+      0.1,
+      9.9,
+    );
+    expect(pieces).toHaveLength(3);
+    expect(cutDashes([[1, 1, 1]], 5, 5)).toEqual([]);
+    expect(cutDashes([], 5, 5)).toEqual([]);
   });
 });

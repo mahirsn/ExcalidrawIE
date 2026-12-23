@@ -111,6 +111,21 @@
       border-radius: 3rem;
     }
 
+    > div {
+      display: flex;
+      gap: 0.25rem;
+
+      button {
+        flex: 1;
+        padding: 0;
+      }
+
+      svg {
+        width: 3rem;
+        height: 0.5rem;
+      }
+    }
+
     input {
       width: 100%;
       accent-color: var(--color-primary);

@@ -16,7 +16,9 @@ import { useAtom } from "../app-jotai";
 import { useHostSlot } from "../hostSlot";
 import { textLineAt } from "../pages/pageLetters";
 
+import { dashLater } from "./dashes";
 import { eyeIcon, fitIcon, PEN_ICONS, starIcon, straightIcon } from "./icons";
+import { useMakeRoom } from "./makeRoom";
 import { usePenMessages } from "./messages";
 import {
   currentPen,
@@ -82,9 +84,9 @@ const PenBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
         // the editor turns pressure on for the first pen it meets
         api.updateScene({ appState: toAppState(pen) });
       } else {
-        const { scale } = state.pens[pen.type];
+        const { scale, dash } = state.pens[pen.type];
         setState({
-          pens: { ...state.pens, [pen.type]: { ...editorStyle, scale } },
+          pens: { ...state.pens, [pen.type]: { ...editorStyle, scale, dash } },
         });
       }
     }
@@ -100,6 +102,7 @@ const PenBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
   const fitRef = useRef(false);
   fitRef.current = state.fit && pen.type === "highlighter";
   useTapeTaps(api);
+  useMakeRoom(api);
   useEffect(
     () =>
       api.onPointerDown((tool) => {
@@ -119,6 +122,9 @@ const PenBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
           let end: number | null = null;
           if (straight) {
             keepStraight(api, stroke.id, () => end);
+          }
+          if (penRef.current.dash) {
+            dashLater(api, stroke.id, penRef.current.dash);
           }
           if (fitRef.current) {
             void textLineAt(api.getSceneElements(), stroke.x, stroke.y).then(
@@ -229,7 +235,7 @@ const PenBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
         {starIcon}
       </button>
       {sizing && (
-        <label className="mms-pens__size Island">
+        <div className="mms-pens__size Island">
           <i
             style={{
               height: Math.max(1, strokeWidthOf(pen) * 2.8),
@@ -256,7 +262,44 @@ const PenBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
               })
             }
           />
-        </label>
+          {pen.type !== "tape" && (
+            <div role="group">
+              {([null, "dash", "dot"] as const).map((dash) => (
+                <button
+                  key={dash}
+                  type="button"
+                  aria-pressed={(pen.dash ?? null) === dash}
+                  title={m[dash ?? "solid"]}
+                  aria-label={m[dash ?? "solid"]}
+                  onClick={() =>
+                    setState({
+                      pens: {
+                        ...state.pens,
+                        [pen.type]: { ...state.pens[pen.type], dash },
+                      },
+                    })
+                  }
+                >
+                  <svg viewBox="0 0 48 8" aria-hidden="true">
+                    <path
+                      d="M4 4h40"
+                      stroke="currentColor"
+                      strokeWidth="3"
+                      strokeLinecap="round"
+                      strokeDasharray={
+                        dash === "dash"
+                          ? "7 8"
+                          : dash === "dot"
+                          ? "0.1 7"
+                          : undefined
+                      }
+                    />
+                  </svg>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       )}
       {state.favorites.length > 0 && (
         <div className="mms-pens__favorites">

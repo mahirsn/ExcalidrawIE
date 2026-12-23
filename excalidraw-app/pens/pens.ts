@@ -19,6 +19,8 @@ export const PEN_TYPES = [
 
 export type PenType = typeof PEN_TYPES[number];
 
+export type Dash = "dash" | "dot";
+
 /** The stroke settings of the editor that a pen has its own of. */
 export type PenStyle = {
   color: string;
@@ -27,6 +29,8 @@ export type PenStyle = {
   variability: StrokeVariability;
   /** finer than the editor's three widths: how many times as thick */
   scale?: number;
+  /** null: in one piece */
+  dash?: Dash | null;
 };
 
 /** the slider goes from a quarter to four times, evenly to the eye */
@@ -135,7 +139,10 @@ export const isSameStyle = (a: PenStyle, b: PenStyle) =>
   a.variability === b.variability;
 
 export const isSamePen = (a: Pen, b: Pen) =>
-  a.type === b.type && isSameStyle(a, b) && (a.scale ?? 1) === (b.scale ?? 1);
+  a.type === b.type &&
+  isSameStyle(a, b) &&
+  (a.scale ?? 1) === (b.scale ?? 1) &&
+  (a.dash ?? null) === (b.dash ?? null);
 
 type StyleState = Pick<
   AppState,

@@ -157,7 +157,9 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
           const canvas = document.querySelector(".mms-scene-stage");
           const ratio = devicePixelRatio;
           const [x, y] = from.map((v) => Math.round(v * ratio));
-          const { data } = canvas
+          // red less blue, over the whole width: what is left of the wave
+          // there, however fine the device paints it
+          const { data, width } = canvas
             .getContext("2d")
             .getImageData(
               x,
@@ -166,15 +168,19 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
               Math.round((to[1] - from[1]) * ratio),
             );
           let most = 0;
-          for (let i = 0; i < data.length; i += 4) {
-            most = Math.max(most, 255 - data[i + 1]);
+          for (let row = 0; row < data.length; row += 4 * width) {
+            let sum = 0;
+            for (let i = row; i < row + 4 * width; i += 4) {
+              sum += data[i] - data[i + 2];
+            }
+            most = Math.max(most, Math.abs(sum / width));
           }
-          return most;
+          return Math.round(most);
         },
         { from: at(323, 330), to: at(327, 520) },
       );
     const together = await painted();
-    check("the waves are painted", together > 90, together);
+    check("the waves are painted", together > 70, together);
     check("in their colours", (await look(RED, [20, 60, 600, 460])) !== null);
     // the fourth slider is the phase between them
     const { x, y, width, height } = all.find(
@@ -186,9 +192,7 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
     await shotOf("against");
     check(
       "against each other, the middle between them is still",
-      // painted 2 units to each side of it, where a little is left; that
-      // it is nothing in the very middle is reckoned in session.test.ts
-      against < together / 2,
+      against < together / 4,
       [together, against],
     );
     await button("Oynat").tap();

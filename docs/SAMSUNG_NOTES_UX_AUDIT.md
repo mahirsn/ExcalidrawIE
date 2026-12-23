@@ -1,8 +1,9 @@
 # Samsung Notes UX denetimi
 
-Amaç davranışı anlamak; kod veya görsel kopyalanmaz. Tablette ilk oturum 2026-12-22'de yapıldı; önce ADB ile, sonra gerçek S Pen ile.
+Amaç davranışı anlamak; kod veya görsel kopyalanmaz. Tablette ilk oturum 2026-12-22'de yapıldı; önce ADB ile, sonra gerçek S Pen ile. 2026-12-23'te araç ayarları ekrandan, özellik listesi ve eşikler uygulama paketinden okundu.
 
 - **Doğrulanmış:** tablette görüldü ve ölçüldü.
+- **Paketten okunan:** uygulamanın metinlerinde, ayarlarında veya sınıflarında var. Ekranda nasıl çalıştığı görülmedi.
 - **Kısmen doğrulanmış:** Samsung'un kendi sayfasında yazıyor, cihazda bakılmadı. Eski sürümü anlatıyor olabilir.
 - **İncelenmemiş:** bilmiyoruz; karar buna dayandırılmaz.
 
@@ -28,7 +29,7 @@ Galaxy Tab S9 (SM-X710), Android 17, One UI 9, Samsung Notes 4.4.48.15, 2026-12-
 | Kaydırma akıcılığı | 700 karede 6 takılma (%0,86), 99. yüzdelik 9 ms |
 | Bellek | Kaydırmadan sonra 789 MB PSS, 578 MB'ı grafik. Açılıştaki değer alınamadı |
 | Sayfa sıralayıcı | Solda iki sütunlu panel, belge açık kalır; şimdiki sayfa çerçeveli; sayfa numarası yazılabilen bir alan; Select ve arama |
-| Sayfa menüsü | Add page, Copy, Cut, Delete, Share, Save as. **Döndürme ve yer imi yok** |
+| Sayfa menüsü | Add page, Copy, Cut, Delete, Share, Save as. **Döndürme yok.** Yer imi bu menüde yok, ama pakette sayfa küçük resminin köşesinde bir yer imi alanı var |
 | Görünüm | Vertical, Horizontal, 2-page horizontal |
 | Yatay görünüm | Tek sayfa yüksekliğe sığar, bir kaydırma bir sayfa çevirir |
 | Okuma ve düzenleme | PDF okuma modunda açılır, Edit ile araç çubuğu gelir; Save elle, çıkarken Cancel / Discard / Save sorulur |
@@ -56,10 +57,49 @@ Hareketleri kullanıcı yaptı; ekran videosu ve kalem sensörü kaydedildi. Tek
 - Şekil için bekleme süremiz 500 ms (`shapes/index.ts`), Samsung'unkine yakın; değişmesi gerekmez.
 - Yakınlaştırırken yüzde ve sığdır düğmesi gösterilecek.
 - Silerken silginin boyu görünmeli.
-- Panel solda, belgeyi kapatmadan; sayfa numarası yazılabilir.
-- Döndürme ve yer imi Samsung'un okuyucusunda yok, bizde olacak.
+- Panel belgeyi kapatmadan açılır, sayfa numarası yazılabilir. Bizde sağda, çünkü solda kalem ayarları var.
+- Döndürme Samsung'un okuyucusunda yok, bizde var.
 - Otomatik kaydımız kalır; Samsung'un "kaydet / at" sorusu alınmaz.
-- Çizginin sayfa kenarında kesilmesi karar ister: sonsuz tuvalde kenardan taşan çizgi bir özelliktir.
+- Çizgi sayfa kenarında kesilir (kullanıcının kararı); sonsuz tuvalde sınır yoktur.
+
+## Araç ayarları, tablette görülen
+
+| Araç | Ayarlar |
+| --- | --- |
+| Kalem | Dolma, kaligrafi, tükenmez, kurşun, kaligrafi fırçası; boy sürgüsü; sabit veya değişken kalınlık; kesik ve noktalı çizgi; düz çizgi; favoriler; renk paletleri |
+| Vurgulayıcı | Vurgulayıcı ve keçeli kalem; boy; opaklık (%57 seçiliydi); düz çizgi; kalınlığı metne göre ayarlama |
+| Silgi | Çizgi veya alan; yalnız vurgulayıcı; yalnız bant; tüm el yazısını sil |
+| Araç çubuğu | Metin, kalem, vurgulayıcı, silgi, seçim, Note assist, 5 renk, 3 kalınlık, geri al, şekil düzeltme, yinele, stil değiştirme, kolay yazma alanı, tuval kilidi, bant, çubuğu düzenleme |
+
+## Paketten okunan
+
+Sürüm 4.4.48.15. El yazısı motoru, silme ve avuç algılama makine kodundadır. Oradan yalnız savrulma okundu.
+
+| Konu | Bulgu |
+| --- | --- |
+| Süreler | Kısa basma 300 ms, basılı tutma 500 ms, uzun basılı tutma 1000 ms, art arda dokunma aralığı 300 ms |
+| Savrulma | Android listelerinin eğrisi; büküm 0,35, frenleme sabiti 3113,4 (cihaz pikseli). 5333 piksel/s hız 686 ms sürer, 1281 piksel gider |
+| Tuval kilidi | Yakınlaşmayı ve tek parmakla kaydırmayı kapatır |
+| Yazarken | Kalem yazarken yumuşak kaydırma durur |
+| Silgi | Türü çizgi olarak başlar. Alan silgisinin boyu ayarlanır; yoğun çizimde çizgi silgisi önerilir |
+| Bant | Yazının üstünü örter; hepsi birden gizlenip gösterilebilir. Desenleri var |
+| Lazer | Nokta, düz ve beyaz kenarlı; tek renk veya gökkuşağı |
+| Seçim | Kement veya dikdörtgen; kısmen seçilenleri de alma seçeneği |
+| Sayfalar | Dikey, yatay, iki sayfa yan yana; aşağı çekip bırakınca yeni sayfa; yer imi; sayfayı silmeden içini silme |
+| Şablonlar | Çizgi, kare ve nokta (dar, geniş), nota, Oxford, yapılacaklar, haftalık ve aylık plan; PDF'ten kendi şablonu; bir sayfaya veya hepsine |
+| Dışa aktarma | PDF vektör veya resim olarak |
+| Ses | Kayıt, hız ayarı, kaydı yazılanlarla birlikte oynatma |
+| El yazısı | Metne ve formüle çevirme, düzeltme, harfleri hizalama, kelimeleri kalemle itip yer açma |
+| S Pen | Uzaktan: önceki ve sonraki sayfa, favori kalem, yakınlaştırma, silgi |
+
+### Bizdeki karşılığı
+
+| Özellik | Durum |
+| --- | --- |
+| Alan silgisi, silginin boyu, yalnız vurgulayıcıyı silme, düz çizgi, bant, yakınlaştırma göstergesi, PDF'te arama, tuval kilidi, çekerek sayfa ekleme, şablonlar, savrulma eğrisi | Yazıldı; gerçek tablette denenmedi |
+| Kalem türleri, favoriler, şekil düzeltme, lazer, kement, sayfa düzenleme, yer imi | Var |
+| Yatay ve iki sayfalı görünüm, PDF metni seçme, kesik ve noktalı çizgi, vurgulayıcı kalınlığını metne uydurma | Sırada |
+| Ses kaydı, el yazısını metne çevirme | Büyük iş; yol haritasında ses şimdilik yok |
 
 ## Kısmen doğrulanmış
 
@@ -104,7 +144,6 @@ Samsung forumlarında yazılanlar. Cihaza ve sürüme göre değişebilir; table
 | 2 | Belgenin başında ve sonunda esneme | `input swipe`, ekran kaydı |
 | 3 | Yakınlaştırmanın kesin sınırları ve keskinleşme süresi | İnsan yapar, ekran kaydı |
 | 4 | Sayfa kenarını geçen çizgi, iki sayfa yan yanayken | İnsan yapar, ekran görüntüsü |
-| 6 | Silgi çizgi mi alan mı siliyor | İnsan yapar, kayıt |
 | 7 | 1000 sayfalık ve taranmış PDF: açılış ve bellek | `dumpsys meminfo`, `dumpsys gfxinfo` |
 | 8 | Kalem gecikmesi | Yavaş çekim kamera; ADB ile ölçülemez |
 | 9 | Dönüşen şekli sonradan düzenleme | İnsan yapar, ekran kaydı |

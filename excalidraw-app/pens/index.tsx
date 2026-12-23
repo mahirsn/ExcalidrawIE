@@ -22,6 +22,7 @@ import { useAtom, useSetAtom } from "../app-jotai";
 import { useHostSlot } from "../hostSlot";
 import { textLineAt } from "../pages/pageLetters";
 
+import { keepAllPlaces } from "./allPlaces";
 import { dashLater } from "./dashes";
 import { EditPens } from "./EditPens";
 import { eyeIcon, fitIcon, PEN_ICONS, starIcon, straightIcon } from "./icons";
@@ -132,7 +133,7 @@ const PenBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
   useMakeRoom(api);
   useEffect(
     () =>
-      api.onPointerDown((tool) => {
+      api.onPointerDown((tool, _, event) => {
         if (tool.type !== "freedraw") {
           return;
         }
@@ -149,6 +150,8 @@ const PenBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
           let end: number | null = null;
           if (straight) {
             keepStraight(api, stroke.id, () => end);
+          } else {
+            keepAllPlaces(api, stroke, event.pointerId);
           }
           if (penRef.current.dash) {
             dashLater(

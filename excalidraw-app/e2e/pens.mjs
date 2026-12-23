@@ -332,4 +332,69 @@ await run(PHONE, async ({ page, check, open, shot, scene, stroke, hold }) => {
     (await inBar()).join() === arranged.join(),
     (await inBar()).join(),
   );
+
+  // ---- quick curves: more places than pictures on the screen ----
+  await (async () => {
+    await page.keyboard.press("p");
+    const count = (await scene()).length;
+    const circle = { x: 190, y: 300, radius: 60 };
+    await page.evaluate(async ({ x, y, radius }) => {
+      const canvas = document.querySelector("canvas.interactive");
+      const place = (turn) => ({
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+        pointerId: 1,
+        isPrimary: true,
+        pointerType: "pen",
+        pressure: 0.6,
+        button: 0,
+        buttons: 1,
+        clientX: x + radius * Math.cos(turn * 2 * Math.PI),
+        clientY: y + radius * Math.sin(turn * 2 * Math.PI),
+      });
+      const tell = (type, turn, more) =>
+        canvas.dispatchEvent(
+          new PointerEvent(type, { ...place(turn), ...more }),
+        );
+      const picture = () => new Promise(requestAnimationFrame);
+      tell("pointerdown", 0);
+      await picture();
+      // round in eight pictures, with six places in each
+      for (let i = 1; i <= 8; i++) {
+        tell("pointermove", i / 8, {
+          coalescedEvents: Array.from(
+            { length: 6 },
+            (_, k) =>
+              new PointerEvent("pointermove", place((i - 1 + (k + 1) / 6) / 8)),
+          ),
+        });
+        await picture();
+        await picture();
+      }
+      tell("pointerup", 1, { buttons: 0, pressure: 0 });
+    }, circle);
+    const strokes = await scene();
+    const quick = strokes.at(-1);
+    const [first] = quick.points;
+    // seen from the middle, half way between two points: how far inside
+    const inside = quick.points.slice(1).map(([px, py], i) => {
+      const [qx, qy] = quick.points[i];
+      const middle = [
+        (px + qx) / 2 - first[0] + circle.radius,
+        (py + qy) / 2 - first[1],
+      ];
+      return circle.radius - Math.hypot(...middle);
+    });
+    check(
+      "a quick circle has no corners",
+      strokes.length === count + 1 &&
+        quick.type === "freedraw" &&
+        Math.max(...inside) < 1.2 &&
+        quick.points.length < 60 &&
+        quick.pressures.length === quick.points.length,
+      `${quick.points.length} points, ${Math.max(...inside).toFixed(2)} px off`,
+    );
+    await shot("pens-circle-phone");
+  })();
 });

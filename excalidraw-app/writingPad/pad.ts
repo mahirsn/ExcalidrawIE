@@ -199,29 +199,34 @@ export const openPad = (
   const tell = (event: PointerEvent, rect: DOMRect) => {
     const target = container.querySelector("canvas.interactive");
     const { scrollX, scrollY, zoom, offsetLeft, offsetTop } = api.getAppState();
+    const small = (event: PointerEvent): PointerEventInit => ({
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+      pointerId: event.pointerId,
+      // a finger moves the paper, but here it writes
+      pointerType: event.pointerType === "touch" ? "mouse" : event.pointerType,
+      isPrimary: event.isPrimary,
+      button: event.button,
+      buttons: event.buttons,
+      pressure: event.pointerType === "touch" ? 0.5 : event.pressure,
+      tiltX: event.tiltX,
+      tiltY: event.tiltY,
+      clientX:
+        (event.clientX - rect.left) / LARGER +
+        (spot.x + scrollX) * zoom.value +
+        offsetLeft,
+      clientY:
+        (event.clientY - rect.top) / LARGER +
+        (spot.y + scrollY) * zoom.value +
+        offsetTop,
+    });
     target?.dispatchEvent(
       new PointerEvent(event.type, {
-        bubbles: true,
-        cancelable: true,
-        composed: true,
-        pointerId: event.pointerId,
-        // a finger moves the paper, but here it writes
-        pointerType:
-          event.pointerType === "touch" ? "mouse" : event.pointerType,
-        isPrimary: event.isPrimary,
-        button: event.button,
-        buttons: event.buttons,
-        pressure: event.pointerType === "touch" ? 0.5 : event.pressure,
-        tiltX: event.tiltX,
-        tiltY: event.tiltY,
-        clientX:
-          (event.clientX - rect.left) / LARGER +
-          (spot.x + scrollX) * zoom.value +
-          offsetLeft,
-        clientY:
-          (event.clientY - rect.top) / LARGER +
-          (spot.y + scrollY) * zoom.value +
-          offsetTop,
+        ...small(event),
+        coalescedEvents: (event.getCoalescedEvents?.() ?? []).map(
+          (place) => new PointerEvent("pointermove", small(place)),
+        ),
       }),
     );
   };

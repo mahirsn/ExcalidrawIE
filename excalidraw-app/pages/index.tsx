@@ -8,6 +8,7 @@ import {
   Region,
   useEditorInterface,
 } from "@excalidraw/excalidraw";
+import { useExcalidrawContainer } from "@excalidraw/excalidraw/components/App.context";
 import {
   collapseDownIcon,
   collapseUpIcon,
@@ -17,7 +18,8 @@ import {
 import { useUIAppState } from "@excalidraw/excalidraw/context/ui-appState";
 import clsx from "clsx";
 import throttle from "lodash.throttle";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
 import type {
   AppState,
@@ -36,8 +38,10 @@ import { PageLayer } from "./PageLayer";
 import { PagesDialog } from "./PagesDialog";
 import { PAGES_PANEL, PagesPanel } from "./PagesPanel";
 import { PdfSearch } from "./PdfSearch";
+import { PdfTextSelection } from "./PdfTextSelection";
 import { handlePagePointers, limitView, viewOf } from "./pointer";
 import { keepLocked } from "./record";
+import { ScrollBar } from "./ScrollBar";
 import { NO_SEARCH, pdfSearchAtom } from "./search";
 import {
   canvasLockedAtom,
@@ -100,24 +104,41 @@ const PageView = ({
   api,
   layout,
   paper,
-  growing,
+  turning,
 }: {
   api: ExcalidrawImperativeAPI;
   layout: Layout;
   paper: Paper;
-  /** there is an empty page after the last one anyway */
-  growing: boolean;
+  /** one page at a time, turned sideways */
+  turning: boolean;
 }) => {
   const m = usePageMessages();
   const phone = useEditorInterface().formFactor === "phone";
   const [, setOpen] = useAtom(pagesDialogOpenAtom);
   const setSearch = useSetAtom(pdfSearchAtom);
   const offsets = useOffsets();
-  const [index, setIndex] = useState(0);
-  const { pages, bounds } = layout;
+  const [inView, setIndex] = useState(0);
+  const { pages } = layout;
+  // the page that is turned to, by where it is: others may go or come
+  const [shown, setShown] = useState<number | null>(null);
+  let index = Math.min(inView, pages.length - 1);
+  if (turning && shown !== null) {
+    const found = pages.findIndex((page) => page.y >= shown - 1);
+    index = found < 0 ? pages.length - 1 : found;
+  }
+  const only = turning ? pages[index] : null;
+  const onlyKey = only && [only.x, only.y, only.width, only.height].join();
+  const bounds = useMemo(() => {
+    const [x, y, width, height] = (onlyKey ?? "").split(",").map(Number);
+    return onlyKey ? { x, y, width, height } : layout.bounds;
+  }, [onlyKey, layout.bounds]);
+  const layoutRef = useRef(layout);
+  layoutRef.current = layout;
+  const indexRef = useRef(index);
+  indexRef.current = index;
   const { width, height } = useUIAppState();
-  const widest = Math.max(...pages.map((page) => page.width));
-  const tallest = Math.max(...pages.map((page) => page.height));
+  const widest = only?.width ?? Math.max(...pages.map((page) => page.width));
+  const tallest = only?.height ?? Math.max(...pages.map((page) => page.height));
   // zooming out ends where a whole page fits
   const minZoom = Math.max(
     0.1,
@@ -132,6 +153,18 @@ const PageView = ({
   const [locked, setLocked] = useAtom(canvasLockedAtom);
   const [pulled, setPulled] = useState<"pull" | "release" | null>(null);
 
+  /** Shows a page, having turned to it if there is one at a time. */
+  const show = (
+    y: number,
+    fit: Parameters<typeof showPage>[4] = turning ? "page" : false,
+    now: Layout = layout,
+  ) => {
+    if (turning) {
+      flushSync(() => setShown(y));
+    }
+    showPage(api, y, now, offsets, fit);
+  };
+
   const addLastPage = () => {
     const next = arrangePages(
       api.getSceneElementsIncludingDeleted(),
@@ -143,22 +176,100 @@ const PageView = ({
       captureUpdate: CaptureUpdateAction.IMMEDIATELY,
     });
     const { y } = next.pages[next.pages.length - 1];
-    showPage(api, y, { ...layout, pages: next.pages }, offsets);
+    show(y, undefined, { ...layout, pages: next.pages });
   };
   const onPull = (pixels: number, done: boolean) => {
+    if (turning) {
+      return;
+    }
     const far = pixels >= PULL;
     if (done && far) {
       addLastPage();
     }
     setPulled(done || pixels < PULL / 6 ? null : far ? "release" : "pull");
   };
+  const { container } = useExcalidrawContainer();
+  const slide = (pixels: number, to?: number) => {
+    for (const element of container?.querySelectorAll<HTMLElement>(
+      ".mms-pages, .excalidraw__canvas",
+    ) ?? []) {
+      element.style.translate = to === undefined && pixels ? `${pixels}px` : "";
+      if (to !== undefined) {
+        element.animate(
+          [{ translate: `${pixels}px` }, { translate: `${to}px` }],
+          { duration: 220, easing: "ease-out" },
+        );
+      }
+    }
+  };
+  const onTurn = (pixels: number, done: boolean, speed: number) => {
+    const next = index + (pixels < 0 ? 1 : -1);
+    const beyond = next >= pages.length;
+    const far = Math.abs(pixels) >= PULL;
+    if (!done) {
+      // where there is no page, it gives way less
+      slide(next < 0 || beyond ? pixels / 3 : pixels);
+      setPulled(
+        beyond && Math.abs(pixels) > PULL / 6
+          ? far
+            ? "release"
+            : "pull"
+          : null,
+      );
+      return;
+    }
+    setPulled(null);
+    const flung =
+      Math.abs(speed) > 0.3 && Math.sign(speed) === Math.sign(pixels);
+    if (beyond ? far : next >= 0 && pixels && (far || flung)) {
+      if (beyond) {
+        addLastPage();
+      } else {
+        show(pages[next].y);
+      }
+      // the next one comes from where it lies
+      slide((pixels < 0 ? 1 : -1) * width + pixels, 0);
+    } else if (pixels) {
+      slide(next < 0 || beyond ? pixels / 3 : pixels, 0);
+    }
+  };
+  // the ink of the pages before and after isn't seen beside this one
+  useEffect(() => {
+    if (!container || !only) {
+      return;
+    }
+    const clip = () => {
+      const { scrollX, scrollY, zoom, width, height } = api.getAppState();
+      const x = (only.x + scrollX) * zoom.value;
+      const y = (only.y + scrollY) * zoom.value;
+      const sides = [
+        y,
+        width - x - only.width * zoom.value,
+        height - y - only.height * zoom.value,
+        x,
+      ];
+      container.style.setProperty(
+        "--mms-only",
+        `inset(${sides.map((side) => `${Math.max(0, side)}px`).join(" ")})`,
+      );
+    };
+    clip();
+    container.classList.add("mms-turning");
+    const unsubscribe = api.onScrollChange(clip);
+    return () => {
+      unsubscribe();
+      container.classList.remove("mms-turning");
+    };
+  }, [api, container, only, width, height]);
+
   limitsRef.current = {
-    pages,
+    pages: only ? [only] : pages,
     bounds,
     offsets,
     minZoom,
     locked,
-    onPull: growing ? null : onPull,
+    onPull,
+    onTurn: turning ? onTurn : null,
   };
   useEffect(() => handlePagePointers(api, () => limitsRef.current), [api]);
 
@@ -193,6 +304,18 @@ const PageView = ({
       }
     });
   }, [api, bounds, offsets, minZoom, width, height]);
+  // turning begins with the page in view, as a whole: after the view was
+  // locked to it
+  useEffect(() => {
+    if (turning) {
+      const { y } = layoutRef.current.pages[indexRef.current];
+      setShown(y);
+      showPage(api, y, layoutRef.current, offsets, "page");
+    } else {
+      setShown(null);
+    }
+  }, [api, turning, offsets]);
+
   useEffect(() => () => api.setViewport(null), [api]);
 
   useEffect(() => {
@@ -208,6 +331,9 @@ const PageView = ({
 
   /** Brings a part of a page into view, a third down, unless it is. */
   const showPart = (page: Page, part: Rect) => {
+    if (turning && page.y !== only?.y) {
+      show(page.y);
+    }
     const state = api.getAppState();
     const zoom = state.zoom.value;
     const x = (page.x + part.x + state.scrollX) * zoom;
@@ -233,33 +359,45 @@ const PageView = ({
     }
   };
 
-  const go = (to: number) => showPage(api, pages[to].y, layout, offsets);
+  const go = (to: number) => show(pages[to].y);
 
   return (
     <>
+      <PdfTextSelection api={api} pages={pages} />
       <PdfSearch
         layout={layout}
         current={index}
         top={offsets.top}
         onShow={showPart}
       />
+      <ScrollBar
+        api={api}
+        limits={limitsRef}
+        locked={locked || turning}
+        page={Math.min(index, pages.length - 1) + 1}
+        count={pages.length}
+        top={offsets.top}
+      />
       <ZoomPill
         api={api}
-        top={offsets.top}
-        onFit={() =>
-          showPage(api, pages[index]?.y ?? 0, layout, offsets, "width")
+        fitted={
+          turning
+            ? minZoom
+            : (width - offsets.left - offsets.right) /
+              (pages[index] ?? pages[0]).width
         }
+        top={offsets.top}
+        onFit={() => show(pages[index]?.y ?? 0, turning ? "page" : "width")}
       />
       <PagesPanel
         api={api}
         layout={layout}
         paper={paper}
         current={index}
-        onGo={({ y }) => showPage(api, y, layout, offsets)}
-        onFit={({ y }, whole) =>
-          showPage(api, y, layout, offsets, whole ? "page" : "width")
-        }
+        onGo={({ y }) => show(y)}
+        onFit={({ y }, whole) => show(y, whole ? "page" : "width")}
         onSettings={() => setOpen(true)}
+        onAdd={addLastPage}
         onSearch={() => {
           api.toggleSidebar({ name: PAGES_PANEL, force: false });
           setSearch({ ...NO_SEARCH, open: true });
@@ -323,14 +461,12 @@ const PagesOf = ({ api }: { api: ExcalidrawImperativeAPI }) => {
   const [settings, setSettings] = useAtom(pageSettingsAtom);
   const [open, setOpen] = useAtom(pagesDialogOpenAtom);
   const [layout, setLayout] = useState<Layout | null>(null);
-  const { enabled, origin, paper } = settings;
+  const { enabled, origin, paper, turning = false } = settings;
   const offsets = useOffsets();
 
-  // a PDF ends with its last page
-  const growing = getActiveDocument()?.type !== "pdf";
   const getLayout = useCallback(
-    () => layoutPages(api.getSceneElements(), origin, growing),
-    [api, origin, growing],
+    () => layoutPages(api.getSceneElements(), origin),
+    [api, origin],
   );
   const layoutRef = useRef(layout);
   layoutRef.current = layout;
@@ -402,7 +538,7 @@ const PagesOf = ({ api }: { api: ExcalidrawImperativeAPI }) => {
   const enable = (y?: number) => {
     const next = enabled ? origin : originFor(api.getSceneElements());
     setSettings({ enabled: true, origin: next });
-    const pages = layoutPages(api.getSceneElements(), next, growing);
+    const pages = layoutPages(api.getSceneElements(), next);
     showPage(api, y ?? pages.pages[0].y, pages, offsets, "start");
   };
 
@@ -468,7 +604,7 @@ const PagesOf = ({ api }: { api: ExcalidrawImperativeAPI }) => {
       {enabled && layout && (
         <>
           <PageLayer api={api} pages={layout.pages} paper={paper} />
-          <PageView api={api} layout={layout} paper={paper} growing={growing} />
+          <PageView api={api} layout={layout} paper={paper} turning={turning} />
         </>
       )}
       {!enabled && free.length > 0 && (

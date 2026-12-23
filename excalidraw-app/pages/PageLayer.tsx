@@ -129,38 +129,40 @@ export const PageLayer = ({
         className={clsx("mms-pages", { "is-free": free })}
         aria-hidden="true"
       >
-        <div ref={sheetsRef} className="mms-pages__sheets">
-          {pages.slice(range[0], range[1] + 1).map((page, i) => (
-            <div
-              key={page.id ?? page.y}
-              data-page={range[0] + i}
-              className={`mms-page is-${
-                page.background.kind === "paper"
-                  ? page.background.paper ?? paper
-                  : "plain"
-              }`}
-              style={{
-                left: page.x,
-                top: page.y,
-                width: page.width,
-                height: page.height,
-              }}
-            >
-              {page.background.kind === "paper" && (
-                <PaperLines
-                  paper={page.background.paper ?? paper}
-                  width={page.width}
-                  height={page.height}
-                />
-              )}
-              {page.background.kind === "pdf" && view && (
-                <>
-                  <PdfPage view={view} page={page} />
-                  <PdfMarks page={page} />
-                </>
-              )}
-            </div>
-          ))}
+        <div className="mms-pages__clip">
+          <div ref={sheetsRef} className="mms-pages__sheets">
+            {pages.slice(range[0], range[1] + 1).map((page, i) => (
+              <div
+                key={page.id ?? page.y}
+                data-page={range[0] + i}
+                className={`mms-page is-${
+                  page.background.kind === "paper"
+                    ? page.background.paper ?? paper
+                    : "plain"
+                }`}
+                style={{
+                  left: page.x,
+                  top: page.y,
+                  width: page.width,
+                  height: page.height,
+                }}
+              >
+                {page.background.kind === "paper" && (
+                  <PaperLines
+                    paper={page.background.paper ?? paper}
+                    width={page.width}
+                    height={page.height}
+                  />
+                )}
+                {page.background.kind === "pdf" && view && (
+                  <>
+                    <PdfPage view={view} page={page} />
+                    <PdfMarks page={page} />
+                  </>
+                )}
+              </div>
+            ))}
+          </div>
         </div>
       </div>,
       container,

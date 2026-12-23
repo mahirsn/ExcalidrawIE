@@ -109,6 +109,16 @@ export const PagesDialog = ({
       />
       {settings.enabled && (
         <>
+          <h3>{m.scrolling}</h3>
+          <RadioGroup<boolean>
+            name="mms-pages-turning"
+            value={!!settings.turning}
+            onChange={(turning) => onChange({ turning })}
+            choices={[
+              { value: false, label: m.down },
+              { value: true, label: m.sideways },
+            ]}
+          />
           <h3>{m.paper}</h3>
           <PaperPicker
             messages={m}

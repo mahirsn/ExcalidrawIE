@@ -49,12 +49,11 @@ export const storedPages = (elements: readonly ExcalidrawElement[]) => {
 /**
  * Pages are one below the other, from the origin on: those stored in the
  * drawing where they are, and plain ones around them, down to the last thing
- * on the canvas. If it is `growing`, there is an empty one to go on with.
+ * on the canvas. Writing on the last one adds none: a page is added by hand.
  */
 export const layoutPages = (
   elements: readonly ExcalidrawElement[],
   origin: { x: number; y: number },
-  growing = true,
 ): Layout => {
   const visible = elements.filter((element) => !element.isDeleted);
   const stored = storedPages(visible);
@@ -89,7 +88,7 @@ export const layoutPages = (
     addBlank();
   }
   const used = pages.length;
-  if (growing || !used) {
+  if (!used) {
     addBlank();
   }
 

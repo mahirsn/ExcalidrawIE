@@ -22,10 +22,13 @@ const place = (container: HTMLElement, slot: HTMLElement) => {
 export const ZoomPill = ({
   api,
   top,
+  fitted,
   onFit,
 }: {
   api: ExcalidrawImperativeAPI;
   top: number;
+  /** the zoom at which there is nothing left to fit */
+  fitted: number;
   onFit: () => void;
 }) => {
   const slot = useHostSlot("mms-zoom-slot", place);
@@ -61,7 +64,12 @@ export const ZoomPill = ({
           <span role="status" aria-label={m.zoom}>
             {percent}%
           </span>
-          <button type="button" title={m.fitWidth} onClick={onFit}>
+          <button
+            type="button"
+            title={m.fitWidth}
+            disabled={Math.round(fitted * 100) === percent}
+            onClick={onFit}
+          >
             {m.fit}
           </button>
         </div>,

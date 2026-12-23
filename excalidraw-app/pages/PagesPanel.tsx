@@ -10,6 +10,7 @@ import {
   collapseUpIcon,
   createIcon,
   DuplicateIcon,
+  eraser,
   PlusIcon,
   searchIcon,
   settingsIcon,
@@ -23,10 +24,11 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { NonDeletedExcalidrawElement } from "@excalidraw/element/types";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
-import { arrangePages } from "./arrange";
+import { arrangePages, clearPage } from "./arrange";
 import { usePageMessages } from "./messages";
 import { holdPdfFiles, onPdfArrival } from "./pdfFiles";
 import { createPages, writeRecord } from "./record";
+import { usePageDrag } from "./usePageDrag";
 
 import type { ReactNode } from "react";
 
@@ -178,6 +180,7 @@ const Panel = ({
   onFit,
   onSettings,
   onSearch,
+  onAdd,
 }: {
   api: ExcalidrawImperativeAPI;
   layout: Layout;
@@ -187,6 +190,7 @@ const Panel = ({
   onFit: (page: Page, whole: boolean) => void;
   onSettings: () => void;
   onSearch: () => void;
+  onAdd: () => void;
 }) => {
   const m = usePageMessages();
   const { pages, used } = layout;
@@ -280,12 +284,28 @@ const Panel = ({
       go(to);
     }
   };
-  const moveTo = (to: number) =>
+  const moveTo = (to: number, from = selected) =>
     arrange((steps) => {
-      const [step] = steps.splice(selected, 1);
+      const [step] = steps.splice(from, 1);
       steps.splice(to, 0, step);
       return steps;
     }, to);
+  const { drag, start } = usePageDrag(listRef, {
+    count: shown.length,
+    columns: COLUMNS,
+    row: ROW,
+    onDrop: (from, to) => moveTo(shown[to].index, shown[from].index),
+  });
+
+  const clear = () =>
+    api.updateScene({
+      elements: clearPage(
+        api.getSceneElementsIncludingDeleted(),
+        layout,
+        selected,
+      ),
+      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+    });
 
   const toggleBookmark = () => {
     const bookmark = !page.bookmark;
@@ -366,7 +386,7 @@ const Panel = ({
       </div>
       <div ref={listRef} className="mms-pages-panel__list">
         {!shown.length && <p>{m.noneMarked}</p>}
-        <div style={{ height: Math.ceil(shown.length / COLUMNS) * ROW }}>
+        <div style={{ height: Math.ceil((shown.length + 1) / COLUMNS) * ROW }}>
           {shown
             .slice(firstRow * COLUMNS, lastRow * COLUMNS)
             .map(({ page, index }, i) => (
@@ -378,6 +398,12 @@ const Panel = ({
                 aria-current={index === selected ? "page" : undefined}
                 className={clsx("mms-pages-panel__page", {
                   "is-selected": index === selected,
+                  "is-held": drag && shown[drag.from]?.index === index,
+                  "is-target":
+                    drag &&
+                    drag.to !== drag.from &&
+                    shown[drag.to]?.index === index,
+                  "is-after": drag && drag.to > drag.from,
                 })}
                 style={{
                   top: (firstRow + Math.floor(i / COLUMNS)) * ROW,
@@ -386,6 +412,7 @@ const Panel = ({
                   height: ROW,
                 }}
                 onClick={() => go(page)}
+                onPointerDown={(event) => start(event, firstRow * COLUMNS + i)}
               >
                 <Thumbnail
                   api={api}
@@ -400,6 +427,33 @@ const Panel = ({
                 </span>
               </button>
             ))}
+          {drag && (
+            <b
+              className="mms-pages-panel__held"
+              style={{ left: drag.x, top: drag.y }}
+            >
+              {(shown[drag.from]?.index ?? 0) + 1}
+            </b>
+          )}
+          {!marked && (
+            <button
+              type="button"
+              data-page-action="new"
+              title={m.newPage}
+              aria-label={m.newPage}
+              className="mms-pages-panel__page mms-pages-panel__new"
+              style={{
+                top: Math.floor(shown.length / COLUMNS) * ROW,
+                left: `${((shown.length % COLUMNS) * 100) / COLUMNS}%`,
+                width: `${100 / COLUMNS}%`,
+                height: ROW,
+              }}
+              onClick={onAdd}
+            >
+              <i>{PlusIcon}</i>
+              <span />
+            </button>
+          )}
         </div>
       </div>
       <div className="mms-pages-panel__bar mms-pages-panel__actions">
@@ -454,6 +508,7 @@ const Panel = ({
           () => moveTo(selected + 1),
           selected >= last,
         )}
+        {action("clear", m.clearPage, eraser, clear)}
         {action("delete", m.deletePage, TrashIcon, () =>
           arrange((steps) => {
             steps.splice(selected, 1);

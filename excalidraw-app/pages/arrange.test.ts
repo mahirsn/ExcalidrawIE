@@ -26,7 +26,7 @@ const setup = () => {
   return { elements, a, b, layout: layout(elements) };
 };
 const layout = (elements: readonly ExcalidrawElement[]) =>
-  layoutPages(elements, { x: 0, y: 0 }, false);
+  layoutPages(elements, { x: 0, y: 0 });
 const numbers = (elements: readonly ExcalidrawElement[]) =>
   layout(elements).pages.map(({ background }) =>
     background.kind === "pdf" ? background.number : 0,

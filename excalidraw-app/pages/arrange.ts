@@ -100,6 +100,18 @@ const carry = (
   });
 };
 
+/** The drawing without what is on a page; the page stays. */
+export const clearPage = (
+  elements: readonly ExcalidrawElement[],
+  { pages }: Pick<Layout, "pages">,
+  index: number,
+) => {
+  const gone = new Set(sortByPage(elements, pages)[index]);
+  return elements.map((element) =>
+    gone.has(element) ? newElementWith(element, { isDeleted: true }) : element,
+  );
+};
+
 const turned = (page: Page): Page => ({
   ...page,
   width: page.height,

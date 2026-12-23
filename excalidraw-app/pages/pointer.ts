@@ -24,9 +24,14 @@ export type PageLimits = {
   locked: boolean;
   /**
    * Told how far the last page is pulled up beyond its end, in screen pixels,
-   * and at last whether it was let go; null where that adds no page.
+   * and at last whether it was let go.
    */
-  onPull: ((pixels: number, done: boolean) => void) | null;
+  onPull: (pixels: number, done: boolean) => void;
+  /**
+   * Told how far the page is drawn sideways beyond its edge, and at last
+   * whether it was let go, and how fast, in screen pixels per ms.
+   */
+  onTurn: ((pixels: number, done: boolean, speed: number) => void) | null;
 };
 
 type View = { scrollX: number; scrollY: number; zoom: number };
@@ -136,10 +141,15 @@ export const handlePagePointers = (
     trail: (Spot & { at: number })[];
     /** how far the end is pulled up, in screen pixels */
     pull: number;
+    /** and how far the page is drawn sideways */
+    turn: number;
   } | null = null;
   /** where a single finger landed that may move the pages */
   let landed: Spot | null = null;
   let penDown = false;
+  /** when the fingers moved, if the pages haven't followed them yet */
+  let movedAt = 0;
+  let following = 0;
   let glide = 0;
 
   const show = (view: View, pinching: boolean) =>
@@ -179,6 +189,7 @@ export const handlePagePointers = (
       way: { x: 0, y: 0 },
       trail: [],
       pull: 0,
+      turn: 0,
     };
   };
 
@@ -206,7 +217,11 @@ export const handlePagePointers = (
         moving.pinching = moving.zoomed = true;
         if (moving.pull) {
           moving.pull = 0;
-          getLimits().onPull?.(0, true);
+          getLimits().onPull(0, true);
+        }
+        if (moving.turn) {
+          moving.turn = 0;
+          getLimits().onTurn?.(0, true, 0);
         }
         moving.spread = spread;
       }
@@ -222,16 +237,21 @@ export const handlePagePointers = (
     ];
     const limits = getLimits();
     const wanted = view.scrollY + toY / zoom - fromY / view.zoom;
+    const wantedX = view.scrollX + toX / zoom - fromX / view.zoom;
     moving.view = limitView(
       {
         zoom,
-        scrollX: view.scrollX + toX / zoom - fromX / view.zoom,
+        scrollX: wantedX,
         scrollY: wanted,
       },
       limits,
       state,
     );
-    if (limits.onPull && !moving.zoomed) {
+    if (limits.onTurn && !moving.zoomed) {
+      moving.turn += (wantedX - moving.view.scrollX) * zoom;
+      limits.onTurn(moving.turn, false, 0);
+    }
+    if (!moving.zoomed) {
       const before = moving.pull;
       const back = (wanted - view.scrollY) * zoom;
       if (before && back > 0) {
@@ -257,15 +277,43 @@ export const handlePagePointers = (
     show(moving.view, moving.zoomed);
   };
 
+  /**
+   * Each finger tells of itself, and half of them moved looks like a pinch:
+   * the pages follow once a frame, when all have.
+   */
+  const followSoon = (at: number) => {
+    movedAt = at;
+    following ||= requestAnimationFrame(followNow);
+  };
+  const followNow = () => {
+    cancelAnimationFrame(following);
+    following = 0;
+    if (movedAt) {
+      const at = movedAt;
+      movedAt = 0;
+      follow(at);
+    }
+  };
+
   const letGo = (at: number, cancelled: boolean) => {
     if (!moving) {
       return;
     }
-    const { trail, zoomed, pull } = moving;
+    const { trail, zoomed, pull, turn } = moving;
     let { view } = moving;
     moving = null;
+    const { onTurn } = getLimits();
+    if (onTurn && !zoomed) {
+      const [from, to] = [trail[0], trail[trail.length - 1]];
+      const time = from ? to.at - from.at : 0;
+      const speed = time > 10 && at - to.at < 60 ? (to.x - from.x) / time : 0;
+      onTurn(cancelled ? 0 : turn, true, cancelled ? 0 : speed);
+      if (Math.abs(turn) > TAP) {
+        return;
+      }
+    }
     if (pull) {
-      getLimits().onPull?.(cancelled ? 0 : pull, true);
+      getLimits().onPull(cancelled ? 0 : pull, true);
       return;
     }
     if (zoomed) {
@@ -369,6 +417,7 @@ export const handlePagePointers = (
 
   const onDown = (event: PointerEvent) => {
     stopGliding();
+    followNow();
     if (!isCanvas(event.target)) {
       return;
     }
@@ -445,7 +494,7 @@ export const handlePagePointers = (
         startMoving();
       }
       if (moving) {
-        follow(event.timeStamp);
+        followSoon(event.timeStamp);
       }
       if (moving || landed || hidden.has(event.pointerId)) {
         event.stopPropagation();
@@ -468,6 +517,7 @@ export const handlePagePointers = (
     if (hidden.delete(event.pointerId)) {
       event.stopPropagation();
     }
+    followNow();
     if (fingers.delete(event.pointerId)) {
       if (fingers.size) {
         regrip();
@@ -489,6 +539,7 @@ export const handlePagePointers = (
   }
   window.addEventListener("wheel", stopGliding, true);
   return () => {
+    cancelAnimationFrame(following);
     stopGliding();
     for (const [type, listener] of listeners) {
       window.removeEventListener(type, listener, true);

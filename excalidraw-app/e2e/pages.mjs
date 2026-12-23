@@ -30,6 +30,18 @@ await run(
     };
     const count = async () =>
       (await page.locator(".mms-page-pill button").nth(1).textContent()).trim();
+    const togglePanel = async () => {
+      // on a phone it covers the page number
+      const close = page.locator(
+        '.mms-pages-panel [data-testid="sidebar-close"]',
+      );
+      if (phone && (await close.isVisible())) {
+        await close.tap();
+      } else {
+        await page.locator(".mms-page-pill button").nth(1).tap();
+      }
+      await page.waitForTimeout(200);
+    };
     const sheet = (i) => page.locator(`[data-page="${i}"]`).boundingBox();
 
     await openDialog();
@@ -61,8 +73,18 @@ await run(
     const middle = width / 2;
     await stroke([middle - 80, 300], [middle + 80, 340]);
     await page.waitForTimeout(500);
-    check("writing on it adds the next page", (await sheets()) === 2);
-    check("the page number shows", (await count()) === "1 / 2", await count());
+    check("writing on it adds no page", (await sheets()) === 1);
+    check("the page number shows", (await count()) === "1 / 1", await count());
+    await togglePanel();
+    await page.locator('[data-page-action="new"]').tap();
+    await page.waitForTimeout(500);
+    check(
+      "the plus adds one, and goes there",
+      (await count()) === "2 / 2",
+      await count(),
+    );
+    await togglePanel();
+    await page.waitForTimeout(300);
     const pens = await page.locator(".mms-pens").boundingBox();
     check(
       "the pens are in the middle, clear of the toolbar",
@@ -220,6 +242,43 @@ await run(
     }
     await page.waitForTimeout(400);
 
+    // ---- the scroll bar ----
+    const bar = page.locator(".mms-scroll");
+    const thumb = page.locator(".mms-scroll__thumb");
+    await page.mouse.move(middle, 400);
+    await page.mouse.wheel(0, -3000);
+    await page.waitForTimeout(500);
+    check(
+      "the scroll bar comes with scrolling",
+      (await bar.getAttribute("class")).includes("is-shown"),
+    );
+    const grip_ = await thumb.boundingBox();
+    const at_ = [grip_.x + grip_.width / 2, grip_.y + grip_.height / 2];
+    check(
+      "at the edge",
+      grip_.x + grip_.width >= width - 1 && grip_.height >= 50,
+    );
+    await page.mouse.move(...at_);
+    await page.mouse.down();
+    await page.mouse.move(at_[0], at_[1] + 200, { steps: 8 });
+    await page.mouse.move(at_[0], at_[1] + 900, { steps: 8 });
+    check(
+      "dragged down, it tells the last page",
+      (await thumb.locator("span").textContent()) === "2/2" &&
+        (await thumb.locator("span").isVisible()),
+      await thumb.locator("span").textContent(),
+    );
+    await shot(`${prefix}-scroll`);
+    await page.mouse.up();
+    await page.waitForTimeout(3200);
+    check("and it goes again", !(await bar.isVisible()));
+    // the second page was for these tests
+    await togglePanel();
+    await page.locator('.mms-pages-panel [data-page-action="delete"]').click();
+    await page.waitForTimeout(300);
+    await togglePanel();
+    check("one page is left", (await count()) === "1 / 1", await count());
+
     await openDialog();
     await page.locator('.mms-pages-dialog input[type="file"]').setInputFiles({
       name: "sample.pdf",
@@ -229,7 +288,7 @@ await run(
     await page.locator(".mms-pages-dialog").waitFor({ state: "detached" });
     await page.waitForTimeout(1000);
     let elements = await scene();
-    const pdf = elements.filter((el) => el.customData?.mmsPage);
+    const pdf = elements.filter((el) => el.customData?.mmsPage?.asset);
     check(
       "the PDF's pages are locked, behind everything, in their own shape",
       pdf.length === 2 &&
@@ -241,7 +300,7 @@ await run(
     );
     check(
       "they come after the page in use",
-      (await count()) === "2 / 4",
+      (await count()) === "2 / 3",
       await count(),
     );
     await drawnPdf(page, 1);
@@ -259,7 +318,7 @@ await run(
     check(
       "the eraser leaves the PDF",
       elements.filter((el) => el.type === "freedraw").length === 2 &&
-        elements.filter((el) => el.customData?.mmsPage).length === 2,
+        elements.filter((el) => el.customData?.mmsPage?.asset).length === 2,
     );
     await page.keyboard.press("v");
     await page.waitForTimeout(300);
@@ -351,6 +410,143 @@ await run(
       (await scene()).length === elements.length,
     );
 
+    // ---- selecting text of the PDF ----
+    await togglePanel();
+    const first_ = page.locator(".mms-pages-panel__where input");
+    await first_.fill("2");
+    await first_.press("Enter");
+    await togglePanel();
+    await page.waitForTimeout(400);
+    // the words "First page", in units of the page
+    const onPdf = async (x, y) => {
+      const box = await page.locator(".mms-page__pdf").first().boundingBox();
+      const unit = box.width / 794;
+      return [box.x + x * unit, box.y + y * unit];
+    };
+    const menu = page.locator(".mms-text__menu");
+    const inkBefore = (await scene()).length;
+    await fingers([[await onPdf(300, 170)]], { rest: 700 });
+    await menu.waitFor();
+    const taken = () =>
+      page.evaluate(() => {
+        const data = new DataTransfer();
+        window.dispatchEvent(
+          new ClipboardEvent("copy", { clipboardData: data, cancelable: true }),
+        );
+        return data.getData("text/plain");
+      });
+    check(
+      "a long press takes a word",
+      (await taken()) === "page",
+      await taken(),
+    );
+    check(
+      "and opens no menu of the editor",
+      (await page.locator(".context-menu").count()) === 0,
+    );
+    const grip = await page.locator(".mms-text__handle.is-from").boundingBox();
+    const from_ = [grip.x + grip.width / 2 - 8, grip.y + 10];
+    const to_ = await onPdf(90, 170);
+    await fingers(
+      Array.from({ length: 10 }, (_, i) => [
+        [
+          from_[0] + ((to_[0] - from_[0]) * i) / 9,
+          from_[1] + ((to_[1] + 22 - from_[1]) * i) / 9,
+        ],
+      ]),
+    );
+    check(
+      "a handle takes more",
+      (await taken()) === "First page",
+      await taken(),
+    );
+    await shot(`${prefix}-text`);
+    await menu.getByText("Fosforla").tap();
+    const [mark_] = (await scene()).slice(-1);
+    check(
+      "the text is highlighted, as an ordinary stroke",
+      (await scene()).length === inkBefore + 1 &&
+        mark_.customData?.mmsPen === "highlighter" &&
+        mark_.width > 180 &&
+        mark_.width < 300,
+      JSON.stringify([mark_.width, mark_.strokeWidth]),
+    );
+    await shot(`${prefix}-marked`);
+    await page
+      .locator('button[aria-label="Geri Al"], [data-testid="button-undo"]')
+      .first()
+      .tap();
+    check(
+      "and that can be undone",
+      (await scene()).filter((el) => !el.isDeleted).length === inkBefore,
+    );
+
+    // ---- the highlighter on the text of the PDF ----
+    await page.keyboard.press("p");
+    await page.locator('.mms-pens button[title="Fosforlu kalem"]').tap();
+    await page.locator('.mms-pens button[title="Yalnızca düz çizgi"]').tap();
+    await stroke(await onPdf(70, 150), await onPdf(360, 185));
+    const fitted_ = (await scene()).at(-1);
+    check(
+      "the highlighter is as thick as the text, and on its line",
+      Math.abs(fitted_.strokeWidth * 2.8 - 73) < 3 &&
+        fitted_.height === 0 &&
+        // from where the pen came down to where it left, round ends and all
+        Math.abs(fitted_.width + 73 - 290) < 8,
+      JSON.stringify([fitted_.strokeWidth, fitted_.height, fitted_.points]),
+    );
+    await shot(`${prefix}-fitted`);
+    await page.keyboard.press("Control+z");
+    await page.locator('.mms-pens button[title="Yalnızca düz çizgi"]').tap();
+    await page.locator('.mms-pens button[title="Tükenmez kalem"]').tap();
+    await page.keyboard.press("v");
+    await page.waitForTimeout(300);
+
+    // ---- one page at a time ----
+    const inkOf = async () => (await scene()).map((el) => [el.id, el.x, el.y]);
+    const places_ = JSON.stringify(await inkOf());
+    await openDialog();
+    await choose("Sayfa sayfa, yana");
+    await close();
+    await page.waitForTimeout(500);
+    const single = await page.locator('[data-page="1"]').boundingBox();
+    check(
+      "the page in view fits as a whole",
+      (await count()) === "2 / 3" &&
+        single.x >= 0 &&
+        single.x + single.width <= width + 1 &&
+        single.y >= 60 &&
+        single.y + single.height <= page.viewportSize().height - 60,
+      `${await count()} ${JSON.stringify(single)}`,
+    );
+    await shot(`${prefix}-single`);
+    const swipe = async (by) => {
+      await fingers(
+        Array.from({ length: 10 }, (_, i) => [
+          [middle + (by * i) / 9, 300],
+          [middle + 60 + (by * i) / 9, 300],
+        ]),
+      );
+      await page.waitForTimeout(500);
+    };
+    await swipe(-160);
+    check("a swipe turns the page", (await count()) === "3 / 3", await count());
+    await swipe(-60);
+    check("a short pull at the end adds none", (await count()) === "3 / 3");
+    await swipe(160);
+    await swipe(160);
+    check("and back", (await count()) === "1 / 3", await count());
+    await swipe(160);
+    check("there is nothing before the first", (await count()) === "1 / 3");
+    await openDialog();
+    await choose("Aşağı doğru");
+    await close();
+    await page.waitForTimeout(400);
+    check(
+      "turning pages moved nothing in the drawing",
+      JSON.stringify(await inkOf()) === places_,
+    );
+
     // ---- the panel: arranging pages, with what is on them ----
     const before = await scene();
     const total = await sheets();
@@ -384,6 +580,30 @@ await run(
       (await pdfPages())[1].id === one.id && (await inkOn(one.id)) === ink,
       `${ink} strokes`,
     );
+    // the page that was moved, dragged back over the one before it
+    const held = await panel.locator('[data-thumbnail="3"]').boundingBox();
+    const target = await panel.locator('[data-thumbnail="2"]').boundingBox();
+    const mid = ({ x, y, width, height }) => [x + width / 2, y + height / 2];
+    await page.mouse.move(...mid(held));
+    await page.mouse.down();
+    await page.waitForTimeout(450);
+    await page.mouse.move(...mid(target), { steps: 6 });
+    await shot(`${prefix}-drag`);
+    await page.mouse.up();
+    await page.waitForTimeout(600);
+    check(
+      "a held page goes where it is dragged",
+      (await pdfPages())[0].id === one.id && (await inkOn(one.id)) === ink,
+    );
+    await act("clear");
+    check(
+      "a page is cleared, and stays",
+      (await inkOn(one.id)) === 0 && (await sheets()) === total,
+    );
+    await page.keyboard.press("Control+z");
+    await page.waitForTimeout(300);
+    check("which is undone at once", (await inkOn(one.id)) === ink);
+    await act("down");
     await act("copy");
     check(
       "a copy has the same ink",
@@ -411,7 +631,7 @@ await run(
     await act("delete");
     await act("up");
     await page.keyboard.press("Escape");
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < 9; i++) {
       await page.keyboard.press("Control+z");
       await page.waitForTimeout(80);
     }
@@ -456,17 +676,14 @@ await run(
     });
     await page.locator(".mms-pages-dialog").waitFor({ state: "detached" });
     await page.waitForTimeout(1500);
-    check(
-      "and it opens again",
-      (await scene()).filter((el) => el.customData?.mmsPage).length === 5,
-    );
+    check("and it opens again", (await pdfPages()).length === 5);
     await shot(`${prefix}-again`);
 
     await open();
     await page.waitForTimeout(700);
     check(
       "the view is remembered",
-      (await sheets()) === 7,
+      (await sheets()) === 6,
       `${await sheets()}`,
     );
     await drawnPdf(page, 1);
@@ -476,7 +693,10 @@ await run(
     await page.getByText("PDF sayfalarını kaldır").tap();
     check(
       "the PDF can be removed, ink stays",
-      (await scene()).map((el) => el.type).join() === "freedraw,freedraw",
+      (await scene())
+        .filter((el) => el.type !== "line")
+        .map((el) => el.type)
+        .join() === "freedraw,freedraw",
     );
     await openDialog();
     await choose("Sonsuz tuval");

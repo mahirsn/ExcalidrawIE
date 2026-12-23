@@ -30,6 +30,8 @@ export type DocumentMeta = {
   assets?: string[];
   /** the PDF it was made from, as it came */
   pdf: { assetId: string; opened: boolean } | null;
+  /** the PDF whose pages were being added when it was last seen */
+  adding?: string | null;
   /** what was recorded while writing on it: files among the assets */
   voice?: Recording[];
   /** what is written on it, to search in */

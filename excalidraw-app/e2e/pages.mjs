@@ -1023,6 +1023,44 @@ await run(
       "without it the note keeps its pages",
       (await pdfPages()).length === 2,
     );
+    // ---- the app was ended while a PDF was being added ----
+    const whole = await sheets();
+    await page.evaluate(async (size) => {
+      const result = (request) =>
+        new Promise((resolve, reject) => {
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error);
+        });
+      const db = await result(indexedDB.open("mms-documents"));
+      const change = db.transaction(["documents", "assets"], "readwrite");
+      const [documents, assets] = ["documents", "assets"].map((name) =>
+        change.objectStore(name),
+      );
+      const pdf = (await result(assets.getAll())).find(
+        ({ blob }) => blob.size === size,
+      );
+      assets.put({ ...pdf, id: "unfinished" });
+      const id = localStorage.getItem("mms-open-document");
+      const meta = await result(documents.get(id));
+      documents.put({ ...meta, adding: "unfinished" });
+      await new Promise((resolve) => (change.oncomplete = resolve));
+      db.close();
+    }, samplePdf().length);
+    await open();
+    for (let i = 0; i < 40 && (await sheets()) === whole; i++) {
+      await page.waitForTimeout(250);
+    }
+    check(
+      "adding a PDF goes on when the app was ended",
+      (await sheets()) === whole + 2,
+      `${whole} → ${await sheets()}`,
+    );
+    await page.waitForTimeout(1000);
+    await open();
+    await page.waitForTimeout(1500);
+    check("and only once", (await sheets()) === whole + 2, await sheets());
+    await shot(`${prefix}-went-on`);
+
     await openDialog();
     await choose("Sonsuz tuval");
     await close();

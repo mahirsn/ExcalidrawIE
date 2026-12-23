@@ -6,6 +6,7 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { PAGE_GAP, PAGE_WIDTH } from "./layout";
 import { getPdf, keepPdf, holdPdfFiles } from "./pdfFiles";
 import { createPages } from "./record";
+import { noteAdding } from "./unfinished";
 
 import type { Layout } from "./layout";
 
@@ -25,10 +26,13 @@ export const importPdf = async (
   asset?: string,
 ) => {
   const release = holdPdfFiles();
+  let atEnd: (added: boolean) => void = () => {};
+  let added = false;
   try {
     const id = asset ?? randomId();
     if (!asset) {
       await keepPdf(id, file);
+      atEnd = await noteAdding(id);
     }
     const pdf = await getPdf(id);
     const start = layout.pages[layout.used] ?? layout.pages.at(-1)!;
@@ -78,8 +82,10 @@ export const importPdf = async (
       ],
       captureUpdate: CaptureUpdateAction.IMMEDIATELY,
     });
+    added = true;
     return top;
   } finally {
+    atEnd(added);
     release();
   }
 };

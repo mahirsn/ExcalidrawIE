@@ -50,6 +50,7 @@ import { keepBehind } from "./behind";
 import { keepLocked } from "./record";
 import { refit } from "./refit";
 import { ScrollBar } from "./ScrollBar";
+import { takeUnfinished } from "./unfinished";
 import { NO_SEARCH, pdfSearchAtom } from "./search";
 import {
   canvasLockedAtom,
@@ -640,7 +641,6 @@ const PagesOf = ({ api }: { api: ExcalidrawImperativeAPI }) => {
     };
   }, [api, enabled]);
 
-  /** Turns the pages on, starting from what is on the canvas. */
   /** Lays the pages side by side, or below each other, with what is on them. */
   const relayout = (columns: 1 | 2) => {
     const { pages } = layoutPages(api.getSceneElements(), origin);
@@ -657,6 +657,7 @@ const PagesOf = ({ api }: { api: ExcalidrawImperativeAPI }) => {
     return next.pages;
   };
 
+  /** Turns the pages on, starting from what is on the canvas. */
   const enable = (y?: number) => {
     const next = enabled ? origin : originFor(api.getSceneElements());
     setSettings({ enabled: true, origin: next });
@@ -666,6 +667,73 @@ const PagesOf = ({ api }: { api: ExcalidrawImperativeAPI }) => {
 
   const enableRef = useRef(enable);
   enableRef.current = enable;
+  const getLayoutRef = useRef(() => layoutPages([], origin));
+  getLayoutRef.current = () =>
+    layoutPages(
+      api.getSceneElements(),
+      enabled ? origin : originFor(api.getSceneElements()),
+    );
+
+  // a PDF that is kept already, with what it says meanwhile
+  const addPdf = useCallback(
+    async (asset: string) => {
+      const m = documentMessages();
+      const toast = (message: string, duration = Infinity) =>
+        api.setToast({ message, duration, closable: duration !== Infinity });
+      try {
+        const file = await documentStore.loadAsset(asset);
+        const { importPdf } = await import("./pdfImport");
+        const y = await importPdf(
+          api,
+          file!.blob,
+          getLayoutRef.current(),
+          (page, count) => toast(m.importing(page, count)),
+          asset,
+        );
+        api.setToast(null);
+        enableRef.current(y);
+        return true;
+      } catch (error: any) {
+        if (!api.isDestroyed) {
+          console.error(error);
+          toast(
+            error?.name === "PasswordException" ? m.password : m.importFailed,
+            10_000,
+          );
+        }
+        return false;
+      }
+    },
+    [api],
+  );
+
+  // the app was ended while pages were being added
+  useEffect(() => {
+    if (!getActiveDocument()?.adding) {
+      return;
+    }
+    let started = false;
+    const start = async () => {
+      if (started || api.isDestroyed || api.getAppState().isLoading) {
+        return;
+      }
+      started = true;
+      const asset = await takeUnfinished();
+      const isThere = api
+        .getSceneElementsIncludingDeleted()
+        .some(({ customData }) => customData?.mmsPage?.asset === asset);
+      if (asset && !isThere && !api.isDestroyed) {
+        await addPdf(asset);
+      }
+    };
+    void start();
+    const unsubscribe = api.onChange(() => void start());
+    return () => {
+      started = true;
+      unsubscribe();
+    };
+  }, [api, addPdf]);
+
   // a new document starts on its first page, with the pages of its PDF
   useEffect(() => {
     const meta = getActiveDocument();
@@ -689,32 +757,12 @@ const PagesOf = ({ api }: { api: ExcalidrawImperativeAPI }) => {
       if (meta.pdf?.opened !== false) {
         return;
       }
-      const m = documentMessages();
-      const toast = (message: string, duration = Infinity) =>
-        api.setToast({ message, duration, closable: duration !== Infinity });
-      try {
-        const asset = await documentStore.loadAsset(meta.pdf.assetId);
-        const { importPdf } = await import("./pdfImport");
-        const y = await importPdf(
-          api,
-          asset!.blob,
-          layoutPages(api.getSceneElements(), meta.pages!.origin),
-          (page, count) => toast(m.importing(page, count)),
-          meta.pdf.assetId,
-        );
-        api.setToast(null);
-        enableRef.current(y);
+      if (await addPdf(meta.pdf.assetId)) {
         const pdf = { ...meta.pdf, opened: true };
         meta.pdf = pdf;
-        await documentStore.update([meta.id], () => ({ pdf }));
-      } catch (error: any) {
-        if (!api.isDestroyed) {
-          console.error(error);
-          toast(
-            error?.name === "PasswordException" ? m.password : m.importFailed,
-            10_000,
-          );
-        }
+        await documentStore
+          .update([meta.id], () => ({ pdf }))
+          .catch((error) => console.error(error));
       }
     };
     void start();
@@ -723,7 +771,7 @@ const PagesOf = ({ api }: { api: ExcalidrawImperativeAPI }) => {
       started = true;
       unsubscribe();
     };
-  }, [api]);
+  }, [api, addPdf]);
 
   return (
     <>

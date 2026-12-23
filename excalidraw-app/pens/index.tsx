@@ -4,12 +4,8 @@
  * strokes are ordinary Excalidraw ones, and the styles panel edits the pen
  * in hand.
  */
-import {
-  applyDarkModeFilter,
-  useEditorInterface,
-} from "@excalidraw/excalidraw";
+import { applyDarkModeFilter } from "@excalidraw/excalidraw";
 import { useExcalidrawContainer } from "@excalidraw/excalidraw/components/App.context";
-import { adjustmentsIcon } from "@excalidraw/excalidraw/components/icons";
 import { useUIAppState } from "@excalidraw/excalidraw/context/ui-appState";
 import { MainMenu } from "@excalidraw/excalidraw/index";
 import { useEffect, useRef, useState } from "react";
@@ -35,7 +31,6 @@ import {
   isSamePen,
   isSameStyle,
   penStateAtom,
-  quickColors,
   SCALE_STEPS,
   scaleOf,
   stepOf,
@@ -48,6 +43,7 @@ import { SelectionMenu } from "./SelectionMenu";
 import { keepStraight } from "./straight";
 import { toggleAllTapes, useTapeTaps } from "./tape";
 
+import "./slimPanel";
 import "./pens.scss";
 
 import type { Pen } from "./pens";
@@ -188,16 +184,6 @@ const PenBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
     [api],
   );
 
-  const phone = useEditorInterface().formFactor === "phone";
-  // the editor's panel lies over the page: the colours are here
-  const isAlone = drawing && !phone && !state.panel;
-  useEffect(() => {
-    if (container && isAlone) {
-      container.classList.add("mms-pens-alone");
-      return () => container.classList.remove("mms-pens-alone");
-    }
-  }, [container, isAlone]);
-
   if (appState.viewModeEnabled || appState.zenModeEnabled) {
     return null;
   }
@@ -331,18 +317,6 @@ const PenBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
               })
             }
           />
-          <input
-            type="range"
-            aria-label={m.opacity}
-            title={m.opacity}
-            min={10}
-            max={100}
-            step={5}
-            value={pen.opacity}
-            onChange={(event) =>
-              take({ ...pen, opacity: Number(event.target.value) })
-            }
-          />
           {pen.type !== "tape" && (
             <div role="group">
               {([null, "dash", "dot"] as const).map((dash) => (
@@ -380,32 +354,6 @@ const PenBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
               ))}
             </div>
           )}
-        </div>
-      )}
-      {!phone && (
-        <div className="mms-pens__colors">
-          {quickColors(pen).map((color) => (
-            <button
-              key={color}
-              type="button"
-              title={m.color(color)}
-              aria-label={m.color(color)}
-              aria-pressed={color === pen.color}
-              onClick={() => take({ ...pen, color })}
-            >
-              <b style={{ background: colorOf(color) }} />
-            </button>
-          ))}
-          <button
-            type="button"
-            className="mms-pens__option"
-            title={m.panel}
-            aria-label={m.panel}
-            aria-pressed={state.panel}
-            onClick={() => setState({ panel: !state.panel })}
-          >
-            {adjustmentsIcon}
-          </button>
         </div>
       )}
       {state.favorites.length > 0 && (

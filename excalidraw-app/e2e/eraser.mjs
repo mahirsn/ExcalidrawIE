@@ -19,24 +19,18 @@ await run(
     await page.keyboard.press("r");
     await stroke([300, 500], [700, 600]);
     await page.keyboard.press("p");
-    const side = page.locator(".selected-shape-actions").first();
+    const side = page.locator(".compact-shape-actions-island").first();
+    const slim = await side.boundingBox();
     check(
-      "the pens don't cover the page with a panel",
-      !(await side.isVisible()),
+      "the editor's slim panel is beside the pens",
+      slim?.width < 80,
+      JSON.stringify(slim),
     );
-    const pens = (name) => page.locator(`.mms-pens button[title="${name}"]`);
-    await pens("Renk #e03131").tap();
-    await stroke([800, 300], [900, 300]);
     check(
-      "a colour is one tap away",
-      (await ink()).at(-1).strokeColor === "#e03131",
+      "and the pens repeat nothing of it",
+      (await page.locator(".mms-pens__colors").count()) === 0,
     );
-    await page.keyboard.press("Control+z");
-    await pens("Renk #1e1e1e").tap();
     await shot("pens-tablet");
-    await pens("Kalemin bütün ayarları").tap();
-    check("the panel comes when asked for", await side.isVisible());
-    await pens("Kalemin bütün ayarları").tap();
     const [whole] = await ink();
     check("a stroke to begin with", !!whole);
 

@@ -54,18 +54,6 @@ const WIDTHS: Record<PenType, Record<StrokeWidthKey, number>> = {
 
 const BLACK = "#1e1e1e";
 
-/** Colours at hand beside the pens: of Excalidraw's palette. */
-const INKS = [BLACK, "#e03131", "#1971c2", "#2f9e44", "#f08c00"];
-const PASTELS = ["#ffd43b", "#8ce99a", "#74c0fc", "#ffa8a8", "#d0bfff"];
-const TAPES = ["#ffc9c9", "#ffec99", "#a5d8ff", "#b2f2bb", "#ced4da"];
-
-/** With the pen's own among them, in place of the last. */
-export const quickColors = ({ type, color }: Pen) => {
-  const colors =
-    type === "highlighter" ? PASTELS : type === "tape" ? TAPES : INKS;
-  return colors.includes(color) ? colors : [...colors.slice(0, -1), color];
-};
-
 const style = (
   variability: StrokeVariability,
   color = BLACK,
@@ -82,8 +70,6 @@ type PenState = {
   straight: PenType[];
   /** on the text of a PDF, the highlighter is as thick as the text is high */
   fit: boolean;
-  /** the editor's own panel is shown beside the pens */
-  panel: boolean;
   /** the settings of the other tools, put back when the pen is put down */
   others: PenStyle | null;
 };
@@ -102,7 +88,6 @@ const DEFAULTS: PenState = {
   favorites: [],
   straight: [],
   fit: true,
-  panel: false,
   others: null,
 };
 

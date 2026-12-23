@@ -8,6 +8,7 @@ permissions:
   contents: write
   issues: write
   actions: write
+  checks: read
 
 concurrency:
   group: upstream
@@ -17,7 +18,7 @@ jobs:
   merge:
     if: github.repository == 'mahirsn/mmsnotes'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
         with:
@@ -40,12 +41,32 @@ jobs:
           if ! git merge --no-ff --no-edit -m "chore(upstream): Merge Excalidraw ${upstream:0:7}" "$upstream"; then
             git merge --abort
             problem="Merging Excalidraw ${upstream:0:7} conflicts with our changes."
-          elif ! git push origin HEAD:master; then
+          elif ! git push -f origin HEAD:refs/heads/upstream; then
             # GITHUB_TOKEN can't push changes to workflow files
             problem="The merge of Excalidraw ${upstream:0:7} touches workflow files, which this job can't push."
           else
-            gh workflow run mmsnotes-android.yml --ref master
-            exit 0
+            # nothing reaches people that wasn't tested with what is ours
+            failed=""
+            for workflow in mmsnotes-web.yml mmsnotes-device.yml; do
+              gh workflow run "$workflow" --ref upstream
+            done
+            sleep 20
+            for workflow in mmsnotes-web.yml mmsnotes-device.yml; do
+              run=$(gh run list -w "$workflow" -b upstream -c "$(git rev-parse HEAD)" -L 1 --json databaseId --jq '.[].databaseId')
+              if [ -z "$run" ] || ! gh run watch "$run" --interval 30 --exit-status > /dev/null; then
+                failed="$failed $workflow ${run:+https://github.com/$GITHUB_REPOSITORY/actions/runs/$run}"
+              fi
+            done
+            if [ -n "$failed" ]; then
+              problem="Tests fail with Excalidraw ${upstream:0:7}, on the branch upstream:$failed."
+            elif git push origin HEAD:master; then
+              git push origin --delete upstream
+              gh workflow run mmsnotes-android.yml --ref master
+              exit 0
+            else
+              echo "master has moved meanwhile; tomorrow is another day"
+              exit 0
+            fi
           fi
           title="Excalidraw update needs a manual merge"
           if [ -z "$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[].number')" ]; then

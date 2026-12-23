@@ -23,6 +23,7 @@ import { atom, useAtom, useSetAtom } from "../app-jotai";
 import { usesDocuments } from "../documents/session";
 import { useHostSlot } from "../hostSlot";
 import { isOnTape, watchTaps } from "../pens/tape";
+import { overrideRender } from "../renderOverrides";
 import { inkWidth } from "../shapes/ink";
 
 import {
@@ -78,7 +79,9 @@ const showMoment = (
   time: number,
 ) => {
   const { later, last } = replayAt(api.getSceneElements(), recording, time);
-  api.setElementRenderOverrides(
+  overrideRender(
+    api,
+    "voice",
     new Map(
       later.map(({ id, opacity }) => [id, { opacity: (opacity * PALE) / 100 }]),
     ),
@@ -220,7 +223,7 @@ const Player = ({
       window.removeEventListener("wheel", onMoved, true);
       close();
       if (!api.isDestroyed) {
-        api.setElementRenderOverrides(null);
+        overrideRender(api, "voice", null);
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

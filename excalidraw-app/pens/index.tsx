@@ -24,6 +24,7 @@ import { eyeIcon, fitIcon, PEN_ICONS, starIcon, straightIcon } from "./icons";
 import { LaserBar, LaserLook } from "./laser";
 import { useMakeRoom } from "./makeRoom";
 import { usePenMessages } from "./messages";
+import { keepToPointer } from "./ownPointer";
 import {
   currentPen,
   editingPensAtom,
@@ -145,6 +146,9 @@ const PenBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
         // a stroke that has just begun, not one from before (e.g. panning)
         if (stroke?.points.length === 1) {
           api.mutateElement(stroke, strokeProps(penRef.current, stroke));
+          if (event.pointerType === "pen") {
+            keepToPointer(event.pointerId);
+          }
           const straight = straightRef.current;
           let end: number | null = null;
           if (straight) {
@@ -155,7 +159,7 @@ const PenBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
                 streamline: 0,
               },
             });
-            keepStraight(api, stroke.id, () => end);
+            keepStraight(api, stroke.id, event.pointerId, () => end);
           } else if (event.pointerType !== "mouse") {
             keepAllPlaces(api, stroke, event.pointerId);
           }
@@ -165,6 +169,7 @@ const PenBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
               stroke.id,
               penRef.current.dash,
               containerRef.current,
+              event.pointerId,
             );
           }
           if (fitRef.current) {

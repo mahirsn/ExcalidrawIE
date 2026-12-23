@@ -223,11 +223,15 @@ export const dashLater = (
   id: string,
   dash: Dash,
   container: HTMLElement | null,
+  pointerId: number,
 ) => {
   const endPreview =
     container &&
     previewDashes(api, container, id, (stroke) => lengthsOf(dash, stroke));
   const stop = (event: PointerEvent) => {
+    if (event.pointerId !== pointerId) {
+      return;
+    }
     endPreview?.();
     window.removeEventListener("pointerup", stop, true);
     window.removeEventListener("pointercancel", stop, true);

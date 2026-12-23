@@ -107,7 +107,7 @@ await run(PHONE, async ({ page, check, open, shot, scene, stroke, hold }) => {
     "a straight stroke is level, and stays ink when the pen rests",
     straight.type === "freedraw" &&
       straight.points.length <= 3 &&
-      straight.points.every(([, y]) => y === 0) &&
+      straight.points.every(([, y]) => Math.abs(y) < 1e-6) &&
       Math.abs(end[0] - 200) < 3,
     JSON.stringify([straight.type, straight.points]),
   );

@@ -12,16 +12,25 @@ export type FirstPointer = {
   onOther(event: Event): void;
 };
 
-let first: FirstPointer | null = null;
+/** the last to come is asked first */
+let all: readonly FirstPointer[] = [];
 
 /** Returns what ends it. */
 export const hearPointersFirst = (listener: FirstPointer) => {
-  first = listener;
+  all = [listener, ...all];
   return () => {
-    if (first === listener) {
-      first = null;
-    }
+    all = all.filter((other) => other !== listener);
   };
+};
+
+/** Until one keeps the event for itself. */
+const tell = (event: Event, how: (listener: FirstPointer) => void) => {
+  for (const listener of all) {
+    how(listener);
+    if (event.cancelBubble) {
+      return;
+    }
+  }
 };
 
 /** Nobody else hears of it. */
@@ -30,16 +39,23 @@ export const keepEvent = (event: Event) => {
   event.stopImmediatePropagation();
 };
 
-const listeners = [
-  ["pointerdown", (event: Event) => first?.onDown(event as PointerEvent)],
-  ["pointermove", (event: Event) => first?.onMove(event as PointerEvent)],
-  ["pointerup", (event: Event) => first?.onUp(event as PointerEvent)],
-  ["pointercancel", (event: Event) => first?.onUp(event as PointerEvent)],
-  ["touchstart", (event: Event) => first?.onOther(event)],
-  ["touchmove", (event: Event) => first?.onOther(event)],
-  ["contextmenu", (event: Event) => first?.onOther(event)],
-] as const;
+const listeners: [
+  type: string,
+  how: (listener: FirstPointer, event: any) => void,
+][] = [
+  ["pointerdown", (listener, event) => listener.onDown(event)],
+  ["pointermove", (listener, event) => listener.onMove(event)],
+  ["pointerup", (listener, event) => listener.onUp(event)],
+  ["pointercancel", (listener, event) => listener.onUp(event)],
+  ["touchstart", (listener, event) => listener.onOther(event)],
+  ["touchmove", (listener, event) => listener.onOther(event)],
+  ["contextmenu", (listener, event) => listener.onOther(event)],
+];
 
-for (const [type, listener] of listeners) {
-  window.addEventListener(type, listener, { capture: true, passive: false });
+for (const [type, how] of listeners) {
+  window.addEventListener(
+    type,
+    (event) => tell(event, (listener) => how(listener, event)),
+    { capture: true, passive: false },
+  );
 }

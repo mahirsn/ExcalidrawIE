@@ -236,6 +236,42 @@ await run(
     );
     await page.keyboard.press("Control+z");
     check("and undone", (await ink()).length === before.length);
+
+    // ---- writing that slopes is made level ----
+    // pasting has put the pen down
+    await page.keyboard.press("p");
+    await page.waitForTimeout(200);
+    for (let i = 0; i < 8; i++) {
+      await stroke([660 + i * 30, 520 + i * 6], [666 + i * 30, 550 + i * 6]);
+    }
+    const slope = async () => {
+      const letters = (await ink()).slice(-8);
+      return letters[7].y - letters[0].y;
+    };
+    const sloping = await slope();
+    await page.keyboard.press("v");
+    await page.mouse.move(630, 490);
+    await page.mouse.down();
+    await page.mouse.move(920, 640, { steps: 8 });
+    await page.mouse.up();
+    await menu.waitFor();
+    await shot("ink-sloping");
+    await menu.locator('button[title="Yazıyı düzelt"]').tap();
+    const level = await slope();
+    await shot("ink-level");
+    check(
+      "sloping writing is straightened",
+      sloping > 35 && Math.abs(level) < 4,
+      `${sloping} → ${level}`,
+    );
+    await page.keyboard.press("Control+z");
+    check("in one step to undo", Math.abs((await slope()) - sloping) < 0.01);
+    if ((await menu.count()) === 0) {
+      await page.keyboard.press("Control+Shift+z");
+      await menu.waitFor();
+    }
+    await menu.locator('button[title="Sil"]').tap();
+    check("only the letters were selected", (await ink()).length === 1);
     await page.keyboard.press("e");
     await page.waitForTimeout(200);
 

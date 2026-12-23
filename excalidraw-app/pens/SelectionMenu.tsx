@@ -33,12 +33,13 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
 import { useHostSlot } from "../hostSlot";
 
-import { thickerIcon, thinnerIcon } from "./icons";
+import { thickerIcon, thinnerIcon, tidyIcon } from "./icons";
 import { usePenMessages } from "./messages";
 import "./clipboard";
 import { copyBeside, moveTo } from "./order";
 import { INKS } from "./pens";
 import { openMenuWithRestingFinger } from "./restingFinger";
+import { tidy } from "./tidy";
 
 /** one step thicker */
 const STEP = 1.25;
@@ -164,6 +165,14 @@ const Menu = ({
     change(({ strokeWidth }) => ({
       strokeWidth: Math.min(THICKEST, Math.max(THINNEST, strokeWidth * by)),
     }));
+  const straighten = () => {
+    const changes = tidy(ink);
+    if (changes.size) {
+      change(({ id }) => changes.get(id) ?? {});
+    } else {
+      api.setToast({ message: m.isTidy, duration: 3000 });
+    }
+  };
   const same = ink.every(
     ({ strokeColor }) => strokeColor === ink[0].strokeColor,
   )
@@ -210,6 +219,7 @@ const Menu = ({
       ))}
       {button(m.thinner, thinnerIcon, () => thicken(1 / STEP))}
       {button(m.thicker, thickerIcon, () => thicken(STEP))}
+      {button(m.tidy, tidyIcon, straighten)}
       {button(m.copy, copyIcon, copy)}
       {button(m.cut, cutIcon, () => {
         copy();

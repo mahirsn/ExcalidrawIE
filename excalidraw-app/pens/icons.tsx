@@ -100,3 +100,11 @@ export const PEN_ICONS: Record<PenType, React.ReactNode> = {
 export const starIcon = icon(
   <path d="m12 17.75-6.17 3.24 1.18-6.87-5-4.87 6.9-1L12 2l3.09 6.25 6.9 1-5 4.87 1.18 6.87z" />,
 );
+
+/** a sloping line above one that is level */
+export const tidyIcon = icon(
+  <>
+    <path d="M4 11 20 5" strokeDasharray="3 3" />
+    <path d="M4 18h16" />
+  </>,
+);

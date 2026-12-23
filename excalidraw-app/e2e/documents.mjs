@@ -472,6 +472,27 @@ await run(TABLET, async ({ page: first, check }) => {
   );
 
   // no room left: it says so, and doesn't throw the drawing away
+  // an empty note speaks of itself, not of Excalidraw's service
+  const fresh = await (
+    await browser.newContext({ ...TABLET, locale: "tr-TR" })
+  ).newPage();
+  fresh.setDefaultTimeout(15000);
+  await fresh.goto(url, { waitUntil: "commit" });
+  await newCanvas(fresh);
+  await fresh.getByText("Bir kalem seç ve yaz.").waitFor();
+  await fresh.locator(".main-menu-trigger").click();
+  await fresh.getByText("Tercihler").waitFor();
+  const links = await fresh
+    .locator('a[href*="plus.excalidraw"], a[href*="app.excalidraw"]')
+    .evaluateAll((all) =>
+      all.filter((link) => link.checkVisibility()).map((link) => link.href),
+    );
+  check("nothing leads to a service that isn't ours", !links.length, links);
+  await fresh.keyboard.press("Escape");
+  if (process.argv[3]) {
+    await fresh.screenshot({ path: `${process.argv[3]}/welcome.png` });
+  }
+
   const full = await (
     await browser.newContext({ ...TABLET, locale: "tr-TR" })
   ).newPage();

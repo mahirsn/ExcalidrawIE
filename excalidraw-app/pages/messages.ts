@@ -31,7 +31,7 @@ const en = {
     `Remove the template “${name}”? Notes that use it keep their pages.`,
   templateFailed: "The template couldn't be saved.",
   remove: "Remove the PDF pages",
-  note: "A PDF opens as pages to write on, after what you already have. Saved PDFs are pictures of the pages; a simulation shows as a box with its name.",
+  note: "A PDF opens as pages to write on, after what you already have. A saved PDF keeps its text and links, and the ink stays sharp; a simulation shows as a box with its name.",
   opening: (page: number, count: number) => `Opening: page ${page} of ${count}`,
   saving: (page: number, count: number) => `Saving: page ${page} of ${count}`,
   password: "This PDF has a password, so it can't be opened.",
@@ -88,6 +88,9 @@ const en = {
   moveTo: "Move the page to this place",
   clearPage: "Clear what is on the page",
   deletePage: "Delete the page and what is on it",
+  pagesDeleted: (count: number) =>
+    count === 1 ? "The page is deleted." : `${count} pages are deleted.`,
+  undo: "Undo",
 };
 
 const tr: typeof en = {
@@ -121,7 +124,7 @@ const tr: typeof en = {
     `“${name}” şablonu silinsin mi? Onu kullanan notlardaki sayfalar kalır.`,
   templateFailed: "Şablon kaydedilemedi.",
   remove: "PDF sayfalarını kaldır",
-  note: "PDF, üstüne yazabileceğin sayfalar olarak mevcut sayfaların sonuna eklenir. Kaydedilen PDF sayfaların resmidir; simülasyon, adı yazan bir kutu olarak çıkar.",
+  note: "PDF, üstüne yazabileceğin sayfalar olarak mevcut sayfaların sonuna eklenir. Kaydedilen PDF'te metin ve bağlantılar kalır, mürekkep keskin çıkar; simülasyon, adı yazan bir kutu olur.",
   opening: (page: number, count: number) => `Açılıyor: ${page} / ${count}`,
   saving: (page: number, count: number) => `Kaydediliyor: ${page} / ${count}`,
   password: "Bu PDF parolalı, açılamıyor.",
@@ -177,6 +180,9 @@ const tr: typeof en = {
   moveTo: "Sayfayı bu sıraya taşı",
   clearPage: "Sayfanın üstündekileri temizle",
   deletePage: "Sayfayı üstündekilerle sil",
+  pagesDeleted: (count: number) =>
+    count === 1 ? "Sayfa silindi." : `${count} sayfa silindi.`,
+  undo: "Geri al",
 };
 
 export const pageMessages = (language: string) =>

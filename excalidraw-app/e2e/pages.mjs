@@ -901,11 +901,31 @@ await run(
     await panel.locator('[data-thumbnail="4"]').click();
     await panel.locator('[data-thumbnail="5"]').click();
     await act("delete");
+    const undo = page.locator(".Toast").getByText("Geri al");
+    await undo.waitFor();
     check(
       "and deleted",
       (await sheets()) === total && (await pdfPages()).length === 2,
       `${await sheets()}`,
     );
+    // looking took long; what counts is the button of a deletion just made
+    await page.keyboard.press("Control+z");
+    await page.waitForTimeout(400);
+    await shot(`${prefix}-undone`);
+    for (const page of ["4", "5"]) {
+      await panel.locator(`[data-thumbnail="${page}"]`).click();
+    }
+    await act("delete");
+    await undo.click();
+    await page.waitForTimeout(400);
+    check("the panel stays open", await panel.isVisible());
+    check(
+      "a tap brings them back",
+      (await sheets()) === total + 2 && (await pdfPages()).length === 4,
+      `${await sheets()}`,
+    );
+    await page.keyboard.press("Control+Shift+z");
+    await page.waitForTimeout(400);
     await panel.locator('[data-page-action="select"]').click();
     await togglePanel();
 

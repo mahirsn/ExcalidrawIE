@@ -1,6 +1,6 @@
 # Mimari
 
-mmscalidraw, Excalidraw'ın kendisi ve ona eklenen modüllerdir. Upstream güncellemeleri her gün otomatik alınır. Bu yüzden `packages/` değişmez; eklenen her şey `excalidraw-app/modules.tsx` üzerinden bağlanır.
+mmscalidraw, Excalidraw'ın kendisi ve ona eklenen modüllerdir. Upstream güncellemeleri her gün otomatik alınır, `upstream` dalında bütün testlerden geçerse yayınlanır; geçmezse bir GitHub kaydı açılır. Bu yüzden `packages/` değişmez; eklenen her şey `excalidraw-app/modules.tsx` üzerinden bağlanır.
 
 Etiketler: **VAR** çalışıyor · **KARAR** bu yönde yapılacak · **DENEY** önce ölçülecek.
 
@@ -10,18 +10,22 @@ Etiketler: **VAR** çalışıyor · **KARAR** bu yönde yapılacak · **DENEY** 
 | --- | --- | --- |
 | Editör, araçlar, geçmiş, seçim | VAR (Excalidraw) |  |
 | HTML/SVG simülasyon | VAR, `simulations/` | Yalıtılmış iframe |
-| Sayfa görünümü, PDF içe/dışa aktarma | VAR, `pages/` | Her sayfa 2x JPEG resim olarak sahneye konur. Metin yok, büyük kitapta bellek ve depolama taşar |
-| Kalem türleri, favoriler, kalem düğmesiyle silgi | VAR, `pens/`, `penButton.ts` | Kısmi silgi yok |
+| Ana ekran, birden çok belge, yedek | VAR, `documents/` | Yalnızca bu cihazda |
+| Sayfalar ve PDF | VAR, `pages/` | PDF özgün dosyadan çizilir; parolalı PDF açılmaz |
+| Kalemler, bant, lazer | VAR, `pens/`, `penButton.ts` | Gerçek S Pen'le ölçülmedi |
+| Silgi: bütün çizgi veya dokunduğu yer | VAR, `eraser/` | Alan silgisi yalnızca mürekkepte |
 | Bekletince şekle dönüştürme | VAR, `shapes/` |  |
-| Ortak çizim, MCP | VAR, `server/` | Tek çizim |
-| Kayıt | VAR (Excalidraw) | **Tek çizim**, `localStorage` (~5 MB), resimler IndexedDB'de |
+| Yazma alanı, yazıdaki bağlantılar | VAR, `writingPad/`, `links/` |  |
+| Ses kaydı | VAR, `voice/` | Ortak çizimde paylaşılmaz |
+| Fizik ve davranışlar | VAR, `physics/`, `behaviors/` | En çok 80 nesne |
+| Ortak çizim, MCP | VAR, `server/` | Eski odalar silinmez, sınır 5 GB |
 
 ### Teknik borç
 
-1. `LocalData.clearObsoleteFiles`, ekrandaki çizimde olmayan ve bir gündür kullanılmayan resimleri siler. Birden çok belgede bu, **öbür belgelerin resimlerini silmek** demektir. Çoklu belgeden önce değişmek zorunda.
-2. Sayfa düzeni belgede değil, cihaz ayarında (`mms-pages`) tutulur ve sahneden türetilir. Sayfa silme, sıralama ve döndürme bu yüzden yapılamaz.
-3. Android ekranı baştan kurarsa (tema paketi değişimi) sayfa yeniden yüklenir; o an süren PDF aktarımı kaybolur. `opensPdf` cihaz testi bu yüzden ara sıra düşer.
-4. Kayıt 300 ms gecikmelidir ve sekme gizliyken durur. Çökmede son değişiklikler kaybolabilir.
+1. Android ekranı baştan kurarsa (tema paketi değişimi) sayfa yeniden yüklenir; o an süren PDF aktarımı kaybolur.
+2. Uzun ses kaydında dosyanın tamamı her dakika yeniden yazılır.
+3. Ajanın yaptığı, insanın geri al sırasına girmez.
+4. Otomatik şekil aracı kalınlık sürgüsünü kullanmaz.
 
 ## Belge modeli — KARAR
 

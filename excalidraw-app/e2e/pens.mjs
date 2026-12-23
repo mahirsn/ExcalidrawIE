@@ -259,7 +259,7 @@ await run(PHONE, async ({ page, check, open, shot, scene, stroke, hold }) => {
   check(
     "tape has no pressure to choose",
     !(await page
-      .locator('.compact-action-item button[title="Pressure"]')
+      .locator('.compact-action-item button[title="Basınç"]')
       .isVisible()) && strip.strokeOptions.variability === "constant",
     strip.strokeOptions.variability,
   );

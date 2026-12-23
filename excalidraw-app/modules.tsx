@@ -23,6 +23,7 @@ import { isNativeApp } from "./native";
 import { Pages, pagesDialogOpenAtom, usePageMessages } from "./pages";
 import { PenRemote } from "./penRemote";
 import { Pens } from "./pens";
+import { PhoneMessages } from "./phoneMessages";
 import { Physics } from "./physics";
 import { RoomLinks } from "./room";
 import { RoomPdfs } from "./room/pdfs";
@@ -76,6 +77,7 @@ export const Modules = ({
     <WritingPad excalidrawAPI={excalidrawAPI} />
     <TextLinks excalidrawAPI={excalidrawAPI} />
     <FullScreen />
+    <PhoneMessages excalidrawAPI={excalidrawAPI} />
     <ToolbarItems items={TOOLS} />
     <Updates />
     <RoomLinks />

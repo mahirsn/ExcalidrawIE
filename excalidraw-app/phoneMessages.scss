@@ -1,0 +1,11 @@
+// above the tools at the bottom, and above a panel that covers the screen
+.excalidraw .mms-message {
+  position: absolute;
+  bottom: calc(7rem + env(safe-area-inset-bottom));
+  left: 0;
+  right: 0;
+  z-index: var(--zIndex-modal);
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}

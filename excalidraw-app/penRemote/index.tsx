@@ -8,19 +8,12 @@ import { useEffect, useRef } from "react";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
 import { useAtom, useAtomValue } from "../app-jotai";
+import { isEditorKey, pressKey } from "../editorKeys";
 import { hearPenRemote } from "../native";
 import { pageTurner } from "../pages/state";
 import { currentPen, isSamePen, penStateAtom, toAppState } from "../pens/pens";
 
 import type { Pen } from "../pens/pens";
-
-/** what the editor does by these keys anyway */
-const KEYS: Record<string, KeyboardEventInit> = {
-  undo: { key: "z", code: "KeyZ" },
-  redo: { key: "z", code: "KeyZ", shiftKey: true },
-  zoomIn: { key: "=", code: "Equal" },
-  zoomOut: { key: "-", code: "Minus" },
-};
 
 const PenRemoteOf = ({ api }: { api: ExcalidrawImperativeAPI }) => {
   const [state, setState] = useAtom(penStateAtom);
@@ -67,15 +60,8 @@ const PenRemoteOf = ({ api }: { api: ExcalidrawImperativeAPI }) => {
       action === "zoomOut" ||
       !viewModeEnabled
     ) {
-      if (KEYS[action]) {
-        document.dispatchEvent(
-          new KeyboardEvent("keydown", {
-            ...KEYS[action],
-            ctrlKey: true,
-            bubbles: true,
-            cancelable: true,
-          }),
-        );
+      if (isEditorKey(action)) {
+        pressKey(action);
       } else if (action === "nextPen" || action === "previousPen") {
         takeNext(action === "nextPen" ? 1 : -1);
       } else if (action === "eraser") {

@@ -46,3 +46,12 @@
     display: none;
   }
 }
+
+// Links to Excalidraw's own paid service, which knows nothing of these notes.
+.excalidraw a:is(
+    [href^="https://plus.excalidraw.com"],
+    [href^="https://app.excalidraw.com"]
+  ) {
+  // the menu is loaded later, and says "flex" as strongly
+  display: none !important;
+}

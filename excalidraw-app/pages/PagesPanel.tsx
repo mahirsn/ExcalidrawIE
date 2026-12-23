@@ -28,6 +28,7 @@ import type { NonDeletedExcalidrawElement } from "@excalidraw/element/types";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
 import { useAtom } from "../app-jotai";
+import { pressKey } from "../editorKeys";
 import { canShare } from "../native";
 
 import { arrangePages, clearPage } from "./arrange";
@@ -45,6 +46,8 @@ import type { Layout, Page } from "./layout";
 import type { Paper } from "./state";
 
 export const PAGES_PANEL = "mms-pages";
+/** deleted pages can be had back with one tap for so long, in ms */
+const UNDO_FOR = 8000;
 
 /** One row of the grid, in CSS pixels. */
 const ROW = 188;
@@ -325,6 +328,35 @@ const Panel = ({
       steps.splice(to, 0, step);
       return steps;
     }, to);
+  const deletePages = (gone: ReadonlySet<number>, target: number) => {
+    arrange((steps) => steps.filter((_, i) => !gone.has(i)), target);
+    api.setToast({
+      message: m.pagesDeleted(gone.size),
+      closable: true,
+      duration: UNDO_FOR,
+      action: { label: m.undo, onClick: () => pressKey("undo") },
+    });
+    // after anything else it would take back that instead
+    const stop = () => {
+      window.removeEventListener("pointerdown", forget, true);
+      window.removeEventListener("keydown", forget, true);
+    };
+    const forget = (event: Event) => {
+      if (
+        event.type === "pointerdown" &&
+        (event.target as Element).closest?.(".Toast")
+      ) {
+        return;
+      }
+      stop();
+      if (!api.isDestroyed) {
+        api.setToast(null);
+      }
+    };
+    window.addEventListener("pointerdown", forget, true);
+    window.addEventListener("keydown", forget, true);
+    window.setTimeout(stop, UNDO_FOR);
+  };
   const { drag, start } = usePageDrag(listRef, {
     count: shown.length,
     columns: COLUMNS,
@@ -667,11 +699,7 @@ const Panel = ({
             "delete",
             m.deletePage,
             TrashIcon,
-            () =>
-              arrange(
-                (steps) => steps.filter((_, i) => !chosen.has(i)),
-                Math.max(0, Math.min(...chosen) - 1),
-              ),
+            () => deletePages(chosen, Math.max(0, Math.min(...chosen) - 1)),
             !chosen.size,
           )}
         </div>
@@ -730,10 +758,7 @@ const Panel = ({
           )}
           {action("clear", m.clearPage, eraser, clear)}
           {action("delete", m.deletePage, TrashIcon, () =>
-            arrange((steps) => {
-              steps.splice(selected, 1);
-              return steps;
-            }, selected),
+            deletePages(new Set([selected]), selected),
           )}
         </div>
       )}

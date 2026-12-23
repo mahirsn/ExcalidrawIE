@@ -11,6 +11,7 @@ import { woff2BrowserPlugin } from "../scripts/woff2/woff2-vite-plugins";
 
 import { APP_ROUTES } from "./app_routes";
 import { MERMAID_CHUNKS_LIST_NAME } from "./data/cacheMermaidChunks";
+import { wordsPlugin } from "./documents/plugin";
 import { roomServerPlugin } from "./room/plugin";
 
 import type { Plugin, Rollup } from "vite";
@@ -217,6 +218,7 @@ export default defineConfig(({ mode }) => {
     },
     plugins: [
       roomServerPlugin(),
+      wordsPlugin(),
       Sitemap({
         hostname: "https://excalidraw.com",
         outDir: "build",

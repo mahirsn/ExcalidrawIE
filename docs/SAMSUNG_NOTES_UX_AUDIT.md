@@ -109,6 +109,7 @@ Sürüm 4.4.48.15. El yazısı motoru, silme ve avuç algılama makine kodundad�
 | PDF'ten kendi şablonu, sayfaları başka uygulamayla paylaşma | Var; şablonlar "Hepsini yedekle" ile yedeğe girer |
 | Ses dosyası ekleme (Samsung'un ekleme menüsünde resim, PDF, ses kaydı ve ses dosyası var; başka dosya yok) | Var |
 | Notta gezinme çubuğunu gizleme, yanlışlıkla geri gitmeyi engelleme, yeni notta son seçilen kâğıt | Var; ilk ikisi yalnızca Android'de, varsayılan kapalı |
+| Not listesinde favorileri üstte tutma, tarihe göre gruplama | Var; varsayılan kapalı |
 | Eğik yazıyı düzeltme: satırları yataya getirme, başlarını hizalama | Var; hesapla yapılıyor, gerçek el yazısında denenmedi |
 | El yazısını metne ve formüle çevirme, harfleri yeniden yazarak düzeltme | Açık bir model gerekir |
 

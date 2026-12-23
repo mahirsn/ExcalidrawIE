@@ -212,6 +212,42 @@ await run(TABLET, async ({ page: first, check }) => {
   await menu("Sarkaç notu", "Favorilere ekle");
   await page.locator("[data-section=favorites]").click();
   check("favorites", (await names()).join() === "Sarkaç notu");
+
+  // ---- favourites on top, and groups of days ----
+  await page.locator("[data-section=notes]").click();
+  // whatever folder they are in
+  await page.locator("[type=search]").fill("r");
+  const setList = async (name) => {
+    await page.locator(".mms-home__filters button").last().click();
+    await page.locator(".mms-sheet .mms-row", { hasText: name }).click();
+    if (await page.locator(".mms-sheet").count()) {
+      await page.keyboard.press("Escape");
+    }
+    await page.waitForTimeout(200);
+  };
+  await setList("Ada göre");
+  const byName = await names();
+  await setList("Favorileri üstte tut");
+  check(
+    "favorites can stay on top",
+    byName[0] !== "Sarkaç notu" && (await names())[0] === "Sarkaç notu",
+    `${byName.join()} → ${(await names()).join()}`,
+  );
+  const groups = () => page.locator(".mms-home__group").allTextContents();
+  await setList("Tarihe göre grupla");
+  check("names have no days", (await groups()).length === 0);
+  await setList("Son değişen");
+  await shot("home-groups");
+  check(
+    "notes are in groups of days",
+    (await groups()).join() === "Favoriler,Bugün",
+    (await groups()).join(),
+  );
+  await setList("Favorileri üstte tut");
+  await setList("Tarihe göre grupla");
+  check("and not any more", (await groups()).length === 0);
+  await page.locator("[type=search]").fill("");
+  await page.locator("[data-section=favorites]").click();
   await menu("Sarkaç notu", "Çoğalt");
   await page.waitForTimeout(400);
   await page.locator("[data-section=recent]").click();

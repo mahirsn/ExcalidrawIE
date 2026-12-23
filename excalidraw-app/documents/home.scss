@@ -257,6 +257,14 @@
   list-style: none;
 }
 
+.mms-home__group {
+  grid-column: 1 / -1;
+  margin-top: 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-on-surface);
+}
+
 .mms-card {
   position: relative;
   min-width: 0;

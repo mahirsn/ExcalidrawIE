@@ -7,7 +7,14 @@ import {
   TrashIcon,
 } from "@excalidraw/excalidraw/components/icons";
 import clsx from "clsx";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import { getPreferredLanguage } from "../app-language/language-detector";
 import { useHandleAppTheme } from "../useHandleAppTheme";
@@ -21,6 +28,7 @@ import { PaperPicker } from "../pages/PaperPicker";
 import { PAPERS } from "../pages/state";
 
 import { AskName, AskSure, Sheet } from "./Ask";
+import { arrangeList } from "./arrangeList";
 import { BACKUP_EXTENSION, makeBackup, restoreBackup } from "./backup";
 import { removeUnusedFiles } from "./files";
 import {
@@ -40,17 +48,21 @@ import { documentStore } from "./store";
 
 import "./home.scss";
 
+import type { Sort } from "./arrangeList";
 import type { DocumentMeta, DocumentType, Folder } from "./model";
 import type { Paper } from "../pages/state";
 
 const TYPE_ICONS = { canvas: canvasIcon, paged: pagedIcon, pdf: pdfIcon };
-const SORTS = ["updated", "opened", "created", "title"] as const;
-type Sort = typeof SORTS[number];
+
 type Section = "notes" | "recent" | "favorites" | "trash";
 
 type Settings = {
   sort: Sort;
   list: boolean;
+  /** favourites stay on top */
+  pinned: boolean;
+  /** in groups of days */
+  grouped: boolean;
   hideNote: boolean;
   /** of the next note with pages: the one chosen last */
   paper: Paper;
@@ -60,6 +72,8 @@ const loadSettings = (): Settings => {
   const defaults: Settings = {
     sort: "updated",
     list: false,
+    pinned: false,
+    grouped: false,
     hideNote: false,
     paper: "plain",
   };
@@ -275,7 +289,7 @@ export const Home = ({
       download(file, `${name}${BACKUP_EXTENSION}`);
     });
 
-  const shown = useMemo(() => {
+  const groups = useMemo(() => {
     const words = query.trim().toLocaleLowerCase();
     const found = (documents ?? []).filter((meta) => {
       if (!!meta.trashedAt !== (section === "trash")) {
@@ -296,16 +310,12 @@ export const Home = ({
         : true;
     });
     const by = section === "recent" ? "opened" : settings.sort;
-    return found.sort((a, b) =>
-      by === "title"
-        ? a.title.localeCompare(b.title, undefined, { numeric: true })
-        : by === "opened"
-        ? b.openedAt - a.openedAt
-        : by === "created"
-        ? b.createdAt - a.createdAt
-        : b.updatedAt - a.updatedAt,
-    );
-  }, [documents, query, type, section, folderId, settings.sort]);
+    return arrangeList(found, by, {
+      pinned: settings.pinned && section === "notes",
+      grouped: settings.grouped,
+    });
+  }, [documents, query, type, section, folderId, settings]);
+  const shown = groups.flatMap(({ items }) => items);
 
   const folder = folders.find(({ id }) => id === folderId) ?? null;
   const showsFolders = section === "notes" && !query.trim() && !type;
@@ -368,6 +378,11 @@ export const Home = ({
   const chosen = [...(selection ?? [])].filter((id) =>
     documents?.some((meta) => meta.id === id),
   );
+  const month = (time: number) =>
+    new Date(time).toLocaleDateString(undefined, {
+      month: "long",
+      year: "numeric",
+    });
   const date = (time: number) =>
     new Date(time).toLocaleDateString(undefined, {
       day: "numeric",
@@ -575,61 +590,76 @@ export const Home = ({
               </button>
             </li>
           ))}
-          {shown.map((meta) => (
-            <li
-              key={meta.id}
-              data-document={meta.id}
-              className={clsx("mms-card", {
-                "is-selected": selection?.has(meta.id),
-              })}
-            >
-              <button
-                type="button"
-                className="mms-card__open"
-                aria-pressed={selection ? selection.has(meta.id) : undefined}
-                onContextMenu={(event) => {
-                  event.preventDefault();
-                  toggle(meta.id);
-                }}
-                onClick={() => {
-                  if (selection) {
-                    toggle(meta.id);
-                  } else if (meta.trashedAt) {
-                    setAsking({ kind: "document", meta });
-                  } else {
-                    onOpen(meta.id);
-                  }
-                }}
-              >
-                <span className="mms-card__picture">
-                  {pictures.has(meta.id) ? (
-                    <img src={pictures.get(meta.id)} alt="" draggable={false} />
-                  ) : (
-                    TYPE_ICONS[meta.type]
-                  )}
-                </span>
-                <span className="mms-card__name">
-                  {meta.favorite && starFilledIcon}
-                  {meta.title}
-                </span>
-                <small>
-                  {TYPE_ICONS[meta.type]}
-                  {date(meta.updatedAt)}
-                </small>
-              </button>
-              {!selection && (
-                <button
-                  type="button"
-                  className="mms-icon mms-card__more"
-                  title={m.more}
-                  aria-label={`${m.more}: ${meta.title}`}
-                  onClick={() => setAsking({ kind: "document", meta })}
-                >
-                  {DotsHorizontalIcon}
-                </button>
+          {groups.map(({ of, items }) => (
+            <Fragment key={of}>
+              {of !== null && (
+                <li className="mms-home__group">
+                  {typeof of === "number" ? month(of) : m[of]}
+                </li>
               )}
-            </li>
-          ))}
+              {items.map((meta) => (
+                <li
+                  key={meta.id}
+                  data-document={meta.id}
+                  className={clsx("mms-card", {
+                    "is-selected": selection?.has(meta.id),
+                  })}
+                >
+                  <button
+                    type="button"
+                    className="mms-card__open"
+                    aria-pressed={
+                      selection ? selection.has(meta.id) : undefined
+                    }
+                    onContextMenu={(event) => {
+                      event.preventDefault();
+                      toggle(meta.id);
+                    }}
+                    onClick={() => {
+                      if (selection) {
+                        toggle(meta.id);
+                      } else if (meta.trashedAt) {
+                        setAsking({ kind: "document", meta });
+                      } else {
+                        onOpen(meta.id);
+                      }
+                    }}
+                  >
+                    <span className="mms-card__picture">
+                      {pictures.has(meta.id) ? (
+                        <img
+                          src={pictures.get(meta.id)}
+                          alt=""
+                          draggable={false}
+                        />
+                      ) : (
+                        TYPE_ICONS[meta.type]
+                      )}
+                    </span>
+                    <span className="mms-card__name">
+                      {meta.favorite && starFilledIcon}
+                      {meta.title}
+                    </span>
+                    <small>
+                      {TYPE_ICONS[meta.type]}
+                      {date(meta.updatedAt)}
+                    </small>
+                  </button>
+                  {!selection && (
+                    <button
+                      type="button"
+                      className="mms-icon mms-card__more"
+                      title={m.more}
+                      aria-label={`${m.more}: ${meta.title}`}
+                      onClick={() => setAsking({ kind: "document", meta })}
+                    >
+                      {DotsHorizontalIcon}
+                    </button>
+                  )}{" "}
+                </li>
+              ))}
+            </Fragment>
+          ))}{" "}
         </ul>
 
         {documents && !shown.length && !inside.length && (
@@ -853,10 +883,20 @@ export const Home = ({
                 setAsking(null);
               }}
             >
-              {name}
+              {name}{" "}
+            </Row>
+          ))}{" "}
+          <hr />
+          {(["pinned", "grouped"] as const).map((key) => (
+            <Row
+              key={key}
+              checked={settings[key]}
+              onClick={() => change({ [key]: !settings[key] })}
+            >
+              {m[key]}
             </Row>
           ))}
-          <hr />
+          <hr />{" "}
           {([null, ...DOCUMENT_TYPES] as const).map((kind) => (
             <Row
               key={kind ?? "all"}

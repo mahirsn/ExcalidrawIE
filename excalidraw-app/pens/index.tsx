@@ -149,6 +149,13 @@ const PenBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
           const straight = straightRef.current;
           let end: number | null = null;
           if (straight) {
+            // smoothing holds the ink back: with two points, half the way
+            api.mutateElement(stroke, {
+              strokeOptions: {
+                variability: penRef.current.variability,
+                streamline: 0,
+              },
+            });
             keepStraight(api, stroke.id, () => end);
           } else {
             keepAllPlaces(api, stroke, event.pointerId);

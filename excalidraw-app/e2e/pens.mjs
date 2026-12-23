@@ -397,4 +397,93 @@ await run(PHONE, async ({ page, check, open, shot, scene, stroke, hold }) => {
     );
     await shot("pens-circle-phone");
   })();
+
+  // ---- a straight line reaches the pen while it is drawn ----
+  for (const [name, y] of [
+    ["Tükenmez kalem", 560],
+    ["Fosforlu kalem", 600],
+  ]) {
+    await page.keyboard.press("p");
+    await pen(name).tap();
+    if (
+      (await pen("Yalnızca düz çizgi").getAttribute("aria-pressed")) !== "true"
+    ) {
+      await pen("Yalnızca düz çizgi").tap();
+    }
+    const from = { x: 90, y: y - 330 };
+    const to = { x: 290, y: y - 270 };
+    /** how far the ink on the screen is from the pen */
+    const gap = (selector) =>
+      page.evaluate(
+        ({ selector, to }) => {
+          const canvas = document.querySelector(selector);
+          const box = canvas.getBoundingClientRect();
+          const scale = canvas.width / box.width;
+          const { data, width } = canvas
+            .getContext("2d")
+            .getImageData(0, 0, canvas.width, canvas.height);
+          let best = Infinity;
+          for (let i = 3; i < data.length; i += 4) {
+            if (data[i] > 20) {
+              const px = ((i - 3) / 4) % width;
+              const py = Math.floor((i - 3) / 4 / width);
+              best = Math.min(
+                best,
+                Math.hypot(px / scale - to.x, py / scale - to.y),
+              );
+            }
+          }
+          return best;
+        },
+        { selector, to },
+      );
+    const send = (type, { x, y }, buttons = 1) =>
+      page.evaluate(
+        ({ type, x, y, buttons }) => {
+          document.querySelector("canvas.interactive").dispatchEvent(
+            new PointerEvent(type, {
+              bubbles: true,
+              cancelable: true,
+              composed: true,
+              pointerId: 1,
+              isPrimary: true,
+              pointerType: "pen",
+              pressure: buttons ? 0.6 : 0,
+              button: 0,
+              buttons,
+              clientX: x,
+              clientY: y,
+            }),
+          );
+        },
+        { type, x, y, buttons },
+      );
+    await send("pointerdown", from);
+    await page.waitForTimeout(50);
+    await send("pointermove", { x: 190, y: (from.y + to.y) / 2 });
+    await page.waitForTimeout(50);
+    await send("pointermove", to);
+    await page.waitForTimeout(100);
+    const held = await gap(
+      "canvas.excalidraw__canvas:not(.interactive):not(.static)",
+    );
+    if (y === 560) {
+      await shot("pens-straight-held-phone");
+    }
+    await send("pointerup", to, 0);
+    await page.waitForTimeout(100);
+    const line = (await scene()).at(-1);
+    const [endX, endY] = line.points.at(-1);
+    check(
+      `a straight line reaches the pen while it is down: ${name}`,
+      held < 1.5,
+      `${held.toFixed(1)} px away`,
+    );
+    check(
+      `and ends there: ${name}`,
+      line.strokeOptions.streamline === 0 &&
+        Math.hypot(endX - 200, endY - 60) < 1,
+      JSON.stringify([line.strokeOptions, line.points]),
+    );
+  }
 });

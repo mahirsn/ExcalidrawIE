@@ -1,0 +1,47 @@
+// one of the two bars is enough
+.excalidraw:has(.mms-behaviors) .mms-physics:not(.mms-behaviors) {
+  display: none;
+}
+
+.excalidraw .mms-behaviors {
+  > div:last-child span {
+    flex: 1;
+  }
+}
+
+.excalidraw .mms-behavior-mark {
+  position: absolute;
+  z-index: var(--zIndex-canvas);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: content-box;
+  padding: 0.25rem;
+  margin: -0.5rem;
+  font-size: 1.75rem;
+  font-weight: 700;
+  color: #2f9e44;
+  pointer-events: none;
+  border: 0.25rem solid currentColor;
+  border-radius: 0.75rem;
+  animation: mms-behavior-mark 0.9s ease-out forwards;
+
+  &.is-wrong {
+    color: #e03131;
+  }
+}
+
+@keyframes mms-behavior-mark {
+  0% {
+    opacity: 0;
+  }
+
+  15%,
+  60% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}

@@ -1,0 +1,144 @@
+/**
+ * Drawings that can be used: things that are dragged to their places, buttons
+ * that show others, steps. They come alive in the interaction mode, and are
+ * set up in a panel that the menu opens.
+ */
+import { useExcalidrawContainer } from "@excalidraw/excalidraw/components/App.context";
+import {
+  adjustmentsIcon,
+  CloseIcon,
+  UndoIcon,
+} from "@excalidraw/excalidraw/components/icons";
+import { useUIAppState } from "@excalidraw/excalidraw/context/ui-appState";
+import { MainMenu } from "@excalidraw/excalidraw/index";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+
+import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
+
+import { atom, useAtom, useSetAtom } from "../app-jotai";
+import { useHostSlot } from "../hostSlot";
+import { playIcon } from "../simulations/icons";
+import {
+  isInteractTool,
+  toggleInteractTool,
+} from "../simulations/interactTool";
+
+import "../physics/physics.scss";
+
+import { BehaviorPanel } from "./BehaviorPanel";
+import { useBehaviorMessages } from "./messages";
+import { hasBehaviors, openBehaviors } from "./stage";
+
+import "./behaviors.scss";
+
+import type { BehaviorStage } from "./stage";
+
+const panelOpenAtom = atom(false);
+
+const place = (container: HTMLElement, slot: HTMLElement) => {
+  if (slot.parentElement !== container) {
+    container.append(slot);
+  }
+};
+
+export const BehaviorMenuItem = () => {
+  const open = useSetAtom(panelOpenAtom);
+  const m = useBehaviorMessages();
+  return (
+    <MainMenu.Item icon={adjustmentsIcon} onSelect={() => open(true)}>
+      {m.title}
+    </MainMenu.Item>
+  );
+};
+
+const BehaviorsOf = ({ api }: { api: ExcalidrawImperativeAPI }) => {
+  const m = useBehaviorMessages();
+  const slot = useHostSlot("mms-behavior-slot", place);
+  const { container } = useExcalidrawContainer();
+  const { activeTool, openDialog, viewModeEnabled } = useUIAppState();
+  const using = isInteractTool(activeTool);
+  const [panel, setPanel] = useAtom(panelOpenAtom);
+  const [steps, setSteps] = useState<{ done: number; all: number } | null>(
+    null,
+  );
+  const stage = useRef<BehaviorStage | null>(null);
+
+  useEffect(() => {
+    if (!using || !container) {
+      return;
+    }
+    let opened: BehaviorStage | null = null;
+    const open = () => {
+      if (!opened && hasBehaviors(api)) {
+        opened = openBehaviors(api, container, m, (done, all) =>
+          setSteps({ done, all }),
+        );
+        stage.current = opened;
+      }
+    };
+    open();
+    // somebody else may add the first while one is here
+    const unwatch = api.onChange(open);
+    return () => {
+      unwatch();
+      opened?.close();
+      stage.current = null;
+      setSteps(null);
+    };
+  }, [using, container, api, m]);
+
+  const button = (
+    label: string,
+    icon: React.ReactNode,
+    onClick: () => void,
+  ) => (
+    <button type="button" title={label} aria-label={label} onClick={onClick}>
+      {icon}
+    </button>
+  );
+  if (openDialog) {
+    return null;
+  }
+  if (using) {
+    return steps
+      ? createPortal(
+          <div className="mms-physics mms-behaviors Island">
+            <div>
+              {button(m.again, UndoIcon, () => stage.current?.reset())}
+              {steps.all > 0 && (
+                <span role="status">{m.done(steps.done, steps.all)}</span>
+              )}
+            </div>
+          </div>,
+          slot,
+        )
+      : null;
+  }
+  return panel && !viewModeEnabled
+    ? createPortal(
+        <div
+          className="mms-physics mms-behaviors Island"
+          role="dialog"
+          aria-label={m.title}
+        >
+          <BehaviorPanel api={api} messages={m} />
+          <div>
+            <button type="button" onClick={() => toggleInteractTool(api)}>
+              {playIcon}
+              {m.tryIt}
+            </button>
+            <span />
+            {button(m.close, CloseIcon, () => setPanel(false))}
+          </div>
+        </div>,
+        slot,
+      )
+    : null;
+};
+
+export const Behaviors = ({
+  excalidrawAPI,
+}: {
+  excalidrawAPI: ExcalidrawImperativeAPI | null;
+}) => (excalidrawAPI ? <BehaviorsOf api={excalidrawAPI} /> : null);

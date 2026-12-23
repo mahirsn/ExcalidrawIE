@@ -14,6 +14,7 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
 import { Agents, agentsDialogOpenAtom, useAgentMessages } from "./agents";
 import { useSetAtom } from "./app-jotai";
+import { BehaviorMenuItem, Behaviors } from "./behaviors";
 import { DocumentBar, DocumentMenuItem } from "./documents";
 import { Eraser } from "./eraser";
 import { isNativeApp } from "./native";
@@ -44,6 +45,7 @@ export const Modules = ({
     <Eraser excalidrawAPI={excalidrawAPI} />
     <Shapes excalidrawAPI={excalidrawAPI} />
     <Physics excalidrawAPI={excalidrawAPI} />
+    <Behaviors excalidrawAPI={excalidrawAPI} />
     <Voice excalidrawAPI={excalidrawAPI} />
     <Updates />
     <RoomLinks />
@@ -71,6 +73,7 @@ export const ModuleMenuItems = () => {
         {pages.title}
       </MainMenu.Item>
       <VoiceMenuItem />
+      <BehaviorMenuItem />
       <MainMenu.Item icon={MagicIcon} onSelect={() => openAgents(true)}>
         {agents.title}
       </MainMenu.Item>

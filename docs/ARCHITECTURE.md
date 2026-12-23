@@ -134,7 +134,9 @@ Karede 16 adımla, Node 22'de, Tab S9'da ölçüldü. Birim testleri bunları s�
 
 ## Davranışlar — KARAR
 
-Olay → koşul → eylem listesi, veri olarak saklanır. Kod çalıştırılmaz: izinli olay ve eylemler sabit bir listedir, şemaya uymayan kural yok sayılır. Zincirleme tetikleme sınırlıdır.
+Olay → koşul → eylem listesi, veri olarak saklanır. Kod çalıştırılmaz: izinli olay ve eylemler sabit bir listedir, şemaya uymayan kural yok sayılır. Zincirleme tetikleme yoktur: dokunma ya da bırakma eylemleri bir kez yapar, eylem başka eylemi tetiklemez.
+
+İlk sürüm (`behaviors/`): sürükleme, doğru yere oturma, yanlış yerden geri dönme, dokununca göster/gizle/kaydır/baştan başlat, aşama bitince görünme. `customData.behavior` alanında durur ve etkileşim modunda çalışır; oynarken belge değişmez. Renk ve metin değiştirme yok, çünkü `setElementRenderOverrides` yalnız kaydırır ve soldurur: iki hâlini çizip birini gösterip öbürünü gizlemek aynı işi görür. Kopyalanan bir parça, asıl parçanın yerini gösterir.
 
 ## MCP — KARAR
 

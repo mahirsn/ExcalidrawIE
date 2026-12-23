@@ -12,7 +12,7 @@ Her aşama kendi başına yayınlanabilir ve geri alınabilir. Sıra bağımlıl
 | 5 | Fizik prototipi | Çizgi + daire = sarkaç; oynat, duraklat, sıfırla, kalemle çek bırak | PDF üstünde de çalışıyor; kare süresi ölçüldü | Var, PDF üstünde de; kare 17 ms (GitHub'ın bilgisayarı, tablette ölçülmedi) |
 | 6 | Fizik genişletme | Çift sarkaç, yay, eğik düzlem, çarpışma, Newton beşiği, iz ve vektörler, MCP araçları | Bilinen sonuçlarla karşılaştırma testleri | Çift sarkaç, yay, eğik düzlem, çarpışma, Newton beşiği, iz, hız okları, nesne kuralları, yerçekimi ve MCP'den kural yazma var; MCP kısmı sunucuya kurulmadı |
 | 7 | Kalem kalitesi | Gecikme ölçümü, kısmi silgi, hover, avuç reddi | Samsung Notes ile yan yana ölçüm |  |
-| 8 | Davranışlar | Sürükle-yerleştir, aşamalar, düğmeler; MCP araçları | Güvenilmeyen belge kod çalıştıramıyor |  |
+| 8 | Davranışlar | Sürükle-yerleştir, aşamalar, düğmeler; MCP araçları | Güvenilmeyen belge kod çalıştıramıyor | Sürükle-yerleştir, düğmeler, aşamalar var; MCP araçları kaldı |
 | 9 | MCP görüntü ve çoklu belge | Simülasyon görüntüsü, hata raporu, paylaşılan belge kapsamı | İzin verilmeyen belge görünmüyor |  |
 
 Samsung Notes'un ilk ölçümleri yapıldı (`SAMSUNG_NOTES_UX_AUDIT.md`); kalanlar orada yazılı.

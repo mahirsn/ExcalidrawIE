@@ -130,6 +130,36 @@ await run(
         Math.abs(changed.strokeWidth / old.strokeWidth - 1.25) < 0.01,
       `${changed.strokeColor} ${old.strokeWidth} → ${changed.strokeWidth}`,
     );
+    await menu.locator('button[title="Çoğalt"]').tap();
+    const both = await ink();
+    check(
+      "it is copied beside itself",
+      both.length === 2 &&
+        Math.abs(both[1].x - both[0].x - 24) < 0.01 &&
+        both[1].strokeColor === "#1971c2",
+    );
+    const ids = async () => (await ink()).map(({ id }) => id).join();
+    // the copy is what is selected now
+    await menu.locator('button[title="En arkaya gönder"]').tap();
+    const behind = await ids();
+    await menu.locator('button[title="En öne getir"]').tap();
+    check(
+      "it goes behind the other, and in front",
+      behind === `${both[1].id},${both[0].id}` &&
+        (await ids()) === `${both[0].id},${both[1].id}`,
+      behind,
+    );
+    await shot("ink-menu-copy");
+    await page.keyboard.press("Control+z");
+    check("the order is undone", (await ids()) === behind);
+    await page.keyboard.press("Control+z");
+    await page.keyboard.press("Control+z");
+    check("and the copy", (await ink()).length === 1);
+    // undoing gives the selection back
+    if ((await menu.count()) === 0) {
+      await page.mouse.click(400, 300);
+      await menu.waitFor();
+    }
     await menu.locator('button[title="Sil"]').tap();
     check(
       "and is deleted",

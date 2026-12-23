@@ -12,6 +12,9 @@ import {
 import { useExcalidrawContainer } from "@excalidraw/excalidraw/components/App.context";
 import {
   adjustmentsIcon,
+  BringToFrontIcon,
+  DuplicateIcon,
+  SendToBackIcon,
   TrashIcon,
 } from "@excalidraw/excalidraw/components/icons";
 import { useUIAppState } from "@excalidraw/excalidraw/context/ui-appState";
@@ -28,6 +31,7 @@ import { useHostSlot } from "../hostSlot";
 
 import { thickerIcon, thinnerIcon } from "./icons";
 import { usePenMessages } from "./messages";
+import { copyBeside, moveTo } from "./order";
 import { INKS } from "./pens";
 
 /** one step thicker */
@@ -121,6 +125,24 @@ const Menu = ({
       captureUpdate: CaptureUpdateAction.IMMEDIATELY,
     });
   };
+  const selected = () =>
+    Object.fromEntries(ink.map(({ id }) => [id, true as const]));
+  const reorder = (end: "front" | "back") =>
+    api.updateScene({
+      elements: moveTo(end, api.getSceneElementsIncludingDeleted(), selected()),
+      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+    });
+  const duplicate = () => {
+    const { elements, copies } = copyBeside(
+      api.getSceneElementsIncludingDeleted(),
+      selected(),
+    );
+    api.updateScene({
+      elements,
+      appState: { selectedElementIds: copies, selectedGroupIds: {} },
+      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+    });
+  };
   const thicken = (by: number) =>
     change(({ strokeWidth }) => ({
       strokeWidth: Math.min(THICKEST, Math.max(THINNEST, strokeWidth * by)),
@@ -171,6 +193,9 @@ const Menu = ({
       ))}
       {button(m.thinner, thinnerIcon, () => thicken(1 / STEP))}
       {button(m.thicker, thickerIcon, () => thicken(STEP))}
+      {button(m.duplicate, DuplicateIcon, duplicate)}
+      {button(m.toFront, BringToFrontIcon, () => reorder("front"))}
+      {button(m.toBack, SendToBackIcon, () => reorder("back"))}
       {button(m.panel, adjustmentsIcon, () => setPanel(!panel))}
       {button(m.remove, TrashIcon, () => {
         change(() => ({ isDeleted: true }));

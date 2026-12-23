@@ -30,8 +30,10 @@ import {
   fixStyle,
   isSamePen,
   isSameStyle,
+  mediumOf,
   penStateAtom,
   strokeProps,
+  strokeWidthOf,
   styleOf,
   toAppState,
 } from "./pens";
@@ -359,10 +361,10 @@ const PenBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
             >
               {PEN_ICONS[favorite.type]}
               <i
-                className={`is-${favorite.width}`}
                 style={{
                   background: colorOf(favorite.color),
                   opacity: favorite.opacity / 100,
+                  height: lineHeight(favorite),
                 }}
               />
             </button>
@@ -373,6 +375,10 @@ const PenBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
     slot,
   );
 };
+
+/** From 1.5 px for the thinnest to 6 px for the thickest of a pen. */
+const lineHeight = (pen: Pen) =>
+  3 * Math.sqrt(strokeWidthOf(pen) / mediumOf(pen.type));
 
 export const Pens = ({
   excalidrawAPI,

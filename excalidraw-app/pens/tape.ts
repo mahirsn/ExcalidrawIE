@@ -31,11 +31,25 @@ export const isTape = (
 
 const isLifted = (tape: ExcalidrawElement) => !!tape.customData?.mmsLifted;
 
-const setLifted = (tape: ExcalidrawFreeDrawElement, lifted: boolean) =>
-  newElementWith(tape, {
-    opacity: lifted ? LIFTED : 100,
-    customData: { ...tape.customData, mmsLifted: lifted },
+/** Lifted, it remembers how opaque it was. */
+export const setLifted = (tape: ExcalidrawFreeDrawElement, lifted: boolean) => {
+  if (isLifted(tape) === lifted) {
+    return tape;
+  }
+  const { mmsOpacity, ...customData } = tape.customData ?? {};
+  return newElementWith(tape, {
+    opacity: lifted
+      ? Math.min(LIFTED, tape.opacity)
+      : typeof mmsOpacity === "number"
+      ? Math.max(0, Math.min(100, mmsOpacity))
+      : 100,
+    customData: {
+      ...customData,
+      mmsLifted: lifted,
+      ...(lifted && { mmsOpacity: tape.opacity }),
+    },
   });
+};
 
 /** Whether a spot is on the tape, however it was moved or turned. */
 export const isOnTape = (

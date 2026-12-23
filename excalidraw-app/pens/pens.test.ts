@@ -1,4 +1,4 @@
-import { cutDashes } from "./dashes";
+import { cutDashes, fitDashes, joinDashes } from "./dashes";
 import {
   hiddenPens,
   isHighlighter,
@@ -138,6 +138,56 @@ describe("dashes", () => {
     expect(pieces).toHaveLength(3);
     expect(cutDashes([[1, 1, 1]], 5, 5)).toEqual([]);
     expect(cutDashes([], 5, 5)).toEqual([]);
+  });
+});
+
+describe("dashes cut again", () => {
+  const circle = Array.from({ length: 101 }, (_, i) => {
+    const turn = (i / 100) * 2 * Math.PI;
+    return [100 * Math.cos(turn), 100 * Math.sin(turn), 0.5] as const;
+  });
+  const placed = (cut: ReturnType<typeof cutDashes>) =>
+    cut.map((ink, place) => ({ place, ink }));
+
+  it("find the way of the pen again", () => {
+    const strokes = joinDashes(placed(cutDashes(circle, 20, 15)));
+    expect(strokes).toHaveLength(1);
+    for (const [x, y] of strokes[0]) {
+      expect(Math.abs(Math.hypot(x, y) - 100)).toBeLessThan(0.5);
+    }
+  });
+
+  it("leave erased ones out", () => {
+    const pieces = placed(cutDashes(circle, 20, 15));
+    expect(joinDashes(pieces.filter((_, i) => i !== 5))).toHaveLength(2);
+    // half of one is gone
+    const half = pieces.map((piece, i) =>
+      i === 5 ? { ...piece, ink: piece.ink.slice(0, 2) } : piece,
+    );
+    expect(joinDashes(half)).toHaveLength(2);
+  });
+
+  it("get no shorter, however often", () => {
+    let ink: ReturnType<typeof cutDashes>[number] = [
+      [0, 0, 1],
+      [300, 0, 1],
+    ];
+    for (let i = 0; i < 20; i++) {
+      const cut = fitDashes(ink, i % 2 ? 9 : 31, i % 2 ? 9 : 31);
+      [ink] = joinDashes(placed(cut));
+      expect(ink[0][0]).toBeCloseTo(0);
+      expect(ink.at(-1)![0]).toBeCloseTo(300);
+    }
+    expect(
+      fitDashes(
+        [
+          [0, 0, 1],
+          [5, 0, 1],
+        ],
+        9,
+        9,
+      ),
+    ).toHaveLength(1);
   });
 });
 

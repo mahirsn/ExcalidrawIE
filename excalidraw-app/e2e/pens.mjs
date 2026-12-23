@@ -669,4 +669,130 @@ await run(PHONE, async ({ page, check, open, shot, scene, stroke, hold }) => {
       JSON.stringify([line.strokeOptions, line.points]),
     );
   }
+
+  // ---- selected ink and dashes on a phone ----
+  await page.keyboard.press("Control+a");
+  await page.keyboard.press("Delete");
+  await page.keyboard.press("p");
+  await pen("Tükenmez kalem").tap();
+  if (!(await sizeBox.count())) {
+    await pen("Tükenmez kalem").tap();
+  }
+  await page.locator('.mms-pens__size button[title="Kesik"]').tap();
+  await pen("Tükenmez kalem").tap();
+  await page.mouse.move(40, 250);
+  await page.mouse.down();
+  await page.mouse.move(340, 250, { steps: 20 });
+  await page.mouse.up();
+  await page.waitForTimeout(400);
+  /** lengths of ink and of gaps on the screen, along the line */
+  const line = () =>
+    page.evaluate(() => {
+      const canvas = document.querySelector("canvas.static");
+      const ratio = canvas.width / canvas.getBoundingClientRect().width;
+      const row = canvas
+        .getContext("2d")
+        .getImageData(0, Math.round(250 * ratio), canvas.width, 1).data;
+      const runs = [];
+      for (let x = 0; x < canvas.width; x++) {
+        const dark = row[x * 4] < 140;
+        if (runs.at(-1)?.dark === dark) {
+          runs.at(-1).length += 1 / ratio;
+        } else {
+          runs.push({ dark, at: x / ratio, length: 1 / ratio });
+        }
+      }
+      const inside = runs.slice(1, -1);
+      const gaps = inside.filter((run) => !run.dark).map((run) => run.length);
+      return {
+        gap: gaps.reduce((sum, length) => sum + length, 0) / gaps.length,
+        from: inside[0].at,
+        to: inside.at(-1).at + inside.at(-1).length,
+        count: gaps.length + 1,
+      };
+    });
+  const thinLine = await line();
+  await page.keyboard.press("v");
+  await page.touchscreen.tap(44, 250);
+  const inkMenu = page.locator(".mms-ink-menu");
+  await inkMenu.waitFor();
+  const inkBox = await inkMenu.boundingBox();
+  const tools = await page.locator(".App-bottom-bar").boundingBox();
+  check(
+    "selected writing has its menu on a phone too, clear of the tools",
+    inkBox.x >= 0 &&
+      inkBox.x + inkBox.width <= 384 &&
+      inkBox.y > 50 &&
+      inkBox.y + inkBox.height <= tools.y &&
+      (await inkMenu.locator("button").count()) === 3,
+    JSON.stringify([inkBox, tools]),
+  );
+  await shot("ink-menu-phone");
+  await panel(true);
+  await slider.fill("20");
+  await panel(false);
+  await page.waitForTimeout(300);
+  const thickLine = await line();
+  await shot("pens-dashed-thick");
+  check(
+    "dashes made twice as thick are twice as far apart",
+    Math.abs(thickLine.gap / thinLine.gap - 2) < 0.4 &&
+      thickLine.count < thinLine.count &&
+      Math.abs(thickLine.to - 340) < 6 &&
+      Math.abs(thickLine.from - 40) < 6,
+    JSON.stringify([thinLine, thickLine]),
+  );
+  await page.keyboard.press("Control+z");
+  await page.waitForTimeout(300);
+  const undoneLine = await line();
+  check(
+    "and one step brings them back",
+    undoneLine.count === thinLine.count &&
+      Math.abs(undoneLine.gap - thinLine.gap) < 0.3,
+    JSON.stringify(undoneLine),
+  );
+  await page.keyboard.press("Control+a");
+  await page.keyboard.press("Delete");
+
+  // ---- the tool that makes a shape of a sketch ----
+  await page.keyboard.press("Shift+X");
+  await panel(true);
+  check(
+    "the sketching tool has the slider",
+    (await slider.isVisible()) &&
+      !(await page.locator('[data-testid="strokeWidth-thin"]').isVisible()),
+  );
+  await slider.fill("16");
+  await panel(false);
+  const sketch = [
+    [100, 200],
+    [260, 202],
+    [262, 320],
+    [101, 318],
+    [100, 203],
+  ];
+  await page.mouse.move(...sketch[0]);
+  await page.mouse.down();
+  for (const corner of sketch.slice(1)) {
+    await page.mouse.move(...corner, { steps: 12 });
+  }
+  await page.mouse.up();
+  const sketched = async () => {
+    const [shape, ...others] = (await scene()).filter((el) => !el.isDeleted);
+    return others.length ? null : shape;
+  };
+  const shape = await sketched();
+  await shot("sketched-shape");
+  await page.keyboard.press("Control+z");
+  const without = await sketched();
+  await page.keyboard.press("Control+Shift+z");
+  const again = await sketched();
+  check(
+    "its shape is as thick as the slider says, also after undo and redo",
+    shape?.type === "rectangle" &&
+      Math.abs(shape.strokeWidth - 3.48) < 0.02 &&
+      !without &&
+      again?.strokeWidth === shape.strokeWidth,
+    [shape?.type, shape?.strokeWidth, again?.strokeWidth].join(),
+  );
 });

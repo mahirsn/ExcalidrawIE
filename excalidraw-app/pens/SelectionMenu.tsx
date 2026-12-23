@@ -6,7 +6,6 @@ import {
   CaptureUpdateAction,
   getCommonBounds,
   newElementWith,
-  useEditorInterface,
 } from "@excalidraw/excalidraw";
 import { copyToClipboard } from "@excalidraw/excalidraw/clipboard";
 import { useExcalidrawContainer } from "@excalidraw/excalidraw/components/App.context";
@@ -33,8 +32,9 @@ import { tidy } from "./tidy";
 /** the box around the selection has handles, in screen pixels */
 const ABOVE = 44;
 const EDGE = 8;
-/** below the editor's bars */
+/** below the editor's bars, which are lower where the pens are there too */
 const TOP = 120;
+const PHONE_TOP = 64;
 
 const place = (container: HTMLElement, slot: HTMLElement) => {
   if (slot.parentElement !== container) {
@@ -91,10 +91,19 @@ const Menu = ({
         half + start,
         Math.min(width - half - EDGE, middle),
       );
-      const top =
-        above >= TOP
-          ? above
-          : Math.max(TOP, Math.min(height - menu.offsetHeight - 80, below));
+      // a phone has its tools at the bottom, however many rows they are
+      const tools = container
+        ?.querySelector(".App-bottom-bar")
+        ?.getBoundingClientRect();
+      const highest = tools ? PHONE_TOP : TOP;
+      const lowest =
+        (tools
+          ? tools.top - container!.getBoundingClientRect().top - EDGE
+          : height - 80) - menu.offsetHeight;
+      const top = Math.min(
+        lowest,
+        above >= highest ? above : Math.max(highest, below),
+      );
       menu.style.transform = `translate(${left - half}px, ${top}px)`;
     };
     move();
@@ -172,7 +181,6 @@ const Menu = ({
 
 export const SelectionMenu = ({ api }: { api: ExcalidrawImperativeAPI }) => {
   const slot = useHostSlot("mms-ink-slot", place);
-  const phone = useEditorInterface().formFactor === "phone";
   const {
     activeTool,
     selectedElementIds,
@@ -199,7 +207,6 @@ export const SelectionMenu = ({ api }: { api: ExcalidrawImperativeAPI }) => {
   const [, setChanges] = useState(0);
   const selecting =
     (activeTool.type === "selection" || activeTool.type === "lasso") &&
-    !phone &&
     !viewModeEnabled &&
     !openDialog &&
     !contextMenu;

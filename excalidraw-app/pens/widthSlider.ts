@@ -17,6 +17,7 @@ import { useEffect, useRef } from "react";
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
+import { cutAgain } from "./dashes";
 import { mediumOf, SCALE_STEPS, scaleOf, stepOf, strokeWidthOf } from "./pens";
 import { usePenMessages } from "./messages";
 
@@ -30,6 +31,8 @@ const SHAPE = getStrokeWidthByKey("rectangle", "medium");
 
 /** The tools whose shapes take the slider's width as they begin. */
 const SHAPE_TOOLS = ["rectangle", "diamond", "ellipse", "arrow", "line"];
+/** The editor's tool that makes a shape of a sketch, once it is lifted. */
+const SKETCH = "autoshape";
 
 const STORAGE_KEY = "mms-shape-width";
 
@@ -131,14 +134,28 @@ export const useWidthSlider = (
         return;
       }
       const ids = new Set(selected.map(({ id }) => id));
+      const elements = api.getSceneElementsIncludingDeleted().map((element) =>
+        ids.has(element.id)
+          ? newElementWith(element, {
+              strokeWidth: mediumFor(element) * scale,
+            })
+          : element,
+      );
+      // the gaps of dashes follow when the finger is lifted
+      const cut = isDone ? cutAgain(elements, ids) : null;
+      const { selectedElementIds } = api.getAppState();
       api.updateScene({
-        elements: api.getSceneElementsIncludingDeleted().map((element) =>
-          ids.has(element.id)
-            ? newElementWith(element, {
-                strokeWidth: mediumFor(element) * scale,
-              })
-            : element,
-        ),
+        elements: cut?.elements ?? elements,
+        ...(cut?.gone.size && {
+          appState: {
+            selectedElementIds: Object.fromEntries([
+              ...Object.entries(selectedElementIds).filter(
+                ([id]) => !cut.gone.has(id),
+              ),
+              ...cut.made.map((id) => [id, true] as const),
+            ]),
+          },
+        }),
         // one step to undo for the whole way of the finger
         captureUpdate: isDone
           ? CaptureUpdateAction.IMMEDIATELY
@@ -155,7 +172,13 @@ export const useWidthSlider = (
         ?.closest("fieldset");
       const [first] = pen || !field ? [] : selectedLines(api);
       const { activeTool, currentItemStrokeWidthKey } = api.getAppState();
-      if (field && (pen || first || SHAPE_TOOLS.includes(activeTool.type))) {
+      if (
+        field &&
+        (pen ||
+          first ||
+          activeTool.type === SKETCH ||
+          SHAPE_TOOLS.includes(activeTool.type))
+      ) {
         if (slider.root.parentElement !== field) {
           field.append(slider.root);
         }
@@ -229,6 +252,43 @@ export const useWidthSlider = (
       }),
     [api],
   );
+
+  useEffect(() => {
+    let stop = () => {};
+    const unsubscribe = api.onPointerDown((tool) => {
+      stop();
+      if (shapeWidth === null || tool.type !== SKETCH) {
+        return;
+      }
+      const before = new Set(
+        api.getSceneElementsIncludingDeleted().map(({ id }) => id),
+      );
+      // the shape is in the drawing, and a step to undo, when this is told
+      stop = api.onChange((elements) => {
+        const shape = elements.findLast(
+          ({ id, type }) => !before.has(id) && SHAPE_TOOLS.includes(type),
+        );
+        if (shape && shapeWidth !== null) {
+          stop();
+          const strokeWidth = shapeWidth;
+          api.updateScene({
+            elements: api
+              .getSceneElementsIncludingDeleted()
+              .map((element) =>
+                element.id === shape.id
+                  ? newElementWith(element, { strokeWidth })
+                  : element,
+              ),
+            captureUpdate: CaptureUpdateAction.NEVER,
+          });
+        }
+      });
+    });
+    return () => {
+      unsubscribe();
+      stop();
+    };
+  }, [api]);
 
   useEffect(() => refresh.current());
 };

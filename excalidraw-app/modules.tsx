@@ -32,6 +32,7 @@ import {
 } from "./simulations";
 import { updateDialogOpenAtom, Updates, useUpdateMessages } from "./update";
 import { Voice, VoiceMenuItem } from "./voice";
+import { WritingPad, WritingPadMenuItem } from "./writingPad";
 
 export const Modules = ({
   excalidrawAPI,
@@ -48,6 +49,7 @@ export const Modules = ({
     <Physics excalidrawAPI={excalidrawAPI} />
     <Behaviors excalidrawAPI={excalidrawAPI} />
     <Voice excalidrawAPI={excalidrawAPI} />
+    <WritingPad excalidrawAPI={excalidrawAPI} />
     <FullScreen />
     <Updates />
     <RoomLinks />
@@ -76,6 +78,7 @@ export const ModuleMenuItems = () => {
       </MainMenu.Item>
       <VoiceMenuItem />
       <BehaviorMenuItem />
+      <WritingPadMenuItem />
       <FullScreenMenuItem />
       <MainMenu.Item icon={MagicIcon} onSelect={() => openAgents(true)}>
         {agents.title}

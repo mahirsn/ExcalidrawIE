@@ -65,6 +65,15 @@ export const startDocuments = () => {
 
 export const getActiveDocument = () => session?.meta ?? null;
 export const isFirstShow = () => session?.isNew ?? false;
+/** Another name for the document that is open. */
+export const renameActive = async (title: string) => {
+  const meta = session?.meta;
+  if (meta) {
+    await documentStore.update([meta.id], () => ({ title }));
+    meta.title = title;
+  }
+};
+
 export const getActivePages = () => session?.pages ?? null;
 
 export const setActivePages = (pages: PageSettings) => {

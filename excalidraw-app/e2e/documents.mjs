@@ -100,9 +100,23 @@ await run(TABLET, async ({ page: first, check }) => {
   check("a notebook opens with its pages", true);
   await page.waitForTimeout(800);
   check("another document is empty", (await scene()).length === 0);
+  check(
+    "with the pen in hand",
+    (await page.locator(".mms-pens").count()) === 1,
+  );
+  const title = page.locator(".mms-title");
+  await title.fill("Ders defteri");
+  await title.press("Enter");
+  await shot("title");
+  await page.waitForTimeout(400);
   await page.goBack();
   await page.locator("[data-create]").waitFor();
   check("back leads to the list", (await cards().count()) === 2);
+  check(
+    "a note is renamed where it is open",
+    (await names()).includes("Ders defteri"),
+    (await names()).join(),
+  );
 
   await card("Sarkaç notu").locator(".mms-card__open").click();
   await canvas().waitFor();
@@ -184,7 +198,7 @@ await run(TABLET, async ({ page: first, check }) => {
   await menu("Sarkaç notu", "Taşı");
   await page.locator(".mms-sheet .mms-row", { hasText: "Fizik" }).click();
   await page.waitForTimeout(400);
-  check("moving into a folder", (await names()).join() === "Yeni defter");
+  check("moving into a folder", (await names()).join() === "Ders defteri");
   await page.locator(".mms-card.is-folder .mms-card__open").click();
   check("the folder has it", (await names()).join() === "Sarkaç notu");
   await menu("Sarkaç notu", "Favorilere ekle");
@@ -312,7 +326,7 @@ await run(TABLET, async ({ page: first, check }) => {
   await other.context().close();
 
   // the last tab to open a document has it
-  await card("Yeni defter").locator(".mms-card__open").click();
+  await card("Ders defteri").locator(".mms-card__open").click();
   await canvas().waitFor();
   await draw();
   await page.waitForTimeout(900);
@@ -321,7 +335,7 @@ await run(TABLET, async ({ page: first, check }) => {
   await second.goto(url, { waitUntil: "commit" });
   await second.locator("[data-create]").waitFor();
   check("a second tab leaves the first alone", (await canvas().count()) === 1);
-  await card("Yeni defter", second).locator(".mms-card__open").click();
+  await card("Ders defteri", second).locator(".mms-card__open").click();
   await canvas(second).waitFor();
   await page.locator(".mms-home [role=status]").waitFor();
   check("a document is open in one tab only", (await canvas().count()) === 0);
@@ -341,7 +355,7 @@ await run(TABLET, async ({ page: first, check }) => {
     (await names(second)).includes("Ortak çizim"),
     (await names(second)).join(),
   );
-  await card("Yeni defter", second).locator(".mms-card__open").click();
+  await card("Ders defteri", second).locator(".mms-card__open").click();
   await canvas(second).waitFor();
   await second.waitForTimeout(800);
   check("and overwrites none", (await readDocument(second)).length === 1);

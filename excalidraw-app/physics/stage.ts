@@ -13,6 +13,7 @@ import type { NonDeletedExcalidrawElement } from "@excalidraw/element/types";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
 import { hearPointersFirst, keepEvent as stop } from "../firstPointer";
+import { overrideRender } from "../renderOverrides";
 
 import { lineAt } from "./scene";
 
@@ -34,7 +35,7 @@ const ARROW = "#1971c2";
 /** a tap moves less than this, in screen pixels */
 const STILL = 6;
 
-type Picture = {
+export type Picture = {
   canvas: HTMLCanvasElement;
   x: number;
   y: number;
@@ -42,7 +43,7 @@ type Picture = {
   height: number;
 };
 
-const takePicture = async (
+export const takePicture = async (
   api: ExcalidrawImperativeAPI,
   elements: readonly NonDeletedExcalidrawElement[],
   theme: "light" | "dark",
@@ -414,7 +415,7 @@ export const openStage = async (
     cancelAnimationFrame(frame);
     unwatch();
     unhear();
-    api.setElementRenderOverrides(null);
+    overrideRender(api, "physics", null);
     canvas.remove();
   };
   const unwatch = api.onChange(() => {
@@ -425,7 +426,9 @@ export const openStage = async (
   });
 
   container.append(canvas);
-  api.setElementRenderOverrides(
+  overrideRender(
+    api,
+    "physics",
     new Map([...ids].map((id) => [id, { opacity: 0 }] as const)),
   );
   frame = requestAnimationFrame(draw);

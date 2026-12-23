@@ -25,7 +25,7 @@ export type Body = {
 export type End = { at: XY; body: number | null };
 export type Link = {
   id: string;
-  type: "rod" | "spring";
+  type: "rod" | "spring" | "rope";
   from: End;
   to: End;
   path: XY[];
@@ -37,6 +37,8 @@ export type Ground = {
   closed: boolean;
   /** a circle or a box, which could move */
   shape: boolean;
+  /** a full circle; one with something in it is a ring */
+  round?: { middle: XY; radius: number };
   rules: Rules;
 };
 export type Scene = { bodies: Body[]; links: Link[]; grounds: Ground[] };
@@ -127,7 +129,8 @@ const bodyOf = (
       ? ball(box.middle, box.width, box.height)
       : null;
   }
-  if (Math.min(width, height) < 4) {
+  // a thin box is a thin floor; anything else that thin is a slip
+  if (Math.min(width, height) < (type === "rectangle" ? 0.5 : 4)) {
     return null;
   }
   if (type === "ellipse") {
@@ -251,7 +254,7 @@ const linkOf = (
   }
   const { behaves } = rules;
   const type =
-    behaves === "rod" || behaves === "spring"
+    behaves === "rod" || behaves === "spring" || behaves === "rope"
       ? behaves
       : way > ZIGZAG * straight
       ? "spring"
@@ -259,15 +262,44 @@ const linkOf = (
   return { id, type, path, rules, ...link };
 };
 
-/** The selected things as a scene, if anything in it can happen. */
+/** Texts that are in a group with a single body are its label. */
+const labelsOf = (
+  body: ExcalidrawElement,
+  elements: readonly ExcalidrawElement[],
+) =>
+  elements.filter(
+    (text) =>
+      text.type === "text" &&
+      !text.isDeleted &&
+      (text.containerId === body.id ||
+        (!text.containerId &&
+          !!text.groupIds.length &&
+          text.groupIds[0] === body.groupIds[0] &&
+          elements.filter(
+            (other) =>
+              !other.isDeleted &&
+              other.groupIds.includes(text.groupIds[0]) &&
+              bodyOf(other),
+          ).length === 1)),
+  );
+
+/**
+ * The selected things as a scene, if anything in it can happen. `most`: more
+ * than a selection may have, for one that was made to be a scene; there
+ * things may also fall with nothing below them.
+ */
 export const findScene = (
   elements: readonly ExcalidrawElement[],
   selected: Readonly<Record<string, boolean>>,
+  most?: number,
 ): Scene | null => {
   const chosen = elements.filter(
     (element) => selected[element.id] && !element.isDeleted,
   );
-  if (chosen.length < 2 || chosen.length > MOST) {
+  if (
+    chosen.length < (most === undefined ? 2 : 1) ||
+    chosen.length > (most ?? MOST)
+  ) {
     return null;
   }
   const bodies: Body[] = [];
@@ -294,16 +326,11 @@ export const findScene = (
         shape: true,
         points: edge.map(([x, y]) => [middle[0] + x, middle[1] + y]),
         closed: true,
+        ...(radius !== null && { round: { middle, radius } }),
       });
     } else if (body) {
-      const texts = elements.filter(
-        (text) =>
-          text.type === "text" &&
-          !text.isDeleted &&
-          text.containerId === element.id,
-      );
       bodies.push({
-        ids: [element.id, ...texts.map(({ id }) => id)],
+        ids: [element.id, ...labelsOf(element, elements).map(({ id }) => id)],
         rules,
         ...body,
       });
@@ -329,7 +356,7 @@ export const findScene = (
       });
     }
   }
-  return bodies.length && (links.length || grounds.length)
+  return bodies.length && (most !== undefined || links.length || grounds.length)
     ? { bodies, links, grounds }
     : null;
 };

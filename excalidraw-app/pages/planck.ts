@@ -6,6 +6,7 @@ export {
   MouseJoint,
   Polygon,
   RevoluteJoint,
+  RopeJoint,
   Settings,
   Vec2,
   World,

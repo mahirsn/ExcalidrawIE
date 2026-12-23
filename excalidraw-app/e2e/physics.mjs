@@ -28,7 +28,7 @@ await run(TABLET, async ({ page, check, open, shot, scene, hold, fingers }) => {
   await page.keyboard.press("Control+a");
   await page.waitForTimeout(300);
   await shot("physics-offer");
-  await page.locator(".mms-physics button").tap();
+  await page.locator(".mms-physics button").first().tap();
   const stage = page.locator("canvas.mms-physics-stage");
   await stage.waitFor();
   await page.waitForTimeout(500);
@@ -149,7 +149,7 @@ await run(TABLET, async ({ page, check, open, shot, scene, hold, fingers }) => {
   // deleted while it swings
   await page.keyboard.press("v");
   await page.keyboard.press("Control+a");
-  await page.locator(".mms-physics button").tap();
+  await page.locator(".mms-physics button").first().tap();
   await stage.waitFor();
   await page.keyboard.press("Control+z");
   await page.waitForTimeout(300);
@@ -171,7 +171,7 @@ await run(TABLET, async ({ page, check, open, shot, scene, hold, fingers }) => {
   await hold(ring(431, 244));
   await page.keyboard.press("v");
   await page.keyboard.press("Control+a");
-  await page.locator(".mms-physics button").tap();
+  await page.locator(".mms-physics button").first().tap();
   await stage.waitFor();
   await page.locator('.mms-physics button[title="İzler"]').tap();
   await page.locator('.mms-physics button[title="Hızlar"]').tap();
@@ -262,7 +262,7 @@ await run(TABLET, async ({ page, check, open, shot, scene, hold, fingers }) => {
   const onPage = await scene();
   await page.keyboard.press("v");
   await page.keyboard.press("Control+a");
-  await page.locator(".mms-physics button").tap();
+  await page.locator(".mms-physics button").first().tap();
   await stage.waitFor();
   await page.mouse.move(600, 450);
   await page.mouse.down();

@@ -3,8 +3,16 @@ import type { Messages } from "./messages";
 import type { Rules } from "./rules";
 import type { Scene } from "./scene";
 
+/** what can be set by a tap; the rest is told by numbers */
+type Rule =
+  | "behaves"
+  | "weight"
+  | "bounce"
+  | "friction"
+  | "stiffness"
+  | "gravity";
 type Row = {
-  rule: keyof Rules;
+  rule: Rule;
   now: Rules[keyof Rules];
   choices: [label: string, value: Rules[keyof Rules]][];
 };

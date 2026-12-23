@@ -94,6 +94,27 @@ await run(TABLET, async ({ page, check, open, shot, stroke }) => {
   await page.waitForTimeout(800);
   await shot("agents-frame");
   await page.keyboard.press("Escape");
+
+  // an agent's step is one of the person's
+  const types = async () => {
+    await page.waitForTimeout(1200);
+    const { elements } = await call("read_note");
+    return elements.map((el) => el.type).sort();
+  };
+  const all = await types();
+  await page.keyboard.press("Control+z");
+  const without = await types();
+  await shot("agents-undone");
+  await page.keyboard.press("Control+Shift+z");
+  const again = await types();
+  check(
+    "a person takes back what the agent did last, in one step",
+    without.length === all.length - 4 &&
+      !without.includes("frame") &&
+      without.filter((type) => type === "freedraw").length === 2,
+    `${all} → ${without}`,
+  );
+  check("and brings it again", again.join() === all.join(), again.join());
   await page.keyboard.press("1");
   await page.keyboard.press("Control+a");
   await page.keyboard.press("ArrowDown");

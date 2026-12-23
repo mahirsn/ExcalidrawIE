@@ -7,12 +7,15 @@ import { copyTextToSystemClipboard } from "@excalidraw/excalidraw/clipboard";
 import { Dialog } from "@excalidraw/excalidraw/components/Dialog";
 import { FilledButton } from "@excalidraw/excalidraw/components/FilledButton";
 import { TextField } from "@excalidraw/excalidraw/components/TextField";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+
+import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
 import { atom, useAtom, useAtomValue } from "../app-jotai";
 import { activeRoomLinkAtom, collabAPIAtom } from "../collab/Collab";
 
 import { useAgentMessages } from "./messages";
+import { recordAgents } from "./undo";
 
 import "./agents.scss";
 
@@ -81,7 +84,15 @@ const AgentsDialog = ({ onClose }: { onClose: () => void }) => {
   );
 };
 
-export const Agents = () => {
+export const Agents = ({
+  excalidrawAPI,
+}: {
+  excalidrawAPI: ExcalidrawImperativeAPI | null;
+}) => {
   const [open, setOpen] = useAtom(agentsDialogOpenAtom);
+  useEffect(
+    () => (excalidrawAPI ? recordAgents(excalidrawAPI) : undefined),
+    [excalidrawAPI],
+  );
   return open ? <AgentsDialog onClose={() => setOpen(false)} /> : null;
 };

@@ -82,7 +82,7 @@ export const Modules = ({
     <Updates />
     <RoomLinks />
     <RoomPdfs excalidrawAPI={excalidrawAPI} />
-    <Agents />
+    <Agents excalidrawAPI={excalidrawAPI} />
   </>
 );
 

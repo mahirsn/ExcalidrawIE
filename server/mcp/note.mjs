@@ -333,7 +333,11 @@ export class Note {
       updated: now,
     }));
     this.#merge(changed);
-    await this.#send({ type: "SCENE_UPDATE", payload: { elements: changed } });
+    await this.#send({
+      type: "SCENE_UPDATE",
+      // the app sees by it that a person may undo this (agents/undo.ts)
+      payload: { elements: changed, socketId: `agent:${this.socket.id}` },
+    });
     if (!save) {
       return;
     }

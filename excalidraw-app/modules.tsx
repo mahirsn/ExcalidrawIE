@@ -18,6 +18,7 @@ import { BehaviorMenuItem, Behaviors } from "./behaviors";
 import { DocumentBar, DocumentMenuItem } from "./documents";
 import { Eraser } from "./eraser";
 import { FullScreen, FullScreenMenuItem } from "./fullScreen";
+import { TextLinks } from "./links";
 import { isNativeApp } from "./native";
 import { Pages, pagesDialogOpenAtom, usePageMessages } from "./pages";
 import { PenRemote } from "./penRemote";
@@ -52,6 +53,7 @@ export const Modules = ({
     <Behaviors excalidrawAPI={excalidrawAPI} />
     <Voice excalidrawAPI={excalidrawAPI} />
     <WritingPad excalidrawAPI={excalidrawAPI} />
+    <TextLinks excalidrawAPI={excalidrawAPI} />
     <FullScreen />
     <Updates />
     <RoomLinks />

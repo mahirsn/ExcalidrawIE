@@ -24,11 +24,12 @@ export const readDocument = (page) =>
   });
 
 /** A PDF with an A4 page and a landscape one, with text in a font it lacks. */
-export const samplePdf = () => {
+export const samplePdf = (more = "") => {
   const objects = [
     "<< /Type /Catalog /Pages 2 0 R >>",
     "<< /Type /Pages /Count 2 /Kids [3 0 R 5 0 R] >>",
-    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F 7 0 R >> >> >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F 7 0 R >> >> " +
+      `${more} >>`,
     "BT /F 48 Tf 60 700 Td (First page) Tj ET 1 0 0 rg 60 300 200 200 re f",
     "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 842 595] /Contents 6 0 R /Resources << /Font << /F 7 0 R >> >> >>",
     "BT /F 48 Tf 60 400 Td (Second page) Tj ET",
@@ -48,6 +49,21 @@ export const samplePdf = () => {
     .map((at) => `${String(at).padStart(10, "0")} 00000 n \n`)
     .join("")}trailer\n<< /Size 8 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
   return Buffer.from(text, "latin1");
+};
+
+/** The same, with links: to the second page, to the web and to a script. */
+export const linkedPdf = () => {
+  const link = (y, action) =>
+    `<< /Type /Annot /Subtype /Link /Border [0 0 0] /Rect [60 ${y} 300 ${
+      y + 50
+    }] ${action} >>`;
+  return samplePdf(
+    `/Annots [${[
+      link(690, "/Dest [5 0 R /XYZ 0 440 null]"),
+      link(600, "/A << /S /URI /URI (https://example.com/kitap) >>"),
+      link(510, "/A << /S /URI /URI (javascript:window.hacked=1) >>"),
+    ].join(" ")}]`,
+  );
 };
 
 /** Waits until so many pages of the sample PDF are drawn: its red square. */

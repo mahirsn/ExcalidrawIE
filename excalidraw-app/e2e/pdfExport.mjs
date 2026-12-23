@@ -2,7 +2,7 @@
 import { readFile } from "node:fs/promises";
 
 import { TABLET, run } from "./run.mjs";
-import { newCanvas, samplePdf } from "./start.mjs";
+import { linkedPdf, newCanvas } from "./start.mjs";
 
 const openPdf = async (page, buffer) => {
   await page.locator(".main-menu-trigger").tap();
@@ -35,7 +35,7 @@ const picture = async (page) => {
 
 await run(TABLET, async ({ page, check, open, shot, scene, stroke }) => {
   await open();
-  await openPdf(page, samplePdf());
+  await openPdf(page, linkedPdf());
   // a turned page is the hardest to write on
   await page.locator(".mms-page-pill button").nth(1).click();
   const panel = page.locator(".mms-pages-panel");
@@ -72,7 +72,9 @@ await run(TABLET, async ({ page, check, open, shot, scene, stroke }) => {
   check(
     "the text of the page is still text, only the shape is a picture",
     text.includes("(First page) Tj") &&
-      text.split("/Subtype /Image").length - 1 === 2,
+      text.split("/Subtype /Image").length - 1 === 2 &&
+      // and its links lead where they did
+      text.includes("https://example.com/kitap"),
     `${bytes.length} bytes, ${
       text.split("/Subtype /Image").length - 1
     } pictures with masks`,

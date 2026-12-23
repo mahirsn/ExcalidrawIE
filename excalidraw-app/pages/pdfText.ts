@@ -45,7 +45,11 @@ const shareOf = (text: string, length: number) => {
     : length / text.length;
 };
 
-const viewportOf = (page: PDFPageProxy, rotation: number, width: number) => {
+export const viewportOf = (
+  page: PDFPageProxy,
+  rotation: number,
+  width: number,
+) => {
   const turn = (page.rotate + rotation) % 360;
   const natural = page.getViewport({ scale: 1, rotation: turn });
   return page.getViewport({ scale: width / natural.width, rotation: turn });

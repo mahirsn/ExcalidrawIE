@@ -44,6 +44,7 @@ import { PageLayer } from "./PageLayer";
 import { PagesDialog } from "./PagesDialog";
 import { PAGES_PANEL, PagesPanel } from "./PagesPanel";
 import { PdfSearch } from "./PdfSearch";
+import { PdfLinks } from "./PdfLinks";
 import { PdfTextSelection } from "./PdfTextSelection";
 import { handlePagePointers, limitView, viewOf } from "./pointer";
 import { keepLocked } from "./record";
@@ -438,12 +439,34 @@ const PageView = ({
     }
   };
 
+  /** To where a link leads; what it returns leads back. */
+  const follow = (page: Page, y: number | null) => {
+    const { scrollX, scrollY } = api.getAppState();
+    const from = pages[index];
+    if (y === null) {
+      show(page);
+    } else {
+      showPart(page, { x: 0, y, width: page.width, height: 24 });
+    }
+    return {
+      page: index + 1,
+      back: () => {
+        if (turning) {
+          show(from);
+        } else {
+          api.updateScene({ appState: { scrollX, scrollY } });
+        }
+      },
+    };
+  };
+
   const row = rowOf(pages, index);
   const go = (to: number) => show(pages[to]);
 
   return (
     <>
       <PdfTextSelection api={api} pages={pages} />
+      <PdfLinks api={api} pages={pages} top={offsets.top} onFollow={follow} />
       <PdfSearch
         layout={layout}
         current={index}

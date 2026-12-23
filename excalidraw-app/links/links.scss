@@ -1,0 +1,35 @@
+.excalidraw .mms-link {
+  position: absolute;
+  z-index: var(--zIndex-layerUI);
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  box-sizing: border-box;
+  max-width: 16rem;
+  height: 2.75rem;
+  padding: 0 1rem;
+  margin-top: 0.5rem;
+  font-size: 0.875rem;
+  color: var(--color-on-surface);
+  white-space: nowrap;
+  text-decoration: none;
+  border: 0;
+  transform: translateX(-50%);
+  pointer-events: auto;
+  touch-action: manipulation;
+  cursor: pointer;
+
+  span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  b {
+    color: var(--color-primary);
+  }
+
+  &--back {
+    left: 50%;
+    color: var(--color-primary);
+  }
+}

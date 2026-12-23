@@ -31,6 +31,10 @@ await page.waitForTimeout(1500);
 // main menu → insert simulation → samples
 await page.locator(".main-menu-trigger").click();
 await page
+  .locator(".main-menu")
+  .getByText(/^(More tools|Daha fazla araç)$/)
+  .click();
+await page
   .getByRole("menuitem", { name: /Insert simulation|Simülasyon ekle/ })
   .click();
 await page.locator(".mms-sim-dialog").waitFor();

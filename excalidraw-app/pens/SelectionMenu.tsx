@@ -1,9 +1,8 @@
 /**
- * What is done most with writing that was selected, right above it: another
- * colour, thinner or thicker, or away. The editor's panel stays off the page.
+ * What the editor's panel doesn't have for selected writing, right above it:
+ * straightening, copying and cutting.
  */
 import {
-  applyDarkModeFilter,
   CaptureUpdateAction,
   getCommonBounds,
   newElementWith,
@@ -11,15 +10,7 @@ import {
 } from "@excalidraw/excalidraw";
 import { copyToClipboard } from "@excalidraw/excalidraw/clipboard";
 import { useExcalidrawContainer } from "@excalidraw/excalidraw/components/App.context";
-import {
-  adjustmentsIcon,
-  BringToFrontIcon,
-  copyIcon,
-  cutIcon,
-  DuplicateIcon,
-  SendToBackIcon,
-  TrashIcon,
-} from "@excalidraw/excalidraw/components/icons";
+import { copyIcon, cutIcon } from "@excalidraw/excalidraw/components/icons";
 import { useUIAppState } from "@excalidraw/excalidraw/context/ui-appState";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -33,18 +24,12 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
 import { useHostSlot } from "../hostSlot";
 
-import { thickerIcon, thinnerIcon, tidyIcon } from "./icons";
+import { tidyIcon } from "./icons";
 import { usePenMessages } from "./messages";
 import "./clipboard";
-import { copyBeside, moveTo } from "./order";
-import { INKS } from "./pens";
 import { openMenuWithRestingFinger } from "./restingFinger";
 import { tidy } from "./tidy";
 
-/** one step thicker */
-const STEP = 1.25;
-const THINNEST = 0.1;
-const THICKEST = 60;
 /** the box around the selection has handles, in screen pixels */
 const ABOVE = 44;
 const EDGE = 8;
@@ -77,19 +62,10 @@ const Menu = ({
   ink: readonly NonDeleted<ExcalidrawFreeDrawElement>[];
 }) => {
   const m = usePenMessages();
-  const { theme } = useUIAppState();
   const { container } = useExcalidrawContainer();
-  const [panel, setPanel] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const inkRef = useRef(ink);
   inkRef.current = ink;
-
-  useEffect(() => {
-    if (container && !panel) {
-      container.classList.add("mms-ink-selected");
-      return () => container.classList.remove("mms-ink-selected");
-    }
-  }, [container, panel]);
 
   useLayoutEffect(() => {
     const move = () => {
@@ -103,7 +79,18 @@ const Menu = ({
       const middle = ((x1 + x2) / 2 + scrollX) * zoom.value;
       const above = (y1 + scrollY) * zoom.value - ABOVE - menu.offsetHeight;
       const below = (y2 + scrollY) * zoom.value + ABOVE;
-      const left = Math.max(half + EDGE, Math.min(width - half - EDGE, middle));
+      // beside the editor's panel, not over it
+      const panel = container
+        ?.querySelector(".selected-shape-actions")
+        ?.getBoundingClientRect();
+      const start =
+        (panel?.width
+          ? panel.right - container!.getBoundingClientRect().left
+          : 0) + EDGE;
+      const left = Math.max(
+        half + start,
+        Math.min(width - half - EDGE, middle),
+      );
       const top =
         above >= TOP
           ? above
@@ -132,24 +119,6 @@ const Menu = ({
       captureUpdate: CaptureUpdateAction.IMMEDIATELY,
     });
   };
-  const selected = () =>
-    Object.fromEntries(ink.map(({ id }) => [id, true as const]));
-  const reorder = (end: "front" | "back") =>
-    api.updateScene({
-      elements: moveTo(end, api.getSceneElementsIncludingDeleted(), selected()),
-      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
-    });
-  const duplicate = () => {
-    const { elements, copies } = copyBeside(
-      api.getSceneElementsIncludingDeleted(),
-      selected(),
-    );
-    api.updateScene({
-      elements,
-      appState: { selectedElementIds: copies, selectedGroupIds: {} },
-      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
-    });
-  };
   const copy = () => {
     // where the clipboard is refused, ./clipboard still has it
     copyToClipboard(ink, null).catch(() => {});
@@ -161,10 +130,6 @@ const Menu = ({
       appState: { selectedElementIds: {}, selectedGroupIds: {} },
     });
   };
-  const thicken = (by: number) =>
-    change(({ strokeWidth }) => ({
-      strokeWidth: Math.min(THICKEST, Math.max(THINNEST, strokeWidth * by)),
-    }));
   const straighten = () => {
     const changes = tidy(ink);
     if (changes.size) {
@@ -173,12 +138,6 @@ const Menu = ({
       api.setToast({ message: m.isTidy, duration: 3000 });
     }
   };
-  const same = ink.every(
-    ({ strokeColor }) => strokeColor === ink[0].strokeColor,
-  )
-    ? ink[0].strokeColor
-    : null;
-
   const button = (
     label: string,
     icon: React.ReactNode,
@@ -201,35 +160,12 @@ const Menu = ({
       role="toolbar"
       aria-label={m.selected}
     >
-      {INKS.map((color) => (
-        <button
-          key={color}
-          type="button"
-          title={m.color(color)}
-          aria-label={m.color(color)}
-          aria-pressed={color === same}
-          onClick={() => change(() => ({ strokeColor: color }))}
-        >
-          <b
-            style={{
-              background: theme === "dark" ? applyDarkModeFilter(color) : color,
-            }}
-          />
-        </button>
-      ))}
-      {button(m.thinner, thinnerIcon, () => thicken(1 / STEP))}
-      {button(m.thicker, thickerIcon, () => thicken(STEP))}
       {button(m.tidy, tidyIcon, straighten)}
       {button(m.copy, copyIcon, copy)}
       {button(m.cut, cutIcon, () => {
         copy();
         remove();
       })}
-      {button(m.duplicate, DuplicateIcon, duplicate)}
-      {button(m.toFront, BringToFrontIcon, () => reorder("front"))}
-      {button(m.toBack, SendToBackIcon, () => reorder("back"))}
-      {button(m.panel, adjustmentsIcon, () => setPanel(!panel))}
-      {button(m.remove, TrashIcon, remove)}
     </div>
   );
 };

@@ -1,6 +1,5 @@
 /** What the editor shows of documents: the way back to all of them. */
 import { Region, useEditorInterface } from "@excalidraw/excalidraw";
-import { MainMenu } from "@excalidraw/excalidraw/index";
 import { useEffect, useState } from "react";
 
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
@@ -107,12 +106,3 @@ export const DocumentBar = ({
 }: {
   excalidrawAPI: ExcalidrawImperativeAPI | null;
 }) => (excalidrawAPI && usesDocuments() ? <BarOf api={excalidrawAPI} /> : null);
-
-export const DocumentMenuItem = () => {
-  const { go } = useAtomValue(goHomeAtom);
-  return usesDocuments() ? (
-    <MainMenu.Item icon={homeIcon} onSelect={go}>
-      {documentMessages().home}
-    </MainMenu.Item>
-  ) : null;
-};

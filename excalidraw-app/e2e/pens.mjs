@@ -300,6 +300,7 @@ await run(PHONE, async ({ page, check, open, shot, scene, stroke, hold }) => {
       .locator(".mms-pens > button:not([class])")
       .evaluateAll((buttons) => buttons.map(({ title }) => title));
   await page.locator(".main-menu-trigger").tap();
+  await page.getByText("Tercihler", { exact: true }).tap();
   await page.getByText("Kalemleri düzenle", { exact: true }).tap();
   const edit = page.locator(".mms-pens__edit");
   await edit.waitFor();

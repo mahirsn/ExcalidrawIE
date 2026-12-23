@@ -320,6 +320,11 @@ public class AppTest {
         launch();
         assertTrue("the clock is there by itself", showsBar(status));
         js("document.querySelector('.main-menu-trigger').click()");
+        String settings = "document.querySelector('.excalidraw-main-menu-preferences-submenu')";
+        String preferences = "[...document.querySelectorAll('.dropdown-menu__submenu-trigger')].find((item)=>/^(Tercihler|Preferences)$/.test(item.textContent.trim()))";
+        waitFor(preferences + "?'yes':''", 10);
+        js(preferences + ".click()");
+        waitFor(settings + "?'yes':''", 10);
         String item = "[...document.querySelectorAll('.dropdown-menu-item')].find((item)=>/^(Tam ekran|Full screen)$/.test(item.textContent.trim()))";
         waitFor(item + "?'yes':''", 10);
         js(item + ".click()");

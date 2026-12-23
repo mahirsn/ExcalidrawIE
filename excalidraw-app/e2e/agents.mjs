@@ -8,6 +8,7 @@ await run(TABLET, async ({ page, check, open, shot, stroke }) => {
   await page.keyboard.press("p");
   await stroke([300, 300], [420, 340]);
   await page.locator(".main-menu-trigger").click();
+  await page.getByText("Tercihler", { exact: true }).click();
   await page.getByText("Ajan bağla (MCP)").click();
   await page.getByRole("button", { name: "Oturum başlat" }).click();
   const field = page.locator(".mms-agents-dialog input").first();

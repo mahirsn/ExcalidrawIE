@@ -46,6 +46,7 @@ import { PdfSearch } from "./PdfSearch";
 import { PdfLinks } from "./PdfLinks";
 import { PdfTextSelection } from "./PdfTextSelection";
 import { handlePagePointers, limitView, viewOf } from "./pointer";
+import { keepBehind } from "./behind";
 import { keepLocked } from "./record";
 import { refit } from "./refit";
 import { ScrollBar } from "./ScrollBar";
@@ -588,10 +589,12 @@ const PagesOf = ({ api }: { api: ExcalidrawImperativeAPI }) => {
       if (!sameLayout(layoutRef.current, next)) {
         setLayout(next);
       }
-      const locked = keepLocked(api.getSceneElementsIncludingDeleted());
-      if (locked) {
+      const all = api.getSceneElementsIncludingDeleted();
+      const locked = keepLocked(all);
+      const kept = keepBehind(locked ?? all) ?? locked;
+      if (kept) {
         api.updateScene({
-          elements: locked,
+          elements: kept,
           captureUpdate: CaptureUpdateAction.NEVER,
         });
       }

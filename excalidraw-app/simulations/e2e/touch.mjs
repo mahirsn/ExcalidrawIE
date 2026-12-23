@@ -41,6 +41,10 @@ try {
   await page.waitForTimeout(1000);
 
   await page.locator(".main-menu-trigger").tap();
+  await page
+    .locator(".main-menu")
+    .getByText(/^(More tools|Daha fazla araç)$/)
+    .tap();
   await page.getByText(/Insert simulation|Simülasyon ekle/).tap();
   await page.locator(".mms-sim-dialog .RadioGroup__choice").nth(1).tap();
   await page.locator(".mms-sim-dialog textarea").fill(SIM);

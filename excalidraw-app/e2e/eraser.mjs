@@ -113,65 +113,18 @@ await run(
     const menu = page.locator(".mms-ink-menu");
     await menu.waitFor();
     check(
-      "selected writing has a menu near it, and no panel over the page",
+      "selected writing has a menu near it, beside the editor's panel",
       // right above the line, which is at 300
       (await menu.boundingBox()).y > 180 &&
         (await menu.boundingBox()).y < 260 &&
-        !(await side.isVisible()),
+        (await side.isVisible()),
       JSON.stringify(await menu.boundingBox()),
     );
+    check(
+      "and only what the panel doesn't have",
+      (await menu.locator("button").count()) === 3,
+    );
     await shot("ink-menu");
-    await menu.locator('button[title="Renk #1971c2"]').tap();
-    await menu.locator('button[title="Kalınlaştır"]').tap();
-    const [changed] = await ink();
-    check(
-      "it gets another colour, and thicker",
-      changed.strokeColor === "#1971c2" &&
-        Math.abs(changed.strokeWidth / old.strokeWidth - 1.25) < 0.01,
-      `${changed.strokeColor} ${old.strokeWidth} → ${changed.strokeWidth}`,
-    );
-    await menu.locator('button[title="Çoğalt"]').tap();
-    const both = await ink();
-    check(
-      "it is copied beside itself",
-      both.length === 2 &&
-        Math.abs(both[1].x - both[0].x - 24) < 0.01 &&
-        both[1].strokeColor === "#1971c2",
-    );
-    const ids = async () => (await ink()).map(({ id }) => id).join();
-    // the copy is what is selected now
-    await menu.locator('button[title="En arkaya gönder"]').tap();
-    const behind = await ids();
-    await menu.locator('button[title="En öne getir"]').tap();
-    check(
-      "it goes behind the other, and in front",
-      behind === `${both[1].id},${both[0].id}` &&
-        (await ids()) === `${both[0].id},${both[1].id}`,
-      behind,
-    );
-    await shot("ink-menu-copy");
-    await page.keyboard.press("Control+z");
-    check("the order is undone", (await ids()) === behind);
-    await page.keyboard.press("Control+z");
-    await page.keyboard.press("Control+z");
-    check("and the copy", (await ink()).length === 1);
-    // undoing gives the selection back
-    if ((await menu.count()) === 0) {
-      await page.mouse.click(400, 300);
-      await menu.waitFor();
-    }
-    await menu.locator('button[title="Sil"]').tap();
-    check(
-      "and is deleted",
-      (await ink()).length === 0 && (await menu.count()) === 0,
-    );
-    for (let i = 0; i < 3; i++) {
-      await page.keyboard.press("Control+z");
-    }
-    check(
-      "each a step to undo",
-      (await ink())[0]?.strokeColor === old.strokeColor,
-    );
 
     // ---- cut, and pasted with a finger; this browser refuses the clipboard ----
     if ((await menu.count()) === 0) {
@@ -270,7 +223,7 @@ await run(
       await page.keyboard.press("Control+Shift+z");
       await menu.waitFor();
     }
-    await menu.locator('button[title="Sil"]').tap();
+    await page.keyboard.press("Delete");
     check("only the letters were selected", (await ink()).length === 1);
     await page.keyboard.press("e");
     await page.waitForTimeout(200);

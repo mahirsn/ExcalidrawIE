@@ -55,7 +55,7 @@ const WIDTHS: Record<PenType, Record<StrokeWidthKey, number>> = {
 const BLACK = "#1e1e1e";
 
 /** Colours at hand beside the pens: of Excalidraw's palette. */
-export const INKS = [BLACK, "#e03131", "#1971c2", "#2f9e44", "#f08c00"];
+const INKS = [BLACK, "#e03131", "#1971c2", "#2f9e44", "#f08c00"];
 const PASTELS = ["#ffd43b", "#8ce99a", "#74c0fc", "#ffa8a8", "#d0bfff"];
 const TAPES = ["#ffc9c9", "#ffec99", "#a5d8ff", "#b2f2bb", "#ced4da"];
 

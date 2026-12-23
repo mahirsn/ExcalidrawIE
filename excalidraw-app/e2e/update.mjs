@@ -84,11 +84,13 @@ await run(PHONE, async ({ page, check, open, shot }) => {
   await page.waitForTimeout(500);
   check("and it stays hidden", (await notice.count()) === 0);
   await page.locator(".main-menu-trigger").tap();
+  await page.getByText("Tercihler", { exact: true }).tap();
   await page.getByText("Uygulama güncellemeleri").tap();
   await page.getByText("Güncelle", { exact: true }).waitFor();
   await release("0.4.0");
   await open();
   await page.locator(".main-menu-trigger").tap();
+  await page.getByText("Tercihler", { exact: true }).tap();
   await page.getByText("Uygulama güncellemeleri").tap();
   await page.getByText("En yeni sürüm yüklü.").waitFor();
   check("the menu says when it is up to date", true);

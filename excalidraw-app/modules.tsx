@@ -1,13 +1,15 @@
 /**
  * What this fork adds to Excalidraw, in one place: the app only renders
- * these two components, so upstream's updates merge without touching it.
+ * these three components, so upstream's updates merge without touching it.
  */
 import {
+  DotsHorizontalIcon,
   EmbedIcon,
   file,
   LoadIcon,
   MagicIcon,
 } from "@excalidraw/excalidraw/components/icons";
+import { useI18n } from "@excalidraw/excalidraw/i18n";
 import { MainMenu } from "@excalidraw/excalidraw/index";
 
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
@@ -15,7 +17,7 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { Agents, agentsDialogOpenAtom, useAgentMessages } from "./agents";
 import { useSetAtom } from "./app-jotai";
 import { BehaviorMenuItem, Behaviors } from "./behaviors";
-import { DocumentBar, DocumentMenuItem } from "./documents";
+import { DocumentBar } from "./documents";
 import { Eraser } from "./eraser";
 import { FullScreen, FullScreenMenuItem } from "./fullScreen";
 import { TextLinks } from "./links";
@@ -65,26 +67,45 @@ export const Modules = ({
 export const ModuleMenuItems = () => {
   const openSimulations = useSetAtom(simulationDialogOpenAtom);
   const openPages = useSetAtom(pagesDialogOpenAtom);
-  const openAgents = useSetAtom(agentsDialogOpenAtom);
-  const openUpdates = useSetAtom(updateDialogOpenAtom);
   const simulations = useSimMessages();
   const pages = usePageMessages();
+  const { t } = useI18n();
+  return (
+    <>
+      <MainMenu.Item icon={file} onSelect={() => openPages(true)}>
+        {pages.title}
+      </MainMenu.Item>
+      <MainMenu.Sub>
+        <MainMenu.Sub.Trigger icon={DotsHorizontalIcon}>
+          {t("toolBar.extraTools")}
+        </MainMenu.Sub.Trigger>
+        <MainMenu.Sub.Content>
+          <MainMenu.Item
+            icon={EmbedIcon}
+            onSelect={() => openSimulations(true)}
+          >
+            {simulations.insert}
+          </MainMenu.Item>
+          <VoiceMenuItem />
+          <BehaviorMenuItem />
+          <WritingPadMenuItem />
+        </MainMenu.Sub.Content>
+      </MainMenu.Sub>
+    </>
+  );
+};
+
+/** At the end of the editor's own preferences. */
+export const ModulePreferences = () => {
+  const openAgents = useSetAtom(agentsDialogOpenAtom);
+  const openUpdates = useSetAtom(updateDialogOpenAtom);
   const agents = useAgentMessages();
   const updates = useUpdateMessages();
   return (
     <>
-      <DocumentMenuItem />
-      <MainMenu.Item icon={EmbedIcon} onSelect={() => openSimulations(true)}>
-        {simulations.insert}
-      </MainMenu.Item>
-      <MainMenu.Item icon={file} onSelect={() => openPages(true)}>
-        {pages.title}
-      </MainMenu.Item>
-      <VoiceMenuItem />
-      <BehaviorMenuItem />
-      <PensMenuItem />
-      <WritingPadMenuItem />
+      <MainMenu.Separator />
       <FullScreenMenuItem />
+      <PensMenuItem />
       <MainMenu.Item icon={MagicIcon} onSelect={() => openAgents(true)}>
         {agents.title}
       </MainMenu.Item>

@@ -1,0 +1,58 @@
+import { useI18n } from "@excalidraw/excalidraw/i18n";
+
+const en = {
+  title: "Voice recordings",
+  record: "Record",
+  recording: "Recording",
+  pause: "Pause",
+  resume: "Go on",
+  stop: "Stop",
+  play: "Play",
+  back: "10 seconds back",
+  forward: "10 seconds on",
+  speed: "Speed",
+  close: "Close",
+  toList: "All recordings",
+  remove: "Delete this recording",
+  removeSure: "Delete it for good?",
+  rename: "Name of the recording",
+  none: "Record a lesson while you write. When you play it, what you wrote later is pale, and a tap on ink goes to when you wrote it.",
+  name: (number: number) => `Recording ${number}`,
+  seek: "Moment of the recording",
+  short: "That was too short to keep.",
+  denied: "The app may not use the microphone. Allow it in the settings.",
+  failed: "It can't record: is another app using the microphone?",
+  lost: "The microphone was gone, so the recording was stopped and kept.",
+  notSaved: "The recording couldn't be stored. There may be no space left.",
+  cantPlay: "This recording can't be played on this device.",
+};
+
+const tr: typeof en = {
+  title: "Ses kayıtları",
+  record: "Kaydet",
+  recording: "Kaydediliyor",
+  pause: "Duraklat",
+  resume: "Devam et",
+  stop: "Bitir",
+  play: "Oynat",
+  back: "10 saniye geri",
+  forward: "10 saniye ileri",
+  speed: "Hız",
+  close: "Kapat",
+  toList: "Bütün kayıtlar",
+  remove: "Bu kaydı sil",
+  removeSure: "Kalıcı olarak silinsin mi?",
+  rename: "Kaydın adı",
+  none: "Yazarken dersi kaydet. Oynatınca sonradan yazdıkların soluk görünür, bir yazıya dokununca kayıt onu yazdığın ana gider.",
+  name: (number: number) => `Kayıt ${number}`,
+  seek: "Kaydın anı",
+  short: "Çok kısaydı, saklanmadı.",
+  denied: "Uygulamanın mikrofon izni yok. Ayarlardan izin ver.",
+  failed: "Kaydedilemiyor. Mikrofonu başka bir uygulama kullanıyor olabilir.",
+  lost: "Mikrofon kesildi; kayıt durduruldu ve saklandı.",
+  notSaved: "Kayıt saklanamadı. Cihazda yer kalmamış olabilir.",
+  cantPlay: "Bu kayıt bu cihazda oynatılamıyor.",
+};
+
+export const useVoiceMessages = () =>
+  useI18n().langCode.startsWith("tr") ? tr : en;

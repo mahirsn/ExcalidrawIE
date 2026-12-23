@@ -87,6 +87,10 @@ const toElement = (
     roundness: null,
     frameId: stroke.frameId,
     groupIds: stroke.groupIds,
+    // when it was drawn in a recording (see voice/)
+    ...(stroke.customData?.mmsVoice && {
+      customData: { mmsVoice: stroke.customData.mmsVoice },
+    }),
   } as const;
   switch (shape.type) {
     case "rectangle":

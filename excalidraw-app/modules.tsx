@@ -28,6 +28,7 @@ import {
   useSimMessages,
 } from "./simulations";
 import { updateDialogOpenAtom, Updates, useUpdateMessages } from "./update";
+import { Voice, VoiceMenuItem } from "./voice";
 
 export const Modules = ({
   excalidrawAPI,
@@ -41,6 +42,7 @@ export const Modules = ({
     <Pens excalidrawAPI={excalidrawAPI} />
     <Eraser excalidrawAPI={excalidrawAPI} />
     <Shapes excalidrawAPI={excalidrawAPI} />
+    <Voice excalidrawAPI={excalidrawAPI} />
     <Updates />
     <RoomLinks />
     <RoomPdfs excalidrawAPI={excalidrawAPI} />
@@ -66,6 +68,7 @@ export const ModuleMenuItems = () => {
       <MainMenu.Item icon={file} onSelect={() => openPages(true)}>
         {pages.title}
       </MainMenu.Item>
+      <VoiceMenuItem />
       <MainMenu.Item icon={MagicIcon} onSelect={() => openAgents(true)}>
         {agents.title}
       </MainMenu.Item>

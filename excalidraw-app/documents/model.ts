@@ -2,6 +2,7 @@ import type { ExcalidrawElement } from "@excalidraw/element/types";
 import type { AppState } from "@excalidraw/excalidraw/types";
 
 import type { PageSettings } from "../pages/state";
+import type { Recording } from "../voice/timeline";
 
 /** They all open in the same editor: only where paper is differs. */
 export const DOCUMENT_TYPES = ["canvas", "paged", "pdf"] as const;
@@ -29,6 +30,8 @@ export type DocumentMeta = {
   assets?: string[];
   /** the PDF it was made from, as it came */
   pdf: { assetId: string; opened: boolean } | null;
+  /** what was recorded while writing on it: files among the assets */
+  voice?: Recording[];
   /** what is written on it, to search in */
   text: string;
   /** the live session it was last in */
@@ -66,7 +69,11 @@ export type Folder = {
 export type Asset = { id: string; blob: Blob; createdAt?: number };
 
 export const assetsOf = (meta: DocumentMeta) => [
-  ...new Set([...(meta.assets ?? []), ...(meta.pdf ? [meta.pdf.assetId] : [])]),
+  ...new Set([
+    ...(meta.assets ?? []),
+    ...(meta.pdf ? [meta.pdf.assetId] : []),
+    ...(meta.voice ?? []).map(({ id }) => id),
+  ]),
 ];
 
 export const newDocumentId = () =>

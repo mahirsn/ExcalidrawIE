@@ -117,6 +117,29 @@ await run(PHONE, async ({ page, check, open, shot, scene, stroke, hold }) => {
     (await pen("Yalnızca düz çizgi").getAttribute("aria-pressed")) === "false",
   );
 
+  // the pen in hand, tapped again, shows how thick it is
+  const width_ = (await scene()).findLast(
+    (el) => el.customData?.mmsPen === "ballpoint" && !el.isDeleted,
+  ).strokeWidth;
+  await pen("Tükenmez kalem").tap();
+  const slider = page.locator(".mms-pens__size input");
+  if (!(await slider.count())) {
+    await pen("Tükenmez kalem").tap();
+  }
+  await slider.fill("10");
+  await shot("pens-size");
+  await stroke([300, 200], [350, 260]);
+  const thick = (await scene()).at(-1);
+  check(
+    "the slider sets how thick it writes",
+    Math.abs(thick.strokeWidth / width_ - 2) < 0.02,
+    `${width_} → ${thick.strokeWidth}`,
+  );
+  await page.keyboard.press("Control+z");
+  await slider.fill("0");
+  await pen("Tükenmez kalem").tap();
+  check("and goes when tapped again", (await slider.count()) === 0);
+
   // tape: a finger lifts it while the pen is in hand
   await pen("Bant: altını görmek için üstüne dokun").tap();
   await stroke([60, 380], [260, 384]);

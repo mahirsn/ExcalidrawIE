@@ -25,7 +25,16 @@ export type PenStyle = {
   width: StrokeWidthKey;
   opacity: number;
   variability: StrokeVariability;
+  /** finer than the editor's three widths: how many times as thick */
+  scale?: number;
 };
+
+/** the slider goes from a quarter to four times, evenly to the eye */
+export const SCALE_STEPS = 20;
+export const scaleOf = (step: number) =>
+  Math.round(4 ** (step / SCALE_STEPS) * 100) / 100;
+export const stepOf = (scale = 1) =>
+  Math.round((Math.log(scale) / Math.log(4)) * SCALE_STEPS);
 
 export type Pen = PenStyle & { type: PenType };
 
@@ -126,7 +135,7 @@ export const isSameStyle = (a: PenStyle, b: PenStyle) =>
   a.variability === b.variability;
 
 export const isSamePen = (a: Pen, b: Pen) =>
-  a.type === b.type && isSameStyle(a, b);
+  a.type === b.type && isSameStyle(a, b) && (a.scale ?? 1) === (b.scale ?? 1);
 
 type StyleState = Pick<
   AppState,
@@ -150,9 +159,12 @@ export const toAppState = (pen: PenStyle): StyleState => ({
   currentItemStrokeVariability: pen.variability,
 });
 
+export const strokeWidthOf = ({ type, width, scale = 1 }: Pen) =>
+  WIDTHS[type][width] * scale;
+
 /** What the editor can't be told beforehand, set on a stroke as it begins. */
 export const strokeProps = (pen: Pen, stroke: ExcalidrawFreeDrawElement) => ({
-  strokeWidth: WIDTHS[pen.type][pen.width],
+  strokeWidth: strokeWidthOf(pen),
   strokeOptions: { ...stroke.strokeOptions, variability: pen.variability },
   customData: { ...stroke.customData, mmsPen: pen.type },
 });

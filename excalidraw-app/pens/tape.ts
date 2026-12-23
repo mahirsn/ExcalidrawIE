@@ -87,7 +87,11 @@ export const toggleAllTapes = (api: ExcalidrawImperativeAPI) => {
   updateTapes(api, (tape) => setLifted(tape, lift));
 };
 
-const watchTaps = (api: ExcalidrawImperativeAPI) => {
+/** Tells of short taps on the canvas that do nothing else. */
+export const watchTaps = (
+  api: ExcalidrawImperativeAPI,
+  onTap: (x: number, y: number) => void,
+) => {
   let down: PointerEvent | null = null;
   let fingers = 0;
 
@@ -125,21 +129,10 @@ const watchTaps = (api: ExcalidrawImperativeAPI) => {
       return;
     }
     const { offsetLeft, offsetTop, scrollX, scrollY, zoom } = api.getAppState();
-    const spot = [
+    onTap(
       (event.clientX - offsetLeft) / zoom.value - scrollX,
       (event.clientY - offsetTop) / zoom.value - scrollY,
-    ] as const;
-    const tape = api
-      .getSceneElements()
-      .findLast(
-        (element) =>
-          isTape(element) && isOnTape(element, spot, inkWidth(element) / 2),
-      );
-    if (tape) {
-      updateTapes(api, (other) =>
-        other.id === tape.id ? setLifted(other, !isLifted(other)) : other,
-      );
-    }
+    );
   };
 
   window.addEventListener("pointerdown", onDown, true);
@@ -153,4 +146,21 @@ const watchTaps = (api: ExcalidrawImperativeAPI) => {
 };
 
 export const useTapeTaps = (api: ExcalidrawImperativeAPI) =>
-  useEffect(() => watchTaps(api), [api]);
+  useEffect(
+    () =>
+      watchTaps(api, (x, y) => {
+        const tape = api
+          .getSceneElements()
+          .findLast(
+            (element) =>
+              isTape(element) &&
+              isOnTape(element, [x, y], inkWidth(element) / 2),
+          );
+        if (tape) {
+          updateTapes(api, (other) =>
+            other.id === tape.id ? setLifted(other, !isLifted(other)) : other,
+          );
+        }
+      }),
+    [api],
+  );

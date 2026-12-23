@@ -6,7 +6,7 @@
  */
 import { applyDarkModeFilter } from "@excalidraw/excalidraw";
 import { useUIAppState } from "@excalidraw/excalidraw/context/ui-appState";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import type { ExcalidrawFreeDrawElement } from "@excalidraw/element/types";
@@ -24,7 +24,11 @@ import {
   isSameStyle,
   PEN_TYPES,
   penStateAtom,
+  SCALE_STEPS,
+  scaleOf,
+  stepOf,
   strokeProps,
+  strokeWidthOf,
   styleOf,
   toAppState,
 } from "./pens";
@@ -78,7 +82,10 @@ const PenBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
         // the editor turns pressure on for the first pen it meets
         api.updateScene({ appState: toAppState(pen) });
       } else {
-        setState({ pens: { ...state.pens, [pen.type]: editorStyle } });
+        const { scale } = state.pens[pen.type];
+        setState({
+          pens: { ...state.pens, [pen.type]: { ...editorStyle, scale } },
+        });
       }
     }
   });
@@ -87,6 +94,7 @@ const PenBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
   penRef.current = pen;
   const isStraight = state.straight.includes(pen.type);
   const isTapePen = pen.type === "tape";
+  const [sizing, setSizing] = useState(false);
   const straightRef = useRef(isStraight);
   straightRef.current = isStraight || isTapePen;
   const fitRef = useRef(false);
@@ -154,7 +162,11 @@ const PenBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
           title={m[type]}
           aria-label={m[type]}
           aria-pressed={type === pen.type}
-          onClick={() => take({ type, ...state.pens[type] })}
+          onClick={() => {
+            // the pen in hand, tapped again, shows its size
+            setSizing(type === pen.type && !sizing);
+            take({ type, ...state.pens[type] });
+          }}
         >
           {PEN_ICONS[type]}
           <i style={{ background: colorOf(state.pens[type].color) }} />
@@ -216,6 +228,36 @@ const PenBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
       >
         {starIcon}
       </button>
+      {sizing && (
+        <label className="mms-pens__size Island">
+          <i
+            style={{
+              height: Math.max(1, strokeWidthOf(pen) * 2.8),
+              background: colorOf(pen.color),
+              opacity: pen.opacity / 100,
+            }}
+          />
+          <input
+            type="range"
+            aria-label={m.size}
+            title={m.size}
+            min={-SCALE_STEPS}
+            max={SCALE_STEPS}
+            value={stepOf(pen.scale)}
+            onChange={(event) =>
+              setState({
+                pens: {
+                  ...state.pens,
+                  [pen.type]: {
+                    ...state.pens[pen.type],
+                    scale: scaleOf(Number(event.target.value)),
+                  },
+                },
+              })
+            }
+          />
+        </label>
+      )}
       {state.favorites.length > 0 && (
         <div className="mms-pens__favorites">
           {state.favorites.map((favorite) => (

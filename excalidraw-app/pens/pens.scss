@@ -32,6 +32,7 @@
   display: flex;
   align-items: center;
   gap: 0.125rem;
+  position: relative;
   max-width: 100%;
   padding: 0.25rem;
   pointer-events: var(--ui-pointerEvents);
@@ -87,6 +88,36 @@
     }
   }
 
+  // over the bar on a phone, below it elsewhere
+  .mms-pens__size {
+    position: absolute;
+    top: calc(100% + 0.5rem);
+    left: 50%;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    align-items: stretch;
+    justify-content: flex-end;
+    box-sizing: border-box;
+    width: 15rem;
+    padding: 0.75rem;
+    transform: translateX(-50%);
+    pointer-events: var(--ui-pointerEvents);
+
+    i {
+      position: static;
+      max-height: 6rem;
+      margin: auto 1rem;
+      border-radius: 3rem;
+    }
+
+    input {
+      width: 100%;
+      accent-color: var(--color-primary);
+      touch-action: none;
+    }
+  }
+
   .mms-pens__option {
     padding: 0;
   }
@@ -113,4 +144,9 @@
     overflow-x: auto;
     scrollbar-width: none;
   }
+}
+
+.excalidraw .App-bottom-bar .mms-pens .mms-pens__size {
+  top: auto;
+  bottom: calc(100% + 0.5rem);
 }

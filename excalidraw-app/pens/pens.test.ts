@@ -1,4 +1,4 @@
-import { isHighlighter } from "./pens";
+import { isHighlighter, isSamePen, scaleOf, stepOf } from "./pens";
 import { straighten } from "./straight";
 import { isOnTape } from "./tape";
 
@@ -64,5 +64,27 @@ describe("a tap on tape", () => {
     const upright = { ...tape, angle: Math.PI / 2 };
     expect(isOnTape(upright, [200, 190], 10)).toBe(true);
     expect(isOnTape(upright, [110, 100], 10)).toBe(false);
+  });
+});
+
+describe("the size of a pen", () => {
+  it("goes from a quarter to four times, and back to its step", () => {
+    expect([-20, 0, 10, 20].map(scaleOf)).toEqual([0.25, 1, 2, 4]);
+    for (let step = -20; step <= 20; step++) {
+      expect(stepOf(scaleOf(step))).toBe(step);
+    }
+    expect(stepOf(undefined)).toBe(0);
+  });
+
+  it("tells favourites apart", () => {
+    const pen = {
+      type: "brush",
+      color: "#000",
+      width: "thin",
+      opacity: 100,
+      variability: "constant",
+    } as const;
+    expect(isSamePen(pen, { ...pen, scale: 1 })).toBe(true);
+    expect(isSamePen(pen, { ...pen, scale: 2 })).toBe(false);
   });
 });

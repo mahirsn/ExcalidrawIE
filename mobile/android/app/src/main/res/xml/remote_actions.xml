@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What an S Pen away from the screen can do: Samsung's "Air actions". Each
+     comes as a key, which MainActivity hands to the page. -->
+<remote-actions version="1.2">
+    <action
+        id="next_pen"
+        label="@string/pen_next_pen"
+        priority="1"
+        trigger_key="CTRL_LEFT+SHIFT_LEFT+F1">
+        <preference name="gesture" value="click" />
+    </action>
+    <action
+        id="previous_pen"
+        label="@string/pen_previous_pen"
+        priority="2"
+        trigger_key="CTRL_LEFT+SHIFT_LEFT+F2">
+        <preference name="gesture" value="double_click" />
+    </action>
+    <action
+        id="previous_page"
+        label="@string/pen_previous_page"
+        priority="3"
+        trigger_key="CTRL_LEFT+SHIFT_LEFT+F3">
+        <preference name="gesture" value="swipe_up" />
+    </action>
+    <action
+        id="next_page"
+        label="@string/pen_next_page"
+        priority="4"
+        trigger_key="CTRL_LEFT+SHIFT_LEFT+F4">
+        <preference name="gesture" value="swipe_down" />
+    </action>
+    <action
+        id="undo"
+        label="@string/pen_undo"
+        priority="5"
+        trigger_key="CTRL_LEFT+SHIFT_LEFT+F5">
+        <preference name="gesture" value="swipe_left" />
+    </action>
+    <action
+        id="redo"
+        label="@string/pen_redo"
+        priority="6"
+        trigger_key="CTRL_LEFT+SHIFT_LEFT+F6">
+        <preference name="gesture" value="swipe_right" />
+    </action>
+    <action
+        id="zoom_in"
+        label="@string/pen_zoom_in"
+        priority="7"
+        trigger_key="CTRL_LEFT+SHIFT_LEFT+F7">
+        <preference name="gesture" value="circle_cw" />
+    </action>
+    <action
+        id="zoom_out"
+        label="@string/pen_zoom_out"
+        priority="8"
+        trigger_key="CTRL_LEFT+SHIFT_LEFT+F8">
+        <preference name="gesture" value="circle_ccw" />
+    </action>
+    <action
+        id="eraser"
+        label="@string/pen_eraser"
+        priority="9"
+        trigger_key="CTRL_LEFT+SHIFT_LEFT+F9" />
+</remote-actions>

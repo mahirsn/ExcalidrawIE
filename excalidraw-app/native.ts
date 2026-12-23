@@ -98,6 +98,14 @@ export const setFullScreen = (full: boolean) => {
   call("setFullScreen", { full }).catch((error) => console.error(error));
 };
 
+/** What an S Pen away from the screen asks for; returns what ends it. */
+export const hearPenRemote = (listener: (action: string) => void) => {
+  const heard = bridge()?.addListener(PLUGIN, "pen", (data) =>
+    listener(String(data?.action)),
+  );
+  return () => heard?.remove();
+};
+
 const CHUNK = 3 * 256 * 1024;
 
 const toBase64 = (blob: Blob) =>

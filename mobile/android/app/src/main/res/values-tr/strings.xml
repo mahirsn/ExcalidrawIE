@@ -1,0 +1,12 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="pen_next_pen">Sonraki favori kalem</string>
+    <string name="pen_previous_pen">Önceki favori kalem</string>
+    <string name="pen_previous_page">Önceki sayfa</string>
+    <string name="pen_next_page">Sonraki sayfa</string>
+    <string name="pen_undo">Geri al</string>
+    <string name="pen_redo">Yinele</string>
+    <string name="pen_zoom_in">Yakınlaştır</string>
+    <string name="pen_zoom_out">Uzaklaştır</string>
+    <string name="pen_eraser">Kalem ya da silgi</string>
+</resources>

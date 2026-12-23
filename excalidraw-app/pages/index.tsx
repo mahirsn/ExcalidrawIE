@@ -55,6 +55,7 @@ import {
   currentPageAtom,
   pagesDialogOpenAtom,
   pageSettingsAtom,
+  pageTurner,
   panelDockedAtom,
 } from "./state";
 import { ZoomPill } from "./ZoomPill";
@@ -201,6 +202,19 @@ const PageView = ({
     }
     showPage(api, at, now, offsets, fit);
   };
+
+  const turnRef = useRef<(by: 1 | -1) => void>(null!);
+  turnRef.current = (by) => {
+    const page = pages[index + by];
+    if (page) {
+      show(page);
+    }
+  };
+  const setTurner = useSetAtom(pageTurner);
+  useEffect(() => {
+    setTurner({ turn: (by) => turnRef.current(by) });
+    return () => setTurner({ turn: null });
+  }, [setTurner]);
 
   const addLastPage = () => {
     const next = arrangePages(

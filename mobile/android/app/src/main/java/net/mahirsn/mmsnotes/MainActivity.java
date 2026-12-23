@@ -2,6 +2,7 @@ package net.mahirsn.mmsnotes;
 
 import android.os.Bundle;
 import android.os.SystemClock;
+import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.webkit.JavascriptInterface;
 import android.widget.Toast;
@@ -10,6 +11,7 @@ import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.PluginHandle;
 import java.io.File;
 
 public class MainActivity extends BridgeActivity {
@@ -25,6 +27,19 @@ public class MainActivity extends BridgeActivity {
         MotionEvent.BUTTON_STYLUS_SECONDARY |
         MotionEvent.BUTTON_SECONDARY |
         MotionEvent.BUTTON_TERTIARY;
+
+    /** Ctrl+Shift+F1 and on, see res/xml/remote_actions.xml. */
+    private static final String[] PEN_ACTIONS = {
+        "nextPen",
+        "previousPen",
+        "previousPage",
+        "nextPage",
+        "undo",
+        "redo",
+        "zoomIn",
+        "zoomOut",
+        "eraser",
+    };
 
     /** How long a button seen on the hovering pen counts for the touch that follows. */
     private static final long HOVER_MS = 300;
@@ -81,6 +96,19 @@ public class MainActivity extends BridgeActivity {
         if (hasFocus && (hideBar || fullScreen)) {
             showBar();
         }
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        int action = event.getKeyCode() - KeyEvent.KEYCODE_F1;
+        if (action < 0 || action >= PEN_ACTIONS.length || !event.isCtrlPressed() || !event.isShiftPressed()) {
+            return super.dispatchKeyEvent(event);
+        }
+        PluginHandle plugin = getBridge() == null ? null : getBridge().getPlugin("MmsApp");
+        if (event.getAction() == KeyEvent.ACTION_DOWN && plugin != null) {
+            ((MmsAppPlugin) plugin.getInstance()).tellPenAction(PEN_ACTIONS[action]);
+        }
+        return true;
     }
 
     /** Read by excalidraw-app/penButton.ts. Any frame can call it, so it only ever tells this. */

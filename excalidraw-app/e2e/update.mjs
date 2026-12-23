@@ -26,8 +26,10 @@ await run(PHONE, async ({ page, check, open, shot }) => {
     window.chunks = [];
     window.Capacitor = {
       isNativePlatform: () => true,
-      addListener: (_plugin, _event, listener) => {
-        window.progress = listener;
+      addListener: (_plugin, event, listener) => {
+        if (event === "progress") {
+          window.progress = listener;
+        }
         return { remove() {} };
       },
       nativePromise: (_plugin, method, options) => {

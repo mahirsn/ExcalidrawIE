@@ -4,4 +4,13 @@
     <string name="title_activity_main">mmscalidraw</string>
     <string name="package_name">net.mahirsn.mmsnotes</string>
     <string name="custom_url_scheme">net.mahirsn.mmsnotes</string>
+    <string name="pen_next_pen">Next favorite pen</string>
+    <string name="pen_previous_pen">Previous favorite pen</string>
+    <string name="pen_previous_page">Previous page</string>
+    <string name="pen_next_page">Next page</string>
+    <string name="pen_undo">Undo</string>
+    <string name="pen_redo">Redo</string>
+    <string name="pen_zoom_in">Zoom in</string>
+    <string name="pen_zoom_out">Zoom out</string>
+    <string name="pen_eraser">Pen or eraser</string>
 </resources>

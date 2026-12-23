@@ -75,6 +75,11 @@ export const pagesDialogOpenAtom = atom(false);
 /** The page in view, counted from 0. */
 export const currentPageAtom = atom(0);
 
+/** Goes to the page before or after, where there are pages. */
+export const pageTurner = atom<{ turn: ((by: 1 | -1) => void) | null }>({
+  turn: null,
+});
+
 /** Whether the panel stays open beside the pages. */
 export const panelDockedAtom = atom(true);
 

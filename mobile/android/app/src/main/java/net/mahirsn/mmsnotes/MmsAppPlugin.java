@@ -61,6 +61,13 @@ public class MmsAppPlugin extends Plugin {
         });
     }
 
+    /** What an S Pen away from the screen asks for (native.ts). */
+    void tellPenAction(String action) {
+        JSObject data = new JSObject();
+        data.put("action", action);
+        notifyListeners("pen", data);
+    }
+
     /** Whether the note has the whole screen (native.ts). */
     @PluginMethod
     public void setFullScreen(PluginCall call) {

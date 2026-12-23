@@ -8,7 +8,9 @@ import android.app.Instrumentation;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.net.Uri;
+import android.os.SystemClock;
 import android.util.Log;
+import android.view.KeyEvent;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -286,6 +288,29 @@ public class AppTest {
                     .isVisible(type)
         );
         return shown[0];
+    }
+
+    /** A gesture of an S Pen, as Samsung's service sends it: see remote_actions.xml. */
+    private void penAction(int key) throws Exception {
+        long now = SystemClock.uptimeMillis();
+        int meta = KeyEvent.META_CTRL_ON | KeyEvent.META_CTRL_LEFT_ON | KeyEvent.META_SHIFT_ON | KeyEvent.META_SHIFT_LEFT_ON;
+        for (int action : new int[] { KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP }) {
+            KeyEvent event = new KeyEvent(now, now, action, key, 0, meta);
+            scenario.onActivity((activity) -> activity.dispatchKeyEvent(event));
+        }
+        Thread.sleep(500);
+    }
+
+    @Test
+    public void hearsThePenFromAfar() throws Exception {
+        String tool = "(document.querySelector('.App-toolbar [aria-pressed=true]:not([data-testid=toolbar-lock])')||{dataset:{}}).dataset.testid||''";
+        launch();
+        penAction(KeyEvent.KEYCODE_F1);
+        assertEquals("the button takes a pen", "toolbar-freedraw", js(tool));
+        penAction(KeyEvent.KEYCODE_F9);
+        assertEquals("and another the eraser", "toolbar-eraser", js(tool));
+        penAction(KeyEvent.KEYCODE_F9);
+        assertEquals("and back", "toolbar-freedraw", js(tool));
     }
 
     @Test

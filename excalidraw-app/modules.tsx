@@ -20,6 +20,7 @@ import { Eraser } from "./eraser";
 import { FullScreen, FullScreenMenuItem } from "./fullScreen";
 import { isNativeApp } from "./native";
 import { Pages, pagesDialogOpenAtom, usePageMessages } from "./pages";
+import { PenRemote } from "./penRemote";
 import { Pens } from "./pens";
 import { Physics } from "./physics";
 import { RoomLinks } from "./room";
@@ -44,6 +45,7 @@ export const Modules = ({
     <Simulations excalidrawAPI={excalidrawAPI} />
     <Pages excalidrawAPI={excalidrawAPI} />
     <Pens excalidrawAPI={excalidrawAPI} />
+    <PenRemote excalidrawAPI={excalidrawAPI} />
     <Eraser excalidrawAPI={excalidrawAPI} />
     <Shapes excalidrawAPI={excalidrawAPI} />
     <Physics excalidrawAPI={excalidrawAPI} />

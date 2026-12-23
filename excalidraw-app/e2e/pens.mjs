@@ -122,7 +122,7 @@ await run(PHONE, async ({ page, check, open, shot, scene, stroke, hold }) => {
     (el) => el.customData?.mmsPen === "ballpoint" && !el.isDeleted,
   ).strokeWidth;
   await pen("Tükenmez kalem").tap();
-  const slider = page.locator(".mms-pens__size input");
+  const slider = page.locator('.mms-pens__size input[title="Kalınlık"]');
   if (!(await slider.count())) {
     await pen("Tükenmez kalem").tap();
   }

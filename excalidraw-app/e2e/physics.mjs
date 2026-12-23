@@ -11,7 +11,7 @@ const ring = (x, y) =>
   ]);
 const ball = ring(600, 450);
 
-await run(TABLET, async ({ page, check, open, shot, scene, hold }) => {
+await run(TABLET, async ({ page, check, open, shot, scene, hold, fingers }) => {
   await open();
   await page.keyboard.press("p");
   await page.waitForTimeout(300);
@@ -279,6 +279,38 @@ await run(TABLET, async ({ page, check, open, shot, scene, hold }) => {
   await page.waitForTimeout(1600);
   const across = await painted(STAGE);
   check("and swings there", across.x1 < 480, across.x1);
+
+  // a finger pulls the ball, and the page stays: beside it two move the page
+  const paper = () => page.locator('[data-page="1"]').boundingBox();
+  await page.locator('.mms-physics button[title="Başa dön"]').tap();
+  const lies = await paper();
+  await fingers(
+    Array.from({ length: 12 }, (_, i) => {
+      const angle = (i / 11) * (Math.PI / 4);
+      return [[600 + 250 * Math.sin(angle), 200 + 250 * Math.cos(angle)]];
+    }),
+    { rest: 400 },
+  );
+  const byFinger = await painted(STAGE);
+  check("a finger pulls it", byFinger.x2 > 700, JSON.stringify(byFinger));
+  const after = await paper();
+  check(
+    "and the page stays where it is",
+    after.x === lies.x && after.y === lies.y,
+    `${lies.x},${lies.y} → ${after.x},${after.y}`,
+  );
+  await fingers(
+    Array.from({ length: 10 }, (_, i) => [
+      [800, 600 - i * 20],
+      [880, 600 - i * 20],
+    ]),
+  );
+  const moved = await paper();
+  check(
+    "two fingers beside it still move the page",
+    moved.y < after.y - 50,
+    moved.y,
+  );
   await page.locator('.mms-physics button[title="Kapat"]').tap();
   check(
     "the page keeps what was drawn",

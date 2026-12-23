@@ -12,6 +12,8 @@ import {
 import type { NonDeletedExcalidrawElement } from "@excalidraw/element/types";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
+import { hearPointersFirst, keepEvent as stop } from "../firstPointer";
+
 import { lineAt } from "./scene";
 
 import type { Motion } from "./engine";
@@ -309,10 +311,7 @@ export const openStage = async (
       (clientY - offsetTop) / zoom.value - scrollY,
     ];
   };
-  const stop = (event: Event) => {
-    event.preventDefault();
-    event.stopImmediatePropagation();
-  };
+
   const pick = (id: string | null) => {
     picked = id;
     onPick(id);
@@ -400,22 +399,12 @@ export const openStage = async (
       stop(event);
     }
   };
-  const listeners = [
-    ["pointerdown", onDown],
-    ["pointermove", onMove],
-    ["pointerup", onUp],
-    ["pointercancel", onUp],
-    // what the browser and the resting finger make of it
-    ["touchstart", whileHeld],
-    ["touchmove", whileHeld],
-    ["contextmenu", whileHeld],
-  ] as const;
-  for (const [type, listener] of listeners) {
-    window.addEventListener(type, listener as EventListener, {
-      capture: true,
-      passive: false,
-    });
-  }
+  const unhear = hearPointersFirst({
+    onDown,
+    onMove,
+    onUp,
+    onOther: whileHeld,
+  });
 
   const close = () => {
     if (closed) {
@@ -424,9 +413,7 @@ export const openStage = async (
     closed = true;
     cancelAnimationFrame(frame);
     unwatch();
-    for (const [type, listener] of listeners) {
-      window.removeEventListener(type, listener as EventListener, true);
-    }
+    unhear();
     api.setElementRenderOverrides(null);
     canvas.remove();
   };

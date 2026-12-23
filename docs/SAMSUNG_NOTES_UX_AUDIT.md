@@ -106,7 +106,7 @@ Sürüm 4.4.48.15. El yazısı motoru, silme ve avuç algılama makine kodundad�
 | Ses kaydı ve yazıyla birlikte oynatma | Var; ekran kapalıyken kayıt denenmedi |
 | Kalem türleri, favoriler, şekil düzeltme, lazer, kement, sayfa düzenleme, yer imi | Var |
 | Kesik ve noktalı çizgi (çizerken de), yazıya yer açma, kalemin yanında renkler, seçilen yazının menüsü (kopyala, kes, çoğalt, sıra), kalem eldeyken parmakla açılan menü | Var; gerçek tablette denenmedi |
-| PDF'ten kendi şablonu, sayfaları başka uygulamayla paylaşma | Var; şablon listesi yedeğe girmiyor |
+| PDF'ten kendi şablonu, sayfaları başka uygulamayla paylaşma | Var; şablonlar "Hepsini yedekle" ile yedeğe girer |
 | Sayfaya ses dışında ek | Sırada |
 | El yazısını metne ve formüle çevirme, düzeltme | Açık bir model gerekir |
 

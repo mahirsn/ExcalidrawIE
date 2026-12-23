@@ -63,8 +63,10 @@ const en = {
   backupAll: "Back up everything",
   restoreBackup: "Bring back a backup",
   backingUp: (done: number, count: number) => `Backing up: ${done} / ${count}`,
-  restored: (count: number, same: number) =>
-    `${count} notes are back${same ? `, ${same} were here already` : ""}.`,
+  restored: (count: number, same: number, templates: number) =>
+    `${count} notes are back${same ? `, ${same} were here already` : ""}.${
+      templates ? ` Templates: ${templates}.` : ""
+    }`,
   restoreFailed: "This file can't be read as a backup. Nothing was changed.",
   failed: "That didn't work. Is there room left on the device?",
   empty: "No notes yet",
@@ -148,8 +150,10 @@ const tr: typeof en = {
   restoreBackup: "Yedeği geri yükle",
   backingUp: (done: number, count: number) =>
     `Yedekleniyor: ${done} / ${count}`,
-  restored: (count: number, same: number) =>
-    `${count} not geri geldi${same ? `, ${same} tanesi zaten buradaydı` : ""}.`,
+  restored: (count: number, same: number, templates: number) =>
+    `${count} not geri geldi${same ? `, ${same} tanesi zaten buradaydı` : ""}.${
+      templates ? ` Şablon: ${templates}.` : ""
+    }`,
   restoreFailed: "Bu dosya yedek olarak okunamadı. Hiçbir şey değişmedi.",
   failed: "Olmadı. Cihazda yer kalmamış olabilir.",
   empty: "Henüz not yok",

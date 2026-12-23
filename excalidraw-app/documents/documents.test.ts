@@ -132,6 +132,7 @@ describe("a backup", () => {
     expect(await restoreBackup(file, (t) => t)).toEqual({
       restored: 1,
       same: 0,
+      templates: 0,
     });
     expect(await documentStore.get(a)).toMatchObject({
       title: "Sarkaç",

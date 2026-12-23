@@ -1,6 +1,8 @@
 /** Documents as one file that people keep where they like. */
 import type { BinaryFileData } from "@excalidraw/excalidraw/types";
 
+import { listTemplates, restoreTemplate } from "../pages/ownTemplates";
+
 import { loadFiles, saveFiles } from "./files";
 import {
   assetsOf,
@@ -12,6 +14,7 @@ import {
 import { documentStore } from "./store";
 import { readZip, ZipWriter } from "./zip";
 
+import type { OwnTemplate } from "../pages/ownTemplates";
 import type { Asset, DocumentMeta, DocumentScene, Folder } from "./model";
 
 const FORMAT = "mmscalidraw-backup";
@@ -24,11 +27,15 @@ type Manifest = {
   createdAt: number;
   folders: Folder[];
   documents: DocumentMeta[];
+  /** without their files, which are beside; older backups have none */
+  templates?: Omit<OwnTemplate, "blob" | "preview">[];
 };
 
 export const makeBackup = async (
   ids: readonly string[],
   onProgress: (done: number, count: number) => void = () => {},
+  /** the templates belong to no document */
+  { templates: withTemplates = false } = {},
 ) => {
   const zip = new ZipWriter();
   const wanted = new Set(ids);
@@ -63,12 +70,20 @@ export const makeBackup = async (
       }
     }
   }
+  const templates: Manifest["templates"] = [];
+  for (const template of withTemplates ? await listTemplates() : []) {
+    const { blob, preview, ...rest } = template;
+    await zip.add(`templates/${rest.id}.pdf`, blob);
+    await zip.add(`templates/${rest.id}.png`, preview);
+    templates.push(rest);
+  }
   const manifest: Manifest = {
     format: FORMAT,
     version: VERSION,
     createdAt: Date.now(),
     folders: await documentStore.listFolders(),
     documents,
+    templates,
   };
   await zip.add("manifest.json", JSON.stringify(manifest));
   return zip.finish();
@@ -209,5 +224,35 @@ export const restoreBackup = async (
     }
     restored++;
   }
-  return { restored, same };
+
+  let templates = 0;
+  for (const saved of Array.isArray(manifest.templates)
+    ? manifest.templates
+    : []) {
+    const pdf = files.get(`templates/${saved.id}.pdf`);
+    const preview = files.get(`templates/${saved.id}.png`);
+    const heights = Array.isArray(saved.heights) ? saved.heights : [];
+    if (
+      typeof saved.id === "string" &&
+      pdf &&
+      preview &&
+      heights.length &&
+      heights.every((height) => Number.isFinite(height) && height > 0) &&
+      (await restoreTemplate({
+        id: saved.id,
+        name: string(saved.name, "?"),
+        blob: new Blob([await pdf.blob.arrayBuffer()], {
+          type: "application/pdf",
+        }),
+        heights,
+        preview: new Blob([await preview.blob.arrayBuffer()], {
+          type: "image/png",
+        }),
+        createdAt: time(saved.createdAt),
+      }))
+    ) {
+      templates++;
+    }
+  }
+  return { restored, same, templates };
 };

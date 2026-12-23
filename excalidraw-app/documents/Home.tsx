@@ -245,10 +245,12 @@ export const Home = ({
       onSure: () => documentStore.remove(ids),
     });
 
-  const backup = (ids: string[], name: string) =>
+  const backup = (ids: string[], name: string, templates = false) =>
     act(async () => {
-      const file = await makeBackup(ids, (done, count) =>
-        setMessage(m.backingUp(done, count)),
+      const file = await makeBackup(
+        ids,
+        (done, count) => setMessage(m.backingUp(done, count)),
+        { templates },
       );
       setMessage(null);
       download(file, `${name}${BACKUP_EXTENSION}`);
@@ -717,11 +719,11 @@ export const Home = ({
           event.target.value = "";
           if (file) {
             void act(async () => {
-              const { restored, same } = await restoreBackup(
+              const { restored, same, templates } = await restoreBackup(
                 file,
                 m.fromBackup,
               );
-              setMessage(m.restored(restored, same));
+              setMessage(m.restored(restored, same, templates));
             }, m.restoreFailed);
           }
         }}
@@ -782,6 +784,7 @@ export const Home = ({
                 void backup(
                   documents.map((meta) => meta.id),
                   `mmscalidraw-${day()}`,
+                  true,
                 )
               }
             >

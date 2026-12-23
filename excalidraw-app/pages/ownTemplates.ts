@@ -54,6 +54,16 @@ export const listTemplates = async () =>
     await change("readonly", (store) => request<OwnTemplate[]>(store.getAll()))
   ).sort((a, b) => a.createdAt - b.createdAt);
 
+/** One that was kept elsewhere; false when it is here already. */
+export const restoreTemplate = (template: OwnTemplate) =>
+  change("readwrite", async (store) => {
+    if (await request(store.getKey(template.id))) {
+      return false;
+    }
+    await request(store.add(template));
+    return true;
+  });
+
 export const addTemplate = async (file: File) => {
   const { openPdf } = await import("./pdfjs");
   const pdf = await openPdf(file);

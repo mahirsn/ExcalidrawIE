@@ -273,6 +273,26 @@ await run(TABLET, async ({ page: first, check }) => {
     usage.join(),
   );
 
+  // a template of one's own, which belongs to no document
+  const pagesDialog = async (p) => {
+    await p.locator(".main-menu-trigger").click();
+    await p.getByText("Sayfalar ve PDF").click();
+    await p.locator(".mms-pages-dialog").waitFor();
+  };
+  await card("Ders notu").locator(".mms-card__open").click();
+  await canvas().waitFor();
+  await page.waitForTimeout(1000);
+  await pagesDialog(page);
+  await page.locator("[data-add-template]").setInputFiles({
+    name: "Planım.pdf",
+    mimeType: "application/pdf",
+    buffer: samplePdf(),
+  });
+  await page.locator('[data-template="Planım"] img').waitFor();
+  await page.keyboard.press("Escape");
+  await page.locator(".mms-pages-dialog").waitFor({ state: "detached" });
+  await home();
+
   // everything into a file, and from there to another device
   const saving = page.waitForEvent("download");
   await tools("Hepsini yedekle");
@@ -302,7 +322,7 @@ await run(TABLET, async ({ page: first, check }) => {
     buffer: await readFile(file),
   });
   await other
-    .locator("[role=status]", { hasText: "3 not geri geldi" })
+    .locator("[role=status]", { hasText: "3 not geri geldi. Şablon: 1." })
     .waitFor();
   await other.locator("[data-document] img").nth(1).waitFor();
   check(
@@ -315,6 +335,21 @@ await run(TABLET, async ({ page: first, check }) => {
   await other.waitForTimeout(1500);
   await drawnPdf(other, 1);
   check("with the pages of the PDF", true);
+  const pagesOf = async () =>
+    (await readDocument(other)).filter((el) => el.customData?.mmsPage).length;
+  const before = await pagesOf();
+  await pagesDialog(other);
+  await other
+    .locator('[data-template="Planım"] .mms-own-templates__use')
+    .click();
+  await other.locator(".mms-pages-dialog").waitFor({ state: "detached" });
+  await other.waitForTimeout(1200);
+  const after = await pagesOf();
+  check(
+    "and the template, whose pages can be added there",
+    after === before + 2,
+    `${before} → ${after}`,
+  );
   await other.locator(".mms-home-button").click();
   await other.locator("[data-create]").waitFor();
   await other.waitForTimeout(800);

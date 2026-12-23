@@ -154,4 +154,37 @@ await run(TABLET, async ({ page, check, open, shot, scene, fingers }) => {
     "undo takes back what was set up",
     (await behaviors())[end] === undefined,
   );
+
+  // ---- the panel on a phone ----
+  await edge(PIECE);
+  await row("click").waitFor();
+  await page.setViewportSize({ width: 384, height: 682 });
+  await page.waitForTimeout(600);
+  await shot("behaviors-phone");
+  const sides = await panel.evaluate((element) =>
+    [element, ...element.querySelectorAll("button, span")].map((part) => {
+      const { left, right } = part.getBoundingClientRect();
+      return [left, right];
+    }),
+  );
+  const [left, right] = [
+    Math.min(...sides.map((side) => side[0])),
+    Math.max(...sides.map((side) => side[1])),
+  ];
+  check(
+    "the panel fits on a phone",
+    sides.length > 15 && left >= 0 && right <= 384,
+    `${left} … ${right}`,
+  );
+  const bottom = await panel.evaluate(
+    (element) => element.getBoundingClientRect().bottom,
+  );
+  const below = await page
+    .locator(".mobile-shape-actions, .mobile-toolbar")
+    .evaluateAll((bars) => bars.map((bar) => bar.getBoundingClientRect().top));
+  check(
+    "and covers none of the editor's buttons",
+    below.length === 2 && below.every((top) => top >= bottom),
+    `${bottom} / ${below}`,
+  );
 });

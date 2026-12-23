@@ -105,8 +105,9 @@ Sürüm 4.4.48.15. El yazısı motoru, silme ve avuç algılama makine kodundad�
 | PDF'te arama, metin seçme, kopyalama ve vurgulama, vurgulayıcı kalınlığını metne uydurma | Var; taranmış PDF'te metin yok |
 | Ses kaydı ve yazıyla birlikte oynatma | Var; ekran kapalıyken kayıt denenmedi |
 | Kalem türleri, favoriler, şekil düzeltme, lazer, kement, sayfa düzenleme, yer imi | Var |
-| Kesik ve noktalı çizgi, yazıya yer açma, kalemin yanında renkler, seçilen yazının menüsü | Var; Samsung'un kesik çizgiyi çizerken nasıl gösterdiğine bakılmadı |
-| Seçim menüsünde kopyalama ve sıra, PDF'ten kendi şablonu, sayfaya ses dışında ek | Sırada |
+| Kesik ve noktalı çizgi (çizerken de), yazıya yer açma, kalemin yanında renkler, seçilen yazının menüsü (kopyala, kes, çoğalt, sıra), kalem eldeyken parmakla açılan menü | Var; gerçek tablette denenmedi |
+| PDF'ten kendi şablonu, sayfaları başka uygulamayla paylaşma | Var; şablon listesi yedeğe girmiyor |
+| Sayfaya ses dışında ek | Sırada |
 | El yazısını metne ve formüle çevirme, düzeltme | Açık bir model gerekir |
 
 ## Kısmen doğrulanmış

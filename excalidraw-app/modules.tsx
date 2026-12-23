@@ -15,6 +15,7 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { Agents, agentsDialogOpenAtom, useAgentMessages } from "./agents";
 import { useSetAtom } from "./app-jotai";
 import { DocumentBar, DocumentMenuItem } from "./documents";
+import { Eraser } from "./eraser";
 import { isNativeApp } from "./native";
 import { Pages, pagesDialogOpenAtom, usePageMessages } from "./pages";
 import { Pens } from "./pens";
@@ -38,6 +39,7 @@ export const Modules = ({
     <Simulations excalidrawAPI={excalidrawAPI} />
     <Pages excalidrawAPI={excalidrawAPI} />
     <Pens excalidrawAPI={excalidrawAPI} />
+    <Eraser excalidrawAPI={excalidrawAPI} />
     <Shapes excalidrawAPI={excalidrawAPI} />
     <Updates />
     <RoomLinks />

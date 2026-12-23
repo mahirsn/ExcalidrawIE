@@ -1,0 +1,14 @@
+.excalidraw .mms-eraser button {
+  padding: 0;
+}
+
+.mms-eraser-ring {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 10;
+  background: rgb(128 128 128 / 20%);
+  border: 1.5px solid rgb(128 128 128 / 80%);
+  border-radius: 50%;
+  pointer-events: none;
+}

@@ -1,0 +1,133 @@
+/** The eraser for part of a stroke, on the screen of a tablet. */
+import { run, TABLET } from "./run.mjs";
+
+await run(
+  TABLET,
+  async ({ page, check, open, shot, scene, stroke, fingers }) => {
+    await open();
+    const button = (name) =>
+      page.locator(`.mms-eraser button[title="${name}"]`);
+    const ink = async () =>
+      (await scene()).filter((el) => el.type === "freedraw" && !el.isDeleted);
+    const ends = (el) => {
+      const xs = el.points.map(([x]) => el.x + x);
+      return [Math.min(...xs), Math.max(...xs)].map(Math.round);
+    };
+
+    await page.keyboard.press("p");
+    await stroke([300, 300], [700, 300]);
+    await page.keyboard.press("r");
+    await stroke([300, 500], [700, 600]);
+    await page.keyboard.press("p");
+    const [whole] = await ink();
+    check("a stroke to begin with", !!whole);
+
+    await page.keyboard.press("e");
+    await button("Yalnızca dokunduğu mürekkebi sil").waitFor();
+    check(
+      "whole strokes are erased unless asked otherwise",
+      (await button("Çizgiyi ve şekli bütün sil").getAttribute(
+        "aria-pressed",
+      )) === "true",
+    );
+    await button("Yalnızca dokunduğu mürekkebi sil").tap();
+    await button("Büyük silgi").waitFor();
+    await shot("eraser-bar");
+
+    // across the stroke and the rectangle, with the medium one: 32 pixels
+    await stroke([500, 200], [500, 700]);
+    let left = await ink();
+    const gap = left.length === 2 ? ends(left[1])[0] - ends(left[0])[1] : 0;
+    check("the stroke is cut in two", left.length === 2, left.length);
+    check("the gap is as wide as the eraser", gap >= 32 && gap <= 38, gap);
+    check(
+      "both pieces look as the stroke did",
+      left.every(
+        (el) =>
+          el.strokeWidth === whole.strokeWidth &&
+          el.strokeColor === whole.strokeColor &&
+          el.strokeOptions.variability === whole.strokeOptions.variability,
+      ),
+    );
+    check(
+      "a shape isn't ink",
+      (await scene()).some((el) => el.type === "rectangle" && !el.isDeleted),
+    );
+    await shot("eraser-cut");
+
+    await page.keyboard.press("Control+z");
+    left = await ink();
+    check(
+      "one undo gives the stroke back",
+      left.length === 1 &&
+        left[0].id === whole.id &&
+        ends(left[0]).join() === ends(whole).join(),
+      left.map(ends).join(" | "),
+    );
+    await page.keyboard.press("Control+Shift+z");
+    check("redo cuts it again", (await ink()).length === 2);
+    await page.keyboard.press("Control+z");
+
+    // the pen's button erases so too, with a pen in hand
+    await page.keyboard.press("p");
+    await stroke([400, 250], [400, 350], "right");
+    check("the pen's button cuts", (await ink()).length === 2);
+    check(
+      "and draws nothing",
+      (await scene()).every(
+        (el) => el.type !== "freedraw" || Math.abs(el.height) < 5,
+      ),
+    );
+    await page.keyboard.press("Control+z");
+
+    // along the whole stroke
+    await page.keyboard.press("e");
+    await stroke([280, 300], [720, 300]);
+    check("a stroke gone over is gone", (await ink()).length === 0);
+    await page.keyboard.press("Control+z");
+    check("and comes back", (await ink()).length === 1);
+
+    // two fingers don't erase, but zoom
+    const zoom = () =>
+      page
+        .getByText(/^\d+%$/)
+        .first()
+        .textContent();
+    const was = await zoom();
+    await fingers([
+      [[480, 300]],
+      [
+        [480, 300],
+        [560, 300],
+      ],
+      ...Array.from({ length: 10 }, (_, i) => [
+        [480 - i * 10, 300],
+        [560 + i * 10, 300],
+      ]),
+    ]);
+    check(
+      "two fingers zoom",
+      (await zoom()) !== was,
+      `${was} → ${await zoom()}`,
+    );
+    check("and erase nothing", (await ink()).length === 1);
+
+    await button("Çizgiyi ve şekli bütün sil").tap();
+    await page.keyboard.press("Control+0");
+    await page.waitForTimeout(400);
+    const box = (await ink())[0];
+    check(
+      "the drawing is still whole",
+      ends(box).join() === ends(whole).join(),
+    );
+
+    await open();
+    await page.keyboard.press("e");
+    check(
+      "the kind of eraser is remembered",
+      (await button("Çizgiyi ve şekli bütün sil").getAttribute(
+        "aria-pressed",
+      )) === "true",
+    );
+  },
+);

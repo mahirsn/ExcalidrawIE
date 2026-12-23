@@ -1,4 +1,6 @@
 /** Two people draw together; a third opens the link when they have left. */
+import fs from "node:fs";
+
 import { run, TABLET } from "./run.mjs";
 import { drawnPdf, newCanvas, samplePdf } from "./start.mjs";
 
@@ -22,6 +24,15 @@ const pixels = (page, colour) =>
     }
     return count;
   }, colour);
+
+const pen = async (page, y) => {
+  await page.keyboard.press("p");
+  await page.mouse.move(420, y);
+  await page.mouse.down();
+  await page.mouse.move(520, y + 20, { steps: 8 });
+  await page.mouse.move(620, y, { steps: 8 });
+  await page.mouse.up();
+};
 
 const until = async (condition, seconds = 20) => {
   for (let i = 0; i < seconds * 4; i++) {
@@ -214,6 +225,37 @@ await run(TABLET, async ({ page: a, check, open, shot, stroke }) => {
   check("the PDF too", await arrived(c));
   await c.context().close();
 
+  // the server deletes rooms nobody opens for long; the first one has the note
+  const rooms = `${process.argv[3]}/room`;
+  const room = /#room=([\w-]+),/.exec(link)[1];
+  await a.waitForTimeout(1500);
+  if (fs.existsSync(`${rooms}/scenes/${room}`)) {
+    fs.rmSync(`${rooms}/scenes/${room}`);
+    fs.rmSync(`${rooms}/files/rooms/${room}`, { recursive: true });
+    await a.goto(link, { waitUntil: "commit" });
+    check(
+      "a note whose room is gone is still on the device, images and all",
+      await until(
+        async () =>
+          (await pixels(a, "red").catch(() => 0)) > 1000 &&
+          (await a.locator("iframe.mms-simulation").count()) === 1,
+        30,
+      ),
+    );
+    await shot("collab-room-back");
+    await pen(a, 550);
+    await a.waitForTimeout(1500);
+    const d = await join(link);
+    check(
+      "and brings the room back for the others",
+      await until(async () => (await pixels(d, "red")) > 1000, 30),
+    );
+    await d.context().close();
+    await a.goto("about:blank");
+  } else {
+    check("the room is where this test looks for it", !process.argv[3], rooms);
+  }
+
   // the link is copied, the dialog closed, and the phone goes to the
   // messenger: its browser stands still when somebody opens the link
   const hostContext = await a.context().browser().newContext(TABLET);
@@ -222,14 +264,6 @@ await run(TABLET, async ({ page: a, check, open, shot, stroke }) => {
   await host.goto(process.argv[2], { waitUntil: "commit" });
   await newCanvas(host);
   await host.waitForTimeout(800);
-  const pen = async (page, y) => {
-    await page.keyboard.press("p");
-    await page.mouse.move(420, y);
-    await page.mouse.down();
-    await page.mouse.move(520, y + 20, { steps: 8 });
-    await page.mouse.move(620, y, { steps: 8 });
-    await page.mouse.up();
-  };
   await pen(host, 300);
   const awayLink = await start(host);
   await host.mouse.click(150, 600);

@@ -17,7 +17,7 @@ nginx -t && systemctl reload nginx
 
 ## Live collaboration
 
-[`room`](room) relays what people in a session draw and keeps the rooms' drawings and images, up to 5 GB, in `/var/lib/mmscalidraw-room`. It only sees encrypted data: the key is in the part of the link that browsers do not send. It changes rarely and is updated by hand.
+[`room`](room) relays what people in a session draw and keeps the rooms' drawings and images, up to 5 GB, in `/var/lib/mmscalidraw-room`. A room nobody has opened for 180 days (`KEEP_DAYS`, 0 for never) is deleted; who has the note on a device brings the room back by opening it. It only sees encrypted data: the key is in the part of the link that browsers do not send. It changes rarely and is updated by hand.
 
 ```sh
 mkdir -p /usr/local/lib/mmscalidraw/room

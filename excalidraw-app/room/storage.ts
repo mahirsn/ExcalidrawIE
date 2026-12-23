@@ -6,7 +6,10 @@
  */
 import { reconcileElements } from "@excalidraw/excalidraw";
 import { MIME_TYPES, toBrandedType } from "@excalidraw/common";
-import { decompressData } from "@excalidraw/excalidraw/data/encode";
+import {
+  compressData,
+  decompressData,
+} from "@excalidraw/excalidraw/data/encode";
 import {
   decryptData,
   encryptData,
@@ -28,6 +31,9 @@ import type {
 } from "@excalidraw/excalidraw/types";
 
 import { getSyncableElements } from "../data/syncable";
+import { loadFiles } from "../documents/files";
+import { getActiveDocument } from "../documents/session";
+import { documentStore } from "../documents/store";
 
 import type * as Firebase from "../data/firebase";
 import type { SyncableExcalidrawElement } from "../data/syncable";
@@ -128,6 +134,19 @@ export const saveToFirebase: typeof Firebase.saveToFirebase = async (
   throw new Error("Couldn't save the room's drawing: it keeps changing");
 };
 
+/**
+ * The server deletes rooms that aren't opened for long: the note on this
+ * device brings its room back, as it was before it was opened.
+ */
+const loadOwn = async (roomId: string) => {
+  const meta = getActiveDocument();
+  const own =
+    meta?.room === roomId ? await documentStore.loadSnapshot(meta.id) : null;
+  return own?.elements.length
+    ? getSyncableElements(restoreElements(own.elements, null))
+    : null;
+};
+
 export const loadFromFirebase: typeof Firebase.loadFromFirebase = async (
   roomId,
   roomKey,
@@ -135,7 +154,7 @@ export const loadFromFirebase: typeof Firebase.loadFromFirebase = async (
 ) => {
   const stored = await fetchScene(roomId);
   if (!stored) {
-    return null;
+    return loadOwn(roomId);
   }
   const elements = getSyncableElements(
     restoreElements(await decrypt(roomKey, stored.data), null, {
@@ -170,6 +189,22 @@ export const saveFilesToFirebase: typeof Firebase.saveFilesToFirebase = async ({
   return { savedFiles, erroredFiles };
 };
 
+/** An image that went with its room, for the others in it. */
+const saveOwn = async (
+  prefix: string,
+  encryptionKey: string,
+  { id, dataURL, mimeType, created }: BinaryFileData,
+) => {
+  const buffer = await compressData<BinaryFileMetadata>(
+    new TextEncoder().encode(dataURL),
+    {
+      encryptionKey,
+      metadata: { id, mimeType, created, lastRetrieved: Date.now() },
+    },
+  );
+  await saveFilesToFirebase({ prefix, files: [{ id: id as FileId, buffer }] });
+};
+
 export const loadFilesFromFirebase: typeof Firebase.loadFilesFromFirebase =
   async (prefix, decryptionKey, filesIds) => {
     const loadedFiles: BinaryFileData[] = [];
@@ -179,7 +214,13 @@ export const loadFilesFromFirebase: typeof Firebase.loadFilesFromFirebase =
         try {
           const response = await fetch(fileUrl(prefix, id));
           if (!response.ok) {
-            erroredFiles.set(id, true);
+            const [own] = await loadFiles([id]);
+            if (own) {
+              loadedFiles.push(own);
+              await saveOwn(prefix, decryptionKey, own);
+            } else {
+              erroredFiles.set(id, true);
+            }
             return;
           }
           const { data, metadata } = await decompressData<BinaryFileMetadata>(

@@ -32,8 +32,13 @@ export const createStore = async (dir, maxBytes) => {
 
   // one write at a time, so that nothing changes between check and write
   let queue = Promise.resolve();
-  const write = (name, body, { ifMatch, ifNoneMatch }) => {
-    const result = queue.then(async () => {
+  const inTurn = (work) => {
+    const result = queue.then(work);
+    queue = result.catch(() => {});
+    return result;
+  };
+  const write = (name, body, { ifMatch, ifNoneMatch }) =>
+    inTurn(async () => {
       const previous = await read(name);
       if (
         (ifMatch && previous?.etag !== ifMatch) ||
@@ -58,9 +63,49 @@ export const createStore = async (dir, maxBytes) => {
       used += growth;
       return { status: 204, etag: etagOf(body) };
     });
-    queue = result.catch(() => {});
-    return result;
+
+  /** Notes that a room was opened: its drawing is as new as today. */
+  const touch = (room) => {
+    const now = new Date();
+    return fs.utimes(path.join(dir, "scenes", room), now, now).catch(missing);
   };
 
-  return { read, write };
+  /** Deletes the rooms nobody has opened since `before`, in ms. */
+  const expire = (before, isOpen) =>
+    inTurn(async () => {
+      const list = async (name) =>
+        (await fs.readdir(path.join(dir, name)).catch(missing)) ?? [];
+      const rooms = new Set([
+        ...(await list("scenes")),
+        ...(await list("files/rooms")),
+      ]);
+      let count = 0;
+      for (const room of rooms) {
+        const names = [
+          `scenes/${room}`,
+          ...(await list(`files/rooms/${room}`)).map(
+            (file) => `files/rooms/${room}/${file}`,
+          ),
+        ];
+        const stats = await Promise.all(
+          names.map((name) => fs.stat(path.join(dir, name)).catch(missing)),
+        );
+        if (
+          isOpen(room) ||
+          stats.some((stat) => stat && stat.mtimeMs >= before)
+        ) {
+          continue;
+        }
+        await fs.rm(path.join(dir, names[0]), { force: true });
+        await fs.rm(path.join(dir, "files/rooms", room), {
+          recursive: true,
+          force: true,
+        });
+        used -= stats.reduce((sum, stat) => sum + (stat?.size ?? 0), 0);
+        count++;
+      }
+      return count;
+    });
+
+  return { read, write, touch, expire };
 };

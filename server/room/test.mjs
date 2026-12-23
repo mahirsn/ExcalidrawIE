@@ -8,6 +8,8 @@ import test from "node:test";
 
 import { io } from "socket.io-client";
 
+import { createStore } from "./store.mjs";
+
 const ORIGIN = "https://app.test";
 const URL = "http://127.0.0.1:3977";
 const ROOM = "0123456789abcdef0123";
@@ -145,6 +147,35 @@ test("a room relays between its members only", async () => {
   assert.equal(leaked, false);
   a.close();
   stranger.close();
+});
+
+test("rooms nobody opens go, with their files", async (t) => {
+  const place = await fs.mkdtemp(path.join(os.tmpdir(), "rooms-"));
+  t.after(() => fs.rm(place, { recursive: true }));
+  const store = await createStore(place, 100);
+  const names = ["unused01", "opened01", "within01", "newfile1"].flatMap(
+    (room) => [`scenes/${room}`, `files/rooms/${room}/aaaaaaaa`],
+  );
+  names.push("files/rooms/nodrawing/aaaaaaaa", "files/shareLinks/x/aaaaaaaa");
+  const old = new Date(Date.now() - 1e9);
+  for (const name of names) {
+    await store.write(name, Buffer.from("12345678"), {});
+    await fs.utimes(path.join(place, name), old, old);
+  }
+  const more = Buffer.alloc(40);
+  assert.equal((await store.write("scenes/more", more, {})).status, 507);
+  await store.touch("opened01");
+  await store.touch("missing1");
+  const now = new Date();
+  await fs.utimes(path.join(place, names[7]), now, now);
+  const count = await store.expire(Date.now() - 1e8, (r) => r === "within01");
+  assert.equal(count, 2);
+  const left = await Promise.all(names.map((name) => store.read(name)));
+  assert.deepEqual(
+    names.filter((_, i) => left[i]),
+    [...names.slice(2, 8), names[9]],
+  );
+  assert.equal((await store.write("scenes/more", more, {})).status, 204);
 });
 
 test("what is saved outlives a restart", async () => {

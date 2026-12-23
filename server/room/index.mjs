@@ -11,6 +11,7 @@ import { Server } from "socket.io";
 import { createStore } from "./store.mjs";
 
 const MB = 1024 * 1024;
+const DAY = 24 * 60 * 60 * 1000;
 const MAX_SCENE = 10 * MB;
 const MAX_FILE = 6 * MB; // the app stops at 4 MB, before encryption
 
@@ -20,6 +21,7 @@ const {
   STATE_DIRECTORY = "room-data",
   ORIGINS = "",
   MAX_STORED_MB = "5120",
+  KEEP_DAYS = "180",
 } = process.env;
 
 const origins = ORIGINS.split(",").filter(Boolean);
@@ -67,6 +69,9 @@ const handle = async (req, res) => {
     const stored = await store.read(name);
     if (!stored) {
       return end(404);
+    }
+    if (scene) {
+      await store.touch(scene[1]);
     }
     res.writeHead(200, {
       "Content-Type": "application/octet-stream",
@@ -147,6 +152,7 @@ io.on("connection", (socket) => {
       return;
     }
     await socket.join(room);
+    store.touch(room).catch((error) => console.error(error));
     if (members(room).length <= 1) {
       socket.emit("first-in-room");
     } else {
@@ -206,6 +212,25 @@ io.on("connection", (socket) => {
     }
   });
 });
+
+// rooms nobody has opened for so long go; the notes on people's devices stay
+const keep = Number(KEEP_DAYS) * DAY;
+if (keep > 0) {
+  const clean = () =>
+    store
+      .expire(Date.now() - keep, (room) => members(room).length > 0)
+      .then((count) => {
+        if (count) {
+          // eslint-disable-next-line no-console
+          console.log(
+            `deleted ${count} rooms not opened for ${KEEP_DAYS} days`,
+          );
+        }
+      })
+      .catch((error) => console.error(error));
+  void clean();
+  setInterval(clean, DAY).unref();
+}
 
 server.listen(Number(PORT), HOST, () =>
   // eslint-disable-next-line no-console

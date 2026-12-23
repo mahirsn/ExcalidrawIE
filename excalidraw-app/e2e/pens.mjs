@@ -244,4 +244,53 @@ await run(PHONE, async ({ page, check, open, shot, scene, stroke, hold }) => {
   );
   await shot("eraser-phone");
   await only.tap();
+
+  // ---- how the laser looks ----
+  const drawn = (await scene()).length;
+  await page.keyboard.press("k");
+  await page.locator(".mms-laser-bar").waitFor();
+  const laser = async (type, color) => {
+    await page.locator(`[data-laser="${type}"]`).tap();
+    await page.locator(`[data-laser-color="${color}"]`).tap();
+    await page.mouse.move(80, 200);
+    await page.mouse.down();
+    await page.mouse.move(280, 260, { steps: 12 });
+    const beam = await page.evaluate(() => {
+      const trail = document.querySelector('.SVGLayer path[fill="red"]');
+      const { fill, stroke, visibility } = getComputedStyle(trail);
+      const dot = document.querySelector(".mms-laser-point.is-shown");
+      const { x, y, width } = dot?.getBoundingClientRect() ?? {};
+      return {
+        long: trail.getAttribute("d").length > 100,
+        fill,
+        stroke,
+        visibility,
+        dot: dot && [Math.round(x + width / 2), Math.round(y + width / 2)],
+      };
+    });
+    await shot(`laser-${type}-phone`);
+    await page.mouse.up();
+    return beam;
+  };
+  let beam = await laser("line", "rainbow");
+  check(
+    "a laser in all colours",
+    beam.long && beam.fill.includes("#mms-laser-rainbow") && !beam.dot,
+    JSON.stringify(beam),
+  );
+  beam = await laser("outlined", "#1971c2");
+  check(
+    "a white one with an edge",
+    beam.fill === "rgb(255, 255, 255)" && beam.stroke === "rgb(25, 113, 194)",
+    JSON.stringify(beam),
+  );
+  beam = await laser("dot", "#2f9e44");
+  check(
+    "a dot where the pointer is, without a trail",
+    beam.visibility === "hidden" && beam.dot?.join() === "280,260",
+    JSON.stringify(beam),
+  );
+  check("the laser leaves nothing", (await scene()).length === drawn);
+  await page.keyboard.press("v");
+  await page.locator(".mms-laser-bar").waitFor({ state: "detached" });
 });

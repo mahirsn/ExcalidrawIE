@@ -31,6 +31,13 @@ const en = {
   addFavorite: "Add this pen to the favorites",
   removeFavorite: "Remove this pen from the favorites",
   favorite: (name: string) => `Favorite: ${name}`,
+  laser: "Laser pointer",
+  laserType: {
+    line: "Solid laser",
+    outlined: "White laser with an edge",
+    dot: "Dot laser",
+  },
+  rainbow: "Rainbow",
 };
 
 const tr: typeof en = {
@@ -64,6 +71,13 @@ const tr: typeof en = {
   addFavorite: "Bu kalemi favorilere ekle",
   removeFavorite: "Bu kalemi favorilerden çıkar",
   favorite: (name: string) => `Favori: ${name}`,
+  laser: "Lazer",
+  laserType: {
+    line: "Düz lazer",
+    outlined: "Kenarı renkli beyaz lazer",
+    dot: "Nokta lazer",
+  },
+  rainbow: "Gökkuşağı",
 };
 
 export const usePenMessages = () =>

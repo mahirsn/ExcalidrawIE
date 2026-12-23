@@ -23,6 +23,7 @@ import { textLineAt } from "../pages/pageLetters";
 
 import { dashLater } from "./dashes";
 import { eyeIcon, fitIcon, PEN_ICONS, starIcon, straightIcon } from "./icons";
+import { LaserBar, LaserLook } from "./laser";
 import { useMakeRoom } from "./makeRoom";
 import { usePenMessages } from "./messages";
 import {
@@ -171,7 +172,13 @@ const PenBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
     }
   }, [container, isAlone]);
 
-  if (!drawing || appState.viewModeEnabled || appState.zenModeEnabled) {
+  if (appState.viewModeEnabled || appState.zenModeEnabled) {
+    return null;
+  }
+  if (appState.activeTool.type === "laser") {
+    return createPortal(<LaserBar />, slot);
+  }
+  if (!drawing) {
     return null;
   }
 
@@ -400,6 +407,7 @@ export const Pens = ({
   excalidrawAPI ? (
     <>
       <PenBar api={excalidrawAPI} />
+      <LaserLook />
       <SelectionMenu api={excalidrawAPI} />
     </>
   ) : null;

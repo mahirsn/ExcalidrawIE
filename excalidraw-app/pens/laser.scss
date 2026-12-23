@@ -1,0 +1,52 @@
+// "red" is what the editor gives the trail of one's own; others have theirs
+.excalidraw[data-mms-laser] .SVGLayer path[fill="red"] {
+  fill: var(--mms-laser);
+}
+
+.excalidraw[data-mms-laser="outlined"] .SVGLayer path[fill="red"] {
+  fill: #fff;
+  stroke: var(--mms-laser);
+  stroke-width: 5px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+
+.excalidraw[data-mms-laser="dot"] .SVGLayer path[fill="red"] {
+  visibility: hidden;
+}
+
+.excalidraw .mms-laser-colors {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+.excalidraw .mms-laser-point {
+  position: absolute;
+  top: -0.75rem;
+  left: -0.75rem;
+  z-index: 3;
+  width: 1.5rem;
+  height: 1.5rem;
+  background: radial-gradient(#fff 15%, var(--mms-laser) 45%, transparent 70%);
+  border-radius: 50%;
+  opacity: 0;
+  transition: opacity 0.4s;
+  pointer-events: none;
+
+  &.is-rainbow {
+    background: radial-gradient(#fff 15%, red 45%, transparent 70%);
+    animation: mms-laser-hue 2s linear infinite;
+  }
+
+  &.is-shown {
+    opacity: 1;
+    transition: none;
+  }
+}
+
+@keyframes mms-laser-hue {
+  to {
+    filter: hue-rotate(360deg);
+  }
+}

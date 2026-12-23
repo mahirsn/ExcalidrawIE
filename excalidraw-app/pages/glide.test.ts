@@ -2,17 +2,21 @@ import { glideAt, glideOf } from "./glide";
 
 describe("gliding on", () => {
   it("goes farther and longer the faster it was", () => {
-    const [slow, fast] = [glideOf(2000), glideOf(8000)];
+    const [slow, fast] = [glideOf(1000), glideOf(4000)];
     expect(fast.distance).toBeGreaterThan(slow.distance * 5);
     expect(fast.duration).toBeGreaterThan(slow.duration * 2);
-    expect(glideOf(-2000)).toEqual(slow);
+    expect(glideOf(-1000)).toEqual(slow);
     expect(glideOf(0)).toEqual({ duration: 0, distance: 0 });
   });
 
-  it("takes as long as Android's formula says", () => {
-    const { duration, distance } = glideOf(5333);
-    expect(duration).toBeCloseTo(686, -1);
-    expect(distance).toBeCloseTo(1281, -1);
+  it("takes as long as Samsung Notes did on the tablet", () => {
+    // 800 of its pixels in 150 ms, 2.125 to one of ours: measured from the
+    // start of the swipe, it took 1.23 to 1.25 s until the page stood still
+    const { duration, distance } = glideOf(800 / 2.125 / 0.15);
+    expect(duration + 150).toBeGreaterThan(1200);
+    expect(duration + 150).toBeLessThan(1280);
+    expect(distance).toBeGreaterThan(900);
+    expect(distance).toBeLessThan(1000);
   });
 
   it("only slows down, and starts about as fast as it was let go", () => {

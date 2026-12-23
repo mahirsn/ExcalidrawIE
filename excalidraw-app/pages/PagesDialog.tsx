@@ -2,13 +2,16 @@ import { CaptureUpdateAction, newElementWith } from "@excalidraw/excalidraw";
 import { Dialog } from "@excalidraw/excalidraw/components/Dialog";
 import { FilledButton } from "@excalidraw/excalidraw/components/FilledButton";
 import { RadioGroup } from "@excalidraw/excalidraw/components/RadioGroup";
-import { useRef, useState } from "react";
+import { useReducer, useRef, useState } from "react";
 
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
+import { useAtomValue } from "../app-jotai";
+
 import { usePageMessages } from "./messages";
-import { isPdfPage } from "./record";
 import { PaperPicker } from "./PaperPicker";
+import { changePaper, isPdfPage } from "./record";
+import { currentPageAtom } from "./state";
 
 import type { Layout } from "./layout";
 import type { PageSettings } from "./state";
@@ -33,6 +36,18 @@ export const PagesDialog = ({
   const fileRef = useRef<HTMLInputElement>(null);
   const [progress, setProgress] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [onlyThis, setOnlyThis] = useState(false);
+  const [, changed] = useReducer((count: number) => count + 1, 0);
+  const current = useAtomValue(currentPageAtom);
+  const { pages } = getLayout();
+  const page = settings.enabled ? pages[current] : undefined;
+  // then none is chosen for all, and any can be
+  const mixed = pages.some(
+    ({ background }) =>
+      background.kind === "paper" &&
+      background.paper !== null &&
+      background.paper !== settings.paper,
+  );
 
   const run = async (job: () => Promise<void>, failed: string) => {
     setError(null);
@@ -120,10 +135,49 @@ export const PagesDialog = ({
             ]}
           />
           <h3>{m.paper}</h3>
+          {page?.background.kind === "paper" && (
+            <RadioGroup<boolean>
+              name="mms-pages-paper-for"
+              value={onlyThis}
+              onChange={setOnlyThis}
+              choices={[
+                { value: false, label: m.paperAll },
+                { value: true, label: m.paperOne(current + 1) },
+              ]}
+            />
+          )}
           <PaperPicker
             messages={m}
-            value={settings.paper}
-            onChange={(paper) => onChange({ paper })}
+            value={
+              onlyThis && page?.background.kind === "paper"
+                ? page.background.paper ?? settings.paper
+                : mixed
+                ? null
+                : settings.paper
+            }
+            onChange={(paper) => {
+              if (onlyThis && page) {
+                api.updateScene({
+                  elements: changePaper(
+                    api.getSceneElementsIncludingDeleted(),
+                    page,
+                    paper,
+                  ),
+                  captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+                });
+                changed();
+                return;
+              }
+              api.updateScene({
+                elements: changePaper(
+                  api.getSceneElementsIncludingDeleted(),
+                  null,
+                  null,
+                ),
+                captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+              });
+              onChange({ paper });
+            }}
           />
         </>
       )}

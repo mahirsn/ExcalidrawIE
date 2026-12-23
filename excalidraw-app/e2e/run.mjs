@@ -128,6 +128,32 @@ export const run = async (options, test) => {
       await at("mouseReleased", onto ?? end);
       await page.waitForTimeout(150);
     };
+    /** a pen that rests where it lands, then goes somewhere */
+    const penHold = async ([x1, y1], [x2, y2]) => {
+      const at = (type, x, y) =>
+        cdp.send("Input.dispatchMouseEvent", {
+          type,
+          x,
+          y,
+          button: "left",
+          buttons: type === "mouseReleased" ? 0 : 1,
+          clickCount: 1,
+          pointerType: "pen",
+          force: 0.6,
+        });
+      await at("mousePressed", x1, y1);
+      await page.waitForTimeout(800);
+      for (let i = 1; i <= 8; i++) {
+        await at(
+          "mouseMoved",
+          x1 + ((x2 - x1) * i) / 8,
+          y1 + ((y2 - y1) * i) / 8,
+        );
+        await page.waitForTimeout(16);
+      }
+      await at("mouseReleased", x2, y2);
+      await page.waitForTimeout(150);
+    };
     /** fingers from their first place through the others; `rest` before lifting */
     const fingers = async (steps, { rest = 150, between = 16 } = {}) => {
       const touch = (type, spots) =>
@@ -143,7 +169,17 @@ export const run = async (options, test) => {
       await page.waitForTimeout(rest);
       await touch("touchEnd", []);
     };
-    await test({ page, check, open, shot, scene, stroke, hold, fingers });
+    await test({
+      page,
+      check,
+      open,
+      shot,
+      scene,
+      stroke,
+      hold,
+      fingers,
+      penHold,
+    });
     check("no page errors", !errors.length, errors.join(" | ").slice(0, 300));
   } finally {
     await browser.close();

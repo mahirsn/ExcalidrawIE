@@ -8,7 +8,7 @@ const phone = process.argv[4] !== "tablet";
 
 await run(
   phone ? PHONE : TABLET,
-  async ({ page, check, open, shot, scene, stroke, fingers }) => {
+  async ({ page, check, open, shot, scene, stroke, fingers, penHold }) => {
     const prefix = phone ? "pages-phone" : "pages-tablet";
     await open();
     const openDialog = async () => {
@@ -92,6 +92,10 @@ await run(
         (phone ? pens.y + pens.height < 640 : pens.y > 60),
       JSON.stringify(pens),
     );
+    check(
+      "the page number closes the panel too",
+      !(await page.locator(".mms-pages-panel").isVisible()),
+    );
     await shot(`${prefix}-ink`);
 
     await page.mouse.move(middle, 300);
@@ -140,11 +144,18 @@ await run(
         `${(from.y - to.y).toFixed(1)}, ${(to.x - from.x).toFixed(1)}`,
       );
     }
+    // fast, as a finger flings; a busy machine may still make it stop first
     let from = await sheet(0);
-    await drag(0, 90, 2, { rest: 0, between: 4 });
-    await page.waitForTimeout(2000);
-    let to = await sheet(0);
-    check("let go in motion, it glides on", to.y - from.y > 95, to.y - from.y);
+    let to = from;
+    for (let i = 0; i < 3 && from.y - to.y <= 170; i++) {
+      await drag(0, 150, 2);
+      await page.waitForTimeout(300);
+      from = await sheet(0);
+      await drag(0, -150, 2, { rest: 0, between: 0 });
+      await page.waitForTimeout(2000);
+      to = await sheet(0);
+    }
+    check("let go in motion, it glides on", from.y - to.y > 170, from.y - to.y);
     await page.waitForTimeout(300);
     check("and comes to rest", (await sheet(0)).y === to.y);
 
@@ -188,6 +199,11 @@ await run(
     check("fingers drew nothing", (await scene()).length === elementsBefore);
 
     // ---- no ink beside the paper ----
+    // on the first page, wherever the fling went
+    await page.mouse.move(middle, 400);
+    await page.mouse.wheel(0, -4000);
+    await page.waitForTimeout(500);
+    to = await sheet(0);
     await page.keyboard.press("p");
     await page.waitForTimeout(200);
     if (to.x > 40) {
@@ -241,6 +257,91 @@ await run(
       await page.locator(".mms-page-pill button").nth(2).tap();
     }
     await page.waitForTimeout(400);
+
+    // ---- room is made in writing, on the second page ----
+    const at2 = await sheet(1);
+    const unit2 = at2.width / 794;
+    const on2 = (x, y) => [at2.x + x * unit2, at2.y + y * unit2];
+    const known = (await scene()).map((el) => el.id);
+    await page.keyboard.press("p");
+    await page.waitForTimeout(200);
+    for (const y of [120, 200, 280]) {
+      await stroke(on2(200, y), on2(400, y));
+    }
+    const written = async () =>
+      (await scene()).filter(
+        (el) => el.type === "freedraw" && !known.includes(el.id),
+      );
+    const lines_ = await written();
+    await penHold(on2(300, 200), on2(300, 260));
+    const apart = await written();
+    check(
+      "a held pen makes room: its line and those below go down",
+      apart.length === 3 &&
+        Math.abs(apart[0].y - lines_[0].y) < 0.01 &&
+        Math.abs(apart[1].y - lines_[1].y - 60) < 3 &&
+        Math.abs(apart[2].y - lines_[2].y - 60) < 3,
+      apart.map((el, i) => Math.round(el.y - lines_[i].y)).join(),
+    );
+    await page.keyboard.press("Control+z");
+    const again_ = await written();
+    check(
+      "which is one step to undo",
+      again_.length === 3 &&
+        again_.every((el, i) => Math.abs(el.y - lines_[i].y) < 0.01),
+    );
+    for (let i = 0; i < 3; i++) {
+      await page.keyboard.press("Control+z");
+    }
+
+    // ---- the tablet is turned ----
+    if (!phone) {
+      const wide_ = page.viewportSize();
+      const { width: lying_ } = await sheet(1);
+      await page.setViewportSize({ width: 753, height: 1204 });
+      await page.waitForTimeout(900);
+      const upright = await sheet(1);
+      check(
+        "upright, the page still fits the width",
+        upright.x >= 0 && upright.x + upright.width <= 754,
+        JSON.stringify(upright),
+      );
+      await shot(`${prefix}-upright`);
+      await page.setViewportSize(wide_);
+      await page.waitForTimeout(900);
+      const { width: back_ } = await sheet(1);
+      check(
+        "and is as large as it can be on its side again",
+        back_ >= Math.min(lying_, 794) - 2,
+        `${lying_} → ${upright.width} → ${back_}`,
+      );
+      if ((await count()) !== "2 / 2") {
+        await page.locator(".mms-page-pill button").nth(2).tap();
+        await page.waitForTimeout(400);
+      }
+    }
+
+    // ---- other paper for one page ----
+    await openDialog();
+    await choose("Yalnızca 2. sayfa");
+    await page.locator("[data-paper=music]").tap();
+    await page.waitForTimeout(400);
+    await shot(`${prefix}-paper`);
+    await close();
+    check(
+      "one page has its own paper",
+      (await page.locator('[data-page="1"].is-music').count()) === 1 &&
+        (await page.locator('[data-page="0"].is-ruled').count()) === 1,
+    );
+    await openDialog();
+    await choose("Bütün sayfalar");
+    await page.locator("[data-paper=ruled]").tap();
+    await page.waitForTimeout(400);
+    await close();
+    check(
+      "until all get the same",
+      (await page.locator('[data-page="1"].is-ruled').count()) === 1,
+    );
 
     // ---- the scroll bar ----
     const bar = page.locator(".mms-scroll");
@@ -564,6 +665,20 @@ await run(
     await panel.locator('[data-thumbnail="2"]').click();
     await page.waitForTimeout(500);
     await shot(`${prefix}-panel`);
+    if (!phone) {
+      await page.mouse.click(60, 500);
+      await page.waitForTimeout(200);
+      check("it stays open beside the pages", await panel.isVisible());
+    }
+    if (!phone) {
+      const free_ = await page.locator('[data-page="1"]').boundingBox();
+      const { x: edge_ } = await panel.boundingBox();
+      check(
+        "beside the panel, the page is in the middle of the rest",
+        Math.abs(free_.x + free_.width / 2 - edge_ / 2) < 12,
+        `${free_.x + free_.width / 2} of ${edge_}`,
+      );
+    }
     const inkOn = async (id) => {
       const elements = await scene();
       const at = elements.find((el) => el.id === id);

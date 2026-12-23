@@ -1,11 +1,11 @@
 /**
- * How pages glide on when let go: the curve Android's lists follow, slowed
- * down as much as in Samsung Notes (measured there, see docs). Speeds and
- * ways are in pixels of the device.
+ * How pages glide on when let go: the curve Android's lists follow. On the
+ * tablet, Samsung Notes takes as long as this says (see docs). Speeds and
+ * ways are in CSS pixels, 160 to an inch as Android counts them.
  */
 
-/** how strongly it is braked */
-const BRAKE = 3113.4;
+/** gravity in inches, an inch, the friction and the feel Android gives it */
+const BRAKE = 386.0878 * 160 * 0.015 * 0.84;
 /** where the curve goes from slowing to stopping */
 const INFLEXION = 0.35;
 const DECELERATION = Math.log(0.78) / Math.log(0.9);

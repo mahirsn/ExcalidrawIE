@@ -51,7 +51,7 @@ export const PaperPicker = ({
 }: {
   /** outside of the editor there is no language to ask for */
   messages: ReturnType<typeof pageMessages>;
-  value: Paper;
+  value: Paper | null;
   onChange: (paper: Paper) => void;
 }) => {
   return (

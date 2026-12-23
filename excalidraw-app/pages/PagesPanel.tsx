@@ -24,10 +24,13 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { NonDeletedExcalidrawElement } from "@excalidraw/element/types";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
+import { useAtom } from "../app-jotai";
+
 import { arrangePages, clearPage } from "./arrange";
 import { usePageMessages } from "./messages";
 import { holdPdfFiles, onPdfArrival } from "./pdfFiles";
 import { createPages, writeRecord } from "./record";
+import { panelDockedAtom } from "./state";
 import { usePageDrag } from "./usePageDrag";
 
 import type { ReactNode } from "react";
@@ -609,7 +612,7 @@ const Panel = ({
 
 export const PagesPanel = (props: Parameters<typeof Panel>[0]) => {
   const { openSidebar } = useUIAppState();
-  const [docked, setDocked] = useState(true);
+  const [docked, setDocked] = useAtom(panelDockedAtom);
   return (
     <Sidebar
       name={PAGES_PANEL}

@@ -26,7 +26,7 @@ import type {
   ExcalidrawImperativeAPI,
 } from "@excalidraw/excalidraw/types";
 
-import { useAtom, useSetAtom } from "../app-jotai";
+import { useAtom, useAtomValue, useSetAtom } from "../app-jotai";
 import { documentMessages } from "../documents/messages";
 import { getActiveDocument, isFirstShow } from "../documents/session";
 import { documentStore } from "../documents/store";
@@ -41,12 +41,15 @@ import { PdfSearch } from "./PdfSearch";
 import { PdfTextSelection } from "./PdfTextSelection";
 import { handlePagePointers, limitView, viewOf } from "./pointer";
 import { keepLocked } from "./record";
+import { refit } from "./refit";
 import { ScrollBar } from "./ScrollBar";
 import { NO_SEARCH, pdfSearchAtom } from "./search";
 import {
   canvasLockedAtom,
+  currentPageAtom,
   pagesDialogOpenAtom,
   pageSettingsAtom,
+  panelDockedAtom,
 } from "./state";
 import { ZoomPill } from "./ZoomPill";
 
@@ -66,6 +69,9 @@ const WIDE_OFFSETS = { ...OFFSETS, top: 128 };
 
 /** So far the end is pulled up for another page, in screen pixels. */
 const PULL = 120;
+
+/** What the panel takes, in screen pixels. */
+const PANEL_WIDTH = 294;
 
 const useOffsets = () =>
   useEditorInterface().formFactor === "phone" ? OFFSETS : WIDE_OFFSETS;
@@ -94,7 +100,9 @@ const showPage = (
   api.updateScene({
     appState: {
       zoom: { value: zoom } as typeof current,
-      scrollX: width / 2 / zoom - (page.x + page.width / 2),
+      scrollX:
+        (width + offsets.left - offsets.right) / 2 / zoom -
+        (page.x + page.width / 2),
       scrollY: offsets.top / zoom - y,
     },
   });
@@ -116,7 +124,18 @@ const PageView = ({
   const phone = useEditorInterface().formFactor === "phone";
   const [, setOpen] = useAtom(pagesDialogOpenAtom);
   const setSearch = useSetAtom(pdfSearchAtom);
-  const offsets = useOffsets();
+  const base = useOffsets();
+  const { width, height, openSidebar } = useUIAppState();
+  const wasOpen = useRef(false);
+  // the panel stays open beside the pages
+  const beside =
+    useAtomValue(panelDockedAtom) &&
+    width > 3 * PANEL_WIDTH &&
+    openSidebar?.name === PAGES_PANEL;
+  const offsets = useMemo(
+    () => (beside ? { ...base, right: base.right + PANEL_WIDTH } : base),
+    [base, beside],
+  );
   const [inView, setIndex] = useState(0);
   const { pages } = layout;
   // the page that is turned to, by where it is: others may go or come
@@ -136,7 +155,8 @@ const PageView = ({
   layoutRef.current = layout;
   const indexRef = useRef(index);
   indexRef.current = index;
-  const { width, height } = useUIAppState();
+  const setCurrent = useSetAtom(currentPageAtom);
+  useEffect(() => setCurrent(index), [index, setCurrent]);
   const widest = only?.width ?? Math.max(...pages.map((page) => page.width));
   const tallest = only?.height ?? Math.max(...pages.map((page) => page.height));
   // zooming out ends where a whole page fits
@@ -273,10 +293,25 @@ const PageView = ({
   };
   useEffect(() => handlePagePointers(api, () => limitsRef.current), [api]);
 
+  /** how wide the room for the pages was */
+  const roomRef = useRef<number | null>(null);
+  const widestRef = useRef(widest);
+  widestRef.current = widest;
+
   // pages are where the canvas ends
   useEffect(() => {
     const lock = () => {
-      const view = limitView(viewOf(api.getAppState()), limitsRef.current, {
+      const now = viewOf(api.getAppState());
+      const room = width - offsets.left - offsets.right;
+      const before = roomRef.current;
+      roomRef.current = room;
+      if (before !== null) {
+        const zoom = refit(now.zoom, widestRef.current, before, room);
+        // what is at the top stays there
+        now.scrollY += offsets.top / zoom - offsets.top / now.zoom;
+        now.zoom = zoom;
+      }
+      const view = limitView(now, limitsRef.current, {
         width,
         height,
       });
@@ -428,7 +463,16 @@ const PageView = ({
             <button
               type="button"
               title={m.panel}
-              onClick={() => api.toggleSidebar({ name: PAGES_PANEL })}
+              // a press beside a panel that isn't docked closes it already
+              onPointerDown={() => {
+                wasOpen.current = openSidebar?.name === PAGES_PANEL;
+              }}
+              onClick={(event) => {
+                const open = event.detail
+                  ? wasOpen.current
+                  : openSidebar?.name === PAGES_PANEL;
+                api.toggleSidebar({ name: PAGES_PANEL, force: !open });
+              }}
             >
               {Math.min(index, pages.length - 1) + 1} / {pages.length}
             </button>
@@ -560,6 +604,10 @@ const PagesOf = ({ api }: { api: ExcalidrawImperativeAPI }) => {
       }
       started = true;
       enableRef.current();
+      if (meta.type === "paged" && isFirstShow()) {
+        // a new notebook is to be written in
+        api.setActiveTool({ type: "freedraw" });
+      }
       if (meta.pdf?.opened !== false) {
         return;
       }

@@ -330,9 +330,8 @@ export const handlePagePointers = (
     if (speed < SLOWEST) {
       return;
     }
-    const pixels = window.devicePixelRatio;
-    const { duration, distance } = glideOf(speed * pixels * 1000);
-    const way = distance / pixels / speed;
+    const { duration, distance } = glideOf(speed * 1000);
+    const way = distance / speed;
     const began = performance.now();
     let gone = 0;
     const step = (now: number) => {

@@ -988,6 +988,8 @@ const ExcalidrawWrapper = () => {
         isCollaborating={isCollaborating}
         onPointerUpdate={collabAPI?.onPointerUpdate}
         UIOptions={{
+          // tablets on their side have room for a panel beside the pages
+          dockedSidebarBreakpoint: 1000,
           canvasActions: {
             toggleTheme: true,
             export: {

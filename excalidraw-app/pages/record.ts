@@ -106,6 +106,41 @@ export const createPages = (pages: readonly (Rect & PageRecord)[]) =>
     })),
   );
 
+/**
+ * Other paper for one page, or for all of them where `page` is null: then
+ * none has its own any more, and what the document says counts.
+ */
+export const changePaper = (
+  elements: readonly ExcalidrawElement[],
+  page: (Rect & PageRecord & { id: string | null }) | null,
+  paper: Paper | null,
+): ExcalidrawElement[] => {
+  const change = (element: ExcalidrawElement) => {
+    const record = readRecord(element);
+    return record?.background.kind === "paper" &&
+      record.background.paper !== paper
+      ? newElementWith(element, {
+          customData: {
+            ...element.customData,
+            ...writeRecord({
+              ...record,
+              background: { kind: "paper", paper },
+            }),
+          },
+        })
+      : element;
+  };
+  if (page && !page.id) {
+    return [
+      ...createPages([{ ...page, background: { kind: "paper", paper } }]),
+      ...elements,
+    ];
+  }
+  return elements.map((element) =>
+    !page || element.id === page.id ? change(element) : element,
+  );
+};
+
 /** Pages stay locked, also when somebody unlocks everything. */
 export const keepLocked = (elements: readonly ExcalidrawElement[]) =>
   elements.some(

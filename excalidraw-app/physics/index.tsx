@@ -1,6 +1,6 @@
 /**
- * Physics in the drawing: a line and a ball that are selected together can
- * swing. The engine is loaded when it is first played.
+ * Physics in the drawing: things that are selected together can fall, roll,
+ * swing and hit each other. The engine is loaded when it is first played.
  */
 import { useExcalidrawContainer } from "@excalidraw/excalidraw/components/App.context";
 import { CloseIcon, UndoIcon } from "@excalidraw/excalidraw/components/icons";
@@ -13,13 +13,14 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { useHostSlot } from "../hostSlot";
 import { pauseIcon, playIcon } from "../simulations/icons";
 
+import { arrowIcon, trailIcon } from "./icons";
 import { usePhysicsMessages } from "./messages";
-import { findPendulum } from "./pendulum";
+import { findScene } from "./scene";
 import { openStage } from "./stage";
 
 import "./physics.scss";
 
-import type { Pendulum } from "./pendulum";
+import type { Scene } from "./scene";
 import type { Stage } from "./stage";
 
 const place = (container: HTMLElement, slot: HTMLElement) => {
@@ -35,6 +36,7 @@ const PhysicsBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
   const { selectedElementIds, openDialog } = useUIAppState();
   const [playing, setPlaying] = useState(true);
   const [open, setOpen] = useState(false);
+  const [shown, setShown] = useState({ trails: false, arrows: false });
   const stage = useRef<Stage | null>(null);
   const loading = useRef(false);
 
@@ -46,25 +48,23 @@ const PhysicsBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
     stage.current = null;
     setOpen(false);
   };
-  const start = async (pendulum: Pendulum) => {
+  const start = async (scene: Scene) => {
     if (!container || loading.current) {
       return;
     }
     loading.current = true;
     try {
-      const { createSwing } = await import("./engine");
-      stage.current = await openStage(
-        api,
-        container,
-        pendulum,
-        createSwing(pendulum),
-        () => {
+      const { createMotion } = await import("./engine");
+      stage.current = await openStage(api, container, createMotion(scene), {
+        onEnd: () => {
           stage.current = null;
           setOpen(false);
         },
-      );
+        onPull: () => setPlaying(true),
+      });
       api.selection.clear();
       setPlaying(true);
+      setShown({ trails: false, arrows: false });
       setOpen(true);
     } catch (error) {
       // eslint-disable-next-line no-console
@@ -85,6 +85,21 @@ const PhysicsBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
     </button>
   );
 
+  const toggle = (what: keyof typeof shown, icon: React.ReactNode) => (
+    <button
+      type="button"
+      title={m[what]}
+      aria-label={m[what]}
+      aria-pressed={shown[what]}
+      onClick={() => {
+        stage.current?.show(what, !shown[what]);
+        setShown({ ...shown, [what]: !shown[what] });
+      }}
+    >
+      {icon}
+    </button>
+  );
+
   if (open) {
     return createPortal(
       <div className="mms-physics Island" role="toolbar" aria-label={m.title}>
@@ -97,6 +112,8 @@ const PhysicsBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
           },
         )}
         {button(m.reset, UndoIcon, () => stage.current?.reset())}
+        {toggle("trails", trailIcon)}
+        {toggle("arrows", arrowIcon)}
         <span>{m.hint}</span>
         {button(m.close, CloseIcon, close)}
       </div>,
@@ -104,19 +121,19 @@ const PhysicsBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
     );
   }
 
-  const pendulum =
+  const scene =
     !openDialog &&
     Object.keys(selectedElementIds).length > 1 &&
     // a recording that plays hides and shows ink of its own
     !container?.querySelector(".mms-voice")
-      ? findPendulum(api.getSceneElements(), selectedElementIds)
+      ? findScene(api.getSceneElements(), selectedElementIds)
       : null;
-  return pendulum
+  return scene
     ? createPortal(
         <div className="mms-physics Island">
-          <button type="button" onClick={() => start(pendulum)}>
+          <button type="button" onClick={() => start(scene)}>
             {playIcon}
-            {m.swing}
+            {m.start}
           </button>
         </div>,
         slot,

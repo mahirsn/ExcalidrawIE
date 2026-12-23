@@ -1,9 +1,11 @@
 import { useI18n } from "@excalidraw/excalidraw/i18n";
 
 const en = {
-  title: "Pendulum",
-  swing: "Make it swing",
-  hint: "Pull the ball and let go",
+  title: "Physics",
+  start: "Set in motion",
+  hint: "Pull things and let go",
+  trails: "Trails",
+  arrows: "Speeds",
   play: "Play",
   pause: "Pause",
   reset: "Back to the start",
@@ -12,9 +14,11 @@ const en = {
 };
 
 const tr: typeof en = {
-  title: "Sarkaç",
-  swing: "Sarkaç yap",
-  hint: "Topu çekip bırak",
+  title: "Fizik",
+  start: "Hareket ettir",
+  hint: "Tutup çek, bırak",
+  trails: "İzler",
+  arrows: "Hızlar",
   play: "Oynat",
   pause: "Duraklat",
   reset: "Başa dön",

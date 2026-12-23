@@ -95,7 +95,8 @@ Excalidraw'ın `data/LocalData` ve `data/localStorage` dosyaları, bugün `data/
 
 Kurallar gerçek Excalidraw nesnelerinindir. Oynarken nesneler düzenleyicide gizlenir, resimleri onun üstündeki bir tuvalde döner; böylece hiçbir kare belgeye, geri almaya, kayda ya da ortak çizime girmez.
 
-- Kurallar nesnenin `customData.physics` alanında, sahneler bir frame'in `customData.physicsScene` alanında durur. Belgeyle kaydedilir, eski Excalidraw'da bozulmaz.
+- Seçilen çizimden sahne kendiliğinden kurulur (`physics/scene.ts`): daire ve kutu düşer; ucu birine bakan çizgi çubuk, zikzak olan yaydır; öbür çizgiler, yassı kutular ve kilitli nesneler yerinde durur.
+- Henüz yok: kurallar nesnenin `customData.physics` alanında, sahneler bir frame'in `customData.physicsScene` alanında durur. Belgeyle kaydedilir, eski Excalidraw'da bozulmaz.
 - Oynatma sırasında belge değişmez. Duraklatınca nesneler yerinde kalır; sıfırlayınca başlangıca döner.
 - `setElementRenderOverrides` belgeye, geçmişe ve kayda dokunmadan nesne kaydırır ve gizler, **ama döndüremez**. Onunla gizlenir, dönüş ayrı tuvalde çizilir. Bedeli: oynarken nesne, üstünde duran öbür çizimlerin de önünde görünür.
 - Birim: 100 tuval birimi = 1 metre, sahne başına değiştirilebilir. Y aşağı doğrudur.
@@ -116,6 +117,19 @@ Kurallar gerçek Excalidraw nesnelerinindir. Oynarken nesneler düzenleyicide gi
 | Lisans           | MIT         | MIT        | Apache-2.0  |
 
 **Planck** seçildi: gerçek menteşe, çubuk, ip ve yay bağlantıları var, küçük, saf JavaScript. Matter'ın bağlantıları yay gibidir ve en çok enerjiyi o kaybeder. Newton beşiğinde Planck ve Matter hareketi son topa aktardı; Rapier varsayılan ayarlarla toplara dağıttı. Doğruluk yetmezse arayüz sayesinde Rapier'e geçilebilir.
+
+### Bilinen sonuçlarla karşılaştırma
+
+Karede 16 adımla, Node 22'de, Tab S9'da ölçüldü. Birim testleri bunları sınar.
+
+| Düzen | Sonuç |
+| --- | --- |
+| Sarkacın süresi, 60° | Formülden %0,2 kısa |
+| Sarkacın genliği, 30 saniye sonra | %98 |
+| 20° eğimde yuvarlanan top, 1 saniye | Formülden %0,1 kısa |
+| Yayın süresi | Formülden %0,03 kısa |
+| Newton beşiği, 5 top, 40° | Son top %95'ine çıkıyor, ortadakiler %1'den az oynuyor |
+| Yataydan bırakılan çift sarkaç | 10 saniyede enerjinin %16'sı kayboluyor |
 
 ## Davranışlar — KARAR
 

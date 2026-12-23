@@ -4,10 +4,12 @@ import { drawnPdf, samplePdf } from "./start.mjs";
 
 const PIVOT = [600, 200];
 const LONG = 220;
-const ball = Array.from({ length: 25 }, (_, i) => [
-  600 + Math.sin((i / 24) * 2 * Math.PI) * 30,
-  450 - Math.cos((i / 24) * 2 * Math.PI) * 30,
-]);
+const ring = (x, y) =>
+  Array.from({ length: 25 }, (_, i) => [
+    x + Math.sin((i / 24) * 2 * Math.PI) * 30,
+    y - Math.cos((i / 24) * 2 * Math.PI) * 30,
+  ]);
+const ball = ring(600, 450);
 
 await run(TABLET, async ({ page, check, open, shot, scene, hold }) => {
   await open();
@@ -156,6 +158,37 @@ await run(TABLET, async ({ page, check, open, shot, scene, hold }) => {
     (await stage.count()) === 0 &&
       (await page.locator(".mms-physics").count()) === 0,
   );
+
+  // ---- a ball on a slope, with its trail and speed ----
+  await page.keyboard.press("Control+z");
+  await page.keyboard.press("p");
+  await page.waitForTimeout(300);
+  await hold([
+    [350, 250],
+    [575, 335],
+    [800, 420],
+  ]);
+  await hold(ring(431, 244));
+  await page.keyboard.press("v");
+  await page.keyboard.press("Control+a");
+  await page.locator(".mms-physics button").tap();
+  await stage.waitFor();
+  await page.locator('.mms-physics button[title="İzler"]').tap();
+  await page.locator('.mms-physics button[title="Hızlar"]').tap();
+  await page.waitForTimeout(900);
+  await page.locator('.mms-physics button[title="Duraklat"]').tap();
+  await page.waitForTimeout(200);
+  const rolled = await painted(STAGE);
+  await shot("physics-slope");
+  check(
+    "a ball rolls down a slope that stays",
+    rolled.x2 > 500 &&
+      rolled.y2 > 300 &&
+      (await painted("canvas.static")).count > 0,
+    JSON.stringify(rolled),
+  );
+  await page.locator('.mms-physics button[title="Kapat"]').tap();
+  await page.keyboard.press("Control+z");
 
   // ---- on a page of a PDF ----
   await page.keyboard.press("Control+z");

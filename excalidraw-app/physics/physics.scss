@@ -35,6 +35,11 @@
     border-radius: var(--border-radius-lg);
     touch-action: manipulation;
     cursor: pointer;
+
+    &[aria-pressed="true"] {
+      color: var(--color-on-primary-container);
+      background: var(--color-surface-primary-container);
+    }
   }
 
   svg {

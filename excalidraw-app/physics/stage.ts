@@ -1,113 +1,190 @@
 /**
  * Shows drawn things moving. The document stays as it is: they are hidden in
- * the editor for as long, and a picture of them moves on a canvas above, so
+ * the editor for as long, and pictures of them move on a canvas above, so
  * no frame is stored, shared or put in the history.
  */
-import { exportScene, getCommonBounds } from "@excalidraw/excalidraw";
+import {
+  applyDarkModeFilter,
+  exportScene,
+  getCommonBounds,
+} from "@excalidraw/excalidraw";
 
 import type { NonDeletedExcalidrawElement } from "@excalidraw/element/types";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
-import type { Swing } from "./engine";
-import type { Pendulum } from "./pendulum";
+import type { Motion } from "./engine";
+import type { XY } from "./scene";
 
-/** a finger may miss the ball by this much, in screen pixels */
+/** a finger may miss a thing by this much, in screen pixels */
 const MISS = 14;
-/** the speed it is let go with is that of its last moments, in ms */
-const LAST = 80;
-/** radians in a second: faster is a slip of the finger */
-const FASTEST = 12;
-/** the picture is drawn anew when it is enlarged by more than this */
+/** the pictures are drawn anew when enlarged by more than this */
 const BLURRED = 1.4;
 /** larger would take too much memory, in pixels */
 const LARGEST = 4096;
+/** how long a trail is, in moments */
+const TRAIL = 600;
+/** an arrow is as long as the way of this time, in seconds */
+const AHEAD = 0.25;
+const ARROW = "#1971c2";
 
 type Picture = {
   canvas: HTMLCanvasElement;
   x: number;
   y: number;
-  /** in a unit of the drawing */
-  pixels: number;
-  /** what it was taken for: at its largest it has fewer pixels */
-  scale: number;
-  theme: string;
+  width: number;
+  height: number;
 };
 
 const takePicture = async (
   api: ExcalidrawImperativeAPI,
   elements: readonly NonDeletedExcalidrawElement[],
+  theme: "light" | "dark",
   wanted: number,
 ): Promise<Picture> => {
-  const { theme } = api.getAppState();
   const [x1, y1, x2, y2] = getCommonBounds(elements);
   // thick ink goes beyond its points
   const padding =
     10 + 3 * Math.max(...elements.map(({ strokeWidth }) => strokeWidth));
   const size = Math.max(x2 - x1, y2 - y1) + 2 * padding;
-  const pixels = Math.min(wanted, LARGEST / size);
+  const scale = Math.min(wanted, LARGEST / size);
   const canvas = await exportScene({
     type: "canvas",
     data: { elements, files: api.getFiles() },
-    config: { theme, canvasBackgroundColor: false, padding, scale: pixels },
+    config: { theme, canvasBackgroundColor: false, padding, scale },
   });
   return {
     canvas,
     x: x1 - padding,
     y: y1 - padding,
-    pixels,
-    scale: wanted,
-    theme,
+    width: canvas.width / scale,
+    height: canvas.height / scale,
   };
 };
 
 export type Stage = {
   setPlaying(playing: boolean): void;
+  show(what: "trails" | "arrows", shown: boolean): void;
   reset(): void;
   close(): void;
 };
 
-/** `onEnd`: what is played was changed or deleted, by whoever. */
 export const openStage = async (
   api: ExcalidrawImperativeAPI,
   container: HTMLElement,
-  { ids, pivot, ball, radius }: Pendulum,
-  swing: Swing,
-  onEnd: () => void,
+  motion: Motion,
+  {
+    onEnd,
+    onPull,
+  }: {
+    /** what is played was changed or deleted, by whoever */
+    onEnd: () => void;
+    /** something was taken: it plays from then on */
+    onPull: () => void;
+  },
 ): Promise<Stage> => {
-  const find = () =>
-    api.getSceneElements().filter(({ id }) => ids.includes(id));
+  const ids = new Set(motion.parts.flatMap((part) => part.ids));
+  const find = () => api.getSceneElements().filter(({ id }) => ids.has(id));
   const versionOf = () =>
     find()
       .map(({ id, versionNonce }) => `${id}${versionNonce}`)
       .join();
   const elements = find();
   const version = versionOf();
+  const place = new Map(elements.map(({ id }, i) => [id, i]));
+  const parts = [...motion.parts].sort(
+    (a, b) => place.get(a.ids[0])! - place.get(b.ids[0])!,
+  );
   const wantedScale = () =>
     Math.max(1, api.getAppState().zoom.value) * window.devicePixelRatio;
+  const takePictures = async () => {
+    const { theme } = api.getAppState();
+    const scale = wantedScale();
+    const pictures = await Promise.all(
+      parts.map((part) =>
+        takePicture(
+          api,
+          elements.filter(({ id }) => part.ids.includes(id)),
+          theme,
+          scale,
+        ),
+      ),
+    );
+    return { theme, scale, pictures };
+  };
 
-  let picture = await takePicture(api, elements, wantedScale());
+  let taken = await takePictures();
   let taking = false;
   let playing = true;
   let closed = false;
   let frame = 0;
   let before = performance.now();
-  let held: {
-    pointer: number;
-    /** between the finger and the string */
-    apart: number;
-    path: { at: number; angle: number }[];
-  } | null = null;
+  /** the finger that has something */
+  let held: number | null = null;
+  const shown = { trails: false, arrows: false };
+  const colors = motion.bodies.map(
+    ({ ids: [id] }) => elements[place.get(id)!].strokeColor,
+  );
+  let trails: XY[][] = colors.map(() => []);
 
   const canvas = document.createElement("canvas");
   canvas.className = "mms-physics-stage";
   const context = canvas.getContext("2d");
-  const drawn = Math.atan2(ball[1] - pivot[1], ball[0] - pivot[0]);
-  const long = Math.hypot(ball[0] - pivot[0], ball[1] - pivot[1]);
+
+  const drawTrails = (
+    painter: CanvasRenderingContext2D,
+    unit: number,
+    dark: boolean,
+  ) => {
+    painter.lineWidth = 1.5 / unit;
+    painter.globalAlpha = 0.5;
+    trails.forEach((trail, i) => {
+      painter.strokeStyle = dark ? applyDarkModeFilter(colors[i]) : colors[i];
+      painter.beginPath();
+      for (const [x, y] of trail) {
+        painter.lineTo(x, y);
+      }
+      painter.stroke();
+    });
+    painter.globalAlpha = 1;
+  };
+  const drawArrows = (
+    painter: CanvasRenderingContext2D,
+    unit: number,
+    dark: boolean,
+  ) => {
+    painter.lineWidth = 2.5 / unit;
+    painter.strokeStyle = dark ? applyDarkModeFilter(ARROW) : ARROW;
+    for (const { at, speed } of motion.bodies) {
+      const [x, y] = at();
+      const [dx, dy] = speed().map((part) => part * AHEAD);
+      const long = Math.hypot(dx, dy);
+      if (long < 4 / unit) {
+        continue;
+      }
+      const tip = Math.min(10 / unit, long / 2) / long;
+      const [tx, ty] = [x + dx, y + dy];
+      painter.beginPath();
+      painter.moveTo(x, y);
+      painter.lineTo(tx, ty);
+      painter.moveTo(tx - (dx - dy * 0.6) * tip, ty - (dy + dx * 0.6) * tip);
+      painter.lineTo(tx, ty);
+      painter.lineTo(tx - (dx + dy * 0.6) * tip, ty - (dy - dx * 0.6) * tip);
+      painter.stroke();
+    }
+  };
 
   const draw = (now: number) => {
     frame = requestAnimationFrame(draw);
-    if (playing && !held) {
-      swing.advance((now - before) / 1000);
+    if (playing) {
+      motion.advance((now - before) / 1000);
+      if (shown.trails) {
+        motion.bodies.forEach(({ at }, i) => {
+          trails[i].push(at());
+          if (trails[i].length > TRAIL) {
+            trails[i].shift();
+          }
+        });
+      }
     }
     before = now;
     const { width, height, scrollX, scrollY, zoom, theme } = api.getAppState();
@@ -123,12 +200,12 @@ export const openStage = async (
     }
     if (
       !taking &&
-      (theme !== picture.theme || wantedScale() > picture.scale * BLURRED)
+      (theme !== taken.theme || wantedScale() > taken.scale * BLURRED)
     ) {
       taking = true;
-      takePicture(api, elements, wantedScale())
+      takePictures()
         .then((next) => {
-          picture = next;
+          taken = next;
         })
         .catch(() => {})
         .finally(() => {
@@ -139,95 +216,80 @@ export const openStage = async (
       return;
     }
     const unit = zoom.value * ratio;
+    const toView = () =>
+      context.setTransform(unit, 0, 0, unit, scrollX * unit, scrollY * unit);
     context.setTransform(1, 0, 0, 1, 0, 0);
     context.clearRect(0, 0, canvas.width, canvas.height);
-    context.setTransform(
-      unit,
-      0,
-      0,
-      unit,
-      (pivot[0] + scrollX) * unit,
-      (pivot[1] + scrollY) * unit,
-    );
-    context.rotate(swing.angle);
-    context.drawImage(
-      picture.canvas,
-      picture.x - pivot[0],
-      picture.y - pivot[1],
-      picture.canvas.width / picture.pixels,
-      picture.canvas.height / picture.pixels,
-    );
+    context.lineCap = "round";
+    context.lineJoin = "round";
+    toView();
+    if (shown.trails) {
+      drawTrails(context, zoom.value, theme === "dark");
+    }
+    parts.forEach((part, i) => {
+      const picture = taken.pictures[i];
+      toView();
+      context.transform(...part.matrix());
+      context.drawImage(
+        picture.canvas,
+        picture.x,
+        picture.y,
+        picture.width,
+        picture.height,
+      );
+    });
+    if (shown.arrows) {
+      toView();
+      drawArrows(context, zoom.value, theme === "dark");
+    }
   };
 
-  /** Where a finger is, seen from the pivot. */
-  const place = ({ clientX, clientY }: PointerEvent) => {
+  const pointOf = ({ clientX, clientY }: PointerEvent): XY => {
     const { offsetLeft, offsetTop, scrollX, scrollY, zoom } = api.getAppState();
     return [
-      (clientX - offsetLeft) / zoom.value - scrollX - pivot[0],
-      (clientY - offsetTop) / zoom.value - scrollY - pivot[1],
-    ] as const;
+      (clientX - offsetLeft) / zoom.value - scrollX,
+      (clientY - offsetTop) / zoom.value - scrollY,
+    ];
   };
   const stop = (event: Event) => {
     event.preventDefault();
     event.stopImmediatePropagation();
   };
   const onDown = (event: PointerEvent) => {
-    if (held) {
-      // another finger, while one holds the ball
-      if (event.target instanceof HTMLCanvasElement) {
-        stop(event);
-      }
-      return;
-    }
     if (
-      event.button !== 0 ||
       !(event.target instanceof HTMLCanvasElement) ||
       !container.contains(event.target)
     ) {
       return;
     }
-    const [x, y] = place(event);
-    const at = drawn + swing.angle;
-    const away = Math.hypot(x - long * Math.cos(at), y - long * Math.sin(at));
-    if (away > radius + MISS / api.getAppState().zoom.value) {
-      return;
+    if (held !== null) {
+      // another finger, while one has something
+      stop(event);
+    } else if (
+      event.button === 0 &&
+      motion.grab(pointOf(event), MISS / api.getAppState().zoom.value)
+    ) {
+      stop(event);
+      held = event.pointerId;
+      playing = true;
+      onPull();
     }
-    stop(event);
-    held = {
-      pointer: event.pointerId,
-      apart: Math.atan2(y, x) - swing.angle,
-      path: [{ at: event.timeStamp, angle: swing.angle }],
-    };
-    swing.set(swing.angle, 0);
   };
   const onMove = (event: PointerEvent) => {
-    if (held?.pointer !== event.pointerId) {
-      return;
+    if (held === event.pointerId) {
+      stop(event);
+      motion.pull(pointOf(event));
     }
-    stop(event);
-    const [x, y] = place(event);
-    const turned = Math.atan2(y, x) - held.apart - swing.angle;
-    // the short way round
-    const angle = swing.angle + Math.atan2(Math.sin(turned), Math.cos(turned));
-    swing.set(angle, 0);
-    held.path.push({ at: event.timeStamp, angle });
   };
   const onUp = (event: PointerEvent) => {
-    if (held?.pointer !== event.pointerId) {
-      return;
-    }
-    stop(event);
-    const last = held.path.filter(({ at }) => event.timeStamp - at < LAST);
-    held = null;
-    if (last.length > 1) {
-      const [from, to] = [last[0], last[last.length - 1]];
-      const speed =
-        (to.angle - from.angle) / Math.max(0.016, (to.at - from.at) / 1000);
-      swing.set(to.angle, Math.max(-FASTEST, Math.min(FASTEST, speed)));
+    if (held === event.pointerId) {
+      stop(event);
+      held = null;
+      motion.release();
     }
   };
   const whileHeld = (event: Event) => {
-    if (held) {
+    if (held !== null) {
       stop(event);
     }
   };
@@ -270,16 +332,23 @@ export const openStage = async (
 
   container.append(canvas);
   api.setElementRenderOverrides(
-    new Map(ids.map((id) => [id, { opacity: 0 }] as const)),
+    new Map([...ids].map((id) => [id, { opacity: 0 }] as const)),
   );
   frame = requestAnimationFrame(draw);
   return {
     setPlaying: (next) => {
       playing = next;
     },
+    show: (what, next) => {
+      shown[what] = next;
+      if (what === "trails") {
+        trails = colors.map(() => []);
+      }
+    },
     reset: () => {
       held = null;
-      swing.set(0, 0);
+      motion.reset();
+      trails = colors.map(() => []);
     },
     close,
   };

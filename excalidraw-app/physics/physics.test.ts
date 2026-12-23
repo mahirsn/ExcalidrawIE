@@ -1,119 +1,166 @@
-import { newElement } from "@excalidraw/element";
-
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 
-import { createSwing } from "./engine";
-import { findPendulum } from "./pendulum";
+import { createMotion, STIFFNESS } from "./engine";
+import { findScene } from "./scene";
 
-const stroke = (
-  type: "line" | "freedraw",
+import type { XY } from "./scene";
+
+const G = 9.81;
+
+const shape = (
+  type: "ellipse" | "rectangle",
   id: string,
-  x: number,
-  y: number,
-  points: number[][],
-) => ({ id, type, x, y, angle: 0, points } as unknown as ExcalidrawElement);
-
-const circle = (id: string, x: number, y: number, r: number) =>
+  [x, y]: XY,
+  width: number,
+  height: number,
+  more = {},
+) =>
   ({
-    ...newElement({
-      type: "ellipse",
-      x: x - r,
-      y: y - r,
-      width: 2 * r,
-      height: 2 * r,
-    }),
     id,
-  } as ExcalidrawElement);
+    type,
+    x: x - width / 2,
+    y: y - height / 2,
+    width,
+    height,
+    angle: 0,
+    ...more,
+  } as unknown as ExcalidrawElement);
+const ball = (id: string, middle: XY, r: number) =>
+  shape("ellipse", id, middle, 2 * r, 2 * r);
+const line = (id: string, points: XY[], type = "line") =>
+  ({
+    id,
+    type,
+    x: points[0][0],
+    y: points[0][1],
+    angle: 0,
+    points: points.map(([x, y]) => [x - points[0][0], y - points[0][1]]),
+  } as unknown as ExcalidrawElement);
 
-const all = (...ids: string[]) =>
-  Object.fromEntries(ids.map((id) => [id, true]));
+const sceneOf = (...elements: ExcalidrawElement[]) =>
+  findScene(elements, Object.fromEntries(elements.map(({ id }) => [id, true])));
+const play = (...elements: ExcalidrawElement[]) =>
+  createMotion(sceneOf(...elements)!);
 
-describe("what is a pendulum", () => {
-  const line = stroke("line", "line", 100, 100, [
-    [0, 0],
-    [0, 200],
-  ]);
+/** A ball of 20 on a rod, 200 from where it hangs. */
+const pendulum = (name: string, x: number, angle: number) => {
+  const at = (far: number): XY => [
+    x + far * Math.sin(angle),
+    far * Math.cos(angle),
+  ];
+  return [
+    line(`${name}-rod`, [[x, 0], at(180)]),
+    ball(`${name}-ball`, at(200), 20),
+  ];
+};
 
-  it("is a line with a ball at its end, whichever was drawn first", () => {
-    const ball = circle("ball", 100, 310, 20);
-    const other = stroke("line", "line", 100, 300, [
-      [0, 0],
-      [0, -200],
+const expectNear = (got: readonly number[], wanted: readonly number[]) =>
+  wanted.forEach((value, i) => expect(got[i]).toBeCloseTo(value, 3));
+
+describe("what a drawing is made of", () => {
+  it("finds a rod between a ball and the place it hangs from", () => {
+    const scene = sceneOf(...pendulum("a", 100, 0))!;
+    expect(scene.bodies).toMatchObject([{ middle: [100, 200], radius: 20 }]);
+    expect(scene.links).toMatchObject([
+      { type: "rod", from: { body: null }, to: { body: 0 } },
     ]);
-    for (const elements of [
-      [line, ball],
-      [ball, other],
-    ]) {
-      expect(findPendulum(elements, all("line", "ball"))).toMatchObject({
-        pivot: [100, 100],
-        ball: [100, 310],
-        radius: 20,
-      });
-    }
-  });
-
-  it("takes the text in the ball along", () => {
-    const text = { id: "t", type: "text", containerId: "ball" };
-    const elements = [
-      line,
-      circle("ball", 100, 310, 20),
-      text as unknown as ExcalidrawElement,
-    ];
-    expect(findPendulum(elements, all("line", "ball"))?.ids).toEqual([
-      "line",
-      "ball",
-      "t",
-    ]);
-    // one alone, or more than the two, may be anything
-    expect(findPendulum(elements, all("ball"))).toBe(null);
   });
 
   it("can be drawn by hand", () => {
-    const round = Array.from({ length: 30 }, (_, i) => [
-      20 * Math.cos((i / 29) * 6.2) - 20,
-      20 * Math.sin((i / 29) * 6.2),
-    ]);
-    const ball = stroke("freedraw", "ball", 120, 310, round);
-    const string = stroke("freedraw", "line", 100, 100, [
-      [0, 0],
-      [3, 90],
-      [0, 195],
-    ]);
-    const found = findPendulum([string, ball], all("line", "ball"));
-    expect(found?.ball[1]).toBeCloseTo(310, 0);
-    expect(found?.pivot).toEqual([100, 100]);
+    const round = Array.from(
+      { length: 30 },
+      (_, i): XY => [
+        100 + 20 * Math.cos((i / 29) * 6.2),
+        210 + 20 * Math.sin((i / 29) * 6.2),
+      ],
+    );
+    const scene = sceneOf(
+      line("b", round, "freedraw"),
+      line(
+        "l",
+        [
+          [100, 0],
+          [103, 90],
+          [100, 192],
+        ],
+        "freedraw",
+      ),
+    )!;
+    expect(scene.bodies).toHaveLength(1);
+    expect(scene.links).toMatchObject([{ type: "rod", to: { body: 0 } }]);
   });
 
-  it("isn't a ball beside the line, or two lines", () => {
-    expect(
-      findPendulum([line, circle("b", 200, 200, 20)], all("line", "b")),
-    ).toBe(null);
-    expect(findPendulum([line, { ...line, id: "b" }], all("line", "b"))).toBe(
-      null,
+  it("knows a ball that lies on a line from one that hangs on it", () => {
+    const scene = sceneOf(
+      line("floor", [
+        [0, 100],
+        [300, 100],
+      ]),
+      ball("b", [5, 80], 20),
+    )!;
+    expect(scene.links).toHaveLength(0);
+    expect(scene.grounds).toHaveLength(1);
+  });
+
+  it("takes a zigzag for a spring, and what is flat or locked as fixed", () => {
+    const zigzag = Array.from(
+      { length: 13 },
+      (_, i): XY => [i % 12 ? (i % 2 ? 25 : -25) : 0, i * 12],
     );
-    expect(findPendulum([line], {})).toBe(null);
+    const scene = sceneOf(
+      line("s", zigzag),
+      ball("b", [0, 175], 30),
+      shape("rectangle", "floor", [0, 400], 500, 20),
+      shape("rectangle", "wall", [200, 200], 50, 50, { locked: true }),
+    )!;
+    expect(scene.links).toMatchObject([{ type: "spring" }]);
+    expect(scene.bodies).toHaveLength(1);
+    expect(scene.grounds).toHaveLength(2);
+  });
+
+  it("takes the text in a ball along", () => {
+    const text = { id: "t", type: "text", containerId: "a-ball" };
+    const elements = [
+      ...pendulum("a", 0, 0),
+      text as unknown as ExcalidrawElement,
+    ];
+    const scene = findScene(elements, { "a-rod": true, "a-ball": true })!;
+    expect(scene.bodies[0].ids).toEqual(["a-ball", "t"]);
+  });
+
+  it("leaves diagrams, and things alone", () => {
+    const box = shape("rectangle", "a", [0, 0], 100, 60);
+    const arrow = line(
+      "b",
+      [
+        [50, 0],
+        [200, 0],
+      ],
+      "arrow",
+    );
+    expect(
+      sceneOf(box, arrow, shape("rectangle", "c", [250, 0], 100, 60)),
+    ).toBe(null);
+    expect(sceneOf(box)).toBe(null);
   });
 });
 
-describe("how it swings", () => {
-  const start = () =>
-    createSwing({ pivot: [0, 0], ball: [0, 200], radius: 20 });
-
-  /** The mean time of a swing, and how high it still goes. */
+describe("how it moves", () => {
+  /** The mean time of a swing, and how far it still goes. */
   const watch = (angle: number, seconds: number) => {
-    const swing = start();
-    swing.set(angle, 0);
+    const motion = play(...pendulum("a", 0, angle));
     const passed: number[] = [];
     let highest = 0;
-    let last = swing.angle;
+    let last = motion.bodies[0].at()[0];
     for (let frame = 1; frame <= seconds * 240; frame++) {
-      swing.advance(1 / 240);
-      if (last > 0 && swing.angle <= 0) {
-        passed.push((frame - swing.angle / (swing.angle - last)) / 240);
+      motion.advance(1 / 240);
+      const [x] = motion.bodies[0].at();
+      if (last > 0 && x <= 0) {
+        passed.push((frame - x / (x - last)) / 240);
       }
-      last = swing.angle;
+      last = x;
       if (frame > (seconds - 4) * 240) {
-        highest = Math.max(highest, Math.abs(last));
+        highest = Math.max(highest, x);
       }
     }
     return {
@@ -121,38 +168,144 @@ describe("how it swings", () => {
       highest,
     };
   };
-
   // T = 2π √(I / m g L), with the ball's own inertia
-  const small = 2 * Math.PI * Math.sqrt((2 ** 2 + 0.2 ** 2 / 2) / (9.81 * 2));
+  const small = 2 * Math.PI * Math.sqrt((2 ** 2 + 0.2 ** 2 / 2) / (G * 2));
 
-  it("takes as long as the formula says, in small swings", () => {
-    const { period } = watch(0.05, 30);
-    expect(Math.abs(period / small - 1)).toBeLessThan(0.005);
-  });
-
-  it("takes longer when it goes far", () => {
-    // 1.0732 times at 60 degrees, by the elliptic integral
-    const { period } = watch(Math.PI / 3, 20);
+  it("swings as long as the formula says", () => {
+    expect(Math.abs(watch(0.05, 30).period / small - 1)).toBeLessThan(0.005);
+    // 1.0732 times as long at 60 degrees, by the elliptic integral
+    const { period, highest } = watch(Math.PI / 3, 20);
     expect(Math.abs(period / small / 1.0732 - 1)).toBeLessThan(0.01);
+    const start = 200 * Math.sin(Math.PI / 3);
+    expect(highest).toBeGreaterThan(0.95 * start);
+    expect(highest).toBeLessThan(1.001 * start);
   });
 
-  it("nearly keeps its energy", () => {
-    const { highest } = watch(Math.PI / 3, 30);
-    expect(highest).toBeGreaterThan(0.94 * (Math.PI / 3));
-    expect(highest).toBeLessThan(1.001 * (Math.PI / 3));
+  it("rolls down a slope with two thirds of g sin α", () => {
+    const slope = (20 * Math.PI) / 180;
+    const start: XY = [
+      100 + 20 * Math.sin(slope),
+      100 * Math.tan(slope) - 20 * Math.cos(slope),
+    ];
+    const motion = play(
+      line("slope", [
+        [0, 0],
+        [1500, 1500 * Math.tan(slope)],
+      ]),
+      ball("b", start, 20),
+    );
+    for (let i = 0; i < 60; i++) {
+      motion.advance(1 / 60);
+    }
+    const [x, y] = motion.bodies[0].at();
+    const rolled = Math.hypot(x - start[0], y - start[1]) / 100;
+    expect(rolled / ((G * Math.sin(slope)) / 3)).toBeCloseTo(1, 1);
+    // it turned as far as it rolled
+    const [cos, sin] = motion.parts[0].matrix();
+    const turned = rolled / 0.2;
+    expect(Math.cos(Math.atan2(sin, cos) - turned)).toBeGreaterThan(0.98);
   });
 
-  it("hangs still when it hangs down", () => {
-    const swing = start();
-    swing.advance(0.05);
-    expect(Math.abs(swing.angle)).toBeLessThan(1e-6);
+  it("bounces on a spring by Hooke's law", () => {
+    const zigzag = Array.from(
+      { length: 13 },
+      (_, i): XY => [i % 12 ? (i % 2 ? 25 : -25) : 0, i * 12.5],
+    );
+    const motion = play(line("s", zigzag), ball("b", [0, 180], 30));
+    const mass = Math.PI * 0.3 ** 2;
+    const lowest: number[] = [];
+    let [last, was, deepest] = [180, 0, 0];
+    for (let frame = 1; frame <= 2400; frame++) {
+      motion.advance(1 / 240);
+      const [, y] = motion.bodies[0].at();
+      if (was > 0 && y <= last) {
+        lowest.push(frame / 240);
+      }
+      [was, last, deepest] = [y - last, y, Math.max(deepest, y)];
+    }
+    const period = (lowest.at(-1)! - lowest[0]) / (lowest.length - 1);
+    expect(period / (2 * Math.PI * Math.sqrt(mass / STIFFNESS))).toBeCloseTo(
+      1,
+      1,
+    );
+    expect((deepest - 180) / ((200 * mass * G) / STIFFNESS)).toBeCloseTo(1, 1);
+    // the drawn spring reaches from its hook to the ball
+    const [a, b, c, d, e, f] = motion.parts[1].matrix();
+    expectNear([a, b, c, e, f], [1, 0, 0, 0, 0]);
+    expect(d * 150).toBeCloseTo(motion.bodies[0].at()[1] - 30, 1);
   });
 
-  it("goes on with the speed it is let go with", () => {
-    const swing = start();
-    swing.set(0, 1);
-    swing.advance(0.02);
-    expect(swing.speed).toBeGreaterThan(0.98);
-    expect(swing.angle).toBeGreaterThan(0.015);
+  it("hands the hit on in Newton's cradle", () => {
+    const angle = (-40 * Math.PI) / 180;
+    const motion = play(
+      ...pendulum("0", 0, angle),
+      ...[1, 2, 3, 4].flatMap((i) => pendulum(`${i}`, i * 40, 0)),
+    );
+    let [last, others] = [0, 0];
+    for (let i = 0; i < 80; i++) {
+      motion.advance(1 / 60);
+      const moved = motion.bodies.map(({ at }, n) => at()[0] - n * 40);
+      last = Math.max(last, moved[4]);
+      others = Math.max(others, ...moved.slice(1, 4));
+    }
+    const start = 200 * Math.sin(-angle);
+    expect(last / start).toBeGreaterThan(0.9);
+    expect(others / start).toBeLessThan(0.05);
+  });
+
+  it("holds a double pendulum together, and makes no energy", () => {
+    const motion = play(
+      line("a", [
+        [0, 0],
+        [90, 0],
+      ]),
+      ball("A", [100, 0], 10),
+      line("b", [
+        [110, 0],
+        [190, 0],
+      ]),
+      ball("B", [200, 0], 10),
+    );
+    for (let i = 0; i < 300; i++) {
+      motion.advance(1 / 60);
+      const [one] = motion.bodies.map(({ at }) => at());
+      expect(Math.hypot(...one)).toBeCloseTo(100, 0);
+      const energy = motion.bodies.reduce(
+        (sum, { at, speed }) =>
+          sum + Math.hypot(...speed()) ** 2 / 2e4 - (G * at()[1]) / 100,
+        0,
+      );
+      expect(energy).toBeLessThan(0.1);
+    }
+  });
+
+  it("piles boxes on the floor", () => {
+    const motion = play(
+      shape("rectangle", "floor", [0, 300], 600, 20),
+      shape("rectangle", "a", [0, 200], 50, 50),
+      shape("rectangle", "b", [0, 120], 50, 50),
+    );
+    for (let i = 0; i < 240; i++) {
+      motion.advance(1 / 60);
+    }
+    const [a, b] = motion.bodies.map(({ at }) => at());
+    expect(Math.abs(a[1] - 265)).toBeLessThan(1.5);
+    expect(Math.abs(b[1] - 215)).toBeLessThan(2.5);
+  });
+
+  it("goes where it is pulled, and back to the start", () => {
+    const motion = play(...pendulum("a", 0, 0));
+    expect(motion.grab([100, 200], 10)).toBe(false);
+    expect(motion.grab([25, 200], 10)).toBe(true);
+    motion.pull([146, 141]);
+    for (let i = 0; i < 90; i++) {
+      motion.advance(1 / 60);
+    }
+    expect(motion.bodies[0].at()[0]).toBeGreaterThan(110);
+    motion.release();
+    motion.reset();
+    expectNear(motion.bodies[0].at(), [0, 200]);
+    motion.advance(1 / 60);
+    expect(motion.bodies[0].at()[0]).toBeCloseTo(0, 1);
   });
 });

@@ -31,3 +31,16 @@ Dayanak: v0.47.0'ın gerçek tarayıcıda çekilmiş 147 ekran görüntüsü (`e
 | 10 | İngilizce arayüzde örneklerin yazıları Türkçe (tablette görüldü) | küçük | Değiştirildi: örnek, arayüzün dilinde eklenir |
 
 "Değiştirildi" denenler henüz bağımsız olarak yeniden puanlanmadı.
+
+## Üçüncü turun bulguları (v0.51.1)
+
+| # | Bulgu | Önem | Durum |
+| --- | --- | --- | --- |
+| 1 | Telefonda laboratuvar ilk açılışta okunmuyor, "Büyüt" gerekiyor | büyük | Değiştirildi: yazıları okunmayacak kadar küçükse oynatınca büyük görünüm kendiliğinden açılır; elle küçültülünce küçük kalır |
+| 2 | Sayfa panelinde yinelenen yer imi ve gezinme; telefonda alttaki düğmeleri örtüyor | büyük | Değiştirildi: yer imi süzgeci yalnızca yer imi varsa görünür, sayfa numarasının yanındaki yer imi kalktı, telefonda alttaki düğmeler panel açıkken gizli. Tablette kaldılar: paneli açıp kapatan da onlar |
+| 3 | Menülerde Excalidraw'ın bağlantıları ve İngilizce satırları | büyük | Bırakıldı: Excalidraw'ın kendi menüsü ve çevirileri |
+| 4 | Etkileşim ve menteşe panelleri sıkışık, simgesiz | büyük | Kısmen: yalnızca üstündeki satır için var olan satırlar içerlek ve çizgili. Simge eklenmedi |
+| 5 | Eğik düzlemde 17 kontrol | büyük | Bırakıldı: hepsi örneğin istenen içeriği |
+| 6 | Aynı simge birden çok anlamda, kalem şeridi yazısız | küçük | Açık |
+
+Bu düzeltmeler bağımsız olarak puanlanmadı.

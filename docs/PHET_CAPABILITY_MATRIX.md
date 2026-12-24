@@ -8,7 +8,7 @@ Başlıklar PhET'in resmî [meta veri servisinden](https://phet.colorado.edu/ser
 
 | PhET | Durum | Eksik ya da gereken | Öncelik |
 | --- | --- | --- | --- |
-| Projectile Motion | Kurulabilir | Hız karesiyle artan direnç yok | P1 |
+| Projectile Motion | Kurulabilir | Direnç katsayısı elle verilir, cismin biçiminden bulunmaz | P1 |
 | Forces and Motion: Basics | Kurulabilir |  |  |
 | Friction | Kısmen | Yüzey ısınması ve tanecik görünümü yok | P4 |
 | Pendulum Lab | Kurulabilir |  |  |

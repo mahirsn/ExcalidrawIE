@@ -6,7 +6,8 @@ Her adım küçük, tek başına sınanabilir ve geri alınabilir. Biten adım `
 | --- | --- | --- |
 | P0 | Test sonuçlarının dürüstlüğü, yetenek listesi, doğrulama deneyleri, canlı test | Bitti, v0.47.0 |
 | P1 | Malzeme: yoğunluk (kg/m³) ve kalınlık | Bitti, v0.48.0 |
-| P1 | v² ile artan hava direnci, sıcaklık | Bekliyor |
+| P1 | v² ile artan hava direnci | Bitti, v0.52.0; rüzgâr yok |
+| P1 | Sıcaklık | Bekliyor: ısı çözücüsüyle birlikte (P4) |
 | P1 | Zaman çizelgeli animasyon: DNA eşlenmesi, transkripsiyon, translasyon | Bitti, v0.48.0; şekil değiştirme ve animasyonla itme yok |
 | P2 | Kaldırma kuvveti ve katmanlı sıvılar | Bitti, v0.48.0; sıvı akmaz |
 | P2 | Işın izleme: ayna, kırılma, tam yansıma, prizma, mercek | Bitti, v0.48.0; girişim ve kırınım yok |

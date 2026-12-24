@@ -1,0 +1,134 @@
+/** What the samples say, for those who don't read Turkish. */
+export const IN_ENGLISH: Readonly<Record<string, string>> = {
+  // the inclined plane
+  "Eğim açısı": "Slope angle",
+  "Statik sürtünme": "Static friction",
+  "Kinetik sürtünme": "Kinetic friction",
+  Kütle: "Mass",
+  Yerçekimi: "Gravity",
+  "Başlangıç hızı": "Initial speed",
+  "Simülasyon hızı": "Playing speed",
+  Sürtünme: "Friction",
+  "Ağırlık vektörü": "Weight vector",
+  "Normal kuvvet": "Normal force",
+  "Sürtünme kuvveti": "Friction force",
+  "Net kuvvet": "Net force",
+  "Hız vektörü": "Velocity vector",
+  "İvme vektörü": "Acceleration vector",
+  "Kuvvet bileşenleri": "Force components",
+  "İz bırak": "Leave a trace",
+  Hız: "Speed",
+  İvme: "Acceleration",
+  "Kinetik E.": "Kinetic E.",
+  "Potansiyel E.": "Potential E.",
+  "Alınan yol": "Distance",
+  "Hız (m/s) – zaman (s)": "Speed (m/s) – time (s)",
+
+  // the planets
+  "Gezegenleri Güneş'e yakın olandan\nbaşlayarak yörüngelerine sürükle.":
+    "Drag the planets to their orbits,\nthe nearest to the Sun first.",
+  Dünya: "Earth",
+  Merkür: "Mercury",
+  Venüs: "Venus",
+  "Harika! Üçü de yörüngesinde.": "Well done! All three are in orbit.",
+
+  // the circle
+  "Yarıçap r": "Radius r",
+  "Açısal hız ω": "Angular speed ω",
+  "Başlangıç açısı θ₀": "Initial angle θ₀",
+  "Dönülen açı": "Angle turned",
+  "Merkez, yatay": "Centre, across",
+  "Merkez, düşey": "Centre, down",
+  "x ve y (m) – zaman (s)": "x and y (m) – time (s)",
+  "Merkezdeki siyah noktayı sürükle.": "Drag the black dot in the centre.",
+
+  // motor and gears
+  "Motor hızı": "Motor speed",
+  "En büyük tork": "Largest torque",
+  "Büyükte sürtünme": "Friction, large",
+  "Küçük dişli": "Small gear",
+  "Büyük dişli": "Large gear",
+  "Motorun torku": "Motor torque",
+  "Büyük dişliye 4 N·m'den fazla\nsürtünme ver: motor yetmez.":
+    "Give the large gear a friction\nabove 4 N·m: the motor stalls.",
+
+  // waves
+  "Dalga alanı": "Wave field",
+  "Genlik A": "Amplitude A",
+  "Frekans f": "Frequency f",
+  "Dalga hızı v": "Wave speed v",
+  "Faz farkı": "Phase difference",
+  "Düğüm ve karınları göster": "Show nodes and antinodes",
+  "Faz 2πft": "Phase 2πft",
+  "Probdaki dalga": "Wave at the probe",
+  "Probdaki genlik": "Amplitude at the probe",
+  "Yol farkı / λ": "Path difference / λ",
+  "1. kaynak, yatay": "Source 1, across",
+  "1. kaynak, düşey": "Source 1, down",
+  "2. kaynak, yatay": "Source 2, across",
+  "2. kaynak, düşey": "Source 2, down",
+  "Prob, yatay": "Probe, across",
+  "Prob, düşey": "Probe, down",
+  "Sarı kaynakları ve yeşil probu sürükle.":
+    "Drag the yellow sources and the green probe.",
+  Frekans: "Frequency",
+  "İkinci yarığı kapat": "Close the second slit",
+  "Dalga boyu": "Wavelength",
+  "Ölçerdeki genlik": "Amplitude there",
+  "Oynat, sonra yeşil\nölçeri sürükle.": "Play, then drag\nthe green gauge.",
+
+  // light
+  "Odak uzaklığı f": "Focal length f",
+  "Işın sayısı": "Rays",
+  "Cisim uzaklığı": "Object distance",
+  "Görüntü uzaklığı": "Image distance",
+  Büyütme: "Magnification",
+  "Oku ve merceği sürükle.\nHalka: sanal görüntü.":
+    "Drag the arrow and the lens.\nRing: a virtual image.",
+  "Gelme açısı": "Angle of incidence",
+  "Üstteki ortam n₁": "Medium above n₁",
+  "Alttaki ortam n₂": "Medium below n₂",
+  "Sapma açısı": "Deviation",
+  "Sınır açısı": "Critical angle",
+  "n₁ > n₂ iken açıyı büyüt:\nışık geri döner.":
+    "With n₁ > n₂ raise the angle:\nthe light turns back.",
+  "Kırılma indisi n": "Refractive index n",
+  "Abbe sayısı": "Abbe number",
+  "Lambanın açısı": "Angle of the lamp",
+  "Lambayı, prizmayı ve\nperdeyi sürükle.":
+    "Drag the lamp, the prism\nand the screen.",
+
+  // DNA, RNA and proteins
+  Helikaz: "Helicase",
+  Ligaz: "Ligase",
+  "Turuncu kenar: yeni nükleotit": "Orange edge: a new nucleotide",
+  "Primaz, öncüler ve DNA polimeraz çizilmemiştir.":
+    "Primase, primers and DNA polymerase are not drawn.",
+  "Sarmal açılır; kesintisiz zincir uzar":
+    "The helix opens; the leading strand grows",
+  "Birinci Okazaki parçası": "The first Okazaki fragment",
+  "Çatal ilerler": "The fork moves on",
+  "İkinci Okazaki parçası": "The second Okazaki fragment",
+  "Ligaz parçaları birleştirir": "Ligase joins the fragments",
+  "İki DNA: her birinin bir zinciri eski, biri yeni":
+    "Two DNAs: each has one old strand and one new",
+  "5′ kalıp": "5′ template",
+  "RNA polimeraz": "RNA polymerase",
+  "A–U, T–A, G–C, C–G eşleşir: RNA'da T yerine U vardır.":
+    "A–U, T–A, G–C, C–G pair: RNA has U in place of T.",
+  "RNA polimeraz bağlanır": "RNA polymerase binds",
+  "Kalıp zincir okunur, mRNA 5′ → 3′ uzar":
+    "The template is read, mRNA grows 5′ → 3′",
+  "mRNA ayrılır, DNA kapanır": "mRNA leaves, the DNA closes",
+  Ribozom: "Ribosome",
+  "Salınma faktörü": "Release factor",
+  "tRNA'nın antikodonu, mRNA'nın kodonuyla eşleşir.":
+    "The anticodon of the tRNA pairs with the codon of the mRNA.",
+  "Başlama: AUG kodonuna Met taşıyan tRNA gelir":
+    "Initiation: a tRNA with Met comes to the codon AUG",
+  "Uzama: Pro gelir, peptit bağı kurulur":
+    "Elongation: Pro comes, a peptide bond forms",
+  "Uzama: Glu gelir, zincir uzar": "Elongation: Glu comes, the chain grows",
+  "Sonlanma: UAG dur kodonu, protein ayrılır":
+    "Termination: the stop codon UAG, the protein leaves",
+};

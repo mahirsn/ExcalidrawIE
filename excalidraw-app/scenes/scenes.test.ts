@@ -17,6 +17,8 @@ import {
   setParts,
 } from "./model";
 import { createPlayer, TICK } from "./player";
+import { SCENE_SAMPLES } from "./samples";
+import { IN_ENGLISH } from "./samplesInEnglish";
 import { createSession } from "./session";
 
 const G = 9.81;
@@ -483,5 +485,22 @@ describe("a control that is tied by hand", () => {
   it("gives one that counts alike the same number", () => {
     const { bindings } = tie(tie({}, "friction"), "staticFriction");
     expect(bindings![1].range).toBeUndefined();
+  });
+});
+
+describe("the samples", () => {
+  it("say all in English too", () => {
+    const said = SCENE_SAMPLES.flatMap(({ things, stages = [] }) => [
+      ...things.flatMap(({ text = "", control }) => [
+        text,
+        control?.label ?? "",
+      ]),
+      ...stages.map(({ name }) => name),
+    ]);
+    const isTurkish = (text: string) => /[çğıöşüÇĞİÖŞÜ]/.test(text);
+    expect(said.filter((text) => isTurkish(text) && !IN_ENGLISH[text])).toEqual(
+      [],
+    );
+    expect(Object.values(IN_ENGLISH).filter(isTurkish)).toEqual([]);
   });
 });

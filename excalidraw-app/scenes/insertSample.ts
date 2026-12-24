@@ -7,11 +7,7 @@ import {
   newLinearElement,
   newTextElement,
 } from "@excalidraw/element";
-import {
-  CaptureUpdateAction,
-  FONT_FAMILY,
-  ROUNDNESS,
-} from "@excalidraw/excalidraw";
+import { CaptureUpdateAction, FONT_FAMILY } from "@excalidraw/excalidraw";
 
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
@@ -24,9 +20,10 @@ import {
 } from "../simulations/interactTool";
 
 import { renamedPlaces } from "./controls";
-import { drawControls } from "./look";
+import { CORNERS, drawControls } from "./look";
 import { newDefinition } from "./model";
 import { freePlace, HIGH, TOOLS } from "./place";
+import { IN_ENGLISH } from "./samplesInEnglish";
 
 import type { Sample, SampleThing } from "./samples";
 
@@ -77,17 +74,58 @@ const elementOf = (
     height: thing.height ?? 0,
     ...(thing.control && {
       groupIds: [Math.random().toString(36).slice(2, 12)],
-      roundness: { type: ROUNDNESS.ADAPTIVE_RADIUS },
+      roundness: CORNERS,
     }),
   });
+};
+
+/** px at the bottom that the buttons take, to the left and to the right */
+const BUTTONS = [204, 104] as const;
+const EDGE = 16;
+
+/** Between the buttons at the bottom, if it isn't smaller for that. */
+const besideButtons = (
+  width: number,
+  height: number,
+  screen: { width: number; height: number },
+) => {
+  const room = screen.height - TOOLS - HIGH - 4 - EDGE;
+  const zoom = Math.min(1, room / height);
+  const [left, right] = BUTTONS;
+  return zoom * width <= screen.width - left - right ? { left, right } : {};
+};
+
+const inEnglish = (sample: Sample): Sample => {
+  const say = (text: string) => IN_ENGLISH[text] ?? text;
+  return {
+    ...sample,
+    things: sample.things.map((thing) => ({
+      ...thing,
+      ...(thing.text && { text: say(thing.text) }),
+      ...(thing.control?.label && {
+        control: { ...thing.control, label: say(thing.control.label) },
+      }),
+    })),
+    stages: sample.stages?.map((stage) => ({
+      ...stage,
+      name: say(stage.name),
+    })),
+  };
 };
 
 /** Returns the id of the scene. */
 export const insertSample = (
   api: ExcalidrawImperativeAPI,
-  { name, width, height, things, stages = [] }: Sample,
+  sample: Sample,
   isTurkish = true,
 ) => {
+  const {
+    name,
+    width,
+    height,
+    things,
+    stages = [],
+  } = isTurkish ? sample : inEnglish(sample);
   const { scrollX, scrollY, zoom, ...state } = api.getAppState();
   const [x, y] = freePlace(
     [
@@ -155,7 +193,10 @@ export const insertSample = (
     target: [x, y, x + width, y + height],
     fit: "scale-down",
     // the bar of the scene lies above its frame
-    offsets: { ui: true, top: TOOLS + HIGH + 4 },
+    offsets: {
+      ...{ ui: true, top: TOOLS + HIGH + 4 },
+      ...besideButtons(width, height, state),
+    },
   });
   // it was asked for to be used: it is ready for hands
   if (!isInteractTool(api.getAppState().activeTool)) {

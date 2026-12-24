@@ -13,6 +13,9 @@
     justify-content: space-between;
 
     align-items: flex-start;
+    padding-bottom: 0.25rem;
+    margin-bottom: 0.25rem;
+    border-bottom: 1px solid var(--default-border-color);
 
     // on a phone there are more tabs than fit beside each other
     > div {
@@ -21,6 +24,42 @@
       min-width: 0;
     }
   }
+}
+
+// what a row is about, not something to press
+.excalidraw .mms-behaviors .mms-physics__rules span {
+  font-size: 0.8125rem;
+  color: var(--text-primary-color);
+  opacity: 0.7;
+}
+
+// beside what it sets up
+.excalidraw:not(.excalidraw--mobile) .mms-behaviors {
+  &[data-side="right"],
+  &[data-side="left"] {
+    top: 4.5rem;
+    bottom: auto;
+    max-height: calc(100% - 9.5rem);
+    overflow-y: auto;
+    transform: none;
+  }
+
+  &[data-side="right"] {
+    right: 1rem;
+    left: auto;
+  }
+
+  &[data-side="left"] {
+    left: 15rem;
+  }
+}
+
+.excalidraw:has(.compact-shape-actions) .mms-behaviors[data-side="left"] {
+  left: 6rem;
+}
+
+.excalidraw:has(.sidebar--docked) .mms-behaviors[data-side="right"] {
+  right: calc(var(--right-sidebar-width) + 1rem);
 }
 
 .excalidraw .mms-behaviors select {

@@ -3,15 +3,15 @@
  * that show others, steps. They come alive in the interaction mode, and are
  * set up in a panel that the menu opens.
  */
+import { getCommonBounds } from "@excalidraw/excalidraw";
 import { useExcalidrawContainer } from "@excalidraw/excalidraw/components/App.context";
 import {
   adjustmentsIcon,
   CloseIcon,
-  UndoIcon,
 } from "@excalidraw/excalidraw/components/icons";
 import { useUIAppState } from "@excalidraw/excalidraw/context/ui-appState";
 import { MainMenu } from "@excalidraw/excalidraw/index";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
@@ -24,6 +24,7 @@ import { useLightMessages } from "../optics/messages";
 import { useCircuitMessages } from "../circuits/messages";
 import { useGasMessages } from "../gas/messages";
 import { useWaveMessages } from "../waves/messages";
+import { startIcon } from "../scenes/icons";
 import { isPart } from "../scenes/model";
 import { useSceneMessages } from "../scenes/messages";
 import { playIcon } from "../simulations/icons";
@@ -37,6 +38,8 @@ import "../physics/physics.scss";
 import { BehaviorPanel } from "./BehaviorPanel";
 import { useBehaviorMessages } from "./messages";
 import { hasBehaviors, openBehaviors } from "./stage";
+
+import { sideFor } from "./beside";
 
 import "./behaviors.scss";
 
@@ -106,6 +109,27 @@ const BehaviorsOf = ({ api }: { api: ExcalidrawImperativeAPI }) => {
     null,
   );
   const stage = useRef<BehaviorStage | null>(null);
+  // found once for each selection: it doesn't jump while one sets it up
+  const side = useMemo(() => {
+    const chosen = api
+      .getSceneElements()
+      .filter(({ id }) => selectedElementIds[id]);
+    if (!panel || !chosen.length) {
+      return "bottom";
+    }
+    const { scrollX, scrollY, zoom, width, height } = api.getAppState();
+    const [left, top, right, bottom] = getCommonBounds(chosen);
+    return sideFor(
+      [
+        (left + scrollX) * zoom.value,
+        (top + scrollY) * zoom.value,
+        (right + scrollX) * zoom.value,
+        (bottom + scrollY) * zoom.value,
+      ],
+      { width, height },
+      container?.querySelector(".compact-shape-actions") ? 80 : 224,
+    );
+  }, [api, container, panel, selectedElementIds]);
 
   useEffect(() => {
     if (!using || !container) {
@@ -148,7 +172,7 @@ const BehaviorsOf = ({ api }: { api: ExcalidrawImperativeAPI }) => {
       ? createPortal(
           <div className="mms-physics mms-behaviors Island">
             <div>
-              {button(m.again, UndoIcon, () => stage.current?.reset())}
+              {button(m.again, startIcon, () => stage.current?.reset())}
               {steps.all > 0 && (
                 <span role="status">{m.done(steps.done, steps.all)}</span>
               )}
@@ -162,6 +186,7 @@ const BehaviorsOf = ({ api }: { api: ExcalidrawImperativeAPI }) => {
     ? createPortal(
         <div
           className="mms-physics mms-behaviors Island"
+          data-side={side}
           role="dialog"
           aria-label={m.title}
         >

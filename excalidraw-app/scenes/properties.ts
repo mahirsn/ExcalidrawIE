@@ -13,6 +13,12 @@ import {
   readOptics,
 } from "../optics/model";
 import { LIMITS, readRules } from "../physics/rules";
+import {
+  AMOUNTS as WAVE_AMOUNTS,
+  LIMITS as WAVE_LIMITS,
+  amountOf as waveAmountOf,
+  readWave,
+} from "../waves/model";
 
 import { endsOf, placeOf, tiltOf } from "./start";
 
@@ -20,6 +26,8 @@ import type { Pose } from "../animation/timeline";
 import type { Formed } from "../optics/measure";
 import type { Amount, Role } from "../optics/model";
 import type { Light, Thing } from "../optics/trace";
+import type { Amount as WaveAmount, Role as WaveRole } from "../waves/model";
+import type { Waves } from "../waves/scene";
 import type { LiveRule, Motion, Reading } from "../physics/engine";
 import type { Rules } from "../physics/rules";
 import type { Scene } from "../physics/scene";
@@ -77,8 +85,9 @@ export type Context = {
   readonly opacity: Map<string, number>;
   readonly settings: { speed: number; lean: number };
   /** what is set of a source, a glass or a lens, by element */
-  readonly bent: Map<string, Partial<Record<Amount, number>>>;
+  readonly bent: Map<string, Partial<Record<Amount | WaveAmount, number>>>;
   light(): { things: Thing[]; light: Light } | null;
+  readonly waves: Waves | null;
   act(action: Action): void;
   controlValue(id: string, axis?: "x" | "y"): Value;
   setControl(id: string, value: Value): void;
@@ -282,6 +291,55 @@ const imageBy =
     return formed && read(formed);
   };
 const FORMING = ["lens", "mirror"] as const;
+
+const waveOf = (element?: ExcalidrawElement) =>
+  element ? readWave(element) : null;
+/** What a tank, a source or another water is like. */
+const watery = (
+  id: string,
+  name: Name,
+  unit: string,
+  key: WaveAmount,
+  step: number,
+): Property => {
+  const [min, max] = WAVE_LIMITS[key];
+  return {
+    ...named({
+      ...{ id, name, group: "physics", unit },
+      isOf: ({ elements }, own) => {
+        const wave = waveOf(elements.get(own));
+        return !!wave && WAVE_AMOUNTS[wave.is].includes(key);
+      },
+    }),
+    type: "number",
+    ...{ min, max, step, live: true, controls: DIALS },
+    usual: ({ elements }, own) => waveAmountOf(waveOf(elements.get(own))!, key),
+    write: ({ bent }, own, value) => {
+      bent.set(own, {
+        ...bent.get(own),
+        [key]: Math.min(max, Math.max(min, numberOf(value))),
+      });
+    },
+  };
+};
+const waveAt = (
+  id: string,
+  name: Name,
+  unit: string,
+  role: WaveRole,
+  read: (waves: Waves, id: string) => number | undefined,
+  [min, max]: readonly [number, number],
+): Property => ({
+  ...named({
+    ...{ id, name, group: "measure", unit },
+    isOf: ({ elements, waves }, own) =>
+      !!waves && waveOf(elements.get(own))?.is === role,
+  }),
+  type: "number",
+  ...{ min, max, step: 0, live: true, controls: SHOWS },
+  usual: () => 0,
+  read: ({ waves }, own) => (waves && read(waves, own)) ?? NaN,
+});
 
 const vector = (id: Vector, name: Name): Property => ({
   ...named({
@@ -1014,6 +1072,37 @@ export const PROPERTIES: Property[] = [
     ["screen"],
     ({ light }, id) => receivedBy(light, id),
     [0, 1],
+  ),
+
+  // ---- waves on water, in a tank seen from above ----
+  watery("waveSpeed", ["Dalga hızı", "Speed of waves"], "m/s", "speed", 0.05),
+  watery("waveDamping", ["Sönüm", "Dying away"], "1/s", "damping", 0.05),
+  watery("waveFrequency", ["Frekans", "Frequency"], "Hz", "frequency", 0.1),
+  watery("waveAmplitude", ["Genlik", "Amplitude"], "", "amplitude", 0.1),
+  watery("wavePhase", ["Faz", "Phase"], "°", "phase", 5),
+  waveAt(
+    "waterWavelength",
+    ["Dalga boyu", "Wavelength"],
+    "cm",
+    "source",
+    (waves, id) => waves.wavelengthOf(id),
+    [0, 500],
+  ),
+  waveAt(
+    "waveNow",
+    ["Yükseklik", "Height now"],
+    "",
+    "probe",
+    (waves, id) => waves.read(id)?.now,
+    [-2, 2],
+  ),
+  waveAt(
+    "waveHeight",
+    ["Dalganın genliği", "Amplitude there"],
+    "",
+    "probe",
+    (waves, id) => waves.read(id)?.height,
+    [0, 2],
   ),
 
   // ---- the whole scene ----

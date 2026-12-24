@@ -21,6 +21,7 @@ import { atom, useAtom, useSetAtom } from "../app-jotai";
 import { useHostSlot } from "../hostSlot";
 import { later } from "../later";
 import { useLightMessages } from "../optics/messages";
+import { useWaveMessages } from "../waves/messages";
 import { isPart } from "../scenes/model";
 import { playIcon } from "../simulations/icons";
 import {
@@ -44,6 +45,10 @@ const AnimationPanel = later(
 
 const LightPanel = later(
   async () => (await import("../optics/LightPanel")).LightPanel,
+);
+
+const WavePanel = later(
+  async () => (await import("../waves/WavePanel")).WavePanel,
 );
 
 const panelOpenAtom = atom(false);
@@ -72,8 +77,11 @@ const BehaviorsOf = ({ api }: { api: ExcalidrawImperativeAPI }) => {
     useUIAppState();
   const moves = useAnimationMessages();
   const { light } = useLightMessages();
+  const { waves } = useWaveMessages();
   /** what is set up: what hands do with it, or what it does by itself */
-  const [tab, setTab] = useState<"hands" | "itself" | "light">("hands");
+  const [tab, setTab] = useState<"hands" | "itself" | "light" | "waves">(
+    "hands",
+  );
   const isInScene = api
     .getSceneElements()
     .some((element) => selectedElementIds[element.id] && isPart(element));
@@ -154,6 +162,7 @@ const BehaviorsOf = ({ api }: { api: ExcalidrawImperativeAPI }) => {
                   ["hands", moves.byHand],
                   ["itself", moves.byItself],
                   ["light", light],
+                  ["waves", waves],
                 ] as const
               ).map(([name, label]) => (
                 <button
@@ -173,6 +182,8 @@ const BehaviorsOf = ({ api }: { api: ExcalidrawImperativeAPI }) => {
             <>
               {tab === "light" ? (
                 <LightPanel api={api} />
+              ) : tab === "waves" ? (
+                <WavePanel api={api} onMake={isInScene ? undefined : make} />
               ) : (
                 <AnimationPanel
                   key={String(isInScene)}

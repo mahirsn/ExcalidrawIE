@@ -7,6 +7,8 @@
  */
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 
+import { behind, bessel } from "../waves/slits";
+
 import { measure } from "./measure";
 import { TICK } from "./player";
 
@@ -120,6 +122,32 @@ const PRISM: readonly XY[] = [
   [0, -173.205081],
 ];
 
+/** Something for waves: units of the drawing, 1 cm each. */
+const wet = <T extends ExcalidrawElement>(
+  element: T,
+  wave: Record<string, unknown>,
+): T => ({ ...element, customData: { wave } });
+const water = (width: number, height: number, speed: number) =>
+  wet(thing("rectangle", "water", [0, 0, width, height], {}), {
+    ...{ is: "tank", speed },
+  });
+const gauge = (id: string, at: XY) => wet(ball(id, at, {}, 4), { is: "probe" });
+const bar = (id: string, points: readonly XY[]) =>
+  wet(line(id, points), { is: "barrier" });
+/** How high waves of 1 go that leave these places together. */
+const heightOf = (from: readonly XY[], at: XY, wavelength: number) => {
+  const all = from.map(([x, y]) =>
+    bessel((2 * Math.PI * Math.hypot(at[0] - x, at[1] - y)) / wavelength),
+  );
+  return (
+    Math.PI *
+    Math.hypot(
+      all.reduce((sum, [j]) => sum + j, 0),
+      all.reduce((sum, [, y]) => sum + y, 0),
+    )
+  );
+};
+
 /** What `of` should show; `share` of it, and at least `least`, may be off. */
 const says = (
   of: string,
@@ -208,6 +236,58 @@ const fluid = (
   });
 /** nothing but Archimedes */
 const STILL = { resistance: 0, calming: 0 };
+
+const TWO_WAVES: readonly XY[] = [
+  // where they add up, and where they put each other out
+  [400, 200],
+  [400, 285],
+  [300, 330],
+];
+/** Straight waves of 50 cm come to a wall; gauges stand 3 m behind it. */
+const behindSlits = (
+  id: string,
+  title: Experiment["title"],
+  slits: readonly XY[],
+  rows: readonly number[],
+): Experiment => {
+  const [wall, wavelength] = [150, 50];
+  const heights = behind(
+    slits,
+    wavelength,
+    rows.map((y) => [450 - wall, y]),
+  );
+  const edges = [-100, ...slits.flat(), 600];
+  return {
+    ...{ id, mechanism: "wave", title },
+    formula:
+      "u = (k/2)·|∫ w·H₀(k·r) ds|, with w from (k/2)·∫ w·H₀ ds = 1 in the slits",
+    parts: [
+      water(500, 500, 2),
+      wet(
+        line("from", [
+          [50, -100],
+          [50, 600],
+        ]),
+        { is: "source", frequency: 4 },
+      ),
+      ...edges.flatMap((top, i) =>
+        i % 2
+          ? []
+          : [
+              bar(`bar${i}`, [
+                [wall, top],
+                [wall, edges[i + 1]],
+              ]),
+            ],
+      ),
+      ...rows.map((y) => gauge(`y${y}`, [450, y])),
+    ],
+    seconds: 3.5,
+    expect: rows.map((y, i) =>
+      says(`y${y}`, "waveHeight", 3.5, heights[i], 0.05, 0.03),
+    ),
+  };
+};
 
 export const EXPERIMENTS: readonly Experiment[] = [
   {
@@ -786,6 +866,114 @@ export const EXPERIMENTS: readonly Experiment[] = [
     seconds: 0.1,
     expect: [says("mirror", "imageDistance", 0, 300, 0.001)],
   },
+  {
+    id: "two_waves",
+    mechanism: "wave",
+    title: { en: "Two sources on water", tr: "Suda iki kaynak" },
+    formula: "u = π·|H₀(k·r₁) + H₀(k·r₂)|, k = 2π·f/c",
+    parts: [
+      water(500, 400, 2),
+      ...[150, 250].map((y, i) =>
+        wet(ball(`from${i}`, [100, y], {}, 5), { is: "source", frequency: 4 }),
+      ),
+      ...TWO_WAVES.map((at, i) => gauge(`at${i}`, at)),
+    ],
+    seconds: 3,
+    expect: [
+      says("from0", "waterWavelength", 0, 50, 0, 1e-6),
+      ...TWO_WAVES.map((at, i) =>
+        says(
+          ...([`at${i}`, "waveHeight", 3] as const),
+          heightOf(
+            [
+              [100, 150],
+              [100, 250],
+            ],
+            at,
+            50,
+          ),
+          ...([0, 0.06] as const),
+        ),
+      ),
+    ],
+  },
+  {
+    id: "standing_wave",
+    mechanism: "wave",
+    title: { en: "A wave thrown back by a wall", tr: "Duvardan dönen dalga" },
+    formula: "|u| = 2·|cos(k·d)|: 2 at the wall, 0 a quarter wave before it",
+    parts: [
+      water(500, 120, 2),
+      wet(
+        line("from", [
+          [200, -100],
+          [200, 220],
+        ]),
+        { is: "source", frequency: 2 },
+      ),
+      ...[0, 120].map((y) =>
+        bar(`side${y}`, [
+          [-100, y],
+          [600, y],
+        ]),
+      ),
+      bar("wall", [
+        [400, -10],
+        [400, 130],
+      ]),
+      gauge("crest", [350, 60]),
+      gauge("still", [375, 60]),
+    ],
+    seconds: 6,
+    expect: [
+      says("crest", "waveHeight", 6, 2, 0.05),
+      says("still", "waveHeight", 6, 0, 0, 0.1),
+    ],
+  },
+  {
+    id: "shallow_water",
+    mechanism: "wave",
+    title: { en: "A wave comes to shallow water", tr: "Sığ suya geçen dalga" },
+    formula: "|u₂| = 2·c₂/(c₁ + c₂)",
+    parts: [
+      water(500, 120, 2),
+      wet(thing("rectangle", "shallow", [250, -20, 400, 160], {}), {
+        ...{ is: "medium", speed: 1 },
+      }),
+      wet(
+        line("from", [
+          [100, -100],
+          [100, 220],
+        ]),
+        { is: "source", frequency: 2 },
+      ),
+      ...[0, 120].map((y) =>
+        bar(`side${y}`, [
+          [-100, y],
+          [600, y],
+        ]),
+      ),
+      gauge("there", [400, 60]),
+    ],
+    seconds: 7,
+    expect: [says("there", "waveHeight", 7, 2 / 3, 0, 0.05)],
+  },
+  behindSlits(
+    "two_slits",
+    { en: "One wave through two slits", tr: "Çift yarıkta girişim" },
+    [
+      [185, 215],
+      [285, 315],
+    ],
+    [250, 335, 410],
+  ),
+  behindSlits(
+    "one_slit",
+    { en: "One wave through a wide slit", tr: "Tek yarıkta kırınım" },
+    [[190, 310]],
+    // the first dark place is where sin θ = λ/a
+    [250, 330, 387],
+  ),
   {
     id: "atwood",
     mechanism: "pulley",

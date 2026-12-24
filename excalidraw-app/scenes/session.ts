@@ -13,6 +13,8 @@ import { createPlay } from "../behaviors/play";
 import { tellLight } from "../optics/measure";
 import { readOptics } from "../optics/model";
 import { thingsOf as thingsOfLight, trace } from "../optics/trace";
+import { readWave } from "../waves/model";
+import { createWaves } from "../waves/scene";
 import { readRules } from "../physics/rules";
 
 import { DISPLAYS, NUMERIC, onStep, shareOf } from "./controls";
@@ -25,6 +27,8 @@ import { controlsOf, physicsOfThings, thingsOf } from "./things";
 import type { Look, Timeline } from "../animation/timeline";
 import type { Play } from "../behaviors/play";
 import type { Amount } from "../optics/model";
+import type { Amount as WaveAmount } from "../waves/model";
+import type { Waves } from "../waves/scene";
 import type { Light, Thing } from "../optics/trace";
 import type { LiveRule, Matrix } from "../physics/engine";
 import type { XY } from "../physics/scene";
@@ -83,6 +87,8 @@ export type Session = {
   readonly end: number;
   /** its light as it is now; null where nothing has to do with light */
   light(): { things: Thing[]; light: Light } | null;
+  /** its tanks of water; null where there are none */
+  readonly waves: Waves | null;
   opacityOf(id: string): number;
   lookOf(id: string): Look | null;
   /** Goes to a moment, forward or back. */
@@ -151,7 +157,8 @@ export const createSession = (
   const animated = new Set(timeline?.moving.flatMap(({ ids }) => ids));
   const optical = things.filter((element) => readOptics(element));
   const isLoose = (element: ExcalidrawElement) =>
-    optical.includes(element) &&
+    (optical.includes(element) ||
+      ![undefined, "tank", "medium"].includes(readWave(element)?.is)) &&
     !physical.has(element.id) &&
     !animated.has(element.id);
   const play = createPlay(things, (element) => {
@@ -244,7 +251,7 @@ export const createSession = (
   const trailing = new Set<string>();
   const opacity = new Map<string, number>();
   const settings = { speed, lean: 0 };
-  const bent = new Map<string, Partial<Record<Amount, number>>>();
+  const bent = new Map<string, Partial<Record<Amount | WaveAmount, number>>>();
   let isDirty = true;
   let isRestarted = false;
 
@@ -315,6 +322,9 @@ export const createSession = (
     settings,
     bent,
     light: () => lightNow(),
+    get waves() {
+      return waves;
+    },
     act: () => {},
     controlValue: (id) => valueOf(id) ?? 0,
     // what is bound to another control is asked for by that one
@@ -373,6 +383,31 @@ export const createSession = (
       shone = { key, things: all, light: trace(all) };
     }
     return shone;
+  };
+
+  /** where things are, for all that asks one after the other */
+  let placed: ReturnType<typeof placesNow> = new Map();
+  const tanks = createWaves(
+    things,
+    {
+      placeOf: (id) => placed.get(id),
+      setOf: (id) => bent.get(id),
+      isSeen: (id) => opacityOf(id) > 0,
+    },
+    fine,
+  );
+  const anew =
+    <T extends unknown[], R>(of: (...given: T) => R) =>
+    (...given: T) => {
+      placed = placesNow();
+      return of(...given);
+    };
+  const waves: Waves | null = tanks && {
+    tick: anew(tanks.tick),
+    tanks: anew(tanks.tanks),
+    read: anew(tanks.read),
+    wavelengthOf: anew(tanks.wavelengthOf),
+    tell: anew(tanks.tell),
   };
 
   // ---- formulas ----
@@ -865,6 +900,7 @@ export const createSession = (
       isDirty = true;
       settle();
     }
+    waves?.tick(TICK, player.steps());
     if (player.steps() % EVERY === 0) {
       takePoints();
     }
@@ -962,6 +998,7 @@ export const createSession = (
       settle();
       return lightNow();
     },
+    waves,
     timeline,
     end:
       timeline && !timeline.endless && !drawn?.bodies.length && !controls.size
@@ -985,6 +1022,8 @@ export const createSession = (
       things
         .filter(
           (element) =>
+            // water is painted anew each moment, and all in it above that
+            !!waves ||
             bound.has(element.id) ||
             animated.has(element.id) ||
             unitOf.has(element.id) ||
@@ -1136,6 +1175,7 @@ export const createSession = (
       return {
         ...player.state(),
         ...(shines && { light: tellLight(shines.things, shines.light) }),
+        ...(waves && { waves: waves.tell() }),
         ...(timeline && {
           animated: timeline.moving.map(({ id }) => {
             const pose = timeline.pose(id, player.time())!;

@@ -671,6 +671,8 @@ export const openHost = (
     }
     const ropes =
       session.player().motion?.parts.filter(({ path }) => path) ?? [];
+    // nothing to see before the first step
+    const tanks = session.player().time() ? session.waves?.tanks() ?? [] : [];
     order.forEach((ids, i) => {
       toView();
       const opacity = session.opacityOf(ids[0]);
@@ -693,7 +695,34 @@ export const openHost = (
       const looks = taken.looks.get(ids[0]);
       const look = looks && session.lookOf(ids[0]);
       if (!looks || !look) {
-        put(taken.pictures[i]);
+        const tank = tanks.find(({ id }) => id === ids[0]);
+        const element = tank && session.context.elements.get(tank.id)!;
+        const isClear = element?.backgroundColor === "transparent";
+        if (!isClear) {
+          put(taken.pictures[i]);
+        }
+        if (tank && element) {
+          const { x, y, width, height } = tank.box;
+          const own = fields.get(tank.id) ?? createFieldPainter();
+          fields.set(tank.id, own);
+          painter.save();
+          toView();
+          painter.beginPath();
+          if (element.roundness && painter.roundRect) {
+            // as the editor rounds its boxes
+            const round = Math.min(32, Math.min(width, height) / 4);
+            painter.roundRect(x, y, width, height, round);
+          } else {
+            painter.rect(x, y, width, height);
+          }
+          painter.clip();
+          own.paint(painter, tank.box, tank.paint, dark);
+          painter.restore();
+        }
+        if (isClear) {
+          // its edge lies above the waves
+          put(taken.pictures[i]);
+        }
         return;
       }
       // from one color to another: the second is laid over the first

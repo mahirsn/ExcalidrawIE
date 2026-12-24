@@ -106,7 +106,8 @@ export const insertSample = (
   const made = things.map((thing) => elementOf(thing, [x, y], frame.id));
   const names = new Map(things.map(({ id }, i) => [id, made[i].id]));
   const elements = made.map((element, i) => {
-    const { physics, control, behavior, animation, optics, group } = things[i];
+    const { physics, control, behavior, animation, optics, wave, group } =
+      things[i];
     return {
       ...element,
       ...(group && { groupIds: [`${frame.id}-${group}`] }),
@@ -114,6 +115,7 @@ export const insertSample = (
         scenePart: element.id,
         ...(physics && { physics }),
         ...(optics && { optics }),
+        ...(wave && { wave }),
         ...(animation?.length && {
           animation: animation.map((step) => ({
             ...step,

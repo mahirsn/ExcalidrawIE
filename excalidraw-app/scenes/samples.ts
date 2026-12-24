@@ -3,6 +3,7 @@
  * which can be changed like any other. Told as data, so that tests play the
  * very same ones that people get.
  */
+import { SLITS } from "./sampleOfWaves";
 import { LENS, PRISM, REFRACTION } from "./samplesOfLight";
 import { REPLICATION, TRANSCRIPTION, TRANSLATION } from "./samplesOfLife";
 
@@ -31,6 +32,8 @@ export type SampleThing = {
   physics?: Record<string, unknown>;
   /** see optics/model.ts */
   optics?: Record<string, unknown>;
+  /** see waves/model.ts */
+  wave?: Record<string, unknown>;
   /** see animation/model.ts */
   animation?: readonly Record<string, unknown>[];
   control?: Partial<Omit<Control, "bindings">> & {
@@ -594,6 +597,7 @@ export const SCENE_SAMPLES: readonly Sample[] = [
   ORBITS,
   CIRCLE,
   WAVES,
+  SLITS,
   LENS,
   REFRACTION,
   PRISM,

@@ -4,6 +4,7 @@ import type { ExcalidrawElement } from "@excalidraw/element/types";
 import { readAnimation } from "../animation/model";
 import { readBehavior } from "../behaviors/model";
 import { readOptics } from "../optics/model";
+import { readWave } from "../waves/model";
 import { unitsOf } from "../behaviors/play";
 import { readRules } from "../physics/rules";
 import { findScene } from "../physics/scene";
@@ -29,6 +30,10 @@ export const controlsOf = (elements: readonly ExcalidrawElement[]) =>
       return control ? [[element.id, control] as const] : [];
     }),
   );
+/** Light and waves meet it: it is no body, unless somebody says so. */
+const isForWaves = (element: ExcalidrawElement) =>
+  !!(readOptics(element) || readWave(element));
+
 /** The parts of a scene that aren't controls. */
 export const thingsOf = (elements: readonly ExcalidrawElement[]) =>
   elements.filter(
@@ -60,7 +65,7 @@ export const physicsOfThings = (things: readonly ExcalidrawElement[]) => {
   const animated = animatedOf(things);
   if (
     (animated.size ||
-      things.some((element) => readBehavior(element) || readOptics(element))) &&
+      things.some((element) => readBehavior(element) || isForWaves(element))) &&
     !things.some(({ customData }) => customData?.physics)
   ) {
     // an exercise, an animation, light: its circles are drawn, and don't fall
@@ -71,7 +76,7 @@ export const physicsOfThings = (things: readonly ExcalidrawElement[]) => {
       !isOnlyDrawn(element) &&
       !animated.has(element.id) &&
       // a lens is a body only if somebody says so
-      (!!element.customData?.physics || !readOptics(element)),
+      (!!element.customData?.physics || !isForWaves(element)),
   );
   return findScene(
     falling,

@@ -31,7 +31,7 @@ describe("what the engine says it can do", () => {
   });
   it("says what isn't there", () => {
     const { mechanisms } = tellCapabilities() as any;
-    expect(mechanisms.find(({ id }: any) => id === "wave").validation).toBe(
+    expect(mechanisms.find(({ id }: any) => id === "motor").validation).toBe(
       "not_implemented",
     );
     expect((tellCapabilities("spring") as any).properties[0].unit).toBe("N/m");

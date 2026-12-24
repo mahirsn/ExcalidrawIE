@@ -12,6 +12,7 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { readAnimation } from "../animation/model";
 import { readBehavior } from "../behaviors/model";
 import { readOptics } from "../optics/model";
+import { readWave } from "../waves/model";
 
 import { readControl } from "./controls";
 import {
@@ -87,6 +88,7 @@ export const canConvert = (elements: Elements, selected: Selection) => {
         readBehavior(part) ||
         readControl(part.customData) ||
         readOptics(part) ||
+        readWave(part) ||
         readAnimation(part).length > 0,
     )
   );

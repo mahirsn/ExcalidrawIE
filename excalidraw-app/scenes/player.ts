@@ -8,6 +8,7 @@ import { createMotion } from "../physics/engine";
 import type { tellLight } from "../optics/measure";
 import type { Matrix, Motion } from "../physics/engine";
 import type { Scene, XY } from "../physics/scene";
+import type { Told } from "../waves/scene";
 
 /** the length of a step, in seconds */
 export const TICK = 1 / 120;
@@ -55,6 +56,8 @@ export type SceneState = {
   links: { id: string; type: string; length: number; force: number }[];
   /** images, angles, and what comes to screens */
   light?: ReturnType<typeof tellLight>;
+  /** tanks of water: what is sent there, and what is measured */
+  waves?: Told[];
   /** what moves by steps of its own: its middle, and how it looks */
   animated?: {
     id: string;

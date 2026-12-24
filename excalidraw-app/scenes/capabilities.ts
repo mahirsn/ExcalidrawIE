@@ -19,6 +19,7 @@ export type Capability = {
     | "rigid_body"
     | "timeline"
     | "ray_tracing"
+    | "wave_equation"
     | "formula"
     | "interaction"
     | "sandbox"
@@ -275,6 +276,32 @@ export const CAPABILITIES: readonly Capability[] = [
     },
   ),
   there(
+    "wave",
+    {
+      en: "Waves on water: interference, diffraction, refraction",
+      tr: "Su dalgaları: girişim, kırınım, kırılma",
+    },
+    {
+      solver: "wave_equation",
+      elements: [
+        "a rectangle as tank, seen from above; in it any others, with `wave`",
+      ],
+      properties: [
+        ...["waveSpeed", "waveDamping"],
+        ...["waveFrequency", "waveAmplitude", "wavePhase"],
+      ],
+      measurements: ["waveNow", "waveHeight", "waterWavelength"],
+      interactions: ["drag a source, a barrier or a gauge while waves run"],
+      limitations: [
+        "u_tt = c²·∇²u on a grid of up to 200 cells along the longer side; edges take waves in, barriers throw them back.",
+        "A wave shorter than 7 cells runs too slowly: `tooShort` in the state says so.",
+        "The amplitude of a point is meant a wavelength away from it. Up to 2 tanks in a scene; a tank isn't moved or turned.",
+        "One speed for all frequencies: no dispersion, no breaking, nothing floats on it.",
+        "Beside exact solutions it is about 1 to 3 % off where waves are high; where they put each other out, by up to 0.02 of the source's amplitude.",
+      ],
+    },
+  ),
+  there(
     "exercise",
     { en: "Exercises", tr: "Etkileşimli alıştırmalar" },
     {
@@ -322,16 +349,10 @@ export const CAPABILITIES: readonly Capability[] = [
     "A material is only its density, friction and bounce so far.",
   ),
   planned(
-    "wave",
-    "Waves that travel in a medium",
-    "Ortamda ilerleyen dalgalar",
-    "Fields show formulas; no wave equation is solved.",
-  ),
-  planned(
     "electricity",
-    "Charges and circuits",
-    "Yükler ve devreler",
-    "No solver.",
+    "Circuits and field lines",
+    "Devreler ve alan çizgileri",
+    "Only the forces between charges, see `attraction`.",
   ),
   planned(
     "magnetism",

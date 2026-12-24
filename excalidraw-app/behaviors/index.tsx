@@ -22,8 +22,10 @@ import { useHostSlot } from "../hostSlot";
 import { later } from "../later";
 import { useLightMessages } from "../optics/messages";
 import { useCircuitMessages } from "../circuits/messages";
+import { useGasMessages } from "../gas/messages";
 import { useWaveMessages } from "../waves/messages";
 import { isPart } from "../scenes/model";
+import { useSceneMessages } from "../scenes/messages";
 import { playIcon } from "../simulations/icons";
 import {
   isInteractTool,
@@ -51,6 +53,7 @@ const LightPanel = later(
 const CircuitPanel = later(
   async () => (await import("../circuits/CircuitPanel")).CircuitPanel,
 );
+const GasPanel = later(async () => (await import("../gas/GasPanel")).GasPanel);
 const WavePanel = later(
   async () => (await import("../waves/WavePanel")).WavePanel,
 );
@@ -83,16 +86,18 @@ const BehaviorsOf = ({ api }: { api: ExcalidrawImperativeAPI }) => {
   const { light } = useLightMessages();
   const { waves } = useWaveMessages();
   const { circuit } = useCircuitMessages();
+  const { gas } = useGasMessages();
+  const { scene: name } = useSceneMessages();
   /** what is set up: what hands do with it, or what it does by itself */
   const [tab, setTab] = useState<
-    "hands" | "itself" | "light" | "waves" | "circuit"
+    "hands" | "itself" | "light" | "waves" | "circuit" | "gas"
   >("hands");
   const isInScene = api
     .getSceneElements()
     .some((element) => selectedElementIds[element.id] && isPart(element));
   const make = async (id: string) => {
     const { makePlayable } = await import("../animation/makePlayable");
-    makePlayable(api, id);
+    makePlayable(api, id, name);
     setPanel(false);
   };
   const using = isInteractTool(activeTool);
@@ -169,6 +174,7 @@ const BehaviorsOf = ({ api }: { api: ExcalidrawImperativeAPI }) => {
                   ["light", light],
                   ["waves", waves],
                   ["circuit", circuit],
+                  ["gas", gas],
                 ] as const
               ).map(([name, label]) => (
                 <button
@@ -188,6 +194,8 @@ const BehaviorsOf = ({ api }: { api: ExcalidrawImperativeAPI }) => {
             <>
               {tab === "light" ? (
                 <LightPanel api={api} />
+              ) : tab === "gas" ? (
+                <GasPanel api={api} onMake={isInScene ? undefined : make} />
               ) : tab === "circuit" ? (
                 <CircuitPanel api={api} onMake={isInScene ? undefined : make} />
               ) : tab === "waves" ? (

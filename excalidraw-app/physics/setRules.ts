@@ -9,7 +9,7 @@ import { readRules } from "./rules";
 import type { Rules } from "./rules";
 
 /** T, that turns what a tap charges on a sheet of a few metres */
-export const STRONG = 100_000;
+export const STRONG = 10_000;
 const OIL = "#ffec99";
 const WATER = "#a5d8ff";
 const MERCURY = "#ced4da";

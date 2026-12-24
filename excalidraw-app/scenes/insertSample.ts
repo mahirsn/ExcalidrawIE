@@ -153,6 +153,7 @@ export const insertSample = (
       optics,
       wave,
       circuit,
+      gas,
       group,
     } = things[i];
     return {
@@ -164,6 +165,7 @@ export const insertSample = (
         ...(optics && { optics }),
         ...(wave && { wave }),
         ...(circuit && { circuit }),
+        ...(gas && { gas }),
         ...(animation?.length && {
           animation: animation.map((step) => ({
             ...step,

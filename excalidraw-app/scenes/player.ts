@@ -9,6 +9,7 @@ import type { tellLight } from "../optics/measure";
 import type { Matrix, Motion, Pinned } from "../physics/engine";
 import type { Scene, XY } from "../physics/scene";
 import type { Told as ToldCircuit } from "../circuits/scene";
+import type { GasPlay } from "../gas/scene";
 import type { Told } from "../waves/scene";
 
 /** the length of a step, in seconds */
@@ -63,6 +64,8 @@ export type SceneState = {
   waves?: Told[];
   /** what flows through each part, and what is at it */
   circuit?: ToldCircuit;
+  /** how warm each gas is, and how hard it pushes */
+  gas?: ReturnType<GasPlay["tell"]>;
   /** what moves by steps of its own: its middle, and how it looks */
   animated?: {
     id: string;

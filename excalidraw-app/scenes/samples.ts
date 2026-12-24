@@ -7,6 +7,7 @@ import { GEARS } from "./sampleOfGears";
 import { CIRCUIT } from "./sampleOfCircuit";
 import { STRING } from "./sampleOfString";
 import { SLITS } from "./sampleOfWaves";
+import { DIFFUSION, PISTON } from "./samplesOfGas";
 import { CHARGES, LORENTZ } from "./samplesOfFields";
 import { LENS, PRISM, REFRACTION } from "./samplesOfLight";
 import { REPLICATION, TRANSCRIPTION, TRANSLATION } from "./samplesOfLife";
@@ -41,6 +42,8 @@ export type SampleThing = {
   wave?: Record<string, unknown>;
   /** see circuits/model.ts */
   circuit?: Record<string, unknown>;
+  /** see gas/model.ts */
+  gas?: Record<string, unknown>;
   /** see animation/model.ts */
   animation?: readonly Record<string, unknown>[];
   control?: Partial<Omit<Control, "bindings">> & {
@@ -614,6 +617,8 @@ export const SCENE_SAMPLES: readonly Sample[] = [
   CIRCUIT,
   LORENTZ,
   CHARGES,
+  PISTON,
+  DIFFUSION,
   LENS,
   REFRACTION,
   PRISM,

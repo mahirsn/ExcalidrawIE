@@ -20,6 +20,7 @@ import { takePicture } from "../physics/stage";
 import { setLit } from "../optics/lit";
 import { drawCircuit } from "../circuits/draw";
 import { createFieldDrawer } from "../fields/draw";
+import { drawGas } from "../gas/draw";
 import { paintLight } from "../optics/paint";
 import { thingsOf as thingsOfLight, trace } from "../optics/trace";
 import { overrideRender } from "../renderOverrides";
@@ -787,6 +788,9 @@ export const openHost = (
         dark,
       );
     }
+    if (session.gases) {
+      paintShapes(painter, drawGas(session.gases.view()), dark);
+    }
     if (session.circuit) {
       paintShapes(painter, drawCircuit(session.circuit.view()), dark);
     }
@@ -1061,11 +1065,17 @@ export const openHost = (
         const hand = handOf(scene, list, at, MISS / zoom.value);
         const lever =
           !hand && scene.session.circuit?.switchAt(at, MISS / zoom.value);
-        if (lever) {
+        const wall =
+          !hand && !lever && scene.session.gases?.wallAt(at, MISS / zoom.value);
+        if (lever || wall) {
           endTrial(scene, "person");
           keepEvent(event);
           list = null;
-          scene.session.circuit!.flip(lever);
+          if (lever) {
+            scene.session.circuit!.flip(lever);
+          } else if (wall) {
+            scene.session.gases!.flip(wall);
+          }
           scene.session.played();
           scene.begun = true;
           tell();

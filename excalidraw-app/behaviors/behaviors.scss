@@ -12,8 +12,13 @@
     display: flex;
     justify-content: space-between;
 
+    align-items: flex-start;
+
+    // on a phone there are more tabs than fit beside each other
     > div {
       display: flex;
+      flex-wrap: wrap;
+      min-width: 0;
     }
   }
 }

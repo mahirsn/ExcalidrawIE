@@ -14,6 +14,7 @@ import { readBehavior } from "../behaviors/model";
 import { readOptics } from "../optics/model";
 import { areStacked } from "../physics/scene";
 import { readCircuit } from "../circuits/model";
+import { readGas } from "../gas/model";
 import { amountOf, readWave } from "../waves/model";
 
 import { readControl } from "./controls";
@@ -96,6 +97,7 @@ export const canConvert = (elements: Elements, selected: Selection) => {
         readOptics(part) ||
         readWave(part) ||
         readCircuit(part) ||
+        readGas(part) ||
         readAnimation(part).length > 0,
     )
   );

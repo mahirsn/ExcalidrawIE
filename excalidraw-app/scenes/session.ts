@@ -14,6 +14,7 @@ import { tellLight } from "../optics/measure";
 import { readOptics } from "../optics/model";
 import { thingsOf as thingsOfLight, trace } from "../optics/trace";
 import { createCircuit } from "../circuits/scene";
+import { createGases } from "../gas/scene";
 import { readWave } from "../waves/model";
 import { createWaves } from "../waves/scene";
 import { readRules } from "../physics/rules";
@@ -32,6 +33,8 @@ import type { Play } from "../behaviors/play";
 import type { Amount } from "../optics/model";
 import type { Amount as CircuitAmount } from "../circuits/model";
 import type { CircuitPlay } from "../circuits/scene";
+import type { Amount as GasAmount } from "../gas/model";
+import type { GasPlay } from "../gas/scene";
 import type { Amount as WaveAmount } from "../waves/model";
 import type { Waves } from "../waves/scene";
 import type { Light, Thing } from "../optics/trace";
@@ -99,6 +102,7 @@ export type Session = {
   /** its tanks of water; null where there are none */
   readonly waves: Waves | null;
   readonly circuit: CircuitPlay | null;
+  readonly gases: GasPlay | null;
   opacityOf(id: string): number;
   lookOf(id: string): Look | null;
   /** Goes to a moment, forward or back. */
@@ -278,9 +282,10 @@ export const createSession = (
   const settings = { speed, lean: 0 };
   const bent = new Map<
     string,
-    Partial<Record<Amount | WaveAmount | CircuitAmount, number>>
+    Partial<Record<Amount | WaveAmount | CircuitAmount | GasAmount, number>>
   >();
   const circuit = createCircuit(things, (id) => bent.get(id));
+  const gases = createGases(things, (id) => bent.get(id));
   let isDirty = true;
   let isRestarted = false;
 
@@ -352,6 +357,7 @@ export const createSession = (
     bent,
     light: () => lightNow(),
     circuit,
+    gases,
     get waves() {
       return waves;
     },
@@ -364,7 +370,10 @@ export const createSession = (
   // ---- where things are, and light ----
 
   const opacityOf = (id: string) =>
-    (opacity.get(id) ?? 1) * (timeline?.pose(id, player.time())?.opacity ?? 1);
+    // what flies about isn't where it was drawn any more
+    (gases?.shareOf(id) ?? 1) *
+    (opacity.get(id) ?? 1) *
+    (timeline?.pose(id, player.time())?.opacity ?? 1);
   const placesNow = () => {
     settle();
     const places = new Map<string, Matrix>(begun.matrices);
@@ -956,6 +965,7 @@ export const createSession = (
     }
     waves?.tick(TICK, player.steps());
     circuit?.tick(TICK, player.steps());
+    gases?.tick(TICK, player.steps());
     if (player.steps() % EVERY === 0) {
       takePoints();
     }
@@ -1055,6 +1065,7 @@ export const createSession = (
     },
     waves,
     circuit,
+    gases,
     timeline,
     end:
       timeline && !timeline.endless && !drawn?.bodies.length && !controls.size
@@ -1080,6 +1091,7 @@ export const createSession = (
           (element) =>
             // water is painted anew each moment, and all in it above that
             !!waves ||
+            typeof gases?.shareOf(element.id) === "number" ||
             bound.has(element.id) ||
             animated.has(element.id) ||
             unitOf.has(element.id) ||
@@ -1246,6 +1258,7 @@ export const createSession = (
         ...(shines && { light: tellLight(shines.things, shines.light) }),
         ...(waves && { waves: waves.tell() }),
         ...(circuit && { circuit: circuit.tell() }),
+        ...(gases && { gas: gases.tell() }),
         ...(timeline && {
           animated: timeline.moving.map(({ id }) => {
             const pose = timeline.pose(id, player.time())!;

@@ -21,6 +21,7 @@ export type Capability = {
     | "ray_tracing"
     | "wave_equation"
     | "circuit"
+    | "molecular_dynamics"
     | "formula"
     | "interaction"
     | "sandbox"
@@ -390,6 +391,29 @@ export const CAPABILITIES: readonly Capability[] = [
     },
   ),
   there(
+    "gas",
+    { en: "Gases of particles", tr: "Tanecikli gazlar" },
+    {
+      solver: "molecular_dynamics",
+      elements: [
+        "a rectangle with `gas` box, and in it: rectangles with `gas` gas (where its particles begin, in its color), upright lines with `gas` wall, rectangles with `gas` meter",
+      ],
+      properties: [
+        ...["count", "temperature", "molecule", "size"],
+        ...["room", "sides", "open"],
+      ],
+      measurements: ["warmth", "pressure", "idealPressure", "inside"],
+      interactions: ["tap a wall to open or close it"],
+      limitations: [
+        "Discs in a plane that bounce without loss: two ways to move, so k·T each, and heat capacity N·k. Pressed together slowly, T·A stays the same, where a gas in space keeps T·V^(2/3).",
+        "Pressure is what hits the sides, over the last second: with few particles it jumps by a tenth or more. For kPa the box is taken to be 10 nm deep; 100 units are 10 nm, and a second shows 50 ps.",
+        "Particles have a size, so the pressure lies above N·k·T/V where they are crowded.",
+        "`room` moves the right side, at most 40 units a second. Boxes are upright rectangles; walls go right across. Up to 300 particles a gas and 600 in all.",
+        "No gravity on them, nothing holds them together: no liquid, no melting, no boiling. Bodies don't feel them.",
+      ],
+    },
+  ),
+  there(
     "circuit",
     { en: "Electric circuits", tr: "Elektrik devreleri" },
     {
@@ -487,7 +511,12 @@ export const CAPABILITIES: readonly Capability[] = [
     "Mıknatıs, bobin ve indüksiyon",
     "Only a given field that charges go through, see `field`.",
   ),
-  planned("thermodynamics", "Heat and gases", "Isı ve gazlar", "No solver."),
+  planned(
+    "phase_change",
+    "Melting and boiling, heat in solids",
+    "Erime, kaynama ve katılarda ısı",
+    "Only gases, see `gas`: their particles don't hold on to each other.",
+  ),
 ];
 
 const byId = new Map(PROPERTIES.map((property) => [property.id, property]));

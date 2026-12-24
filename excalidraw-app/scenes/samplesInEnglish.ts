@@ -62,6 +62,18 @@ export const IN_ENGLISH: Readonly<Record<string, string>> = {
   "Anahtarlara dokun:\naçılıp kapanırlar.":
     "Tap the switches\nto open or close them.",
 
+  // gases
+  "Kabın eni": "Width of the box",
+  "Çeper (0: yalıtık)": "Sides (0: insulated)",
+  "Tanecik sayısı": "Particles",
+  Basınç: "Pressure",
+  Sıcaklık: "Temperature",
+  "N·k·T/V": "N·k·T/V",
+  "Ortadaki bölmeye dokun: açılır.": "Tap the wall in the middle: it opens.",
+  "Soldaki sıcaklık": "Temperature on the left",
+  "Sağdaki sıcaklık": "Temperature on the right",
+  "Soldaki tanecik": "Particles on the left",
+
   // charges
   "Manyetik alan": "Magnetic field",
   "Elektrik alan, yukarı": "Electric field up",

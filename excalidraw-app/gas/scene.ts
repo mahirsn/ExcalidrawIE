@@ -1,0 +1,244 @@
+/**
+ * The drawn things of a scene as gases: a box, and in it where each gas is at
+ * the start, upright walls that may be opened, and meters for a part of it.
+ */
+import type { ExcalidrawElement } from "@excalidraw/element/types";
+
+import { createGas, idealPressure } from "./gas";
+import { amountOf, readGas } from "./model";
+
+import type { Box, Gas, Told } from "./gas";
+import type { Amount, GasPart, Role } from "./model";
+
+/** discs in all boxes together */
+const MOST = 600;
+
+export type Reading = Told & {
+  /** kPa by N·k·T/V, of a box */
+  ideal: number;
+};
+export type GasView = {
+  box: Box;
+  /** where its right side was drawn */
+  drawn: number;
+  discs: { x: number; y: number; radius: number; color: string }[];
+};
+export type GasPlay = {
+  tick(seconds: number, steps: number): void;
+  /** null: it is no part of a gas */
+  read(id: string): Reading | null;
+  isOpen(id: string): boolean;
+  /** the wall at a place, or within `miss` of it */
+  wallAt(point: readonly [number, number], miss: number): string | null;
+  flip(id: string): void;
+  view(): GasView[];
+  /** how much is seen of what was drawn, or null if it is up to others */
+  shareOf(id: string): number | null;
+  tell(): (Reading & { id: string; is: Role })[];
+};
+
+type Setting = Partial<Record<Amount, number>>;
+type Part = { element: ExcalidrawElement; gas: GasPart; bounds: Box };
+
+/** They are taken as if nobody had turned them. */
+const boundsOf = (element: ExcalidrawElement): Box => {
+  const { x, y, width, height } = element;
+  if (!("points" in element)) {
+    return [x, y, x + width, y + height];
+  }
+  const [xs, ys] = [0, 1].map((i) => element.points.map((point) => point[i]));
+  return [
+    x + Math.min(...xs),
+    y + Math.min(...ys),
+    x + Math.max(...xs),
+    y + Math.max(...ys),
+  ];
+};
+const holds = ([left, top, right, bottom]: Box, { bounds }: Part) => {
+  const x = (bounds[0] + bounds[2]) / 2;
+  const y = (bounds[1] + bounds[3]) / 2;
+  return x >= left && x <= right && y >= top && y <= bottom;
+};
+const colorOf = ({ strokeColor, backgroundColor }: ExcalidrawElement) =>
+  backgroundColor && backgroundColor !== "transparent"
+    ? backgroundColor
+    : strokeColor;
+
+export const createGases = (
+  things: readonly ExcalidrawElement[],
+  setOf: (id: string) => Setting | undefined,
+): GasPlay | null => {
+  const parts = things.flatMap((element): Part[] => {
+    const gas = readGas(element);
+    if (!gas) {
+      return [];
+    }
+    return [{ element, gas, bounds: boundsOf(element) }];
+  });
+  if (!parts.some(({ gas }) => gas.is === "box")) {
+    return null;
+  }
+  const now = ({ element, gas }: Part, key: Amount) =>
+    setOf(element.id)?.[key] ?? amountOf(gas, key);
+  const flipped = new Map<string, boolean>();
+  const isOpen = (wall: Part) =>
+    flipped.get(wall.element.id) ?? now(wall, "open") >= 0.5;
+
+  let left = MOST;
+  const taken = new Set<Part>();
+  const boxes = parts
+    .filter(({ gas }) => gas.is === "box")
+    .map((box) => {
+      const inside = parts.filter(
+        (part) =>
+          part.gas.is !== "box" && !taken.has(part) && holds(box.bounds, part),
+      );
+      inside.forEach((part) => taken.add(part));
+      const of = (role: Role) => inside.filter(({ gas }) => gas.is === role);
+      return {
+        ...{ box, gases: of("gas"), walls: of("wall"), meters: of("meter") },
+        key: "",
+        gas: null as Gas | null,
+        warm: new Map<string, number>(),
+      };
+    });
+  type Filled = typeof boxes[number];
+
+  /** As it is set: another number of discs, and it begins anew. */
+  const settle = (one: Filled) => {
+    const kinds = one.gases.map((part) => ({
+      id: part.element.id,
+      region: part.bounds,
+      count: Math.round(now(part, "count")),
+      temperature: now(part, "temperature"),
+      mass: now(part, "mass"),
+      radius: now(part, "radius"),
+    }));
+    const key = JSON.stringify(
+      kinds.map(({ count, mass, radius }) => [count, mass, radius]),
+    );
+    if (!one.gas || key !== one.key) {
+      one.key = key;
+      left = MOST;
+      for (const kind of kinds) {
+        kind.count = Math.min(kind.count, left);
+        left -= kind.count;
+      }
+      one.gas = createGas(
+        one.box.bounds,
+        kinds,
+        one.walls.map((wall) => ({
+          id: wall.element.id,
+          at: (wall.bounds[0] + wall.bounds[2]) / 2,
+          open: isOpen(wall),
+        })),
+      );
+      one.warm = new Map(kinds.map((kind) => [kind.id, kind.temperature]));
+    }
+    for (const { id, temperature } of kinds) {
+      if (one.warm.get(id) !== temperature) {
+        one.warm.set(id, temperature);
+        one.gas.warm(id, temperature);
+      }
+    }
+    const [from, , to] = one.box.bounds;
+    one.gas.resize(from + (to - from) * now(one.box, "room"));
+    one.gas.setSides(now(one.box, "sides") || null);
+    for (const wall of one.walls) {
+      one.gas.open(wall.element.id, isOpen(wall));
+    }
+    return one.gas;
+  };
+  const readingOf = (one: Filled, part: Part): Reading | null => {
+    const gas = settle(one);
+    if (part === one.box) {
+      const told = gas.read();
+      return {
+        ...told,
+        ideal: idealPressure(told.count, told.temperature || 0, gas.box),
+      };
+    }
+    const none = { pressure: NaN, ideal: NaN };
+    return part.gas.is === "gas"
+      ? { ...gas.readKind(part.element.id), ...none }
+      : part.gas.is === "meter"
+      ? { ...gas.readRegion(part.bounds), ...none }
+      : null;
+  };
+  const partsOf = (one: Filled) => [one.box, ...one.gases, ...one.meters];
+
+  let last = 0;
+  return {
+    tick: (seconds, steps) => {
+      if (steps !== last + 1) {
+        flipped.clear();
+        for (const one of boxes) {
+          one.gas = null;
+        }
+      }
+      last = steps;
+      boxes.forEach((one) => settle(one).tick(seconds));
+    },
+    read: (id) => {
+      for (const one of boxes) {
+        const part = partsOf(one).find(({ element }) => element.id === id);
+        if (part) {
+          return readingOf(one, part);
+        }
+      }
+      return null;
+    },
+    isOpen: (id) => {
+      const wall = parts.find(({ element }) => element.id === id);
+      return wall?.gas.is === "wall" && isOpen(wall);
+    },
+    wallAt: ([x, y], miss) => {
+      const near = Math.max(12, miss);
+      return (
+        boxes
+          .flatMap(({ walls }) => walls)
+          .find(
+            ({ bounds: [x1, y1, x2, y2] }) =>
+              x >= x1 - near && x <= x2 + near && y >= y1 && y <= y2,
+          )?.element.id ?? null
+      );
+    },
+    flip: (id) => {
+      const wall = parts.find(({ element }) => element.id === id);
+      if (wall) {
+        flipped.set(id, !isOpen(wall));
+      }
+    },
+    view: () =>
+      boxes.map((one) => {
+        const gas = settle(one);
+        const colors = one.gases.map(({ element }) => colorOf(element));
+        return {
+          box: gas.box,
+          drawn: one.box.bounds[2],
+          discs: Array.from({ length: gas.total }, (_, i) => ({
+            ...{ x: gas.x[i], y: gas.y[i] },
+            radius: gas.kinds[gas.kindOf[i]].radius,
+            color: colors[gas.kindOf[i]],
+          })),
+        };
+      }),
+    shareOf: (id) => {
+      const part = parts.find(({ element }) => element.id === id);
+      return part?.gas.is === "gas"
+        ? 0
+        : part?.gas.is === "wall"
+        ? isOpen(part)
+          ? 0.15
+          : 1
+        : null;
+    },
+    tell: () =>
+      boxes.flatMap((one) =>
+        partsOf(one).map((part) => ({
+          ...{ id: part.element.id, is: part.gas.is },
+          ...readingOf(one, part)!,
+        })),
+      ),
+  };
+};

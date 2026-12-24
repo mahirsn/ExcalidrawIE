@@ -20,6 +20,12 @@ import {
   readCircuit,
 } from "../circuits/model";
 import {
+  amountOf as gasAmountOf,
+  AMOUNTS as GAS_AMOUNTS,
+  LIMITS as GAS_LIMITS,
+  readGas,
+} from "../gas/model";
+import {
   AMOUNTS as WAVE_AMOUNTS,
   LIMITS as WAVE_LIMITS,
   amountOf as waveAmountOf,
@@ -37,6 +43,8 @@ import type {
   PartKind as CircuitPart,
 } from "../circuits/model";
 import type { CircuitPlay, Reading as Flow } from "../circuits/scene";
+import type { Amount as GasAmount, Role as GasRole } from "../gas/model";
+import type { GasPlay, Reading as Warm } from "../gas/scene";
 import type { Amount as WaveAmount, Role as WaveRole } from "../waves/model";
 import type { Waves } from "../waves/scene";
 import type { LiveRule, Motion, Pinned, Reading } from "../physics/engine";
@@ -98,11 +106,12 @@ export type Context = {
   /** what is set of a source, a glass or a lens, by element */
   readonly bent: Map<
     string,
-    Partial<Record<Amount | WaveAmount | CircuitAmount, number>>
+    Partial<Record<Amount | WaveAmount | CircuitAmount | GasAmount, number>>
   >;
   light(): { things: Thing[]; light: Light } | null;
   readonly waves: Waves | null;
   readonly circuit: CircuitPlay | null;
+  readonly gases: GasPlay | null;
   act(action: Action): void;
   controlValue(id: string, axis?: "x" | "y"): Value;
   setControl(id: string, value: Value): void;
@@ -424,6 +433,58 @@ const electric = (
     });
   },
 });
+const gasOf = ({ elements }: Context, id: string) => {
+  const element = elements.get(id);
+  return element ? readGas(element) : null;
+};
+/** What a part of a gas is like. */
+const airy = (
+  id: string,
+  name: Name,
+  unit: string,
+  key: Exclude<GasAmount, "open">,
+  step: number,
+  [min, max]: readonly [number, number] = [
+    GAS_LIMITS[key][0],
+    GAS_LIMITS[key][1],
+  ],
+): Property => ({
+  ...named({
+    ...{ id, name, group: "physics", unit },
+    isOf: (context, own) => {
+      const part = gasOf(context, own);
+      return !!part && GAS_AMOUNTS[part.is].includes(key);
+    },
+  }),
+  type: "number",
+  ...{ min, max, step, live: true, controls: DIALS },
+  usual: (context, own) => gasAmountOf(gasOf(context, own)!, key),
+  write: ({ bent }, own, value) => {
+    const [least, most] = GAS_LIMITS[key];
+    bent.set(own, {
+      ...bent.get(own),
+      [key]: Math.min(most, Math.max(least, numberOf(value))),
+    });
+  },
+});
+const warm = (
+  id: string,
+  key: keyof Warm,
+  name: Name,
+  unit: string,
+  parts: readonly GasRole[],
+  max: number,
+): Property => ({
+  ...named({
+    ...{ id, name, group: "measure", unit },
+    isOf: (context, own) => parts.includes(gasOf(context, own)?.is ?? "wall"),
+  }),
+  type: "number",
+  ...{ min: 0, max, step: 0, live: true, controls: SHOWS },
+  usual: () => 0,
+  read: ({ gases }, own) => gases?.read(own)?.[key] ?? NaN,
+});
+
 const flowing = (
   key: keyof Flow,
   name: Name,
@@ -1377,6 +1438,70 @@ export const PROPERTIES: Property[] = [
     "W",
     ["battery", "resistor", "lamp", "capacitor"],
     [0, 50],
+  ),
+
+  // ---- gases ----
+  airy("room", ["Kabın eni", "Width of the box"], "", "room", 0.01),
+  airy(
+    "sides",
+    ["Çeper sıcaklığı", "Its sides kept at"],
+    "K",
+    "sides",
+    10,
+    [0, 1000],
+  ),
+  airy("count", ["Tanecik sayısı", "Particles"], "", "count", 1),
+  airy(
+    "temperature",
+    ["Verilen sıcaklık", "Temperature it is given"],
+    "K",
+    "temperature",
+    10,
+    [10, 1000],
+  ),
+  airy("molecule", ["Tanecik kütlesi", "Mass of a particle"], "u", "mass", 1),
+  airy("size", ["Tanecik yarıçapı", "Radius of a particle"], "", "radius", 1),
+  {
+    ...named({
+      ...{ id: "open", name: ["Bölme açık", "Wall open"] },
+      ...{ group: "physics", unit: "" },
+      isOf: (context, id) => gasOf(context, id)?.is === "wall",
+    }),
+    type: "boolean",
+    ...{ min: 0, max: 1, step: 1, live: true, controls: SWITCHES },
+    usual: (context, id) => gasAmountOf(gasOf(context, id)!, "open") >= 0.5,
+    read: ({ gases }, id) => !!gases?.isOpen(id),
+    write: ({ bent }, id, value) => {
+      bent.set(id, { ...bent.get(id), open: numberOf(value) ? 1 : 0 });
+    },
+  },
+  warm(
+    ...(["warmth", "temperature"] as const),
+    ["Sıcaklığı", "Temperature it has"],
+    "K",
+    ["box", "gas", "meter"],
+    1000,
+  ),
+  warm(
+    ...(["pressure", "pressure"] as const),
+    ["Basınç", "Pressure"],
+    "kPa",
+    ["box"],
+    200,
+  ),
+  warm(
+    ...(["idealPressure", "ideal"] as const),
+    ["N·k·T/V", "N·k·T/V"],
+    "kPa",
+    ["box"],
+    200,
+  ),
+  warm(
+    ...(["inside", "count"] as const),
+    ["İçindeki tanecik", "Particles in it"],
+    "",
+    ["box", "meter"],
+    300,
   ),
 
   // ---- the whole scene ----

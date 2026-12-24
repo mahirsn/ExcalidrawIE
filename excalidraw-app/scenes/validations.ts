@@ -679,6 +679,64 @@ const FIELDS = (() => {
   ] as Experiment[];
 })();
 
+/** Many particles: what is exact about them, and what is so on average. */
+const GASES = (() => {
+  const airy = (
+    id: string,
+    [x, y, width, height]: readonly number[],
+    gas: Record<string, unknown>,
+  ): ExcalidrawElement => ({
+    ...thing("rectangle", id, [x, y, width, height], {}),
+    customData: { gas },
+  });
+  const [count, temperature] = [300, 300];
+  // 60 nm by 40 nm by 10 nm
+  const volume = 60 * 40 * 10 * 1e-27;
+  const ideal = (count * 1.380649e-23 * temperature) / volume / 1000;
+  return [
+    {
+      ...{ id: "ideal_gas", mechanism: "gas" },
+      title: { en: "Pressure of a thin gas", tr: "Seyrek gazın basıncı" },
+      formula: "P = N·k·T/V, E = N·k·T",
+      parts: [
+        airy("box", [0, 0, 600, 400], { is: "box" }),
+        airy("gas", [10, 10, 580, 380], {
+          ...{ is: "gas", count, temperature, radius: 1 },
+        }),
+      ],
+      seconds: 4,
+      expect: [
+        // over a second only so many hit the sides: it is never quite still
+        says("box", "pressure", 2, ideal, 0.15),
+        says("box", "pressure", 4, ideal, 0.15),
+        says("box", "warmth", 4, temperature, 1e-6),
+        says("box", "idealPressure", 4, ideal, 1e-6),
+      ],
+    },
+    {
+      ...{ id: "gases_mix", mechanism: "gas" },
+      title: { en: "Two gases mix", tr: "İki gaz karışır" },
+      formula: "T = (N₁·T₁ + N₂·T₂)/(N₁ + N₂)",
+      parts: [
+        airy("box", [0, 0, 400, 300], { is: "box" }),
+        airy("hot", [0, 0, 200, 300], {
+          ...{ is: "gas", count: 150, temperature: 600 },
+        }),
+        airy("cold", [200, 0, 200, 300], {
+          ...{ is: "gas", count: 100, temperature: 100, mass: 4 },
+        }),
+      ],
+      seconds: 6,
+      expect: [
+        says("box", "warmth", 0, 400, 1e-6),
+        says("box", "warmth", 6, 400, 1e-6),
+        says("hot", "warmth", 6, 400, 0.25),
+        says("cold", "warmth", 6, 400, 0.25),
+      ],
+    },
+  ] as Experiment[];
+})();
+
 export const EXPERIMENTS: readonly Experiment[] = [
   {
     id: "free_fall",
@@ -1401,6 +1459,7 @@ export const EXPERIMENTS: readonly Experiment[] = [
   ...STRINGS,
   ...CIRCUITS,
   ...FIELDS,
+  ...GASES,
   {
     id: "shallow_water",
     mechanism: "wave",

@@ -125,7 +125,7 @@ export const restoreBackup = async (
     !Array.isArray(manifest.documents) ||
     !Array.isArray(manifest.folders)
   ) {
-    throw new Error("This is not a backup of mmscalidraw");
+    throw new Error("This is not a backup of ExcalidrawIE");
   }
   if (manifest.version > VERSION) {
     throw new Error("A newer version made this backup");

@@ -1,4 +1,4 @@
-package net.mahirsn.mmsnotes;
+package net.mahirsn.excalidrawie;
 
 import android.app.Activity;
 import android.content.ClipData;
@@ -34,7 +34,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public class MmsAppPlugin extends Plugin {
 
     private static final String LATEST = "https://github.com/mahirsn/mmsnotes/releases/latest";
-    private static final String APK_URL = LATEST + "/download/mmscalidraw.apk";
+    private static final String APK_URL = LATEST + "/download/ExcalidrawIE.apk";
     private static final String APK_TYPE = "application/vnd.android.package-archive";
 
     private final AtomicBoolean updating = new AtomicBoolean();
@@ -82,28 +82,42 @@ public class MmsAppPlugin extends Plugin {
     @PluginMethod
     public void getLatest(PluginCall call) {
         new Thread(() -> {
-            HttpURLConnection connection = null;
             try {
-                connection = (HttpURLConnection) new URL(LATEST).openConnection();
-                connection.setInstanceFollowRedirects(false);
-                connection.setRequestMethod("HEAD");
-                connection.setConnectTimeout(20000);
-                connection.setReadTimeout(20000);
-                String location = connection.getHeaderField("Location");
-                if (location == null || !location.contains("/tag/v")) {
-                    throw new IOException("HTTP " + connection.getResponseCode());
+                String location = redirectOf(LATEST);
+                // a renamed repository first sends to its new name
+                for (int i = 0; i < 2 && location.endsWith("/releases/latest"); i++) {
+                    location = redirectOf(location);
+                }
+                if (!location.contains("/tag/v")) {
+                    throw new IOException("No release at " + location);
                 }
                 JSObject result = new JSObject();
                 result.put("version", location.substring(location.lastIndexOf("/tag/v") + 6));
                 call.resolve(result);
             } catch (Exception e) {
                 call.reject("No answer: " + e.getMessage(), e);
-            } finally {
-                if (connection != null) {
-                    connection.disconnect();
-                }
             }
         }).start();
+    }
+
+    private static String redirectOf(String address) throws IOException {
+        if (!address.startsWith("https://github.com/mahirsn/")) {
+            throw new IOException("Not ours: " + address);
+        }
+        HttpURLConnection connection = (HttpURLConnection) new URL(address).openConnection();
+        try {
+            connection.setInstanceFollowRedirects(false);
+            connection.setRequestMethod("HEAD");
+            connection.setConnectTimeout(20000);
+            connection.setReadTimeout(20000);
+            String location = connection.getHeaderField("Location");
+            if (location == null) {
+                throw new IOException("HTTP " + connection.getResponseCode());
+            }
+            return location;
+        } finally {
+            connection.disconnect();
+        }
     }
 
     @PluginMethod
@@ -200,7 +214,7 @@ public class MmsAppPlugin extends Plugin {
         Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT)
             .addCategory(Intent.CATEGORY_OPENABLE)
             .setType(call.getString("type", "application/octet-stream"))
-            .putExtra(Intent.EXTRA_TITLE, call.getString("name", "mmscalidraw"));
+            .putExtra(Intent.EXTRA_TITLE, call.getString("name", "ExcalidrawIE"));
         startActivityForResult(call, intent, "onPlaceChosen");
     }
 
@@ -208,7 +222,7 @@ public class MmsAppPlugin extends Plugin {
     @PluginMethod
     public void share(PluginCall call) {
         try {
-            String name = call.getString("name", "mmscalidraw").replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", "_");
+            String name = call.getString("name", "ExcalidrawIE").replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", "_");
             File folder = new File(getContext().getCacheDir(), "shared");
             // what was shared before has been read by now
             File[] old = folder.listFiles();

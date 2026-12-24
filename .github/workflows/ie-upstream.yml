@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   merge:
-    if: github.repository == 'mahirsn/mmsnotes'
+    if: github.repository_owner == 'mahirsn'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -47,11 +47,11 @@ jobs:
           else
             # nothing reaches people that wasn't tested with what is ours
             failed=""
-            for workflow in mmsnotes-web.yml mmsnotes-device.yml; do
+            for workflow in ie-web.yml ie-device.yml; do
               gh workflow run "$workflow" --ref upstream
             done
             sleep 20
-            for workflow in mmsnotes-web.yml mmsnotes-device.yml; do
+            for workflow in ie-web.yml ie-device.yml; do
               run=$(gh run list -w "$workflow" -b upstream -c "$(git rev-parse HEAD)" -L 1 --json databaseId --jq '.[].databaseId')
               if [ -z "$run" ] || ! gh run watch "$run" --interval 30 --exit-status > /dev/null; then
                 failed="$failed $workflow ${run:+https://github.com/$GITHUB_REPOSITORY/actions/runs/$run}"
@@ -61,7 +61,7 @@ jobs:
               problem="Tests fail with Excalidraw ${upstream:0:7}, on the branch upstream:$failed."
             elif git push origin HEAD:master; then
               git push origin --delete upstream
-              gh workflow run mmsnotes-android.yml --ref master
+              gh workflow run ie-android.yml --ref master
               exit 0
             else
               echo "master has moved meanwhile; tomorrow is another day"

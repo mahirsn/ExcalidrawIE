@@ -7,7 +7,7 @@ on:
       - "server/room/**"
       - "server/mcp/**"
       - "pnpm-lock.yaml"
-      - ".github/workflows/mmsnotes-web.yml"
+      - ".github/workflows/ie-web.yml"
   workflow_dispatch:
 
 permissions:
@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   code:
-    if: github.repository == 'mahirsn/mmsnotes'
+    if: github.repository_owner == 'mahirsn'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -34,15 +34,15 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --dir excalidraw-app/pages install --ignore-workspace --frozen-lockfile
       - run: pnpm test:typecheck
-      - run: pnpm exec vitest run excalidraw-app/eraser excalidraw-app/pens excalidraw-app/voice excalidraw-app/shapes excalidraw-app/physics excalidraw-app/scenes excalidraw-app/behaviors excalidraw-app/animation excalidraw-app/optics excalidraw-app/waves excalidraw-app/fullScreen excalidraw-app/writingPad excalidraw-app/penRemote excalidraw-app/links excalidraw-app/documents excalidraw-app/pages
+      - run: pnpm exec vitest run excalidraw-app/eraser excalidraw-app/pens excalidraw-app/voice excalidraw-app/shapes excalidraw-app/physics excalidraw-app/scenes excalidraw-app/behaviors excalidraw-app/animation excalidraw-app/optics excalidraw-app/waves excalidraw-app/circuits excalidraw-app/fields excalidraw-app/gas excalidraw-app/fullScreen excalidraw-app/writingPad excalidraw-app/penRemote excalidraw-app/links excalidraw-app/documents excalidraw-app/pages
         if: ${{ !cancelled() }}
       - if: ${{ !cancelled() }}
         run: >
-          pnpm exec eslint --max-warnings=0 --ext .ts,.tsx,.mjs excalidraw-app/simulations excalidraw-app/pages excalidraw-app/pens excalidraw-app/eraser excalidraw-app/voice excalidraw-app/update excalidraw-app/room excalidraw-app/shapes excalidraw-app/physics excalidraw-app/scenes excalidraw-app/behaviors excalidraw-app/animation excalidraw-app/optics excalidraw-app/waves excalidraw-app/fullScreen excalidraw-app/writingPad excalidraw-app/penRemote excalidraw-app/links excalidraw-app/documents excalidraw-app/agents excalidraw-app/e2e server/room server/mcp excalidraw-app/App.tsx excalidraw-app/modules.tsx excalidraw-app/later.tsx excalidraw-app/toolbarItems.tsx excalidraw-app/phoneMessages.tsx excalidraw-app/native.ts excalidraw-app/editorKeys.ts excalidraw-app/hostSlot.ts excalidraw-app/firstPointer.ts excalidraw-app/renderOverrides.ts excalidraw-app/penButton.ts
+          pnpm exec eslint --max-warnings=0 --ext .ts,.tsx,.mjs excalidraw-app/simulations excalidraw-app/pages excalidraw-app/pens excalidraw-app/eraser excalidraw-app/voice excalidraw-app/update excalidraw-app/room excalidraw-app/shapes excalidraw-app/physics excalidraw-app/scenes excalidraw-app/behaviors excalidraw-app/animation excalidraw-app/optics excalidraw-app/waves excalidraw-app/circuits excalidraw-app/fields excalidraw-app/gas excalidraw-app/fullScreen excalidraw-app/writingPad excalidraw-app/penRemote excalidraw-app/links excalidraw-app/documents excalidraw-app/agents excalidraw-app/e2e server/room server/mcp excalidraw-app/App.tsx excalidraw-app/modules.tsx excalidraw-app/later.tsx excalidraw-app/toolbarItems.tsx excalidraw-app/phoneMessages.tsx excalidraw-app/native.ts excalidraw-app/editorKeys.ts excalidraw-app/hostSlot.ts excalidraw-app/firstPointer.ts excalidraw-app/renderOverrides.ts excalidraw-app/penButton.ts
 
 
   room:
-    if: github.repository == 'mahirsn/mmsnotes'
+    if: github.repository_owner == 'mahirsn'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     defaults:
@@ -61,7 +61,7 @@ jobs:
         working-directory: server/mcp
 
   browser:
-    if: github.repository == 'mahirsn/mmsnotes'
+    if: github.repository_owner == 'mahirsn'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:

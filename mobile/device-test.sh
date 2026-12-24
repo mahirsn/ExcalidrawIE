@@ -13,7 +13,7 @@ run() {
 
 run
 code=$?
-if [ $code != 0 ] && adb logcat -d -b all | grep -E "am_kill.*net\.mahirsn\.mmsnotes,.*depends on provider com\.google\.android\.gms"; then
+if [ $code != 0 ] && adb logcat -d -b all | grep -E "am_kill.*net\.mahirsn\.excalidrawie,.*depends on provider com\.google\.android\.gms"; then
   echo "== Play services restarted and took the app along: once more"
   run
   code=$?
@@ -26,6 +26,6 @@ if [ $code != 0 ]; then
   echo "== failures"
   adb logcat -d -s TestRunner:E | grep -vE "at (java|android|androidx|org\.junit|com\.android)\." | head -40
   echo "== system"
-  adb logcat -d -b all | grep -iE "mmsnotes|F DEBUG|F libc|chromium|crash|lowmemory|killing|webview" | tail -150 | cut -c1-300
+  adb logcat -d -b all | grep -iE "excalidrawie|F DEBUG|F libc|chromium|crash|lowmemory|killing|webview" | tail -150 | cut -c1-300
 fi
 exit $code

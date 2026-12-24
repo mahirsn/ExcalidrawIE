@@ -1,5 +1,5 @@
 {
-  "name": "mmsnotes-pages",
+  "name": "excalidrawie-pages",
   "private": true,
   "description": "What this fork needs beyond Excalidraw (reading and writing PDF files, physics), kept out of upstream's lockfile",
   "dependencies": {

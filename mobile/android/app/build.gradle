@@ -1,10 +1,10 @@
 apply plugin: 'com.android.application'
 
 android {
-    namespace = "net.mahirsn.mmsnotes"
+    namespace = "net.mahirsn.excalidrawie"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "net.mahirsn.mmsnotes"
+        applicationId "net.mahirsn.excalidrawie"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         def release = providers.gradleProperty('appVersion').getOrElse('0.0.1')

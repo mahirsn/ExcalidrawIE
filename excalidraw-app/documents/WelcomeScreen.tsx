@@ -1,6 +1,6 @@
 /**
  * What an empty note says, in place of Excalidraw's words about its own
- * service (`plugin.ts` puts it there): how to begin, and where it is kept.
+ * service (`plugin.ts` puts it there): how to begin.
  */
 import { WelcomeScreen } from "@excalidraw/excalidraw/index";
 import React from "react";
@@ -19,9 +19,6 @@ export const AppWelcomeScreen: typeof Original.AppWelcomeScreen = React.memo(
         </WelcomeScreen.Hints.ToolbarHint>
         <WelcomeScreen.Hints.HelpHint />
         <WelcomeScreen.Center>
-          <WelcomeScreen.Center.Heading>
-            {m.savedHere}
-          </WelcomeScreen.Center.Heading>
           <WelcomeScreen.Center.Menu>
             <WelcomeScreen.Center.MenuItemHelp />
             {isCollabEnabled && (

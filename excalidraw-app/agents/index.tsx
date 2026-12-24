@@ -117,7 +117,7 @@ const AgentsDialog = ({ onClose }: { onClose: () => void }) => {
           {row(m.address, addressOf(agent))}
           {row(
             "Claude Code",
-            `claude mcp add --transport http mmscalidraw ${addressOf(agent)}`,
+            `claude mcp add --transport http excalidrawie ${addressOf(agent)}`,
           )}
           <p>{m.privacy}</p>
           <FilledButton

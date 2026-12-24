@@ -382,10 +382,10 @@ export default defineConfig(({ mode }) => {
           maximumFileSizeToCacheInBytes: 2.3 * 1024 ** 2, // 2.3MB
         },
         manifest: {
-          short_name: "Excalidraw",
-          name: "Excalidraw",
+          short_name: "ExcalidrawIE",
+          name: "Excalidraw Interactive Educational",
           description:
-            "Excalidraw is a whiteboard tool that lets you easily sketch diagrams that have a hand-drawn feel to them.",
+            "A whiteboard for notes, PDFs and interactive science simulations.",
           icons: [
             {
               src: "android-chrome-192x192.png",

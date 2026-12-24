@@ -79,14 +79,11 @@ const en = {
   restoreStopped: (count: number) =>
     `Not all of the backup is back, the device may be full. Notes that are: ${count}. Make room and try again.`,
   startHere: "Choose a pen and write.",
-  savedHere: "What you write is saved on this device by itself.",
   failed: "That didn't work. Is there room left on the device?",
   empty: "No notes yet",
   emptyHint: "Make one, or open a PDF to write on.",
   emptyHere: "Nothing here",
   notFound: "Nothing found",
-  local:
-    "Your notes are on this device only. Back them up now and then: clearing the app's or the browser's data deletes them.",
   elsewhere: "This note was opened in another tab, and is closed here.",
   unsaved:
     "The last changes couldn't be saved: there may be no room on the device. Leave anyway, without them?",
@@ -178,14 +175,11 @@ const tr: typeof en = {
   restoreStopped: (count: number) =>
     `Yedeğin hepsi gelmedi, cihazda yer kalmamış olabilir. Geri gelen not: ${count}. Yer açıp yeniden dene.`,
   startHere: "Bir kalem seç ve yaz.",
-  savedHere: "Yazdıkların kendiliğinden bu cihaza kaydedilir.",
   failed: "Olmadı. Cihazda yer kalmamış olabilir.",
   empty: "Henüz not yok",
   emptyHint: "Yeni bir not oluştur ya da üstüne yazmak için bir PDF aç.",
   emptyHere: "Burada bir şey yok",
   notFound: "Bir şey bulunamadı",
-  local:
-    "Notların yalnızca bu cihazda. Ara sıra yedekle: uygulamanın ya da tarayıcının verileri silinirse onlar da silinir.",
   elsewhere: "Bu not başka bir sekmede açıldı, burada kapandı.",
   unsaved:
     "Son değişiklikler kaydedilemedi, cihazda yer kalmamış olabilir. Yine de onlarsız çıkılsın mı?",

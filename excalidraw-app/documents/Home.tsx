@@ -422,7 +422,7 @@ export const Home = ({
       })}
     >
       <nav className="mms-home__nav">
-        <h1>mmscalidraw</h1>
+        <h1>ExcalidrawIE</h1>
         {sections.map(([id, name, icon]) => (
           <button
             key={id}
@@ -690,19 +690,6 @@ export const Home = ({
             {!documents.length && <p>{m.emptyHint}</p>}
           </div>
         )}
-        {!!documents?.length && !settings.hideNote && (
-          <p className="mms-home__message is-quiet">
-            <span>{m.local}</span>
-            <button
-              type="button"
-              className="mms-icon"
-              aria-label={m.ok}
-              onClick={() => change({ hideNote: true })}
-            >
-              {CloseIcon}
-            </button>
-          </p>
-        )}
       </main>
 
       {selection && chosen.length > 0 && (
@@ -743,7 +730,7 @@ export const Home = ({
                 type="button"
                 onClick={() => {
                   setSelection(null);
-                  void backup(chosen, `mmscalidraw-${day()}`);
+                  void backup(chosen, `ExcalidrawIE-${day()}`);
                 }}
               >
                 {m.backup}
@@ -856,7 +843,7 @@ export const Home = ({
               onClick={() =>
                 void backup(
                   documents.map((meta) => meta.id),
-                  `mmscalidraw-${day()}`,
+                  `ExcalidrawIE-${day()}`,
                   true,
                 )
               }

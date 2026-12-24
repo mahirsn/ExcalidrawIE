@@ -294,7 +294,6 @@ export const PagesDialog = ({
           {error}
         </p>
       )}
-      <p>{m.note}</p>
     </Dialog>
   );
 };

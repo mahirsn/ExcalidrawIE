@@ -1,0 +1,60 @@
+name: Demos
+# films the simulations of the README; the pictures are put there by hand
+on:
+  push:
+    paths:
+      - "excalidraw-app/e2e/demos.mjs"
+      - ".github/workflows/ie-demos.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: demos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  film:
+    if: github.repository_owner == 'mahirsn'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CHROMIUM: /usr/bin/google-chrome
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --dir excalidraw-app/pages install --ignore-workspace --frozen-lockfile
+      - run: pnpm --dir excalidraw-app exec vite build
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+          VITE_APP_E2E: "1"
+      - name: Film
+        working-directory: excalidraw-app
+        run: |
+          pnpm exec vite preview --host 127.0.0.1 --port 3001 --strictPort > /dev/null 2>&1 &
+          until curl -s -o /dev/null http://127.0.0.1:3001/; do sleep 1; done
+          node e2e/demos.mjs http://127.0.0.1:3001/ "$RUNNER_TEMP"
+      - name: Join the pictures
+        run: |
+          mkdir "$RUNNER_TEMP/webp"
+          cd "$RUNNER_TEMP/demos"
+          for name in *; do
+            ffmpeg -v error -f concat -safe 0 -i "$name/list.txt" \
+              -vf "crop=$(cat "$name/crop.txt"),fps=20,scale=640:-2:flags=lanczos" \
+              -c:v libwebp_anim -quality 72 -loop 0 "$RUNNER_TEMP/webp/$name.webp"
+          done
+          ls -l "$RUNNER_TEMP/webp"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: demos
+          path: ${{ runner.temp }}/webp
+          retention-days: 7

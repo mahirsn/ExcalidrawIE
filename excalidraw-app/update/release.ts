@@ -1,10 +1,11 @@
 import { getLatestVersion } from "../native";
 
-const RELEASES = "https://api.github.com/repos/mahirsn/mmsnotes/releases/tags";
+/** by its number: the repository may be renamed */
+const RELEASES = "https://api.github.com/repositories/1505933091/releases/tags";
 
 export type Release = { version: string; changes: string[] };
 
-/** What changed, from the release notes (.github/workflows/mmsnotes-android.yml). */
+/** What changed, from the release notes (.github/workflows/ie-android.yml). */
 const changesOf = (notes: string) =>
   notes
     .split("### Download")[0]

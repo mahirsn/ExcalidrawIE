@@ -1,9 +1,9 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">mmscalidraw</string>
-    <string name="title_activity_main">mmscalidraw</string>
-    <string name="package_name">net.mahirsn.mmsnotes</string>
-    <string name="custom_url_scheme">net.mahirsn.mmsnotes</string>
+    <string name="app_name">ExcalidrawIE</string>
+    <string name="title_activity_main">ExcalidrawIE</string>
+    <string name="package_name">net.mahirsn.excalidrawie</string>
+    <string name="custom_url_scheme">net.mahirsn.excalidrawie</string>
     <string name="pen_next_pen">Next favorite pen</string>
     <string name="pen_previous_pen">Previous favorite pen</string>
     <string name="pen_previous_page">Previous page</string>

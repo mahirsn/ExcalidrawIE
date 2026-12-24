@@ -1,6 +1,6 @@
 {
-  "appId": "net.mahirsn.mmsnotes",
-  "appName": "mmscalidraw",
+  "appId": "net.mahirsn.excalidrawie",
+  "appName": "ExcalidrawIE",
   "webDir": "../excalidraw-app/build",
   "server": {
     "androidScheme": "https"

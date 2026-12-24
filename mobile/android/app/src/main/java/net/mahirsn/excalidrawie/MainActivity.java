@@ -1,4 +1,4 @@
-package net.mahirsn.mmsnotes;
+package net.mahirsn.excalidrawie;
 
 import android.os.Bundle;
 import android.os.SystemClock;

@@ -344,7 +344,7 @@ await run(TABLET, async ({ page: first, check }) => {
   const file = await download.path();
   check(
     "a backup",
-    /^mmscalidraw-[\d-]+\.mmsbackup$/.test(download.suggestedFilename()),
+    /^ExcalidrawIE-[\d-]+\.mmsbackup$/.test(download.suggestedFilename()),
     `${(await readFile(file)).length} bytes`,
   );
   const other = await (

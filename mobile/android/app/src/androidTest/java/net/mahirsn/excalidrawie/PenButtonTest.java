@@ -1,4 +1,4 @@
-package net.mahirsn.mmsnotes;
+package net.mahirsn.excalidrawie;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;

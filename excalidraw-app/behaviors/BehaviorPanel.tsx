@@ -42,19 +42,15 @@ const unitOf = (
   };
 };
 
-const Choice = <T,>({
-  label,
-  name,
-  now,
-  options,
-  onChoose,
-}: {
+type Choosing<T> = {
   label: string;
   name: string;
   now: T;
   options: readonly (readonly [label: string, value: T])[];
   onChoose: (value: T) => void;
-}) => (
+};
+
+const Choice = <T,>({ label, name, now, options, onChoose }: Choosing<T>) => (
   <div role="group" aria-label={label} data-behavior={name}>
     <span>{label}</span>
     {options.map(([text, value]) => (
@@ -67,6 +63,25 @@ const Choice = <T,>({
         {text}
       </button>
     ))}
+  </div>
+);
+
+/** the same with more to choose from than fits in a row */
+const Pick = <T,>({ label, name, now, options, onChoose }: Choosing<T>) => (
+  <div data-behavior={name}>
+    <span>{label}</span>
+    <select
+      className="dropdown-select"
+      aria-label={label}
+      value={options.findIndex(([, value]) => value === now)}
+      onChange={({ target }) => onChoose(options[Number(target.value)][1])}
+    >
+      {options.map(([text], index) => (
+        <option key={text} value={index}>
+          {text}
+        </option>
+      ))}
+    </select>
   </div>
 );
 
@@ -215,7 +230,7 @@ export const BehaviorPanel = ({
           onChoose={(step) => change(id, { step })}
         />
       )}
-      <Choice<Action["do"] | null>
+      <Pick<Action["do"] | null>
         label={m.click}
         name="click"
         now={action?.do ?? null}
@@ -243,14 +258,14 @@ export const BehaviorPanel = ({
           </button>
         </div>
       )}
-      <Choice<number | boolean>
+      <Pick<number | boolean>
         label={m.shown}
         name="shown"
         now={behavior.after ?? !behavior.hidden}
         options={[
           [m.always, true],
           [m.tapped, false],
-          ...STEPS.map((step) => [`${step}.`, step] as const),
+          ...STEPS.map((step) => [m.after(step), step] as const),
         ]}
         onChoose={(when) =>
           change(id, {

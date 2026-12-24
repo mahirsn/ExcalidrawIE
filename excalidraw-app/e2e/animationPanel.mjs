@@ -22,7 +22,7 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
 
   await page.locator(".App-toolbar__extra-tools-trigger").tap();
   await page.getByText("Davranışlar").tap();
-  await panel.getByText("Kendiliğinden").tap();
+  await panel.getByRole("tab", { name: "Animasyon" }).tap();
   await page.mouse.click(300, 230);
   await panel.getByText("Henüz bir adımı yok.").waitFor();
   await panel.getByText("Adım ekle").tap();

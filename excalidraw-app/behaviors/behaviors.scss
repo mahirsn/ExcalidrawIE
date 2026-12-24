@@ -18,6 +18,11 @@
   }
 }
 
+.excalidraw .mms-behaviors select {
+  height: 2.25rem;
+  font-size: 0.875rem;
+}
+
 .excalidraw .mms-behavior-mark {
   position: absolute;
   z-index: var(--zIndex-canvas);

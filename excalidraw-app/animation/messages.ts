@@ -1,8 +1,8 @@
 import { useI18n } from "@excalidraw/excalidraw/i18n";
 
 const en = {
-  byHand: "By hand",
-  byItself: "By itself",
+  byHand: "Interaction",
+  byItself: "Animation",
   how: "It moves",
   none: "It has no steps yet.",
   add: "Add a step",
@@ -36,8 +36,8 @@ const en = {
 export type AnimationMessages = typeof en;
 
 const tr: AnimationMessages = {
-  byHand: "Elle",
-  byItself: "Kendiliğinden",
+  byHand: "Etkileşim",
+  byItself: "Animasyon",
   how: "Hareketi",
   none: "Henüz bir adımı yok.",
   add: "Adım ekle",

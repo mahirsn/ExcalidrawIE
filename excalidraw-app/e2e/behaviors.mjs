@@ -53,7 +53,7 @@ await run(TABLET, async ({ page, check, open, shot, scene, fingers }) => {
   );
   // ---- a button that shows something ----
   await edge(BUTTON);
-  await row("click").getByText("Göster", { exact: true }).tap();
+  await row("click").locator("select").selectOption({ label: "Göster" });
   await edge(SECRET);
   await row("what").waitFor();
   let all = await behaviors();
@@ -66,7 +66,9 @@ await run(TABLET, async ({ page, check, open, shot, scene, fingers }) => {
   );
   // ---- what comes when the step is done ----
   await edge(END);
-  await row("shown").getByText("1.", { exact: true }).tap();
+  await row("shown")
+    .locator("select")
+    .selectOption({ label: "1. aşamadan sonra" });
   all = await behaviors();
   check("and one comes after the step", all[end]?.after === 1);
 

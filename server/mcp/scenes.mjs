@@ -70,6 +70,7 @@ const NUMBERS = {
   stiffness: [1, 2000],
   damping: [0, 1000],
   drag: [0, 1000],
+  dragSquared: [0, 1000],
   speedX: [-100, 100],
   speedY: [-100, 100],
   spin: [-100, 100],

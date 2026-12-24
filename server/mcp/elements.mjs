@@ -111,6 +111,11 @@ const physics = z
     stiffness: between(1, 2000, "of a spring, in N/m, 20 by default"),
     damping: between(0, 1000, "of a spring, in N for each m/s"),
     drag: between(0, 1000, "of the air, in N for each m/s"),
+    dragSquared: between(
+      0,
+      1000,
+      "of the air with the square of the speed, in N for each (m/s)²: ½·ρ·C·A",
+    ),
     pulls: between(
       0,
       100_000,

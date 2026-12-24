@@ -16,8 +16,12 @@ import { createPortal } from "react-dom";
 
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
+import { useAnimationMessages } from "../animation/messages";
 import { atom, useAtom, useSetAtom } from "../app-jotai";
 import { useHostSlot } from "../hostSlot";
+import { later } from "../later";
+import { useLightMessages } from "../optics/messages";
+import { isPart } from "../scenes/model";
 import { playIcon } from "../simulations/icons";
 import {
   isInteractTool,
@@ -33,6 +37,14 @@ import { hasBehaviors, openBehaviors } from "./stage";
 import "./behaviors.scss";
 
 import type { BehaviorStage } from "./stage";
+
+const AnimationPanel = later(
+  async () => (await import("../animation/AnimationPanel")).AnimationPanel,
+);
+
+const LightPanel = later(
+  async () => (await import("../optics/LightPanel")).LightPanel,
+);
 
 const panelOpenAtom = atom(false);
 
@@ -56,7 +68,20 @@ const BehaviorsOf = ({ api }: { api: ExcalidrawImperativeAPI }) => {
   const m = useBehaviorMessages();
   const slot = useHostSlot("mms-behavior-slot", place);
   const { container } = useExcalidrawContainer();
-  const { activeTool, openDialog, viewModeEnabled } = useUIAppState();
+  const { activeTool, openDialog, viewModeEnabled, selectedElementIds } =
+    useUIAppState();
+  const moves = useAnimationMessages();
+  const { light } = useLightMessages();
+  /** what is set up: what hands do with it, or what it does by itself */
+  const [tab, setTab] = useState<"hands" | "itself" | "light">("hands");
+  const isInScene = api
+    .getSceneElements()
+    .some((element) => selectedElementIds[element.id] && isPart(element));
+  const make = async (id: string) => {
+    const { makePlayable } = await import("../animation/makePlayable");
+    makePlayable(api, id);
+    setPanel(false);
+  };
   const using = isInteractTool(activeTool);
   const [panel, setPanel] = useAtom(panelOpenAtom);
   const [steps, setSteps] = useState<{ done: number; all: number } | null>(
@@ -122,15 +147,57 @@ const BehaviorsOf = ({ api }: { api: ExcalidrawImperativeAPI }) => {
           role="dialog"
           aria-label={m.title}
         >
-          <BehaviorPanel api={api} messages={m} />
-          <div>
-            <button type="button" onClick={() => toggleInteractTool(api)}>
-              {playIcon}
-              {m.tryIt}
-            </button>
-            <span />
+          <div className="mms-behaviors__top">
+            <div role="tablist" aria-label={m.title}>
+              {(
+                [
+                  ["hands", moves.byHand],
+                  ["itself", moves.byItself],
+                  ["light", light],
+                ] as const
+              ).map(([name, label]) => (
+                <button
+                  key={name}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === name}
+                  onClick={() => setTab(name)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
             {button(m.close, CloseIcon, () => setPanel(false))}
           </div>
+          {tab !== "hands" ? (
+            <>
+              {tab === "light" ? (
+                <LightPanel api={api} />
+              ) : (
+                <AnimationPanel
+                  key={String(isInScene)}
+                  api={api}
+                  onMake={isInScene ? undefined : make}
+                />
+              )}
+              {!Object.keys(selectedElementIds).length && (
+                <div className="mms-physics__rules">
+                  <span>{m.choose}</span>
+                </div>
+              )}
+            </>
+          ) : (
+            <BehaviorPanel api={api} messages={m} />
+          )}
+          {tab === "hands" && (
+            <div>
+              <span />
+              <button type="button" onClick={() => toggleInteractTool(api)}>
+                {playIcon}
+                {m.tryIt}
+              </button>
+            </div>
+          )}
         </div>,
         slot,
       )

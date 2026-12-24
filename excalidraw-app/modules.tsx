@@ -19,15 +19,14 @@ import { DocumentBar } from "./documents";
 import { Eraser } from "./eraser";
 import { FullScreen, FullScreenItem } from "./fullScreen";
 import { TextLinks } from "./links";
+import { later } from "./later";
 import { isNativeApp } from "./native";
 import { Pages, pagesDialogOpenAtom, usePageMessages } from "./pages";
 import { PenRemote } from "./penRemote";
 import { Pens } from "./pens";
 import { PhoneMessages } from "./phoneMessages";
-import { Physics } from "./physics";
 import { RoomLinks } from "./room";
 import { RoomPdfs } from "./room/pdfs";
-import { Scenes } from "./scenes";
 import { Shapes } from "./shapes";
 import {
   simulationDialogOpenAtom,
@@ -38,6 +37,10 @@ import { ToolbarItems } from "./toolbarItems";
 import { updateDialogOpenAtom, Updates, useUpdateMessages } from "./update";
 import { Voice, VoiceMenuItem } from "./voice";
 import { WritingPad, WritingPadMenuItem } from "./writingPad";
+
+const Optics = later(async () => (await import("./optics")).Optics);
+const Physics = later(async () => (await import("./physics")).Physics);
+const Scenes = later(async () => (await import("./scenes")).Scenes);
 
 const SimulationItem = () => {
   const open = useSetAtom(simulationDialogOpenAtom);
@@ -72,6 +75,7 @@ export const Modules = ({
     <PenRemote excalidrawAPI={excalidrawAPI} />
     <Eraser excalidrawAPI={excalidrawAPI} />
     <Shapes excalidrawAPI={excalidrawAPI} />
+    <Optics excalidrawAPI={excalidrawAPI} />
     <Physics excalidrawAPI={excalidrawAPI} />
     <Scenes excalidrawAPI={excalidrawAPI} />
     <Behaviors excalidrawAPI={excalidrawAPI} />

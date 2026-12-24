@@ -4,8 +4,17 @@
 }
 
 .excalidraw .mms-behaviors {
-  > div:last-child span {
+  > div:last-child > span:empty {
     flex: 1;
+  }
+
+  &__top {
+    display: flex;
+    justify-content: space-between;
+
+    > div {
+      display: flex;
+    }
   }
 }
 
@@ -43,5 +52,42 @@
 
   100% {
     opacity: 0;
+  }
+}
+
+.excalidraw .mms-animation {
+  min-width: min(24rem, calc(100vw - 3rem));
+
+  ol {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    // the drawing it is about has to be seen beside it
+    max-height: 9rem;
+    padding: 0;
+    margin: 0;
+    overflow-y: auto;
+    list-style: none;
+  }
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    align-items: center;
+  }
+
+  li > span {
+    font-weight: 600;
+  }
+
+  output {
+    min-width: 2.75rem;
+    text-align: center;
+  }
+
+  button:disabled {
+    cursor: default;
+    opacity: 0.4;
   }
 }

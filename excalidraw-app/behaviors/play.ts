@@ -90,12 +90,15 @@ export const unitsOf = (elements: readonly ExcalidrawElement[]) => {
   return { keys, members };
 };
 
-export const createPlay = (elements: readonly ExcalidrawElement[]): Play => {
+export const createPlay = (
+  elements: readonly ExcalidrawElement[],
+  behaviorOf: (element: ExcalidrawElement) => Behavior | null = readBehavior,
+): Play => {
   const { keys, members } = unitsOf(elements);
   const units: Unit[] = [...members.values()].map((own) => {
     // of a group, one says what all of it does
     const [id, behavior] = own
-      .map((element) => [element.id, readBehavior(element)] as const)
+      .map((element) => [element.id, behaviorOf(element)] as const)
       .find((entry) => entry[1]) ?? [own[0].id, null];
     const box = joined(own.map(boxOf));
     const core = behavior

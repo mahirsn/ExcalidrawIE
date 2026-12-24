@@ -3,6 +3,7 @@ export {
   Chain,
   Circle,
   DistanceJoint,
+  GearJoint,
   MouseJoint,
   Polygon,
   PulleyJoint,

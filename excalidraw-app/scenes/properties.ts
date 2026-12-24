@@ -28,7 +28,7 @@ import type { Amount, Role } from "../optics/model";
 import type { Light, Thing } from "../optics/trace";
 import type { Amount as WaveAmount, Role as WaveRole } from "../waves/model";
 import type { Waves } from "../waves/scene";
-import type { LiveRule, Motion, Reading } from "../physics/engine";
+import type { LiveRule, Motion, Pinned, Reading } from "../physics/engine";
 import type { Rules } from "../physics/rules";
 import type { Scene } from "../physics/scene";
 import type { Binding, Control, Kind, Value } from "./controls";
@@ -140,6 +140,8 @@ const isLine = ({ elements }: Context, id: string) => {
 };
 const isFluid = ({ physics }: Context, id: string) =>
   !!physics?.fluids?.some((one) => one.id === id);
+const isHinge = ({ physics }: Context, id: string) =>
+  !!physics?.pins?.some((one) => one.id === id);
 const isScene = (_: Context, id: string) => id === "scene";
 const isControl = ({ controls }: Context, id: string) => controls.has(id);
 const isKind =
@@ -654,6 +656,33 @@ export const PROPERTIES: Property[] = [
   rule("charge", ["Yük", "Charge"], "µC", 0, isSurface, 0.1, 50),
   rule("torque", ["Tork", "Torque"], "N·m", 0, isBody, 0.1, 100),
   rule(
+    "motorSpeed",
+    ["Motor hızı", "Speed of the motor"],
+    "rad/s",
+    0,
+    isHinge,
+    0.1,
+    20,
+  ),
+  rule(
+    "motorTorque",
+    ["Motorun en büyük torku", "Most torque of the motor"],
+    "N·m",
+    100,
+    isHinge,
+    0.1,
+    100,
+  ),
+  rule(
+    "hingeFriction",
+    ["Menteşe sürtünmesi", "Friction of the hinge"],
+    "N·m",
+    0,
+    isHinge,
+    0.01,
+    10,
+  ),
+  rule(
     "stiffness",
     ["Yay sabiti", "Stiffness"],
     "N/m",
@@ -937,6 +966,35 @@ export const PROPERTIES: Property[] = [
       read: ({ motion }, own) => {
         const link = motion?.readLink(own);
         return !link ? 0 : id === "tension" ? link.force : link.length;
+      },
+    }),
+  ),
+
+  ...(
+    [
+      ["hingeAngle", ["Menteşe açısı", "Angle of the hinge"], "°", "angle"],
+      ["hingeSpeed", ["Menteşe hızı", "Speed of the hinge"], "rad/s", "speed"],
+      [
+        "hingeTorque",
+        ["Menteşe torku", "Torque of the hinge"],
+        "N·m",
+        "torque",
+      ],
+    ] as [string, Name, string, keyof Pinned][]
+  ).map(
+    ([id, name, unit, what]): Property => ({
+      ...named({ ...{ id, name, unit, group: "measure" }, isOf: isHinge }),
+      type: "number",
+      ...(what === "angle" ? { min: -180, max: 180 } : { min: -10, max: 10 }),
+      ...{ step: 0, live: true, controls: SHOWS },
+      usual: () => 0,
+      read: ({ motion }, own) => {
+        const pinned = motion?.readPin(own);
+        return !pinned
+          ? 0
+          : what === "angle"
+          ? (pinned.angle * 180) / Math.PI
+          : pinned[what];
       },
     }),
   ),

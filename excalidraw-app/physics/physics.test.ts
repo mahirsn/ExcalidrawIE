@@ -393,3 +393,130 @@ describe("how it moves", () => {
     expect(motion.bodies[0].at()[0]).toBeCloseTo(0, 1);
   });
 });
+
+describe("hinges, motors and gears", () => {
+  const G4 = { behaves: "hinge" };
+  const pin = (id: string, at: XY, physics = {}) =>
+    shape("ellipse", id, at, 8, 8, {
+      customData: { physics: { ...G4, ...physics } },
+    });
+  const run = (motion: ReturnType<typeof createMotion>, seconds: number) =>
+    motion.tick(seconds);
+
+  it("holds one thing to the page, and two to each other", () => {
+    const board = shape("rectangle", "board", [100, 0], 200, 40);
+    const arm = shape("rectangle", "arm", [280, 0], 200, 40);
+    const scene = sceneOf(
+      board,
+      arm,
+      pin("page", [10, 0]),
+      pin("both", [190, 0]),
+    )!;
+    expect(scene.bodies.length).toBe(2);
+    expect(scene.pins).toMatchObject([
+      { id: "page", body: 0, on: null },
+      { id: "both", body: 1, on: 0 },
+    ]);
+    const motion = createMotion(scene);
+    run(motion, 2);
+    expect(motion.gaps()).toBeLessThan(0.005);
+    expect(motion.sound()).toBe(true);
+    // the hinge between them goes where they go
+    const both = motion.parts.find(({ ids }) => ids[0] === "both")!;
+    expect(Math.abs(both.matrix()[5])).toBeGreaterThan(1);
+  });
+
+  it("makes a flat box an arm, but not the wall behind a wheel", () => {
+    const flat = shape("rectangle", "flat", [100, 0], 200, 10);
+    const floor = line("floor", [
+      [-100, 80],
+      [300, 80],
+    ]);
+    const arm = sceneOf(flat, floor, pin("p", [10, 0]))!;
+    expect(arm.bodies.map(({ ids: [id] }) => id)).toEqual(["flat"]);
+    expect(arm.pins!.length).toBe(1);
+    const wheel = sceneOf(
+      flat,
+      ball("wheel", [100, 0], 30),
+      pin("p", [100, 0]),
+    )!;
+    expect(wheel.bodies.map(({ ids: [id] }) => id)).toEqual(["wheel"]);
+    expect(wheel.pins![0].on).toBe(null);
+  });
+
+  it("is nothing where nothing lies below it", () => {
+    const scene = sceneOf(
+      shape("rectangle", "a", [0, 0], 50, 50),
+      pin("p", [200, 0]),
+      line("floor", [
+        [-100, 80],
+        [300, 80],
+      ]),
+    )!;
+    expect(scene.pins).toBe(undefined);
+    expect(scene.bodies.length).toBe(1);
+  });
+
+  it("has a motor that is too weak for some", () => {
+    const arm = () =>
+      shape("rectangle", "arm", [30, 0], 80, 40, {
+        customData: { physics: { mass: 2 } },
+      });
+    // it takes 2 · 9.81 · 0.3 = 5.9 N·m
+    const weak = play(
+      arm(),
+      pin("p", [0, 0], { motorSpeed: -1, motorTorque: 5 }),
+    );
+    const strong = play(
+      arm(),
+      pin("p", [0, 0], { motorSpeed: -1, motorTorque: 7 }),
+    );
+    run(weak, 0.5);
+    run(strong, 0.5);
+    expect(weak.readPin("p")!.angle).toBeGreaterThan(0.05);
+    expect(strong.readPin("p")!.angle).toBeLessThan(-0.05);
+  });
+
+  it("changes while it runs, and begins anew as it was drawn", () => {
+    const motion = play(
+      ball("wheel", [0, 0], 50),
+      pin("p", [0, 0], { motorSpeed: 2 }),
+    );
+    run(motion, 0.5);
+    expect(motion.readPin("p")!.speed).toBeCloseTo(2, 3);
+    expect(motion.change("p", "motorSpeed", -3)).toBe(true);
+    run(motion, 0.5);
+    expect(motion.readPin("p")!.speed).toBeCloseTo(-3, 3);
+    expect(motion.change("p", "friction", 1)).toBe(false);
+    motion.reset();
+    run(motion, 0.5);
+    expect(motion.readPin("p")!.speed).toBeCloseTo(2, 3);
+  });
+
+  it("knows gears by their teeth, where they touch", () => {
+    const gear = (id: string, x: number, r: number, physics: object) =>
+      shape("ellipse", id, [x, 0], 2 * r, 2 * r, { customData: { physics } });
+    const three = (far: number) =>
+      sceneOf(
+        gear("a", 0, 20, { teeth: 10 }),
+        gear("b", 60 + far, 40, { teeth: 30 }),
+        gear("c", 0, 20, {}),
+        pin("p", [0, 0], {}),
+        pin("q", [60 + far, 0]),
+      )!;
+    // the upper of two on one axis has no teeth
+    expect(three(0).gears).toBe(undefined);
+    const two = (far: number) =>
+      sceneOf(
+        gear("a", 0, 20, { teeth: 10 }),
+        gear("b", 60 + far, 40, { teeth: 30 }),
+        pin("p", [0, 0], { motorSpeed: 3 }),
+        pin("q", [60 + far, 0]),
+      )!;
+    expect(two(0).gears).toEqual([{ pins: [0, 1], ratio: 3 }]);
+    expect(two(40).gears).toBe(undefined);
+    const motion = createMotion(two(0));
+    run(motion, 1);
+    expect(motion.readPin("q")!.speed).toBeCloseTo(-1, 2);
+  });
+});

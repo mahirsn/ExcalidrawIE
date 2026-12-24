@@ -1035,6 +1035,124 @@ export const EXPERIMENTS: readonly Experiment[] = [
     };
   })(),
   {
+    id: "hinge_friction",
+    mechanism: "hinge",
+    title: {
+      en: "A wheel on a dry hinge comes to rest",
+      tr: "Sürtünmeli menteşede duran çark",
+    },
+    formula: "I = m·r²/2, ω = ω₀ − M·t/I",
+    parts: [
+      ball("wheel", [0, 0], { mass: 2, spin: 10 }, 50),
+      ball("pin", [0, 0], { behaves: "hinge", hingeFriction: 0.5 }, 6),
+    ],
+    seconds: 6,
+    expect: [
+      says("pin", "hingeSpeed", 2, 6, 0.01),
+      says("wheel", "angleNow", 2, (16 * 180) / Math.PI, 0.01),
+      says("wheel", "spinNow", 6, 0, 0.01),
+    ],
+  },
+  (() => {
+    // 0.8 × 0.4 m, held 0.3 m from its middle; it swings by 5°
+    const inertia = (0.8 ** 2 + 0.4 ** 2) / 12 + 0.3 ** 2;
+    const swing = periodOf(inertia / 0.3, rad(5));
+    return {
+      id: "hinge_swing",
+      mechanism: "hinge",
+      title: {
+        en: "A board swings on a hinge at its end",
+        tr: "Ucundan menteşeli tahta salınır",
+      },
+      formula: "T = 2π·√(I/(m·g·d)), I = m·(a² + b²)/12 + m·d²",
+      parts: [
+        block(
+          "board",
+          [30 * Math.cos(rad(85)), 30 * Math.sin(rad(85))],
+          { mass: 3 },
+          rad(85),
+        ),
+        ball("pin", [0, 0], { behaves: "hinge" }, 4),
+      ],
+      seconds: 2,
+      expect: [
+        says(
+          "pin",
+          "hingeAngle",
+          swing / 4,
+          5 - 5 * Math.cos((2 * Math.PI * step(swing / 4)) / swing),
+          0.01,
+        ),
+        says("pin", "hingeAngle", swing / 2, 10, 0.01),
+        says("pin", "hingeAngle", swing, 0, 0, 0.1),
+      ],
+    };
+  })(),
+  {
+    id: "motor",
+    mechanism: "motor",
+    title: {
+      en: "A motor brings a wheel to its speed",
+      tr: "Motor bir çarkı hızına çıkarır",
+    },
+    formula: "ω = M·t/I, until ω is that of the motor",
+    parts: [
+      ball("wheel", [0, 0], { mass: 2 }, 50),
+      ball(
+        "pin",
+        [0, 0],
+        { behaves: "hinge", motorSpeed: 5, motorTorque: 0.25 },
+        6,
+      ),
+    ],
+    seconds: 7,
+    expect: [
+      says("wheel", "spinNow", 2, 2, 0.01),
+      says("pin", "hingeTorque", 2, 0.25, 0.01),
+      says("wheel", "spinNow", 7, 5, 0.01),
+    ],
+  },
+  {
+    id: "motor_holds",
+    mechanism: "motor",
+    title: {
+      en: "A motor holds an arm where its torque is enough",
+      tr: "Motorun torku kolu bu açıda tutar",
+    },
+    formula: "M = m·g·d·cos α",
+    parts: [
+      block("arm", [30, 0], { mass: 2 }),
+      ball(
+        "pin",
+        [0, 0],
+        { behaves: "hinge", motorSpeed: 0, motorTorque: 10 },
+        4,
+      ),
+    ],
+    seconds: 1,
+    expect: [
+      says("arm", "angleNow", 1, 0, 0, 0.1),
+      says("pin", "hingeTorque", 1, -2 * G * 0.3, 0.01),
+    ],
+  },
+  {
+    id: "gears",
+    mechanism: "gear",
+    title: { en: "Gears of 20 and 40 teeth", tr: "20 ve 40 dişli çarklar" },
+    formula: "α₁ = M/(I₁ + I₂·(z₁/z₂)²), ω₂ = −ω₁·z₁/z₂",
+    parts: [
+      ball("small", [0, 0], { mass: 1, teeth: 20, torque: 1 }, 20),
+      ball("large", [60, 0], { mass: 4, teeth: 40 }, 40),
+      ball("one", [0, 0], { behaves: "hinge" }, 4),
+      ball("two", [60, 0], { behaves: "hinge" }, 4),
+    ],
+    seconds: 1,
+    expect: [
+      says("small", "spinNow", 1, 10, 0.01),
+      says("large", "spinNow", 1, -5, 0.01),
+    ],
+  },
+  {
     id: "floating",
     mechanism: "fluid",
     title: { en: "Wood of 600 kg/m³ on water", tr: "Suda 600 kg/m³ tahta" },

@@ -178,6 +178,49 @@ export const CAPABILITIES: readonly Capability[] = [
     },
   ),
   there(
+    "hinge",
+    {
+      en: "Hinges, free or with friction",
+      tr: "Menteşeler, serbest ya da sürtünmeli",
+    },
+    {
+      elements: ["a small shape with behaves: hinge, on top of what it holds"],
+      properties: ["hingeFriction"],
+      measurements: ["hingeAngle", "hingeSpeed", "hingeTorque"],
+      limitations: [
+        "It holds the upper two bodies it lies on to each other, or the only one to the page. Two bodies it holds don't collide.",
+        "Its friction is a constant torque, the same at rest and in motion; it has no stops.",
+      ],
+    },
+  ),
+  there(
+    "motor",
+    { en: "Motors", tr: "Motorlar" },
+    {
+      elements: ["a hinge with `motorSpeed`"],
+      properties: ["motorSpeed", "motorTorque"],
+      measurements: ["hingeSpeed", "hingeTorque", "spinNow"],
+      limitations: [
+        "It gives all its torque until it has its speed, and then what it takes to keep it: no curve of speed and torque, no electricity.",
+        "`motorSpeed` 0 is a brake; without the property there is no motor. With a motor `hingeFriction` isn't asked for.",
+      ],
+    },
+  ),
+  there(
+    "gear",
+    { en: "Gears", tr: "Dişliler" },
+    {
+      elements: [
+        "two circles with `teeth` that touch, each on a hinge to the page",
+      ],
+      measurements: ["spinNow", "hingeAngle", "hingeSpeed"],
+      limitations: [
+        "ω₁·z₁ = −ω₂·z₂ by the numbers of teeth, whatever the sizes are. The teeth aren't drawn, don't break and lose nothing.",
+        "Outer gears with fixed axes: no racks, no inner gears, no planets, no belts.",
+      ],
+    },
+  ),
+  there(
     "drag",
     { en: "Drag that grows with speed", tr: "Hızla artan direnç" },
     {
@@ -335,12 +378,6 @@ export const CAPABILITIES: readonly Capability[] = [
         "Kept apart: it can't be measured, stepped or seen by tools.",
       ],
     },
-  ),
-  planned(
-    "motor",
-    "Motors, gears, hinges with friction",
-    "Motor, dişli, sürtünmeli menteşe",
-    "Only rods that turn freely.",
   ),
   planned(
     "material",

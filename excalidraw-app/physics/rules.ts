@@ -11,6 +11,7 @@ const BEHAVIOURS = [
   "spring",
   "rope",
   "fluid",
+  "hinge",
 ] as const;
 /** how far what is drawn goes into the page, in metres, when nobody says it */
 export const DEPTH = 0.1;
@@ -66,6 +67,16 @@ export const LIMITS = {
   forceX: [-10_000, 10_000],
   forceY: [-10_000, 10_000],
   torque: [-10_000, 10_000],
+  /** of a hinge that is dry, in N·m: what it takes to turn it at all */
+  hingeFriction: [0, 10_000],
+  /**
+   * A hinge with a motor turns this fast, in rad/s clockwise, as long as it
+   * has the torque for it, in N·m. Then its friction isn't asked for.
+   */
+  motorSpeed: [-100, 100],
+  motorTorque: [0, 10_000],
+  /** of a gear; two that touch turn each other */
+  teeth: [3, 500],
 } as const;
 
 export type Rules = {

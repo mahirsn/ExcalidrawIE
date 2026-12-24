@@ -12,6 +12,7 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { readAnimation } from "../animation/model";
 import { readBehavior } from "../behaviors/model";
 import { readOptics } from "../optics/model";
+import { areStacked } from "../physics/scene";
 import { readWave } from "../waves/model";
 
 import { readControl } from "./controls";
@@ -80,8 +81,11 @@ export const canConvert = (elements: Elements, selected: Selection) => {
     (!!physics?.bodies.length &&
       physics.links.length +
         physics.grounds.length +
-        (physics.fluids?.length ?? 0) >
+        (physics.fluids?.length ?? 0) +
+        (physics.pins?.length ?? 0) >
         0) ||
+    // which of them holds the other can be said once it is a scene
+    (!!physics && areStacked(physics.bodies)) ||
     // nothing has to fall: things to put in their places are one, too
     !!chosen?.parts.some(
       (part) =>

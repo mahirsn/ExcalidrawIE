@@ -13,7 +13,10 @@ type Rule =
   | "bounce"
   | "friction"
   | "stiffness"
-  | "gravity";
+  | "gravity"
+  | "motorSpeed"
+  | "hingeFriction"
+  | "teeth";
 type Row = {
   rule: Rule;
   now: Rules[keyof Rules];
@@ -44,7 +47,38 @@ const rowsOf = (scene: Scene, id: string, m: Messages): Row[] => {
     [m.moves, "moves"],
     [m.stays, "stays"],
     [m.fluid, "fluid"],
+    [m.hinge, "hinge"],
   ];
+  const pin = scene.pins?.find((one) => one.id === id);
+  if (pin) {
+    const { motorSpeed, hingeFriction = 0 } = pin.rules;
+    return [
+      { rule: "behaves", now: "hinge", choices: asShape },
+      {
+        rule: "motorSpeed",
+        now: motorSpeed,
+        choices: [
+          [m.none, undefined],
+          [m.slow, 1],
+          [m.fast, 5],
+        ],
+      },
+      // a motor has the last word
+      ...(motorSpeed === undefined
+        ? [
+            {
+              rule: "hingeFriction" as const,
+              now: hingeFriction,
+              choices: [
+                [m.none, 0],
+                [m.little, 0.5],
+                [m.much, 5],
+              ] as Row["choices"],
+            },
+          ]
+        : []),
+    ];
+  }
   const fluid = scene.fluids?.find((one) => one.id === id);
   if (fluid) {
     return [
@@ -101,6 +135,23 @@ const rowsOf = (scene: Scene, id: string, m: Messages): Row[] => {
           },
       bounce(rules, hangs ? 1 : 0.4),
       friction(rules),
+      // two that touch turn each other: as many teeth as fit around it
+      ...(body.radius !== null &&
+      scene.pins?.some((one) => one.body === index && one.on === null)
+        ? [
+            {
+              rule: "teeth" as const,
+              now: rules.teeth,
+              choices: [
+                [m.none, undefined],
+                [
+                  m.yes,
+                  rules.teeth ?? Math.max(3, Math.round(body.radius / 5)),
+                ],
+              ] as Row["choices"],
+            },
+          ]
+        : []),
     ];
   }
   const asLine: Row["choices"] = [

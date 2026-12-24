@@ -6,6 +6,7 @@ import {
   Chain,
   Circle,
   DistanceJoint,
+  GearJoint,
   MouseJoint,
   Polygon,
   PulleyJoint,
@@ -36,6 +37,8 @@ const MANY = 12;
 const LONGEST = 0.05;
 /** newtons for each metre that a spring is pulled */
 export const STIFFNESS = 20;
+/** of a motor nobody said more about, in N·m */
+const TORQUE = 100;
 /** points of the ground lie farther apart than this, in metres */
 const APART = 0.06;
 const CORNERS_APART = 0.002;
@@ -114,7 +117,13 @@ export type LiveRule =
   | "speedX"
   | "speedY"
   | "spin"
+  | "hingeFriction"
+  | "motorSpeed"
+  | "motorTorque"
   | "collides";
+
+/** radians and rad/s clockwise, and N·m of its motor or its friction */
+export type Pinned = { angle: number; speed: number; torque: number };
 
 export type Motion = {
   /** what moves as one, in the order it was drawn */
@@ -136,6 +145,8 @@ export type Motion = {
   read(id: string): Reading | null;
   /** How long a rod, rope or spring is, in metres, and what pulls in it. */
   readLink(id: string): { length: number; force: number } | null;
+  /** Of a hinge: how far it turned, how fast it turns, and its torque. */
+  readPin(id: string): Pinned | null;
   /** The worst of all links: how far apart what should hold is, in metres. */
   gaps(): number;
   /** Takes a body out of what happens: it stays where it is, for good. */
@@ -168,7 +179,10 @@ const mixed = (a: number | undefined, b: number | undefined) =>
 const weightNow = (density: number | undefined, depth: number, weight = 1) =>
   density === undefined ? weight : density * depth;
 
-const build = ({ bodies, links, grounds, fluids }: Scene, step: number) => {
+const build = (
+  { bodies, links, grounds, fluids, pins = [], gears = [] }: Scene,
+  step: number,
+) => {
   const world = new World({ gravity: new Vec2(0, GRAVITY), allowSleep: false });
   const ground = world.createBody();
   const rulesOf = new Map<Fixture, Rules>();
@@ -304,6 +318,35 @@ const build = ({ bodies, links, grounds, fluids }: Scene, step: number) => {
       // nothing holds these: one of them holds the others
       held.add((loose.from.body ?? loose.to.body)!);
     }
+  }
+
+  // what is pinned to the page still touches what stays there
+  const page = world.createBody();
+  const pinned = pins.map(({ at, body, on, rules }) => {
+    const joint = new RevoluteJoint(
+      {},
+      on === null ? page : made[on],
+      made[body],
+      toWorld(at),
+    );
+    world.createJoint(joint);
+    return { joint, rules: { ...rules } };
+  });
+  /** a motor, or one that only holds against: friction */
+  const drive = (index: number) => {
+    const { joint, rules } = pinned[index];
+    const { motorSpeed, motorTorque = TORQUE, hingeFriction = 0 } = rules;
+    const turns = motorSpeed !== undefined;
+    joint.enableMotor(turns || hingeFriction > 0);
+    joint.setMotorSpeed(motorSpeed ?? 0);
+    joint.setMaxMotorTorque(turns ? motorTorque : hingeFriction);
+  };
+  pins.forEach((_, i) => drive(i));
+  for (const { pins: pair, ratio } of gears) {
+    const [a, b] = pair.map((pin) => pinned[pin].joint);
+    world.createJoint(
+      new GearJoint({}, a.getBodyB(), b.getBodyB(), a, b, ratio),
+    );
   }
 
   /** The two ends of what isn't carried, where they are now. */
@@ -457,6 +500,8 @@ const build = ({ bodies, links, grounds, fluids }: Scene, step: number) => {
     groundOf,
     weigh,
     tune,
+    pinned,
+    drive,
   };
 };
 
@@ -518,6 +563,9 @@ export const createMotion = (scene: Scene, fine = 1): Motion => {
 
   const indexOf = (id: string) =>
     scene.bodies.findIndex(({ ids }) => ids.includes(id));
+
+  const pinOf = (id: string) =>
+    (scene.pins ?? []).findIndex((one) => one.id === id);
 
   /** m from the middle of each to the nearest of its edges */
   const inside = scene.bodies.map(({ radius, corners }) =>
@@ -717,6 +765,10 @@ export const createMotion = (scene: Scene, fine = 1): Motion => {
             : stretched(link.from.at, link.to.at, ...now.ends.get(link)!());
         },
       })),
+      ...(scene.pins ?? []).map(({ id, body }) => ({
+        ids: [id],
+        matrix: () => withBody(now.made[body], scene.bodies[body].middle),
+      })),
     ],
     bodies: scene.bodies.map(({ ids }, i) => ({
       ids,
@@ -760,6 +812,20 @@ export const createMotion = (scene: Scene, fine = 1): Motion => {
           return true;
         }
         return false;
+      }
+      const pin = pinOf(id);
+      if (pin >= 0) {
+        if (
+          rule !== "hingeFriction" &&
+          rule !== "motorSpeed" &&
+          rule !== "motorTorque"
+        ) {
+          return false;
+        }
+        now.pinned[pin].rules[rule] =
+          value === null ? undefined : Number(value);
+        now.drive(pin);
+        return true;
       }
       const fluid = fluids.findIndex((one) => one.id === id);
       if (fluid >= 0) {
@@ -896,9 +962,22 @@ export const createMotion = (scene: Scene, fine = 1): Motion => {
           .length(),
       };
     },
+    readPin: (id) => {
+      const joint = now.pinned[pinOf(id)]?.joint;
+      return joint
+        ? {
+            angle: joint.getJointAngle(),
+            speed: joint.getJointSpeed(),
+            torque: ticked ? joint.getMotorTorque(1 / step) : 0,
+          }
+        : null;
+    },
     gaps: () => {
       let worst = 0;
-      for (const hinge of now.hinges) {
+      for (const hinge of [
+        ...now.hinges,
+        ...now.pinned.map(({ joint }) => joint),
+      ]) {
         worst = Math.max(
           worst,
           Vec2.distance(hinge.getAnchorA(), hinge.getAnchorB()),

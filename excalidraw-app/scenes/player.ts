@@ -6,7 +6,7 @@
 import { createMotion } from "../physics/engine";
 
 import type { tellLight } from "../optics/measure";
-import type { Matrix, Motion } from "../physics/engine";
+import type { Matrix, Motion, Pinned } from "../physics/engine";
 import type { Scene, XY } from "../physics/scene";
 import type { Told } from "../waves/scene";
 
@@ -54,6 +54,8 @@ export type SceneState = {
   step: number;
   bodies: BodyState[];
   links: { id: string; type: string; length: number; force: number }[];
+  /** rad and rad/s clockwise, N·m */
+  hinges?: ({ id: string } & Pinned)[];
   /** images, angles, and what comes to screens */
   light?: ReturnType<typeof tellLight>;
   /** tanks of water: what is sent there, and what is measured */
@@ -92,7 +94,8 @@ export const createPlayer = (physics: Scene | null, fine = 1): Player => {
   let steps = 0;
   let gone = new Set<string>();
   const loose = (physics?.bodies ?? []).flatMap(({ ids: [id] }, i) =>
-    physics!.links.some(({ from, to }) => from.body === i || to.body === i)
+    physics!.links.some(({ from, to }) => from.body === i || to.body === i) ||
+    physics!.pins?.some(({ body, on }) => body === i || on === i)
       ? []
       : id,
   );
@@ -223,6 +226,12 @@ export const createPlayer = (physics: Scene | null, fine = 1): Player => {
         type,
         ...motion!.readLink(id)!,
       })),
+      ...(physics?.pins && {
+        hinges: physics.pins.map(({ id }) => ({
+          id,
+          ...motion!.readPin(id)!,
+        })),
+      }),
     }),
   };
 };

@@ -152,6 +152,7 @@ export const createSession = (
     ...(drawn?.links ?? []).map(({ id }) => id),
     ...(drawn?.grounds ?? []).map(({ id }) => id),
     ...(drawn?.fluids ?? []).map(({ id }) => id),
+    ...(drawn?.pins ?? []).map(({ id }) => id),
   ]);
   const timeline = createTimeline(things);
   const animated = new Set(timeline?.moving.flatMap(({ ids }) => ids));

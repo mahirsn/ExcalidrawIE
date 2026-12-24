@@ -46,7 +46,20 @@ export type Ground = {
 };
 /** A liquid or a gas: it fills a shape without dents. */
 export type Fluid = { id: string; points: XY[]; rules: Rules };
+/** Holds a body at a point of the page, or of the body below it. */
+export type Pin = {
+  id: string;
+  at: XY;
+  body: number;
+  /** null: the page */
+  on: number | null;
+  rules: Rules;
+};
+/** Two pins whose bodies turn each other, by their teeth. */
+export type Gears = { pins: [number, number]; ratio: number };
 export type Scene = {
+  pins?: Pin[];
+  gears?: Gears[];
   bodies: Body[];
   links: Link[];
   grounds: Ground[];
@@ -370,6 +383,35 @@ const labelsOf = (
           ).length === 1)),
   );
 
+/** Flat boxes on a hinge: arms, unless it holds something else there. */
+const armsOf = (chosen: readonly ExcalidrawElement[]) => {
+  const all = chosen.flatMap((element) => {
+    const body = bodyOf(element);
+    const { behaves } = readRules(element);
+    return body ? [{ element, body, behaves }] : [];
+  });
+  const found = new Set<ExcalidrawElement>();
+  for (const { behaves, body: pin } of all) {
+    if (behaves !== "hinge") {
+      continue;
+    }
+    const below = all.filter(
+      (one) =>
+        !one.element.locked &&
+        (one.behaves === undefined || one.behaves === "moves") &&
+        !outside(pin.middle, one.body),
+    );
+    const last = below[below.length - 1];
+    if (
+      last &&
+      below.every((one) => one.behaves === undefined && isFlat(one.element))
+    ) {
+      found.add(last.element);
+    }
+  }
+  return found;
+};
+
 /**
  * The selected things as a scene, if anything in it can happen. `most`: more
  * than a selection may have, for one that was made to be a scene; there
@@ -392,16 +434,23 @@ export const findScene = (
   const bodies: Body[] = [];
   const grounds: Ground[] = [];
   const fluids: Fluid[] = [];
+  const hinges: { id: string; at: XY; rules: Rules }[] = [];
   const paths: { id: string; path: XY[]; stays: boolean; rules: Rules }[] = [];
+  const arms = armsOf(chosen);
   for (const element of chosen) {
     const body = bodyOf(element);
     const rules = readRules(element);
     const { behaves } = rules;
     const stays =
       behaves === "stays" || (behaves === undefined && element.locked);
-    if (body && behaves === "fluid") {
+    if (body && behaves === "hinge") {
+      hinges.push({ id: element.id, at: body.middle, rules });
+    } else if (body && behaves === "fluid") {
       fluids.push({ id: element.id, points: edgeOf(body), rules });
-    } else if (body && (stays || (behaves !== "moves" && isFlat(element)))) {
+    } else if (
+      body &&
+      (stays || (behaves !== "moves" && isFlat(element) && !arms.has(element)))
+    ) {
       const { middle, radius } = body;
       grounds.push({
         id: element.id,
@@ -461,10 +510,56 @@ export const findScene = (
       });
     }
   }
+  const pins = pinsOf(hinges, bodies);
+  const gears = gearsOf(pins, bodies);
   return bodies.length &&
-    (most !== undefined || links.length || grounds.length || fluids.length)
-    ? { bodies, links, grounds, ...(fluids.length && { fluids }) }
+    (most !== undefined ||
+      links.length ||
+      grounds.length ||
+      fluids.length ||
+      pins.length ||
+      areStacked(bodies))
+    ? {
+        ...{ bodies, links, grounds },
+        ...(fluids.length && { fluids }),
+        ...(pins.length && { pins }),
+        ...(gears.length && { gears }),
+      }
     : null;
+};
+
+/** One is drawn on another: then the upper one may be a hinge. */
+export const areStacked = (bodies: readonly Body[]) =>
+  bodies.some((above, i) =>
+    bodies.slice(0, i).some((below) => !outside(above.middle, below)),
+  );
+/** Each holds the upper two bodies it lies on, or the only one to the page. */
+const pinsOf = (
+  drawn: readonly { id: string; at: XY; rules: Rules }[],
+  bodies: readonly Body[],
+) =>
+  drawn.flatMap(({ id, at, rules }): Pin[] => {
+    const below = bodies.flatMap((body, i) => (outside(at, body) ? [] : [i]));
+    const body = below.pop();
+    return body === undefined
+      ? []
+      : [{ ...{ id, at, body, rules }, on: below.pop() ?? null }];
+  });
+const gearsOf = (pins: readonly Pin[], bodies: readonly Body[]) => {
+  const turning = pins.flatMap(({ on, body }, pin) => {
+    const { middle, radius, rules } = bodies[body];
+    return on === null && radius !== null && rules.teeth
+      ? [{ pin, body, middle, radius, teeth: rules.teeth }]
+      : [];
+  });
+  return turning.flatMap((a, i) =>
+    turning.slice(i + 1).flatMap((b): Gears[] => {
+      const away = between(a.middle, b.middle) - a.radius - b.radius;
+      return a.body !== b.body && Math.abs(away) <= NEAR
+        ? [{ pins: [a.pin, b.pin], ratio: b.teeth / a.teeth }]
+        : [];
+    }),
+  );
 };
 
 /** What is at a place, or within `miss` of it, as it was drawn. */

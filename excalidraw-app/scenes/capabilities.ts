@@ -397,6 +397,19 @@ export const CAPABILITIES: readonly Capability[] = [
       ],
     },
   ),
+  there(
+    "walls",
+    { en: "Walls at the edges", tr: "Kenarlarda duvar" },
+    {
+      solver: "rigid_body",
+      elements: ["the frame of a scene"],
+      properties: [],
+      interactions: ["`walls` of a scene: its edges stop bodies"],
+      limitations: [
+        "All four edges or none. Without them a body that leaves goes on until it is 500 m away.",
+      ],
+    },
+  ),
   planned(
     "material",
     "Materials that know their optics and heat",

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 
+import { isLostFrom } from "./bounds";
 import { fieldOf, layOut, renamedPlaces } from "./controls";
 import { readFormula } from "./expression";
 import { handOf } from "./hands";
@@ -840,5 +841,37 @@ describe("tools to measure with", () => {
       new Map([["ball", "other"]]),
     ) as any;
     expect(value).toBe("1,2 @other");
+  });
+});
+
+describe("walls at the edges", () => {
+  const area = [0, 0, 400, 300] as const;
+  const ball = drawn({
+    ...{ id: "ball", type: "ellipse", x: 180, y: 40, width: 40, height: 40 },
+    customData: { physics: { behaves: "moves", mass: 1, speedX: 3 } },
+  });
+  const after = (seconds: number, walls: typeof area | null) => {
+    const session = createSession([ball], { walls });
+    for (let i = 0; i < seconds * 120; i++) {
+      session.tick();
+    }
+    return session.state().bodies[0];
+  };
+
+  it("keep in what would be lost", () => {
+    const { x, y } = after(6, area);
+    expect(y).toBeGreaterThan(275);
+    expect(y).toBeLessThan(281);
+    expect(x).toBeGreaterThan(19);
+    expect(x).toBeLessThan(381);
+    expect(after(6, null).y).toBeGreaterThan(10000);
+  });
+
+  it("know what is lost from what was only thrown up", () => {
+    expect(isLostFrom(area, [200, 330], 20)).toBe(true);
+    expect(isLostFrom(area, [200, 310], 20)).toBe(false);
+    expect(isLostFrom(area, [200, -200], 20)).toBe(false);
+    expect(isLostFrom(area, [200, -330], 20)).toBe(true);
+    expect(isLostFrom(area, [-30, 100], 20)).toBe(true);
   });
 });

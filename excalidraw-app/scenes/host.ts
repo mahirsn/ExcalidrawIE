@@ -23,6 +23,7 @@ import { thingsOf as thingsOfLight, trace } from "../optics/trace";
 import { overrideRender } from "../renderOverrides";
 import { isInteractTool } from "../simulations/interactTool";
 
+import { isLostFrom, reachOf } from "./bounds";
 import { fieldOf, layOut } from "./controls";
 import { createFieldPainter } from "./field";
 import { handOf } from "./hands";
@@ -34,6 +35,7 @@ import { HIGH, TOOLS } from "./place";
 import type { Unit } from "../behaviors/play";
 import type { XY } from "../physics/scene";
 import type { Picture } from "../physics/stage";
+import type { Area } from "./bounds";
 import type { Definition } from "./model";
 import type { FieldPainter } from "./field";
 import type { createMeter, Measured, Task } from "./measure";
@@ -83,6 +85,8 @@ export type SceneInfo = {
   name: string;
   status: Status;
   asleep: boolean;
+  /** how many bodies have left it */
+  lost: number;
   time: number;
   parts: number;
   /** its controls are not as the document has them */
@@ -119,6 +123,10 @@ type Running = {
   /** its frame was moved by so much since the pictures were taken */
   offset: XY;
   trails: Map<string, XY[]>;
+  /** the frame, where the scene was when it was opened */
+  area: Area;
+  reaches: ReadonlyMap<string, number>;
+  lost: number;
   /** a control is held that made it begin anew: it waits for that */
   waits: boolean;
   /** it is measured while it plays */
@@ -201,6 +209,12 @@ export type Host = {
   close(): void;
 };
 
+const areaOf = ({ x, y, width, height }: ExcalidrawElement): Area => [
+  x,
+  y,
+  width,
+  height,
+];
 const versionOf = (elements: readonly ExcalidrawElement[]) =>
   elements.map(({ id, versionNonce }) => `${id}${versionNonce}`).join();
 
@@ -364,6 +378,7 @@ export const openHost = (
       trails: definition.trails,
       values: kept.get(id),
       origin: [own.x, own.y],
+      walls: definition.walls ? areaOf(own) : null,
     });
     const place = new Map(elements.map((element, i) => [element.id, i]));
     const { parts } = session.player();
@@ -400,6 +415,14 @@ export const openHost = (
       offset: [0, 0],
       trails: new Map(),
       waits: false,
+      area: areaOf(own),
+      reaches: new Map(
+        (session.player().physics?.bodies ?? []).map((body) => [
+          body.ids[0],
+          reachOf(body),
+        ]),
+      ),
+      lost: 0,
       trial: null,
     };
   };
@@ -873,6 +896,11 @@ export const openHost = (
           }
         }
       }
+      const lost = lostOf(scene);
+      if (lost !== scene.lost) {
+        scene.lost = lost;
+        tell();
+      }
       const { taken } = scene;
       if (
         !scene.taking &&
@@ -905,6 +933,11 @@ export const openHost = (
     x - offset[0],
     y - offset[1],
   ];
+  const lostOf = ({ session, area, reaches }: Running) =>
+    (session.player().motion?.bodies ?? []).filter(
+      ({ ids: [id], at }) =>
+        reaches.has(id) && isLostFrom(area, at(), reaches.get(id)!),
+    ).length;
   const setPlaying = (scene: Running, playing: boolean) => {
     scene.playing = playing;
     scene.begun ||= playing;
@@ -1171,6 +1204,23 @@ export const openHost = (
 
   // ---- what happens to the drawing meanwhile ----
 
+  /** Its edges are elsewhere: true if it has to begin anew. */
+  const resized = (scene: Running, own: ExcalidrawElement) => {
+    const [x, y, width, height] = areaOf(own);
+    const area = [
+      x - scene.offset[0],
+      y - scene.offset[1],
+      ...[width, height],
+    ] as unknown as Area;
+    if (area.every((value, i) => Math.abs(value - scene.area[i]) < 0.5)) {
+      return false;
+    }
+    scene.area = area;
+    if (scene.definition.walls) {
+      shut(scene.id);
+    }
+    return true;
+  };
   const autoplayed = new Set<string>();
   let wasUsing = false;
   const follow = () => {
@@ -1181,7 +1231,7 @@ export const openHost = (
       if (own) {
         const definition = readDefinition(own)!;
         if (JSON.stringify(definition) !== JSON.stringify(scene.definition)) {
-          const { trails } = scene.definition;
+          const { trails, walls } = scene.definition;
           scene.definition = definition;
           changed = true;
           if (trails !== definition.trails && !definition.trails) {
@@ -1190,9 +1240,15 @@ export const openHost = (
           if (trails !== definition.trails) {
             scene.session.setTrails(definition.trails);
           }
+          if (walls !== definition.walls) {
+            // it begins anew; its controls stay as they are
+            shut(scene.id);
+            continue;
+          }
         }
       }
       if (own && versionOf(elements) === scene.version) {
+        changed = resized(scene, own) || changed;
         continue;
       }
       const moved = own ? movedBy(scene.elements, elements) : null;
@@ -1201,6 +1257,7 @@ export const openHost = (
         scene.offset = [scene.offset[0] + moved[0], scene.offset[1] + moved[1]];
         scene.elements = elements;
         scene.version = versionOf(elements);
+        changed = resized(scene, own!) || changed;
       } else {
         // another start: what was going on is no more
         shut(scene.id);
@@ -1261,6 +1318,7 @@ export const openHost = (
       name: ("name" in element && element.name) || "",
       status: !scene?.begun ? "ready" : scene.playing ? "playing" : "paused",
       asleep: !!scene?.playing && scene.asleep,
+      lost: scene?.begun ? scene.lost : 0,
       time: scene?.session.player().time() ?? 0,
       changed: kept.has(element.id),
       trial: scene?.trial

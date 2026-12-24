@@ -125,6 +125,7 @@ jobs:
               test e2e/waves.mjs
               test e2e/hinges.mjs
               test e2e/tools.mjs
+              test e2e/walls.mjs
               test e2e/phoneScene.mjs
               test e2e/phoneScene.mjs wide
               test e2e/behaviors.mjs

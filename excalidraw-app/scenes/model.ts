@@ -43,6 +43,8 @@ export type Definition = {
   seed: number;
   /** an animation begins again when it is over */
   loop: boolean;
+  /** nothing gets out of the frame: its edges stop things */
+  walls: boolean;
   stages: Stage[];
 };
 
@@ -62,6 +64,7 @@ export const newDefinition = (frame: string): Definition => ({
   arrows: false,
   seed: 1,
   loop: false,
+  walls: false,
   stages: [],
 });
 
@@ -98,6 +101,7 @@ export const readDefinition = ({
     arrows: given.arrows === true,
     seed: Math.round(within(given.seed, 0, 2 ** 31, 1)),
     loop: given.loop === true,
+    walls: given.walls === true,
     stages: readStages(given.stages),
   };
 };

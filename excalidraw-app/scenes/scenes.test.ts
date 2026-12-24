@@ -112,6 +112,7 @@ describe("the definition of a scene", () => {
       arrows: false,
       seed: 1,
       loop: false,
+      walls: false,
       stages: [
         { at: 0, name: "", waits: false },
         { at: 9, name: "b", waits: false },

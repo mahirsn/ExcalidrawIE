@@ -18,6 +18,7 @@ import { createWaves } from "../waves/scene";
 import { readRules } from "../physics/rules";
 
 import { DISPLAYS, NUMERIC, onStep, shareOf } from "./controls";
+import { WALLS, withWalls } from "./bounds";
 import { readFormula } from "./expression";
 import { createPlayer, TICK } from "./player";
 import { findProperty, isKnownProperty } from "./properties";
@@ -33,6 +34,7 @@ import type { Waves } from "../waves/scene";
 import type { Light, Thing } from "../optics/trace";
 import type { LiveRule, Matrix } from "../physics/engine";
 import type { XY } from "../physics/scene";
+import type { Area } from "./bounds";
 import type { Binding, Control, Now, Place, Value } from "./controls";
 import type { Formula, Many } from "./expression";
 import type { Player, SceneState } from "./player";
@@ -137,7 +139,10 @@ export const createSession = (
     values: given = {},
     origin = [0, 0],
     fine = 1,
+    walls,
   }: {
+    /** the edges of the frame, if they stop things */
+    walls?: Area | null;
     /** how much finer the steps of the engine are, to test how they matter */
     fine?: number;
     /** the corner of the frame: places are told from there */
@@ -155,7 +160,7 @@ export const createSession = (
       .filter(({ id }) => controls.has(id))
       .map((element) => [element.id, element]),
   );
-  const drawn = physicsOfThings(things);
+  const drawn = withWalls(physicsOfThings(things), walls);
   const physical = new Set([
     ...(drawn?.bodies ?? []).flatMap(({ ids }) => ids),
     ...(drawn?.links ?? []).map(({ id }) => id),
@@ -759,7 +764,11 @@ export const createSession = (
       ways.set(id, 0);
       heights.push(at[1]);
     }
-    for (const { points } of physics?.grounds ?? []) {
+    const grounds = physics?.grounds ?? [];
+    for (const { points } of grounds.filter(
+      // heights are told from what was drawn, if anything was
+      ({ id }) => id !== WALLS || grounds.length === 1,
+    )) {
       heights.push(...points.map(([, y]) => y / 100));
     }
     lowest = heights.reduce((a, b) => Math.max(a, b), -Infinity);
@@ -859,7 +868,10 @@ export const createSession = (
         isRestarted ||= player.steps() > 0;
         geometry = key;
         begun = changed(things, starting);
-        player = createPlayer(physicsOfThings(begun.elements), fine);
+        player = createPlayer(
+          withWalls(physicsOfThings(begun.elements), walls),
+          fine,
+        );
         remember();
         graphs.clear();
         takePoints();

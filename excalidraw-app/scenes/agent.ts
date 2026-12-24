@@ -9,7 +9,7 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { answerAgents } from "../agents/channel";
 import { readRules } from "../physics/rules";
 
-import { isScene, partsOf } from "./model";
+import { isScene, partsOf, readDefinition } from "./model";
 
 import type { AgentCommand } from "../agents/channel";
 import type { Value } from "./controls";
@@ -152,6 +152,7 @@ export const serveAgents = (api: ExcalidrawImperativeAPI, host: Host) => {
       ),
       controls: (values.controls ?? {}) as Record<string, unknown>,
       frame: [scene.x, scene.y, scene.width, scene.height] as const,
+      walls: !!readDefinition(scene)?.walls,
       expect: (Array.isArray(values.expect) ? values.expect : []) as Expected[],
       script: (Array.isArray(values.script) ? values.script : []) as Order[],
     };

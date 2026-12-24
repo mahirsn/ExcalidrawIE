@@ -12,6 +12,7 @@ import { behind, bessel } from "../waves/slits";
 import { measure } from "./measure";
 import { TICK } from "./player";
 
+import type { Area } from "./bounds";
 import type { Expected } from "./measure";
 
 type XY = readonly [number, number];
@@ -22,6 +23,8 @@ export type Experiment = {
   title: { en: string; tr: string };
   formula: string;
   parts: ExcalidrawElement[];
+  /** the frame, whose edges are walls */
+  walls?: Area;
   seconds: number;
   expect: Expected[];
 };
@@ -605,6 +608,38 @@ export const EXPERIMENTS: readonly Experiment[] = [
       expect: [
         says("ball", "speed", 2, v / slower, 0.01),
         says("ball", "x", 2, 100 * (m / k) * Math.log(slower), 0.01),
+      ],
+    };
+  })(),
+  (() => {
+    const [speedX, speedY, t] = [3, 2, 2.9];
+    // back and forth on the way that the radius leaves
+    const folded = (from: number, long: number, speed: number) => {
+      const both = 2 * (long - 40);
+      const way = (((from + 100 * speed * t - 20) % both) + both) % both;
+      return 20 + Math.min(way, both - way);
+    };
+    return {
+      id: "between_walls",
+      mechanism: "walls",
+      title: {
+        en: "Back and forth between the edges",
+        tr: "Kenarlar arasında gidip gelen top",
+      },
+      formula: "x = r + |((x₀ − r + v·t) mod 2L) − 2L·[> L]|, L = w − 2r",
+      parts: [
+        ball("ball", [200, 150], {
+          ...{ mass: 1, gravity: 0, bounce: 1, friction: 0 },
+          ...{ speedX, speedY },
+        }),
+      ],
+      walls: [0, 0, 400, 300] as const,
+      seconds: t,
+      expect: [
+        says("ball", "x", t, folded(200, 400, speedX), 0.02),
+        // its speed is told upwards, its place downwards
+        says("ball", "y", t, folded(150, 300, -speedY), 0.02),
+        says("ball", "speed", t, Math.hypot(speedX, speedY), 0.01),
       ],
     };
   })(),
@@ -1335,12 +1370,13 @@ export const EXPERIMENTS: readonly Experiment[] = [
 ];
 
 export const validate = (
-  { id, mechanism, formula, parts, seconds, expect }: Experiment,
+  { id, mechanism, formula, parts, walls, seconds, expect }: Experiment,
   fine = 1,
 ): Validation => {
   const steps = Math.round(seconds / TICK);
   const { outcome, expected, cost } = measure(parts, {
     ...{ steps, every: steps, expect, fine },
+    ...(walls && { frame: walls, walls: true }),
   })!;
   return {
     ...{ id, mechanism, formula, fine },

@@ -214,6 +214,18 @@ const SceneBar = ({
         !info.length &&
         button(m.step, stepIcon, () => void host.step(id))}
       {status !== "ready" && button(m.reset, UndoIcon, () => host.reset(id))}
+      {info.lost > 0 &&
+        !definition.walls &&
+        !api.getAppState().viewModeEnabled && (
+          <button
+            type="button"
+            className="is-notice"
+            title={m.lostHint}
+            onClick={() => changeScene(api, id, { walls: true })}
+          >
+            {m.lost}
+          </button>
+        )}
       {isPhone && (
         <button
           type="button"
@@ -250,7 +262,7 @@ const SceneBar = ({
           </div>
           {(info.length
             ? (["loop", "autoplay"] as const)
-            : (["trails", "arrows", "autoplay"] as const)
+            : (["trails", "arrows", "walls", "autoplay"] as const)
           ).map((what) => (
             <button
               key={what}

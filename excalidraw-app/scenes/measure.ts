@@ -4,11 +4,13 @@
  */
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 
+import { isOutOf, reachOf } from "./bounds";
 import { mechanismOf } from "./kind";
 import { TICK } from "./player";
 import { rehearse } from "./rehearse";
 import { createSession } from "./session";
 
+import type { Area } from "./bounds";
 import type { Place, Value } from "./controls";
 import type { Mechanism } from "./kind";
 import type { SceneState } from "./player";
@@ -79,7 +81,9 @@ export const LONGEST_TEST = 120;
 
 export type Task = {
   /** x, y, width and height: places are told from its corner */
-  frame?: readonly [number, number, number, number];
+  frame?: Area;
+  /** its edges stop things */
+  walls?: boolean;
   expect?: readonly Expected[];
   /** what somebody does meanwhile */
   script?: readonly Order[];
@@ -118,21 +122,10 @@ export const createMeter = (
   const costs: number[] = [];
   const [left, gone]: Record<string, number>[] = [{}, {}];
   const sizes = new Map(
-    (player.physics?.bodies ?? []).map(({ ids: [id], radius, corners }) => [
-      id,
-      radius ?? Math.max(...corners.map(([x, y]) => Math.hypot(x, y))),
-    ]),
+    (player.physics?.bodies ?? []).map((body) => [body.ids[0], reachOf(body)]),
   );
-  const isOut = ({ id, x, y }: SceneState["bodies"][number]) => {
-    const size = sizes.get(id) ?? 0;
-    return (
-      !!frame &&
-      (x + size < frame[0] ||
-        y + size < frame[1] ||
-        x - size > frame[0] + frame[2] ||
-        y - size > frame[1] + frame[3])
-    );
-  };
+  const isOut = ({ id, x, y }: SceneState["bodies"][number]) =>
+    !!frame && isOutOf(frame, [x, y], sizes.get(id) ?? 0);
   const wanted = expect.map((one) => ({
     ...one,
     at: Math.min(one.at ?? Infinity, steps * TICK),
@@ -285,10 +278,11 @@ export const measure = (
   parts: readonly ExcalidrawElement[],
   { isCancelled, ...task }: Task & { isCancelled?: () => boolean },
 ): Measured | null => {
-  const { frame, fine } = task;
+  const { frame, fine, walls } = task;
   const session = createSession(parts, {
     origin: frame && [frame[0], frame[1]],
     fine,
+    walls: walls ? frame : null,
   });
   const meter = createMeter(session, parts, task);
   let goesOn = task.steps > 0;

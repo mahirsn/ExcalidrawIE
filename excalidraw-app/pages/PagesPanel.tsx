@@ -51,6 +51,8 @@ const UNDO_FOR = 8000;
 
 /** One row of the grid, in CSS pixels. */
 const ROW = 188;
+/** where the thumbnails of a row stand, above their numbers */
+const STAND = 157;
 const COLUMNS = 2;
 /** The most a thumbnail takes: two fit beside each other. */
 const THUMB = { width: 124, height: 148 };
@@ -501,14 +503,15 @@ const Panel = ({
         <button type="button" onClick={() => onFit(page, true)}>
           {m.fitPage}
         </button>
-        {action(
-          "marked",
-          m.onlyMarked,
-          BookmarkIcon,
-          () => setMarked(!marked),
-          false,
-          marked,
-        )}
+        {(marked || pages.some(({ bookmark }) => bookmark)) &&
+          action(
+            "marked",
+            m.onlyMarked,
+            BookmarkIcon,
+            () => setMarked(!marked),
+            false,
+            marked,
+          )}
         {pages.some(({ background }) => background.kind === "pdf") &&
           action("search", m.searchPdf, searchIcon, onSearch)}
         {action(
@@ -585,10 +588,7 @@ const Panel = ({
                     elements={elements}
                     arrived={arrived}
                   />
-                  <span>
-                    {index + 1}
-                    {page.bookmark && BookmarkIcon}
-                  </span>
+                  <span>{index + 1}</span>
                 </button>
                 {page.background.kind !== "picture" && !chosen && (
                   <button
@@ -600,9 +600,7 @@ const Panel = ({
                       right: `calc(50% - ${
                         (page.width * thumbScale(page)) / 2
                       }px)`,
-                      top: `calc(50% - ${
-                        (page.height * thumbScale(page)) / 2
-                      }px - 0.6875rem)`,
+                      top: STAND - page.height * thumbScale(page),
                     }}
                     title={m.bookmark}
                     aria-label={`${m.bookmark}: ${m.page(index + 1)}`}

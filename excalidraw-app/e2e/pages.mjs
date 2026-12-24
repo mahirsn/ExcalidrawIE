@@ -785,6 +785,10 @@ await run(
       JSON.stringify(lying.customData),
     );
     await shot(`${prefix}-turned`);
+    check(
+      "there is no filter for bookmarks before there is one",
+      (await panel.locator('[data-page-action="marked"]').count()) === 0,
+    );
     const lastOne = (await panel.locator("[data-corner]").count()) - 1;
     await panel.locator("[data-corner]").nth(lastOne).click();
     await page.waitForTimeout(300);

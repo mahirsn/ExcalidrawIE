@@ -31,7 +31,7 @@ export const InsertSimulationDialog = ({
   onInsertScene: (sample: Sample) => void;
 }) => {
   const m = useSimMessages();
-  const [tab, setTab] = useState<Tab>("file");
+  const [tab, setTab] = useState<Tab>("samples");
   const [text, setText] = useState("");
   const [title, setTitle] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -89,9 +89,9 @@ export const InsertSimulationDialog = ({
           setError(null);
         }}
         choices={[
+          { value: "samples", label: m.samples },
           { value: "file", label: m.file },
           { value: "paste", label: m.paste },
-          { value: "samples", label: m.samples },
         ]}
       />
 

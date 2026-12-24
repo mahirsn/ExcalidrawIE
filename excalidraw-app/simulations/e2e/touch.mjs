@@ -42,7 +42,7 @@ try {
 
   await page.locator(".App-toolbar__extra-tools-trigger").tap();
   await page.getByText(/Insert simulation|Simülasyon ekle/).tap();
-  await page.locator(".mms-sim-dialog .RadioGroup__choice").nth(1).tap();
+  await page.locator(".mms-sim-dialog .RadioGroup__choice").nth(2).tap();
   await page.locator(".mms-sim-dialog textarea").fill(SIM);
   await page.locator(".mms-sim-dialog .ExcButton").last().tap();
   const iframe = page.locator("iframe.mms-simulation");

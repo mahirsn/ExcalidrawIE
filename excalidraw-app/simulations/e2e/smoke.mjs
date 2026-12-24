@@ -35,7 +35,7 @@ await page
   .click();
 await page.locator(".mms-sim-dialog").waitFor();
 check("dialog opens from the main menu", true);
-await page.locator(".mms-sim-dialog .RadioGroup__choice").nth(2).click();
+await page.locator(".mms-sim-dialog .RadioGroup__choice").nth(0).click();
 await page
   .locator(".mms-sim-dialog__samples button")
   .filter({ hasText: "HTML" })

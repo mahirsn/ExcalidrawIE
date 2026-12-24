@@ -43,6 +43,12 @@ export const LENS: Sample = {
   things: [
     dashed("axis", 20, 260, [840, 0]),
     {
+      // light ends here, short of what is written beside it
+      ...{ id: "edge", type: "rectangle", x: 16, y: 16 },
+      ...{ width: 858, height: 488, stroke: "#ced4da" },
+      optics: { is: "wall" },
+    },
+    {
       // light leaves its tip, to the right whichever way it points
       ...{ id: "object", type: "arrow", x: 150, y: 260 },
       ...{ stroke: "#e8590c", thick: 4 },
@@ -138,7 +144,8 @@ export const REFRACTION: Sample = {
     }),
     numbers("critical", 1, {
       ...{ kind: "value", label: "Sınır açısı", unit: "°", digits: 1 },
-      formula: "if(n1 > n2, asin(min(1, n2 / n1)) * 180 / pi, 90)",
+      // there is none towards the denser side: no number is shown
+      formula: "asin(n2 / n1) * 180 / pi",
     }),
     hint("n₁ > n₂ iken açıyı büyüt:\nışık geri döner.", RIGHT, 400),
   ],

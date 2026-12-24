@@ -10,6 +10,10 @@
   <a href="../server/README.md#agents">MCP for AI agents</a>
 </p>
 
+<p align="center">
+  <img src="assets/demos/draw.webp" alt="A slope, a ball and dominoes are drawn; the ball rolls down and knocks them over" width="820">
+</p>
+
 | Momentum | Buoyancy |
 | :-: | :-: |
 | <img src="assets/demos/cradle.webp" alt="Newton's cradle: the first ball hits, the last one swings out" width="400"> | <img src="assets/demos/density.webp" alt="Wood, ice and metal fall into a liquid whose density is raised" width="400"> |

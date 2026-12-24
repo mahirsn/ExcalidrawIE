@@ -49,7 +49,7 @@ jobs:
           cd "$RUNNER_TEMP/demos"
           for name in *; do
             ffmpeg -v error -f concat -safe 0 -i "$name/list.txt" \
-              -vf "crop=$(cat "$name/crop.txt"),fps=20,scale=640:-2:flags=lanczos" \
+              -vf "crop=$(cat "$name/crop.txt"),fps=20,scale=$(cat "$name/width.txt"):-2:flags=lanczos" \
               -c:v libwebp_anim -quality 72 -loop 0 "$RUNNER_TEMP/webp/$name.webp"
           done
           ls -l "$RUNNER_TEMP/webp"

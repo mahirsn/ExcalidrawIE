@@ -1,6 +1,6 @@
 # Bilimsel doğrulama
 
-Sonucu kâğıt üzerinde bilinen 44 deney, öbür sahnelerle aynı motorda oynar. Hata sınırları ölçümden önce `scenes/validations.ts` içine yazıldı; yalnız yarıklarınki kesin çözüm bulununca yeniden kondu. Tablo Galaxy Tab S9'da, Node 22'de ölçüldü (24 Aralık 2026); uygulamanın kendisinde değil. Tarayıcıda `get_validation_results` (`where: "device"`) aynı deneyleri çalıştırır.
+Sonucu kâğıt üzerinde bilinen 45 deney, öbür sahnelerle aynı motorda oynar. Hata sınırları ölçümden önce `scenes/validations.ts` içine yazıldı; yalnız yarıklarınki kesin çözüm bulununca yeniden kondu. Tablo Galaxy Tab S9'da, Node 22'de ölçüldü (24 Aralık 2026); uygulamanın kendisinde değil. Tarayıcıda `get_validation_results` (`where: "device"`) aynı deneyleri çalıştırır.
 
 Son sütun, motorun adımı iki kat kaba / olağan / iki kat ince iken göreli hatadır. Birimler SI'dır; dalgalar cm ve kaynağın genliğiyle ölçülür. Dalga ızgarasının kendi adımı vardır: 0,5× onu kabalaştırmaz, 2× inceltir. Yarıkların analitik değeri Huygens'in yaklaşık toplamı değil, yarıktaki suyun hareketi de çözülerek bulunan kesin kırınımdır (`waves/slits.ts`).
 
@@ -41,6 +41,9 @@ Son sütun, motorun adımı iki kat kaba / olağan / iki kat ince iken göreli h
 |  |  | ball.speed, 3.00 s | 4.4294 | 4.4345 | 0.0051 | 0.0443 | %0.23 / %0.12 / %0.06 |
 | Yalnızca havanın yavaşlattığı top | `v = v₀/(1 + k·v₀·t/m), x = (m/k)·ln(1 + k·v₀·t/m)` | ball.speed, 2.00 s | 3.3333 | 3.3333 | 0.0000 | 0.0333 | %0.00 / %0.00 / %0.00 |
 |  |  | ball.x, 2.00 s | 1098.6123 | 1098.2651 | 0.3471 | 10.9861 | %0.06 / %0.03 / %0.02 |
+| Kenarlar arasında gidip gelen top | `x = r + \|((x₀ − r + v·t) mod 2L) − 2L·[> L]\|, L = w − 2r` | ball.x, 2.90 s | 350.0000 | 350.0000 | 0.0000 | 7.0000 | %0.00 / %0.00 / %0.18 |
+|  |  | ball.y, 2.90 s | 90.0000 | 90.0000 | 0.0000 | 1.8000 | %0.00 / %0.00 / %0.46 |
+|  |  | ball.speed, 2.90 s | 3.6056 | 3.6056 | 0.0000 | 0.0361 | %0.00 / %0.00 / %0.00 |
 | Güneşin çevresinde çember ve elips yörünge | `v² = μ·(2/r − 1/a), T = 2π·√(a³/μ)` | round.x, 1.50 s | 14.1474 | 13.9470 | 0.2004 | 0.5000 | %2.83 / %1.42 / %0.71 |
 |  |  | round.x, 3.14 s | -200.0000 | -199.9999 | 0.0001 | 1.0000 | %0.00 / %0.00 / %0.00 |
 |  |  | round.speed, 6.28 s | 2.0000 | 2.0000 | 0.0000 | 0.0100 | %0.00 / %0.00 / %0.00 |

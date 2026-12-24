@@ -26,6 +26,7 @@ Asıl liste koddadır (`scenes/capabilities.ts`) ve ajanlar onu `get_engine_capa
 | Formüller ve alanlar | `formula` | Fizik değil | It shows what a formula says and simulates nothing: `analytical_visualization`. |
 | HTML sayfaları | `html` | Fizik değil | Kept apart: it can't be measured, stepped or seen by tools. |
 | Cetvel ve açıölçer | `measuring_tools` | Fizik değil | They measure the drawing at 100 units for each metre, between points: not along a curve, and nothing is pushed by them. An angle is 0° to 180°, whichever way round. |
+| Kenarlarda duvar | `walls` | Doğrulandı | All four edges or none. Without them a body that leaves goes on until it is 500 m away. |
 | Işık ve ısı özellikleri olan malzemeler | `material` | Yok | A material is only its density, friction and bounce so far. |
 | Devreler ve alan çizgileri | `electricity` | Yok | Only the forces between charges, see `attraction`. |
 | Mıknatıs ve indüksiyon | `magnetism` | Yok | No solver. |

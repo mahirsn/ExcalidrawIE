@@ -88,7 +88,7 @@ export const GasPanel = ({
     meter: [],
   };
   const hints = {
-    ...{ box: m.hintBox, gas: m.hintGas },
+    ...{ box: m.hintBox, gas: "" },
     ...{ wall: m.hintWall, meter: m.hintMeter },
   };
   const choice = (label: string, isOn: boolean, onClick: () => void) => (
@@ -127,7 +127,7 @@ export const GasPanel = ({
         ))}
       {now && (
         <div>
-          <span>{hints[now.is]}</span>
+          {hints[now.is] && <span>{hints[now.is]}</span>}
           {onMake && (
             <button type="button" onClick={() => onMake(chosen[0].id)}>
               {m.make}

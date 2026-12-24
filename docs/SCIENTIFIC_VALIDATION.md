@@ -1,6 +1,6 @@
 # Bilimsel doğrulama
 
-Sonucu kâğıt üzerinde bilinen 59 deney, öbür sahnelerle aynı motorda oynar. Hata sınırları ölçümden önce `scenes/validations.ts` içine yazıldı; yalnız yarıklarınki kesin çözüm bulununca yeniden kondu. Tablo Galaxy Tab S9'da, Node 22'de ölçüldü (24 Aralık 2026); uygulamanın kendisinde değil. Tarayıcıda `get_validation_results` (`where: "device"`) aynı deneyleri çalıştırır.
+Sonucu kâğıt üzerinde bilinen 66 deney, öbür sahnelerle aynı motorda oynar. Hata sınırları ölçümden önce `scenes/validations.ts` içine yazıldı; yalnız yarıklarınki kesin çözüm bulununca yeniden kondu. Tablo Galaxy Tab S9'da, Node 22'de ölçüldü (24 Aralık 2026); uygulamanın kendisinde değil. Tarayıcıda `get_validation_results` (`where: "device"`) aynı deneyleri çalıştırır.
 
 Son sütun, motorun adımı iki kat kaba / olağan / iki kat ince iken göreli hatadır. Birimler SI'dır; dalgalar cm ve kaynağın genliğiyle ölçülür. Dalga ızgarasının kendi adımı vardır: 0,5× onu kabalaştırmaz, 2× inceltir. Yarıkların analitik değeri Huygens'in yaklaşık toplamı değil, yarıktaki suyun hareketi de çözülerek bulunan kesin kırınımdır (`waves/slits.ts`).
 
@@ -129,6 +129,23 @@ Son sütun, motorun adımı iki kat kaba / olağan / iki kat ince iken göreli h
 |  |  | middle.voltNow, 0.00 s | 0.0000 | 0.0000 | 0.0000 | 0.0020 | 0.0000 / 0.0000 / 0.0000 |
 |  |  | beside.fieldNow, 0.00 s | 199723.3732 | 199723.3732 | 0.0000 | 0.1997 | %0.00 / %0.00 / %0.00 |
 |  |  | beside.voltNow, 0.00 s | -59917.0119 | -59917.0119 | 0.0000 | 0.0599 | %0.00 / %0.00 / %0.00 |
+| Art arda iki mıknatıs | `F = 3·μ₀·m₁·m₂/(2π·r⁴), B = μ₀·m/(2π·r³)` | right.pullForce, 0.00 s | 23.4375 | 23.5055 | 0.0680 | 0.2344 | %0.29 / %0.29 / %0.29 |
+|  |  | right.magnetNow, 0.00 s | 0.3125 | 0.3128 | 0.0003 | 0.0031 | %0.09 / %0.09 / %0.09 |
+| Birbirini çeken iki tel | `F = μ₀·I₁·I₂·L/(2π·r), B = μ₀·I/(2π·r)` | goes.pullForce, 0.00 s | 3.0000 | 3.0000 | 0.0000 | 0.0020 | %0.00 / %0.00 / %0.00 |
+|  |  | goes.magnetNow, 0.00 s | 1.0000 | 1.0000 | 0.0000 | 0.0020 | %0.00 / %0.00 / %0.00 |
+|  |  | goes.x, 0.20 s | 98.0000 | 97.9828 | 0.0172 | 0.0500 | %0.03 / %0.02 / %0.01 |
+| Salınan pusula iğnesi | `T = 2π·√(I/(m·B))` | needle.angleNow, 1.00 s | -4.6422 | -4.6438 | 0.0015 | 0.0400 | %0.11 / %0.03 / %0.01 |
+|  |  | needle.angleNow, 2.00 s | -7.7938 | -7.7940 | 0.0002 | 0.0400 | %0.01 / %0.00 / %0.01 |
+|  |  | needle.angleNow, 4.00 s | -0.8036 | -0.8006 | 0.0030 | 0.0400 | %0.11 / %0.38 / %0.51 |
+| Bobinde yavaş büyüyen akım | `I = (V/R)·(1 − e^(−R·t/L))` | battery.amperes, 0.40 s | 1.2642 | 1.2639 | 0.0003 | 0.0063 | %0.02 / %0.02 / %0.02 |
+|  |  | battery.amperes, 1.00 s | 1.8358 | 1.8358 | 0.0000 | 0.0092 | %0.00 / %0.00 / %0.00 |
+|  |  | battery.amperes, 2.00 s | 1.9865 | 1.9865 | 0.0000 | 0.0099 | %0.00 / %0.00 / %0.00 |
+| Direnç, bobin ve kondansatörde alternatif akım | `Î = V̂/√(R² + (ωL − 1/ωC)²), tan φ = (ωL − 1/ωC)/R` | battery.amperes, 6.00 s | 3.1198 | 3.1149 | 0.0049 | 0.0312 | %0.16 / %0.16 / %0.16 |
+|  |  | battery.amperes, 6.25 s | 2.4059 | 2.4069 | 0.0010 | 0.0300 | %0.04 / %0.04 / %0.04 |
+|  |  | battery.amperes, 6.60 s | -3.9381 | -3.9348 | 0.0033 | 0.0394 | %0.08 / %0.08 / %0.08 |
+| Bobinin içinden geçen mıknatıs | `U = N·dΦ/dt, Φ = μ₀·p/2·(1 − x/√(x² + r²))` | coil.voltage, 1.00 s | 1.9109 | 1.9103 | 0.0006 | 0.0191 | %0.03 / %0.03 / %0.03 |
+|  |  | coil.voltage, 1.50 s | 6.8312 | 6.8471 | 0.0160 | 0.0683 | %0.23 / %0.23 / %0.23 |
+|  |  | coil.voltage, 2.50 s | -6.8312 | -6.8471 | 0.0160 | 0.0683 | %0.23 / %0.23 / %0.23 |
 | Seyrek gazın basıncı | `P = N·k·T/V, E = N·k·T` | box.pressure, 2.00 s | 51.7743 | 56.4449 | 4.6706 | 7.7662 | %9.02 / %9.02 / %9.02 |
 |  |  | box.pressure, 4.00 s | 51.7743 | 55.4248 | 3.6504 | 7.7662 | %7.05 / %7.05 / %7.05 |
 |  |  | box.warmth, 4.00 s | 300.0000 | 300.0000 | 0.0000 | 0.0020 | %0.00 / %0.00 / %0.00 |
@@ -153,6 +170,9 @@ Son sütun, motorun adımı iki kat kaba / olağan / iki kat ince iken göreli h
 | Sürtünmeli menteşede duran çark | `I = m·r²/2, ω = ω₀ − M·t/I` | pin.hingeSpeed, 2.00 s | 6.0000 | 6.0000 | 0.0000 | 0.0600 | %0.00 / %0.00 / %0.00 |
 |  |  | wheel.angleNow, 2.00 s | 916.7325 | 916.6131 | 0.1194 | 9.1673 | %0.03 / %0.01 / %0.01 |
 |  |  | wheel.spinNow, 6.00 s | 0.0000 | 0.0000 | 0.0000 | 0.0020 | 0.0000 / 0.0000 / 0.0000 |
+| Yağlı menteşede yavaşlayan çark | `I = m·r²/2, ω = ω₀·e^(−c·t/I)` | wheel.spinNow, 1.00 s | 3.6788 | 3.6788 | 0.0000 | 0.0074 | %0.00 / %0.00 / %0.00 |
+|  |  | wheel.angleNow, 1.00 s | 362.1784 | 361.9898 | 0.1886 | 0.7244 | %0.10 / %0.05 / %0.03 |
+|  |  | pin.hingeSpeed, 3.00 s | 0.4979 | 0.4979 | 0.0000 | 0.0020 | %0.00 / %0.00 / %0.00 |
 | Ucundan menteşeli tahta salınır | `T = 2π·√(I/(m·g·d)), I = m·(a² + b²)/12 + m·d²` | pin.hingeAngle, 0.37 s | 5.0882 | 5.0995 | 0.0113 | 0.0509 | %0.44 / %0.22 / %0.11 |
 |  |  | pin.hingeAngle, 0.72 s | 10.0000 | 9.9999 | 0.0001 | 0.1000 | %0.00 / %0.00 / %0.00 |
 |  |  | pin.hingeAngle, 1.45 s | 0.0000 | 0.0001 | 0.0001 | 0.1000 | 0.0002 / 0.0001 / 0.0001 |

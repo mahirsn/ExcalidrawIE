@@ -32,12 +32,12 @@ Başlıklar PhET'in resmî [meta veri servisinden](https://phet.colorado.edu/ser
 | Wave on a String | Kısmen | Var, v0.55.0; gerginlikten hız ve elle sallama yok | P3 |
 | Fourier: Making Waves | Kısmen | Toplam formülle gösterilir, simülasyon değildir | P3 |
 | Ohm's Law, Resistance in a Wire | Kısmen | Devre çözücüsü var, v0.56.0; telin boyundan ve kesitinden direnç yok | P4 |
-| Circuit Construction Kit: DC, AC ve Virtual Lab'leri | Kısmen | Doğru akım var, v0.56.0; alternatif akım ve bobin yok | P4 |
+| Circuit Construction Kit: DC, AC ve Virtual Lab'leri | Kısmen | Doğru ve alternatif akım, bobin var, v0.60.0; diyot ve transformatör yok | P4 |
 | Capacitor Lab: Basics | Yok | Devre ve alan | P4 |
 | Coulomb's Law, Charges and Fields | Var | Kuvvet, alan çizgisi, eş potansiyel ve bir noktadaki E ile V, v0.57.0 |  |
 | Balloons and Static Electricity, John Travoltage | Yok | Yük | P4 |
-| Magnet and Compass, Magnets and Electromagnets | Yok | Manyetik alan | P4 |
-| Faraday's Law, Faraday's Electromagnetic Lab, Generator | Yok | İndüksiyon | P4 |
+| Magnet and Compass, Magnets and Electromagnets | Kısmen | Çubuk mıknatıs, pusula ve düz tel ve bobin var, v0.60.0; demir çekilmiyor | P4 |
+| Faraday's Law, Faraday's Electromagnetic Lab, Generator | Kısmen | Bobin, indüksiyon ve jeneratör var, v0.60.0; bobinler birbirini etkilemiyor | P4 |
 | Gas Properties, Gases Intro, Diffusion | Kısmen | Basınç, sıcaklık, piston ve bölme var, v0.58.0; tek tek tanecik ekleme pompası yok | P4 |
 | States of Matter, Basics | Yok | Moleküller arası kuvvet | P4 |
 | Energy Forms and Changes, Greenhouse Effect | Yok | Isı | P4 |

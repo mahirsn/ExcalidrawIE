@@ -16,6 +16,8 @@ Bir simülasyon, çizimdeki sıradan Excalidraw nesneleridir. Çerçevenin `cust
 | Dalga | `waves/tank.ts`, `waves/scene.ts` | Dalga denklemi, 200 hücrelik ızgara; duvarlar hücrelerin arasında |
 | Devre | `circuits/solve.ts`, `circuits/scene.ts` | Düğüm gerilimleri; kablolar çizimden çıkar, sığa yamuk kuralıyla |
 | Alan | `fields/electric.ts`, `fields/magnetic.ts` | Nokta yüklerin alanı ve çizgileri; bölgede Lorentz kuvveti, Boris dönüşüyle |
+| Mıknatıs | `fields/magnets.ts` | İki kutuplu mıknatıs ve sayfaya dik sonsuz tel; kuvvet kutuplara uygulanır, tork ondan çıkar |
+| Bobin | `fields/coil.ts`, `circuits/scene.ts` | Beş Gauss halkası; akı ve bobinin kendi alanı aynı halkalardan, öz indüktans ve indüksiyon devrenin denkleminde |
 | Gaz | `gas/gas.ts`, `gas/scene.ts` | Esnek çarpışan diskler; basınç ile sıcaklık onlardan okunur |
 | Oynatıcı | `scenes/player.ts` | 1/120 s'lik saat, durum, 500 m uzaklaşanı durdurma |
 | Oturum | `scenes/session.ts` | Kontroller, bağlar, formüller, alıştırmalar |

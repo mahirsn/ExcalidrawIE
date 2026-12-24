@@ -22,7 +22,7 @@ const inUnits = ([x, y]: readonly [number, number]): XY => [
 ];
 
 /** Marks in a grid: which way a field points, on or through the page. */
-const marksOf = ({ outline, magnetic, electric }: ZoneNow): Shape[] => {
+const marksOf = ({ outline, magnetic, electric, inPage }: ZoneNow): Shape[] => {
   const points = outline.map(inUnits);
   const [xs, ys] = [0, 1].map((i) => points.map((point) => point[i]));
   const [left, top] = [Math.min(...xs), Math.min(...ys)];
@@ -33,7 +33,10 @@ const marksOf = ({ outline, magnetic, electric }: ZoneNow): Shape[] => {
     Math.max(1, Math.floor(long / apart)),
   );
   const shapes: Shape[] = [];
-  const strong = Math.hypot(...electric);
+  const arrows = [
+    { field: electric, stroke: PLUS },
+    { field: inPage, stroke: ACCENT },
+  ].filter(({ field }) => Math.hypot(...field));
   for (let row = 0; row < rows; row++) {
     for (let column = 0; column < columns; column++) {
       const x = left + ((column + 0.5) * wide) / columns;
@@ -41,10 +44,11 @@ const marksOf = ({ outline, magnetic, electric }: ZoneNow): Shape[] => {
       if (!isWithin([x, y], points)) {
         continue;
       }
-      if (strong) {
-        const [dx, dy] = electric.map((part) => (part / strong) * 13);
+      for (const { field, stroke } of arrows) {
+        const strong = Math.hypot(...field);
+        const [dx, dy] = field.map((part) => (part / strong) * 13);
         shapes.push({
-          ...{ kind: "line", stroke: PLUS, thick: 1.5, opacity: 45 },
+          ...{ kind: "line", stroke, thick: 1.5, opacity: 45 },
           ...{ arrow: true },
           points: [
             [x - dx, y - dy],
@@ -78,8 +82,109 @@ const marksOf = ({ outline, magnetic, electric }: ZoneNow): Shape[] => {
 
 export type Wanted = { fieldLines: boolean; potentials: boolean };
 
+const NORTH = "#e03131";
+const SOUTH = "#4263eb";
+/** as many needles as can be looked through, and painted in each frame */
+const NEEDLES = 350;
+
+type Covered = { x: number; y: number; width: number; height: number };
+
+/** Needles in a grid that point as the field does: strong ones are darker. */
+const needlesOf = (
+  { magnets, magneticAt }: FieldsNow,
+  [x, y, width, height]: Area,
+  covered: readonly Covered[],
+): Shape[] => {
+  const apart = Math.max(36, Math.sqrt((width * height) / NEEDLES));
+  const [columns, rows] = [width, height].map((long) =>
+    Math.max(1, Math.floor(long / apart)),
+  );
+  const things = [...magnets.poles, ...magnets.wires].map(({ at }) =>
+    inUnits(at),
+  );
+  const all: { at: XY; way: XY; strong: number }[] = [];
+  for (let i = 0; i < columns * rows; i++) {
+    const at: XY = [
+      x + (((i % columns) + 0.5) * width) / columns,
+      y + ((Math.floor(i / columns) + 0.5) * height) / rows,
+    ];
+    const [bx, by] = magneticAt([at[0] / METRE, at[1] / METRE]);
+    const strong = Math.hypot(bx, by);
+    const isFree =
+      things.every((one) => Math.hypot(one[0] - at[0], one[1] - at[1]) > 22) &&
+      !covered.some(
+        (box) =>
+          Math.abs(at[0] - box.x - box.width / 2) < box.width / 2 + 10 &&
+          Math.abs(at[1] - box.y - box.height / 2) < box.height / 2 + 10,
+      );
+    if (strong && isFree) {
+      all.push({ at, way: [bx / strong, by / strong], strong });
+    }
+  }
+  const sorted = all.map(({ strong }) => strong).sort((a, b) => a - b);
+  const much = sorted[Math.floor(sorted.length * 0.9)];
+  return all.flatMap(({ at, way, strong }): Shape[] => {
+    const look = {
+      thick: 2,
+      opacity: Math.round(12 + 58 * Math.min(1, strong / much) ** 0.5),
+    };
+    const tip = (by: number): XY => [at[0] + way[0] * by, at[1] + way[1] * by];
+    return [
+      { kind: "line", points: [at, tip(9)], stroke: NORTH, ...look },
+      { kind: "line", points: [at, tip(-9)], stroke: SOUTH, ...look },
+    ];
+  });
+};
+
+/** Which end is north, and which way a current goes. */
+const marksOfMagnets = ({ magnets: { poles, wires } }: FieldsNow): Shape[] => {
+  const shapes: Shape[] = [];
+  for (let i = 0; i < poles.length; i += 2) {
+    const [a, b] = [inUnits(poles[i].at), inUnits(poles[i + 1].at)];
+    const middle: XY = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    const isSmall = Math.hypot(a[0] - b[0], a[1] - b[1]) < 70;
+    for (const [at, strength] of [
+      [a, poles[i].strength],
+      [b, poles[i + 1].strength],
+    ] as const) {
+      const color = strength > 0 ? NORTH : SOUTH;
+      if (isSmall) {
+        shapes.push({
+          ...{ kind: "line", points: [middle, at], stroke: color, thick: 5 },
+        });
+      } else {
+        shapes.push(
+          { ...{ kind: "circle", r: 11, fill: color }, x: at[0], y: at[1] },
+          {
+            ...{ kind: "text", text: strength > 0 ? "N" : "S", size: 14 },
+            ...{ x: at[0], y: at[1], stroke: PAPER, align: "center" },
+          },
+        );
+      }
+    }
+  }
+  for (const { at, current } of wires) {
+    const [x, y] = inUnits(at);
+    const look = { stroke: "#e8590c", thick: 2 };
+    if (current > 0) {
+      shapes.push({ kind: "circle", x, y, r: 3.5, fill: look.stroke });
+    } else {
+      for (const lean of [-6, 6]) {
+        shapes.push({
+          ...{ kind: "line", ...look },
+          points: [
+            [x - 6, y - lean],
+            [x + 6, y + lean],
+          ],
+        });
+      }
+    }
+  }
+  return shapes;
+};
+
 /** Keeps the lines as long as no charge has moved. */
-export const createFieldDrawer = () => {
+export const createFieldDrawer = (covered: readonly Covered[] = []) => {
   let known = "";
   let lines: Shape[] = [];
 
@@ -142,7 +247,9 @@ export const createFieldDrawer = () => {
 
   return (now: FieldsNow, area: Area, wanted: Wanted): Shape[] => {
     const charges = now.charges.filter(({ charge }) => charge);
-    if (!charges.length && !now.zones.length) {
+    const { poles, wires, coils = [] } = now.magnets;
+    const hasMagnets = poles.length + wires.length + coils.length > 0;
+    if (!charges.length && !now.zones.length && !hasMagnets) {
       return [];
     }
     const isAsked = wanted.fieldLines || wanted.potentials;
@@ -162,6 +269,8 @@ export const createFieldDrawer = () => {
     }
     return [
       ...now.zones.flatMap(marksOf),
+      ...(hasMagnets && wanted.fieldLines ? needlesOf(now, area, covered) : []),
+      ...marksOfMagnets(now),
       ...(isAsked && charges.length ? lines : []),
       // which kind each is
       ...(isAsked || now.zones.length

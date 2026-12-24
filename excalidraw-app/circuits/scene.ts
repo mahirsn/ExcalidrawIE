@@ -5,11 +5,14 @@
  */
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 
+import { coilOf, fluxThrough, inductanceOf } from "../fields/coil";
 import { pointsOf } from "../optics/surfaces";
 
 import { amountOf, readCircuit } from "./model";
 import { solve } from "./solve";
 
+import type { Coil, LiveCoil } from "../fields/coil";
+import type { Pole } from "../fields/magnets";
 import type { Amount, Circuit, PartKind } from "./model";
 import type { Branch } from "./solve";
 
@@ -17,6 +20,10 @@ export type XY = readonly [x: number, y: number];
 
 const MOST_PARTS = 60;
 const MOST_WIRES = 150;
+/** units in a metre */
+const METRE = 100;
+/** s: what flows just now is reckoned as over such a time */
+const MOMENT = 1 / 120;
 /** how far from a part, or from the end of another wire, a wire may end */
 const NEAR = 14;
 /** Ω: a wire has some, so that one can tell what goes through each */
@@ -32,7 +39,11 @@ export type Reading = {
   amperes: number;
   voltage: number;
   watts: number;
+  /** Wb, of a coil: through each turn, by magnets */
+  flux?: number;
 };
+/** What magnets there are, and T in the page at a place in m. */
+export type Outside = { poles: readonly Pole[]; zoneAt(at: XY): XY };
 export type ToldPart = Reading & {
   id: string;
   is: PartKind;
@@ -56,6 +67,8 @@ export type View = {
     ends: readonly [XY, XY];
     middle: XY;
     size: number;
+    /** of a coil: across its axis */
+    wide: number;
     closed: boolean;
     shorted: boolean;
     hasText: boolean;
@@ -71,6 +84,8 @@ export type CircuitPlay = {
   flip(id: string): void;
   view(): View;
   tell(): Told;
+  /** what flows in the coils, for what is near them */
+  coils(): LiveCoil[];
 };
 
 type Part = {
@@ -82,13 +97,18 @@ type Part = {
   /** V at a capacitor and A into it, one step ago */
   held: number;
   into: number;
+  /** A one step before that */
+  before: number;
+  coil: (Coil & { long: number }) | null;
+  /** Wb through it, now and in the last steps */
+  fluxes: number[];
 };
 type Way = { from: number; to: number; points: XY[]; shift: number };
 
 const SAME = [1, 0, 0, 1, 0, 0] as const;
 const farOf = ([ax, ay]: XY, [bx, by]: XY) => Math.hypot(bx - ax, by - ay);
 
-const isWire = ({ type, customData }: ExcalidrawElement) =>
+export const isWire = ({ type, customData }: ExcalidrawElement) =>
   (type === "line" || type === "arrow") &&
   !["circuit", "wave", "optics", "physics", "animation", "behavior"].some(
     (key) => customData?.[key],
@@ -152,6 +172,7 @@ export const createCircuit = (
   things: readonly ExcalidrawElement[],
   /** what was set of it since it was drawn */
   setOf: (id: string) => Partial<Record<Amount, number>> | undefined,
+  outside: () => Outside | null = () => null,
 ): CircuitPlay | null => {
   const given = things
     .flatMap((element) => {
@@ -214,16 +235,26 @@ export const createCircuit = (
       }
     });
   });
+  /** `wide`: across its axis, in units */
+  const wound = (is: PartKind, ends: [XY, XY], wide: number) => {
+    if (is !== "coil") {
+      return null;
+    }
+    const [a, b] = ends.map(([x, y]): XY => [x / METRE, y / METRE]);
+    const long = farOf(a, b);
+    return { ...coilOf([a, b], wide / 2 / METRE), long };
+  };
   const parts: Part[] = given.map((one, i) => {
     const { element, circuit } = one;
-    const rest = { circuit, element, held: 0, into: 0 };
+    const rest = { circuit, element, held: 0, into: 0, before: 0, fluxes: [] };
     if ("points" in element) {
       const ends = endsOfLine(element);
       const middle: XY = [
         (ends[0][0] + ends[1][0]) / 2,
         (ends[0][1] + ends[1][1]) / 2,
       ];
-      return { ...rest, ends, middle, wires: [0, 0] };
+      const coil = wound(circuit.is, ends, farOf(...ends) / 2);
+      return { ...rest, ends, middle, coil, wires: [0, 0] };
     }
     const { x, y, width, height, angle } = element;
     const own = touches
@@ -244,15 +275,12 @@ export const createCircuit = (
     const [dx, dy] = isUpright ? [0, -height / 2] : [width / 2, 0];
     const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
     const far: XY = [dx * cos - dy * sin, dx * sin + dy * cos];
-    return {
-      ...rest,
-      middle,
-      ends: [
-        [middle[0] - far[0], middle[1] - far[1]],
-        [middle[0] + far[0], middle[1] + far[1]],
-      ],
-      wires: [0, 0],
-    };
+    const ends: [XY, XY] = [
+      [middle[0] - far[0], middle[1] - far[1]],
+      [middle[0] + far[0], middle[1] + far[1]],
+    ];
+    const coil = wound(circuit.is, ends, isUpright ? width : height);
+    return { ...rest, middle, ends, coil, wires: [0, 0] };
   });
 
   // ---- places that are one ----
@@ -370,7 +398,35 @@ export const createCircuit = (
     }),
     ...setOf(part.element.id),
   });
-  const isStoring = parts.some(({ circuit }) => circuit.is === "capacitor");
+  const isStoring = parts.some(({ circuit }) =>
+    ["capacitor", "coil"].includes(circuit.is),
+  );
+  /** turns of each source of alternating current since the beginning */
+  let phases = parts.map(() => 0);
+  /** What goes through the coils now, for those that ask how it changes. */
+  const lookOutside = () => {
+    const now = parts.some(({ coil }) => coil) && outside();
+    if (now) {
+      for (const { coil, fluxes } of parts) {
+        if (coil) {
+          const { axis, radius, rings } = coil;
+          const [bx, by] = now.zoneAt(rings[rings.length >> 1]);
+          const area = Math.PI * radius ** 2;
+          fluxes.unshift(
+            fluxThrough(coil, now.poles) + (bx * axis[0] + by * axis[1]) * area,
+          );
+          fluxes.length = Math.min(3, fluxes.length);
+        }
+      }
+    }
+  };
+  /** By how much what was measured last three times grows in a second. */
+  const growth = ([now, last, first]: readonly number[], seconds: number) =>
+    last === undefined
+      ? 0
+      : first === undefined
+      ? (now - last) / seconds
+      : (3 * now - 4 * last + first) / (2 * seconds);
 
   /** `seconds` 0: as it is at this moment, a capacitor keeps its voltage */
   const reckon = (seconds: number) => {
@@ -384,7 +440,10 @@ export const createCircuit = (
         };
         switch (now.is) {
           case "battery":
-            return through(amountOf(now, "inner"), amountOf(now, "volts"));
+            return through(
+              amountOf(now, "inner"),
+              amountOf(now, "volts") * Math.cos(2 * Math.PI * phases[i]),
+            );
           case "resistor":
           case "lamp":
             return through(amountOf(now, "ohms") - WIRE);
@@ -396,6 +455,23 @@ export const createCircuit = (
             return { from, to, conductance: 0, drive: 0 };
           case "ammeter":
             return through(0);
+          case "coil": {
+            const turns = amountOf(now, "turns");
+            const { radius, long } = part.coil!;
+            const henries =
+              amountOf(now, "henries") || inductanceOf(turns, radius, long);
+            // by what was twice before, but not right after a jump
+            const slow = henries / (seconds || MOMENT);
+            const [share, had] =
+              calm < 2 || !seconds
+                ? [1, part.into]
+                : [1.5, 2 * part.into - part.before / 2];
+            const conductance =
+              1 / (amountOf(now, "ohms") + WIRE + share * slow);
+            const pushed = turns * growth(part.fluxes, seconds || MOMENT);
+            const drive = conductance * (slow * had - pushed);
+            return { from, to, conductance, drive };
+          }
           case "capacitor": {
             if (!seconds) {
               return through(0, -part.held);
@@ -435,6 +511,11 @@ export const createCircuit = (
     switch (is) {
       case "battery":
         return { amperes: flow, voltage: -across, watts: -flow * across };
+      case "coil":
+        return {
+          ...{ amperes: flow, voltage: across, watts: flow * across },
+          flux: parts[i].fluxes[0] ?? 0,
+        };
       case "capacitor":
         return { amperes: flow, voltage: across, watts: flow * across };
       case "voltmeter":
@@ -469,16 +550,28 @@ export const createCircuit = (
         parts.forEach((part) => {
           part.held = 0;
           part.into = 0;
+          part.before = 0;
+          part.fluxes = [];
         });
+        phases = parts.map(() => 0);
         known = "";
       }
       last = steps;
       settle();
-      if (isStoring) {
+      let isAlternating = false;
+      phases = phases.map((phase, i) => {
+        const now = nowOf(parts[i]);
+        const hertz = now.is === "battery" ? amountOf(now, "hertz") : 0;
+        isAlternating ||= hertz > 0;
+        return phase + hertz * seconds;
+      });
+      if (isStoring || isAlternating) {
+        lookOutside();
         reckon(seconds);
         calm++;
         parts.forEach((part, i) => {
-          if (part.circuit.is === "capacitor") {
+          if (part.circuit.is === "capacitor" || part.coil) {
+            part.before = part.into;
             part.into = flowOf(branches[i]);
             part.held = volts[branches[i].from] - volts[branches[i].to];
           }
@@ -542,6 +635,7 @@ export const createCircuit = (
             "points" in part.element
               ? 40
               : Math.min(part.element.width, part.element.height),
+          wide: part.coil ? part.coil.radius * 2 * METRE : 0,
           closed: amountOf(nowOf(part), "closed") >= 0.5,
           shorted: isShorted(i),
           hasText: !!part.element.boundElements?.some(
@@ -550,6 +644,15 @@ export const createCircuit = (
         })),
       };
     },
+    coils: () =>
+      parts.flatMap((part, i) => {
+        const { coil, into } = part;
+        if (!coil) {
+          return [];
+        }
+        const turns = amountOf(nowOf(part), "turns");
+        return [{ ...coil, flow: into * turns }];
+      }),
     tell: () => {
       settle();
       return {

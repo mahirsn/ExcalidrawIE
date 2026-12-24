@@ -10,6 +10,7 @@ export const PARTS = [
   "lamp",
   "switch",
   "capacitor",
+  "coil",
   "ammeter",
   "voltmeter",
 ] as const;
@@ -19,22 +20,29 @@ export type PartKind = typeof PARTS[number];
 export const LIMITS = {
   /** V, of a battery */
   volts: [0, 10000, 9],
+  /** Hz, of a battery that is a source of alternating current; 0: it isn't */
+  hertz: [0, 20, 0],
   /** Ω, inside a battery */
   inner: [0, 1000, 0],
-  /** Ω, of a resistor or a lamp */
+  /** Ω, of a resistor, a lamp or the wire of a coil */
   ohms: [0.01, 1e7, 10],
   /** F */
   farads: [1e-6, 10, 0.1],
+  /** of a coil */
+  turns: [1, 100_000, 500],
+  /** H, of a coil; 0: what its turns and its size make */
+  henries: [0, 1000, 0],
   /** of a switch: 1 or 0 */
   closed: [0, 1, 1],
 } as const;
 export type Amount = keyof typeof LIMITS;
 export const AMOUNTS: Record<PartKind, readonly Amount[]> = {
-  battery: ["volts", "inner"],
+  battery: ["volts", "inner", "hertz"],
   resistor: ["ohms"],
   lamp: ["ohms"],
   switch: ["closed"],
   capacitor: ["farads"],
+  coil: ["turns", "ohms", "henries"],
   ammeter: [],
   voltmeter: [],
 };

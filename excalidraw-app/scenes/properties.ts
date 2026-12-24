@@ -170,7 +170,10 @@ const isZone = ({ physics }: Context, id: string) =>
 const isInField = (context: Context, id: string) =>
   isSurface(context, id) &&
   (!!context.physics?.fields?.length ||
-    [...context.elements.values()].some((one) => readRules(one).charge));
+    [...context.elements.values()].some((one) => {
+      const { charge, magnet, current } = readRules(one);
+      return charge || magnet || current;
+    }));
 const isHinge = ({ physics }: Context, id: string) =>
   !!physics?.pins?.some((one) => one.id === id);
 const isScene = (_: Context, id: string) => id === "scene";
@@ -825,6 +828,34 @@ export const PROPERTIES: Property[] = [
     50,
   ),
   rule("charge", ["Yük", "Charge"], "µC", 0, isSurface, 0.1, 50),
+  rule("magnet", ["Mıknatıs", "Magnet"], "A·m²", 0, isSurface, 100, 10_000),
+  rule(
+    "current",
+    ["Telin akımı (sayfadan dışarı)", "Current of a wire (out of the page)"],
+    "A",
+    0,
+    isSurface,
+    100,
+    10_000,
+  ),
+  rule(
+    "magneticX",
+    ["Manyetik alan, yatay", "Magnetic field across"],
+    "T",
+    0,
+    isZone,
+    0.001,
+    0.1,
+  ),
+  rule(
+    "magneticY",
+    ["Manyetik alan, yukarı", "Magnetic field up"],
+    "T",
+    0,
+    isZone,
+    0.001,
+    0.1,
+  ),
   rule(
     "magnetic",
     ["Manyetik alan (sayfadan dışarı)", "Magnetic field (out of the page)"],
@@ -875,6 +906,15 @@ export const PROPERTIES: Property[] = [
     "hingeFriction",
     ["Menteşe sürtünmesi", "Friction of the hinge"],
     "N·m",
+    0,
+    isHinge,
+    0.01,
+    10,
+  ),
+  rule(
+    "hingeDamping",
+    ["Menteşe sönümü", "Damping of the hinge"],
+    "N·m·s",
     0,
     isHinge,
     0.01,
@@ -1140,6 +1180,13 @@ export const PROPERTIES: Property[] = [
     ({ magnetic }) => magnetic,
     [-100, 100],
   ),
+  felt(
+    "magnetNow",
+    ["Bulunduğu yerdeki B, sayfada", "Magnetic field in the page"],
+    "mT",
+    ({ inPage }) => 1000 * long(inPage),
+    [0, 10],
+  ),
   measured("distance", ["Alınan yol", "Distance gone"], "m", (_, context, id) =>
     context.distanceOf(id),
   ),
@@ -1398,7 +1445,22 @@ export const PROPERTIES: Property[] = [
     "inner",
     [0, 10, 0.1],
   ),
+  electric(
+    "hertz",
+    ["Frekans (0: doğru akım)", "Frequency (0: direct current)"],
+    "Hz",
+    "hertz",
+    [0, 5, 0.1],
+  ),
   electric("ohms", ["Direnç", "Resistance"], "Ω", "ohms", [1, 100, 1]),
+  electric("turns", ["Sarım sayısı", "Turns"], "", "turns", [10, 2000, 10]),
+  electric(
+    "henries",
+    ["Öz indüktans (0: sarımdan)", "Inductance (0: by its turns)"],
+    "H",
+    "henries",
+    [0, 5, 0.01],
+  ),
   electric("farads", ["Sığa", "Capacitance"], "F", "farads", [0.01, 1, 0.01]),
   {
     ...named({
@@ -1421,7 +1483,7 @@ export const PROPERTIES: Property[] = [
     "A",
     [
       ...(["battery", "resistor", "lamp", "switch"] as const),
-      ...(["capacitor", "ammeter"] as const),
+      ...(["capacitor", "ammeter", "coil"] as const),
     ],
     [0, 5],
   ),
@@ -1436,8 +1498,15 @@ export const PROPERTIES: Property[] = [
     "watts",
     ["Güç", "Power"],
     "W",
-    ["battery", "resistor", "lamp", "capacitor"],
+    ["battery", "resistor", "lamp", "capacitor", "coil"],
     [0, 50],
+  ),
+  flowing(
+    "flux",
+    ["Bir sarımdan geçen akı", "Flux through a turn"],
+    "Wb",
+    ["coil"],
+    [-0.01, 0.01],
   ),
 
   // ---- gases ----

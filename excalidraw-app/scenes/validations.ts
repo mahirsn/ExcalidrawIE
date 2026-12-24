@@ -365,30 +365,31 @@ const STRINGS = (() => {
 })();
 
 /** Circuits of drawn lines: each is a part, and they meet at their ends. */
+const part = (
+  id: string,
+  points: readonly XY[],
+  circuit: Record<string, unknown>,
+): ExcalidrawElement => ({
+  ...line(id, points),
+  customData: { circuit },
+});
+const wire = (id: string, points: readonly XY[]): ExcalidrawElement => ({
+  ...line(id, points),
+  customData: {},
+});
+const [left, right, top, below] = [0, 400, 0, 300];
+/** a battery on the left, from below to above, and wires around */
+const battery = (volts: number, inner = 0) =>
+  part(
+    "battery",
+    [
+      [left, below],
+      [left, top],
+    ],
+    { is: "battery", volts, inner },
+  );
+
 const CIRCUITS = (() => {
-  const part = (
-    id: string,
-    points: readonly XY[],
-    circuit: Record<string, unknown>,
-  ): ExcalidrawElement => ({
-    ...line(id, points),
-    customData: { circuit },
-  });
-  const wire = (id: string, points: readonly XY[]): ExcalidrawElement => ({
-    ...line(id, points),
-    customData: {},
-  });
-  const [left, right, top, below] = [0, 400, 0, 300];
-  /** a battery on the left, from below to above, and wires around */
-  const battery = (volts: number, inner = 0) =>
-    part(
-      "battery",
-      [
-        [left, below],
-        [left, top],
-      ],
-      { is: "battery", volts, inner },
-    );
   const about = {
     mechanism: "circuit",
     seconds: 0.5,
@@ -591,6 +592,121 @@ const CIRCUITS = (() => {
   ] as Experiment[];
 })();
 
+/** Coils: what flows in them grows slowly, and what goes by drives it. */
+const COILS = (() => {
+  const coil = (
+    [x, y, width, height]: readonly number[],
+    circuit: Record<string, unknown>,
+  ) => ({
+    ...thing("rectangle", "coil", [x, y, width, height], {}),
+    customData: { circuit: { is: "coil", ...circuit } },
+  });
+  const round = [
+    wire("back", [
+      [right, below],
+      [left, below],
+    ]),
+  ];
+  const [volts, ohms, henries] = [10, 5, 2];
+  const grown = (t: number) =>
+    (volts / ohms) * (1 - Math.exp((-t * ohms) / henries));
+  const rlc = { volts: 10, hertz: 1, ohms: 2, henries: 0.5, farads: 0.1 };
+  const w = 2 * Math.PI * rlc.hertz;
+  const aside = w * rlc.henries - 1 / (w * rlc.farads);
+  const through = Math.hypot(rlc.ohms + 0.01, aside);
+  const flowing = (t: number) =>
+    (rlc.volts / through) *
+    Math.cos(w * t - Math.atan2(aside, rlc.ohms + 0.01));
+  // a small magnet goes by at 1 m/s, along the axis of a coil that is open
+  const [turns, long, radius] = [1000, 1, 0.4];
+  const [moment, half] = [5000, (0.4 / 2) * (5 / 6)];
+  const share = (x: number) => x / Math.hypot(x, radius);
+  const by = (x: number) => share(long / 2 - x) - share(-long / 2 - x);
+  const driven = (t: number) =>
+    ((turns * 4e-7 * Math.PI * (moment / (2 * half))) / (2 * long)) *
+    (by(t - 2 + half) - by(t - 2 - half));
+  return [
+    {
+      ...{ id: "coil_grows", mechanism: "induction", seconds: 2 },
+      title: {
+        en: "What flows in a coil grows slowly",
+        tr: "Bobinde yavaş büyüyen akım",
+      },
+      formula: "I = (V/R)·(1 − e^(−R·t/L))",
+      parts: [
+        battery(volts),
+        wire("top", [
+          [left, top],
+          [right, top],
+        ]),
+        coil([right - 30, top, 60, below - top], { ohms, henries }),
+        ...round,
+      ],
+      expect: [
+        says("battery", "amperes", 0.4, grown(0.4), 0.005),
+        says("battery", "amperes", 1, grown(1), 0.005),
+        says("battery", "amperes", 2, grown(2), 0.005),
+      ],
+    },
+    {
+      ...{ id: "alternating", mechanism: "induction", seconds: 7 },
+      title: {
+        en: "Alternating current through all three",
+        tr: "Direnç, bobin ve kondansatörde alternatif akım",
+      },
+      formula: "Î = V̂/√(R² + (ωL − 1/ωC)²), tan φ = (ωL − 1/ωC)/R",
+      parts: [
+        {
+          ...battery(volts),
+          customData: {
+            circuit: { is: "battery", volts: rlc.volts, hertz: rlc.hertz },
+          },
+        },
+        part(
+          "resistor",
+          [
+            [left, top],
+            [200, top],
+          ],
+          { is: "resistor", ohms: rlc.ohms },
+        ),
+        part(
+          "store",
+          [
+            [200, top],
+            [right, top],
+          ],
+          { is: "capacitor", farads: rlc.farads },
+        ),
+        coil([right - 30, top, 60, below - top], {
+          ...{ ohms: 0.01, henries: rlc.henries },
+        }),
+        ...round,
+      ],
+      expect: [6, 6.25, 6.6].map((t) =>
+        says("battery", "amperes", t, flowing(step(t)), 0.01, 0.03),
+      ),
+    },
+    {
+      ...{ id: "magnet_goes_by", mechanism: "induction", seconds: 3 },
+      title: {
+        en: "A magnet flies through a coil",
+        tr: "Bobinin içinden geçen mıknatıs",
+      },
+      formula: "U = N·dΦ/dt, Φ = μ₀·p/2·(1 − x/√(x² + r²))",
+      parts: [
+        coil([-50, -40, 100, 80], { turns }),
+        thing("rectangle", "magnet", [-220, -5, 40, 10], {
+          ...{ gravity: 0, mass: 1, speedX: 1, magnet: moment },
+        }),
+      ],
+      expect: [1, 1.5, 2.5].map((t) =>
+        says("coil", "voltage", t, driven(step(t)), 0.01),
+      ),
+    },
+  ] as Experiment[];
+})();
+
 /** a charge of 0.1 C/kg, in a zone that is wide enough */
 const FIELDS = (() => {
   const [magnetic, w] = [20, 2];
@@ -675,6 +791,82 @@ const FIELDS = (() => {
         says("beside", "fieldNow", 0, near * (1 / 1.5 ** 2 + 4), 1e-6),
         says("beside", "voltNow", 0, near * (1 / 1.5 - 2), 1e-6),
       ],
+    },
+  ] as Experiment[];
+})();
+
+/** Small and far apart, magnets are what the formulas say of dipoles. */
+const MAGNETS = (() => {
+  const bar = (id: string, [x, y]: XY, rules: Record<string, unknown>) =>
+    thing("rectangle", id, [x - 10, y - 5, 20, 10], rules);
+  const still = { gravity: 0, mass: 1000 };
+  const [moment, far] = [100_000, 4];
+  const [one, other] = [5000, 3000];
+  const needle = { magnet: 2, tesla: 0.01, mass: 0.1, turned: 4 };
+  const inertia = (needle.mass * (0.8 ** 2 + 0.4 ** 2)) / 12;
+  const w = Math.sqrt((needle.magnet * needle.tesla) / inertia);
+  const angle = (t: number) => -needle.turned * (1 - Math.cos(w * t));
+  return [
+    {
+      ...{ id: "two_magnets", mechanism: "magnets" },
+      title: { en: "Two small magnets in a row", tr: "Art arda iki mıknatıs" },
+      formula: "F = 3·μ₀·m₁·m₂/(2π·r⁴), B = μ₀·m/(2π·r³)",
+      parts: [
+        bar("left", [0, 0], { ...STAYS, magnet: moment }),
+        bar("right", [100 * far, 0], { ...still, magnet: moment }),
+      ],
+      seconds: 0.1,
+      expect: [
+        says("right", "pullForce", 0, (6e-7 * moment ** 2) / far ** 4, 0.01),
+        says("right", "magnetNow", 0, (2e-4 * moment) / far ** 3, 0.01),
+      ],
+    },
+    {
+      ...{ id: "two_wires", mechanism: "magnets" },
+      title: {
+        en: "Two wires pull each other",
+        tr: "Birbirini çeken iki tel",
+      },
+      formula: "F = μ₀·I₁·I₂·L/(2π·r), B = μ₀·I/(2π·r)",
+      parts: [
+        ball("stays", [0, 0], { ...STAYS, current: one, depth: 1 }, 5),
+        ball(
+          "goes",
+          [100, 0],
+          { gravity: 0, mass: 3, current: other, depth: 1 },
+          5,
+        ),
+      ],
+      seconds: 0.2,
+      expect: [
+        says("goes", "pullForce", 0, 2e-7 * one * other, 1e-6),
+        says("goes", "magnetNow", 0, 2e-4 * one, 1e-6),
+        // it hardly gets nearer: 2 cm at 1 m/s²
+        says("goes", "x", 0.2, 98, 0, 0.05),
+      ],
+    },
+    {
+      ...{ id: "compass_swings", mechanism: "magnets" },
+      title: { en: "A needle swings", tr: "Salınan pusula iğnesi" },
+      formula: "T = 2π·√(I/(m·B))",
+      parts: [
+        {
+          ...block("zone", [0, 0], {
+            ...{ behaves: "field", magneticX: needle.tesla },
+          }),
+          ...{ x: -5000, y: -5000, width: 10_000, height: 10_000 },
+        },
+        block(
+          "needle",
+          [0, 0],
+          { gravity: 0, mass: needle.mass, magnet: needle.magnet },
+          rad(needle.turned),
+        ),
+      ],
+      seconds: 4,
+      expect: [1, 2, 4].map((t) =>
+        says("needle", "angleNow", t, angle(step(t)), 0, 0.04),
+      ),
     },
   ] as Experiment[];
 })();
@@ -1459,6 +1651,8 @@ export const EXPERIMENTS: readonly Experiment[] = [
   ...STRINGS,
   ...CIRCUITS,
   ...FIELDS,
+  ...MAGNETS,
+  ...COILS,
   ...GASES,
   {
     id: "shallow_water",
@@ -1581,6 +1775,25 @@ export const EXPERIMENTS: readonly Experiment[] = [
       says("pin", "hingeSpeed", 2, 6, 0.01),
       says("wheel", "angleNow", 2, (16 * 180) / Math.PI, 0.01),
       says("wheel", "spinNow", 6, 0, 0.01),
+    ],
+  },
+  {
+    id: "hinge_damping",
+    mechanism: "hinge",
+    title: {
+      en: "A wheel on a hinge in oil",
+      tr: "Yağlı menteşede yavaşlayan çark",
+    },
+    formula: "I = m·r²/2, ω = ω₀·e^(−c·t/I)",
+    parts: [
+      ball("wheel", [0, 0], { mass: 2, spin: 10 }, 50),
+      ball("pin", [0, 0], { behaves: "hinge", hingeDamping: 0.25 }, 6),
+    ],
+    seconds: 3,
+    expect: [
+      says("wheel", "spinNow", 1, 10 * Math.exp(-1), 0.002),
+      says("wheel", "angleNow", 1, deg(10 * (1 - Math.exp(-1))), 0.002),
+      says("pin", "hingeSpeed", 3, 10 * Math.exp(-3), 0.002),
     ],
   },
   (() => {

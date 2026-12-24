@@ -62,6 +62,21 @@ export const IN_ENGLISH: Readonly<Record<string, string>> = {
   "Anahtarlara dokun:\naçılıp kapanırlar.":
     "Tap the switches\nto open or close them.",
 
+  // coils
+  "Dönme hızı": "How fast it turns",
+  "Sarım sayısı": "Turns",
+  "Bobinin gerilimi (V) – zaman (s)": "Voltage of the coil (V) – time (s)",
+  "Anahtarı aç: mıknatısı\nfrenleyen kalmaz.":
+    "Open the switch: nothing\nslows the magnet then.",
+
+  // magnets
+  "Mıknatısın gücü": "Strength of the magnet",
+  "Sağ pusulada B": "B at the right one",
+  "Mıknatısı tutup çevir:\npusulalar ona uyar.":
+    "Take the magnet and turn it:\nthe compasses follow.",
+  "Dışarı akan akım": "Current, outwards",
+  "Pusulalarda B": "B at the compasses",
+
   // a throw
   "Topun yeri ve hızı": "Place and speed of the ball",
 
@@ -73,9 +88,9 @@ export const IN_ENGLISH: Readonly<Record<string, string>> = {
   Sıcaklık: "Temperature",
   "N·k·T/V": "N·k·T/V",
   "Ortadaki bölmeye dokun: açılır.": "Tap the wall in the middle: it opens.",
-  "Soldaki sıcaklık": "Temperature on the left",
-  "Sağdaki sıcaklık": "Temperature on the right",
-  "Soldaki tanecik": "Particles on the left",
+  "Soldaki sıcaklık": "Left side",
+  "Sağdaki sıcaklık": "Right side",
+  "Soldaki tanecik": "Count, left",
 
   // charges
   "Manyetik alan": "Magnetic field",

@@ -427,7 +427,12 @@ export const openHost = (
         ]),
       ),
       lost: 0,
-      drawField: createFieldDrawer(),
+      // not through what is read, nor behind controls
+      drawField: createFieldDrawer(
+        elements.filter(
+          ({ id, type }) => type === "text" || session.controls.has(id),
+        ),
+      ),
       trial: null,
     };
   };

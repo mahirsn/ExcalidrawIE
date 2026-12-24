@@ -1,14 +1,19 @@
 /** How one thing of a scene behaves: what it is, how heavy, how bouncy. */
+import { halfOf } from "../fields/magnets";
+
 import { DENSITY } from "./materials";
 import { STRONG } from "./setRules";
 
 import type { Messages } from "./messages";
 import type { Rules } from "./rules";
-import type { Scene } from "./scene";
+import type { Scene, XY } from "./scene";
 
 /** µC and V/m, that do about as much as weight does */
 const CHARGED = 50;
 const PUSHING = 400_000;
+/** A·m² and A, that do so too */
+const MAGNET = 10_000;
+const CURRENT = 20_000;
 
 /** what can be set by a tap; the rest is told by numbers */
 type Rule =
@@ -24,11 +29,21 @@ type Rule =
   | "teeth"
   | "charge"
   | "magnetic"
+  | "magnet"
+  | "current"
   | "electricY";
 type Row = {
   rule: Rule;
   now: Rules[keyof Rules];
   choices: [label: string, value: Rules[keyof Rules]][];
+};
+
+const aroundMiddle = (points: readonly XY[]) => {
+  const [xs, ys] = [0, 1].map((i) => points.map((point) => point[i]));
+  const [x, y] = [xs, ys].map(
+    (all) => (Math.min(...all) + Math.max(...all)) / 2,
+  );
+  return points.map((point): XY => [point[0] - x, point[1] - y]);
 };
 
 const rowsOf = (scene: Scene, id: string, m: Messages): Row[] => {
@@ -134,6 +149,34 @@ const rowsOf = (scene: Scene, id: string, m: Messages): Row[] => {
       [m.positive, CHARGED],
     ],
   });
+  /** a box can be a magnet, a circle a wire that is seen from its end */
+  const magnet = (
+    rules: Rules,
+    corners: readonly XY[],
+    isRound: boolean,
+  ): Row => {
+    if (isRound) {
+      return {
+        ...{ rule: "current", now: rules.current ?? 0 },
+        choices: [
+          [m.none, 0],
+          [m.out, CURRENT],
+          [m.into, -CURRENT],
+        ],
+      };
+    }
+    // as it is read: from the left, or from above
+    const [x, y] = halfOf(corners, null);
+    const first = (Math.abs(y) > Math.abs(x) ? y : x) < 0 ? MAGNET : -MAGNET;
+    return {
+      ...{ rule: "magnet", now: rules.magnet ?? 0 },
+      choices: [
+        [m.none, 0],
+        ["N–S", first],
+        ["S–N", -first],
+      ],
+    };
+  };
   const body = scene.bodies.find(({ ids }) => ids[0] === id);
   if (body) {
     const { rules } = body;
@@ -176,6 +219,7 @@ const rowsOf = (scene: Scene, id: string, m: Messages): Row[] => {
       bounce(rules, hangs ? 1 : 0.4),
       friction(rules),
       charge(rules),
+      magnet(rules, body.corners, body.radius !== null),
       // two that touch turn each other: as many teeth as fit around it
       ...(body.radius !== null &&
       scene.pins?.some((one) => one.body === index && one.on === null)
@@ -248,7 +292,12 @@ const rowsOf = (scene: Scene, id: string, m: Messages): Row[] => {
       : []),
     bounce(ground.rules, 0),
     friction(ground.rules),
-    ...(ground.shape ? [charge(ground.rules)] : []),
+    ...(ground.shape
+      ? [
+          charge(ground.rules),
+          magnet(ground.rules, aroundMiddle(ground.points), !!ground.round),
+        ]
+      : []),
   ];
 };
 

@@ -187,11 +187,11 @@ export const CAPABILITIES: readonly Capability[] = [
     },
     {
       elements: ["a small shape with behaves: hinge, on top of what it holds"],
-      properties: ["hingeFriction"],
+      properties: ["hingeFriction", "hingeDamping"],
       measurements: ["hingeAngle", "hingeSpeed", "hingeTorque"],
       limitations: [
         "It holds the upper two bodies it lies on to each other, or the only one to the page. Two bodies it holds don't collide.",
-        "Its friction is a constant torque, the same at rest and in motion; it has no stops.",
+        "Its friction is a constant torque, the same at rest and in motion; `hingeDamping` goes with the speed, as oil does. It has no stops.",
       ],
     },
   ),
@@ -249,6 +249,30 @@ export const CAPABILITIES: readonly Capability[] = [
         "Point masses and point charges in their middles, by 1/r²; nearer than 5 cm it grows no more.",
         "For orbits set gravity to 0. `pulls` is G·M: what has none doesn't move the others.",
         "Charges don't move within a body, and moving ones make no magnetic field: see `field` for one that is given.",
+      ],
+    },
+  ),
+  there(
+    "magnets",
+    { en: "Magnets, compasses and wires", tr: "Mıknatıs, pusula ve akım teli" },
+    {
+      elements: [
+        "things with `magnet`: a bar with two poles; a small one on a hinge is a compass",
+        "things with `current`: a wire that comes out of the page",
+        "behaves: field with `magneticX` and `magneticY`, for a field in the page as that of the Earth",
+      ],
+      properties: ["magnet", "current", "magneticX", "magneticY"],
+      measurements: ["magnetNow", "pullForce", "angleNow", "potential"],
+      interactions: [
+        "`fieldLines` of a scene draws needles that point as the field does",
+      ],
+      limitations: [
+        "Two poles, 5/6 of the length apart, by 1/r²: right from outside, while within a magnet the field is not that of a real one. Nearer than 5 cm it grows no more.",
+        "A positive `magnet` has its north at the right end, or at the upper one of what is higher than wide.",
+        "A wire is infinitely long and straight: B = μ₀·I/(2π·r). Two of them push each other over `depth` metres, 0.1 by default; a wire and a magnet with the force of the whole wire.",
+        "Moments are as large as a drawing needs: a real bar has about 1 A·m², and is some centimetres long.",
+        "Iron isn't drawn to a magnet, nothing is induced, and charges don't feel a field that lies in the page: it would push them out of it.",
+        "The energy of a body counts magnets among each other, not wires or zones.",
       ],
     },
   ),
@@ -386,7 +410,7 @@ export const CAPABILITIES: readonly Capability[] = [
         "`potential` and `energy` of a body leave out what a zone would add; `voltNow` is that of charges alone.",
         "Lines are those of point charges in space, cut by the page; how many there are goes with the charge, how dense they lie is no measure.",
         "At least one thing of the scene has to be a body that moves. To keep a charge where a hand puts it, give it gravity 0, mass 10 and drag 1000.",
-        "No waves, no radiation, no relativity, and no field of currents or magnets.",
+        "No waves, no radiation, no relativity, and moving charges make no magnetic field; for magnets and wires see `magnets`.",
       ],
     },
   ),
@@ -419,18 +443,43 @@ export const CAPABILITIES: readonly Capability[] = [
     {
       solver: "circuit",
       elements: [
-        "a box, a circle or a line with `circuit`: battery, resistor, lamp, switch, capacitor, ammeter or voltmeter",
+        "a box, a circle or a line with `circuit`: battery, resistor, lamp, switch, capacitor, coil, ammeter or voltmeter",
         "any other line that ends at one, or at another wire: a wire",
       ],
       properties: ["volts", "innerOhms", "ohms", "farads", "closed"],
       measurements: ["amperes", "voltage", "watts"],
       interactions: ["tap a switch"],
       limitations: [
-        "Kirchhoff's laws, solved anew each step; capacitors by the trapezoidal rule. No coils, no alternating current, no diodes.",
+        "Kirchhoff's laws, solved anew each step; capacitors by the trapezoidal rule. Coils and alternating current: see `induction`. No diodes.",
         "Wires join where one ends within 14 units of a part or of another wire; two that only cross don't touch. `loose` in the state tells ends that touch nothing.",
         "A wire has 0.00001 Ω, so a battery that is shorted gives a very large current, told as `shorted`.",
         "A lamp keeps its resistance, however hot. Parts stay where they were drawn. Up to 60 parts and 150 wires.",
-        "`amperes`, `voltage` and `watts` are sizes; only of a battery, a capacitor and a voltmeter they have a sign.",
+        "`amperes`, `voltage` and `watts` are sizes; only of a battery, a capacitor, a coil and a voltmeter they have a sign.",
+      ],
+    },
+  ),
+  there(
+    "induction",
+    {
+      en: "Coils, induction and alternating current",
+      tr: "Bobin, indüksiyon ve alternatif akım",
+    },
+    {
+      solver: "circuit",
+      elements: [
+        "a box with `circuit` as a coil: seen from its side, its axis from end to end, as wide as the box",
+        "things with `magnet` that move near it",
+        "a battery with `hertz`: V·cos(2π·f·t)",
+      ],
+      properties: ["turns", "henries", "hertz"],
+      measurements: ["flux"],
+      interactions: ["`motorSpeed` of a hinge turns a magnet: a generator"],
+      limitations: [
+        "U = R·I + d(L·I + N·Φ)/dt, by the last two steps. Φ is what two poles send through five rings that stand for all turns; what flows pushes the magnets back by the field of the same rings, so the energy comes from their motion. That push lags by one step of 1/120 s.",
+        "A current that enters at the left or lower end makes a field that points to the other end.",
+        "`henries` 0: by Wheeler's formula from turns and size. No iron in it: moments and turns are far larger than those of a real one.",
+        "A coil stays where it was drawn and feels no push. Coils don't feel each other, so there is no transformer, and none turns: no motor with a commutator.",
+        "Beside a circuit, plain lines are wires: a floor needs behaves: stays.",
       ],
     },
   ),
@@ -508,12 +557,6 @@ export const CAPABILITIES: readonly Capability[] = [
     "Materials that know their optics and heat",
     "Işık ve ısı özellikleri olan malzemeler",
     "A material is only its density, friction and bounce so far.",
-  ),
-  planned(
-    "magnetism",
-    "Magnets, coils and induction",
-    "Mıknatıs, bobin ve indüksiyon",
-    "Only a given field that charges go through, see `field`.",
   ),
   planned(
     "phase_change",

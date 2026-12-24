@@ -10,6 +10,8 @@ import { THROW } from "./sampleOfThrow";
 import { SLITS } from "./sampleOfWaves";
 import { DIFFUSION, PISTON } from "./samplesOfGas";
 import { CHARGES, LORENTZ } from "./samplesOfFields";
+import { FALLING, GENERATOR } from "./samplesOfCoils";
+import { COMPASSES, WIRE } from "./samplesOfMagnets";
 import { LENS, PRISM, REFRACTION } from "./samplesOfLight";
 import { REPLICATION, TRANSCRIPTION, TRANSLATION } from "./samplesOfLife";
 
@@ -617,6 +619,10 @@ export const SCENE_SAMPLES: readonly Sample[] = [
   THROW,
   STRING,
   CIRCUIT,
+  GENERATOR,
+  FALLING,
+  COMPASSES,
+  WIRE,
   LORENTZ,
   CHARGES,
   PISTON,

@@ -270,6 +270,11 @@ const SceneBar = ({
                   (part) => readRules(part).charge,
                 )
                   ? (["fieldLines", "potentials"] as const)
+                  : partsOf(api.getSceneElements(), id).some((part) => {
+                      const { magnet, current } = readRules(part);
+                      return magnet || current;
+                    })
+                  ? (["fieldLines"] as const)
                   : []),
                 "autoplay",
               ] as const)

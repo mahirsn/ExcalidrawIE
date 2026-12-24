@@ -19,12 +19,22 @@ import {
 
 import { fieldAt, potentialAt } from "../fields/electric";
 import { throughField } from "../fields/magnetic";
+import {
+  halfOf,
+  magneticAt,
+  onWire,
+  polesOf,
+  pushes,
+  storedIn,
+} from "../fields/magnets";
 
 import { across, cutOut, isWithin, middleOf, roundOutline } from "./fluid";
 import { between } from "./mutual";
 import { DENSITY } from "./materials";
 import { DEPTH } from "./rules";
 
+import type { LiveCoil } from "../fields/coil";
+import type { Magnets, Pole, Wire } from "../fields/magnets";
 import type { Point } from "./fluid";
 import type { Rules } from "./rules";
 import type { Link, Scene, XY } from "./scene";
@@ -42,6 +52,7 @@ const LONGEST = 0.05;
 export const STIFFNESS = 20;
 /** of a motor nobody said more about, in N·m */
 const TORQUE = 100;
+const NO_MAGNETS: Magnets = { poles: [], wires: [] };
 /** points of the ground lie farther apart than this, in metres */
 const APART = 0.06;
 const CORNERS_APART = 0.002;
@@ -103,11 +114,18 @@ export type ZoneNow = {
   outline: readonly Point[];
   magnetic: number;
   electric: XY;
+  /** T in the page */
+  inPage: XY;
 };
 /** Charges in µC where they are now, in m. */
 export type FieldsNow = {
   charges: { ids: readonly string[]; at: XY; charge: number }[];
   zones: ZoneNow[];
+  magnets: Magnets;
+  /** T in the page, by all there is */
+  magneticAt(at: XY): XY;
+  /** and by the zones alone */
+  zoneAt(at: XY): XY;
 };
 /** What may change while it moves; anything else needs a new start. */
 export type LiveRule =
@@ -133,10 +151,15 @@ export type LiveRule =
   | "magnetic"
   | "electricX"
   | "electricY"
+  | "magneticX"
+  | "magneticY"
+  | "magnet"
+  | "current"
   | "speedX"
   | "speedY"
   | "spin"
   | "hingeFriction"
+  | "hingeDamping"
   | "motorSpeed"
   | "motorTorque"
   | "collides";
@@ -165,11 +188,13 @@ export type Motion = {
   /** How long a rod, rope or spring is, in metres, and what pulls in it. */
   readLink(id: string): { length: number; force: number } | null;
   fields(): FieldsNow;
+  /** Coils that push magnets from now on, until they are told again. */
+  setCoils(coils: readonly LiveCoil[]): void;
   /** At a place in m: V/m with y down, V and T; without the charge of `id`. */
   fieldOver(
     at: XY,
     id?: string,
-  ): { electric: XY; potential: number; magnetic: number };
+  ): { electric: XY; potential: number; magnetic: number; inPage: XY };
   /** Of a hinge: how far it turned, how fast it turns, and its torque. */
   readPin(id: string): Pinned | null;
   /** The worst of all links: how far apart what should hold is, in metres. */
@@ -355,7 +380,7 @@ const build = (
       toWorld(at),
     );
     world.createJoint(joint);
-    return { joint, rules: { ...rules } };
+    return { joint, body, on, rules: { ...rules } };
   });
   /** a motor, or one that only holds against: friction */
   const drive = (index: number) => {
@@ -712,16 +737,27 @@ export const createMotion = (scene: Scene, fine = 1): Motion => {
   const zonesNow = () =>
     zones.map(({ id, outline }, i): ZoneNow => {
       const { magnetic = 0, electricX = 0, electricY = 0 } = set[i];
-      return { id, outline, magnetic, electric: [electricX, -electricY] };
+      const { magneticX = 0, magneticY = 0 } = set[i];
+      return {
+        ...{ id, outline, magnetic },
+        electric: [electricX, -electricY],
+        inPage: [magneticX, -magneticY],
+      };
     });
   /** Where zones lie on each other, their fields add up. */
   const zoneAt = (at: XY) => {
-    const found = { magnetic: 0, electric: [0, 0] as [number, number] };
-    for (const { outline, magnetic, electric } of zonesNow()) {
+    const found = {
+      magnetic: 0,
+      electric: [0, 0] as [number, number],
+      inPage: [0, 0] as [number, number],
+    };
+    for (const { outline, magnetic, electric, inPage } of zonesNow()) {
       if (isWithin([at[0], at[1]], outline as Point[])) {
         found.magnetic += magnetic;
         found.electric[0] += electric[0];
         found.electric[1] += electric[1];
+        found.inPage[0] += inPage[0];
+        found.inPage[1] += inPage[1];
       }
     }
     return found;
@@ -734,7 +770,12 @@ export const createMotion = (scene: Scene, fine = 1): Motion => {
     const middle = [xs, ys].map(
       (all) => (Math.min(...all) + Math.max(...all)) / 2 / METRE,
     );
-    return { id, at: [middle[0], middle[1]] as XY };
+    const at: XY = [middle[0], middle[1]];
+    const half = halfOf(
+      points.map(([x, y]) => [x / METRE - at[0], y / METRE - at[1]] as const),
+      null,
+    );
+    return { id, at, half };
   });
   const farActing = () => [
     ...now.made.map((body, i) => {
@@ -756,7 +797,85 @@ export const createMotion = (scene: Scene, fine = 1): Motion => {
       : null;
   };
 
+  // ---- magnets ----
+
+  const halves = scene.bodies.map(({ corners, radius }) => {
+    const [x, y] = halfOf(corners, radius);
+    return new Vec2(x / METRE, y / METRE);
+  });
+  /** those of a circuit, with what flows in them just now */
+  let coils: readonly LiveCoil[] = [];
+  /** Of the bodies, and then of what stays; null if there are none. */
+  const magnetsNow = () => {
+    const poles: Pole[] = [];
+    const wires: Wire[] = [];
+    const add = (of: number, at: XY, rules: Rules, half: () => XY) => {
+      const { magnet, current, depth: long = DEPTH } = rules;
+      if (magnet) {
+        poles.push(...polesOf(of, at, half(), magnet));
+      }
+      if (current) {
+        wires.push({ of, at, current, long });
+      }
+    };
+    now.made.forEach((body, i) => {
+      const { x, y } = body.getPosition();
+      add(i, [x, y], now.rulesAt(i), () => {
+        const half = body.getWorldVector(halves[i]);
+        return [half.x, half.y];
+      });
+    });
+    grounds.forEach(({ id, at, half }, i) => {
+      const rules = now.rulesOf.get(now.groundOf.get(id)!) ?? {};
+      add(now.made.length + i, at, rules, () => half);
+    });
+    return poles.length || wires.length || coils.length
+      ? { poles, wires, coils }
+      : null;
+  };
+  /** What pushes them where, by each other and by the zones they are in. */
+  const magnetic = (all: Magnets) => {
+    const found = pushes(all);
+    const { poles, wires, coils } = all;
+    const byCoils = { poles: [], wires: [], coils };
+    return found.map(({ of, at, force }, i) => {
+      const zone = zoneAt(at).inPage;
+      const coil = magneticAt(byCoils, at);
+      const inPage: XY = [zone[0] + coil[0], zone[1] + coil[1]];
+      const wire = wires[i - poles.length];
+      const [x, y] = wire
+        ? onWire(wire, inPage)
+        : inPage.map((part) => part * poles[i].strength);
+      return { of, at, force: [force[0] + x, force[1] + y] as const };
+    });
+  };
+
   const one = () => {
+    const magnets = magnetsNow();
+    if (magnets) {
+      for (const { of, at, force } of magnetic(magnets)) {
+        now.made[of]?.applyForce(new Vec2(...force), new Vec2(...at));
+      }
+    }
+    now.pinned.forEach(({ joint, body, on, rules }) => {
+      const { hingeDamping } = rules;
+      if (hingeDamping) {
+        const held = [body, ...(on === null ? [] : [on])].map(
+          (i) => now.made[i],
+        );
+        // how hard both are to turn against each other, around the hinge
+        const inertia =
+          1 /
+          held.reduce((sum, one) => {
+            const away = Vec2.distance(one.getPosition(), joint.getAnchorB());
+            return sum + 1 / (one.getInertia() + one.getMass() * away ** 2);
+          }, 0);
+        // what is left of the speed after this time, never less than none
+        const lost = 1 - Math.exp((-hingeDamping * step) / inertia);
+        const torque = (joint.getJointSpeed() * inertia * lost) / step;
+        held.forEach((one, i) => one.applyTorque(i ? torque : -torque));
+      }
+    });
     mutual()?.forEach(({ force }, i) => {
       if (i < now.made.length) {
         now.made[i].applyForceToCenter(new Vec2(...force));
@@ -897,6 +1016,7 @@ export const createMotion = (scene: Scene, fine = 1): Motion => {
       if (pin >= 0) {
         if (
           rule !== "hingeFriction" &&
+          rule !== "hingeDamping" &&
           rule !== "motorSpeed" &&
           rule !== "motorTorque"
         ) {
@@ -920,7 +1040,9 @@ export const createMotion = (scene: Scene, fine = 1): Motion => {
         if (
           rule !== "magnetic" &&
           rule !== "electricX" &&
-          rule !== "electricY"
+          rule !== "electricY" &&
+          rule !== "magneticX" &&
+          rule !== "magneticY"
         ) {
           return false;
         }
@@ -964,7 +1086,9 @@ export const createMotion = (scene: Scene, fine = 1): Motion => {
           rule === "friction" ||
           rule === "staticFriction" ||
           rule === "pulls" ||
-          rule === "charge"
+          rule === "charge" ||
+          rule === "magnet" ||
+          rule === "current"
         );
       }
       const body = now.made[index];
@@ -1009,7 +1133,20 @@ export const createMotion = (scene: Scene, fine = 1): Motion => {
       const { x: atX, y: atY } = body.getPosition();
       const down = now.world.getGravity();
       const scale = mass * body.getGravityScale();
-      const { force: pulled = [0, 0], stored = 0 } = mutual()?.[index] ?? {};
+      const { force: afar = [0, 0], stored: own = 0 } = mutual()?.[index] ?? {};
+      const pulled: [number, number] = [afar[0], afar[1]];
+      let stored = own;
+      const magnets = magnetsNow();
+      if (magnets) {
+        for (const { of, force } of magnetic(magnets)) {
+          if (of === index) {
+            pulled[0] += force[0];
+            pulled[1] += force[1];
+          }
+        }
+        // those that stay have no share in it
+        stored += storedIn(magnets.poles, index, now.made.length);
+      }
       const over = (sum: Vec2): XY =>
         ticked ? [sum.x / ticked, sum.y / ticked] : [0, 0];
       return {
@@ -1054,7 +1191,11 @@ export const createMotion = (scene: Scene, fine = 1): Motion => {
           .length(),
       };
     },
+    setCoils: (now) => {
+      coils = now;
+    },
     fields: () => {
+      const magnets = magnetsNow() ?? NO_MAGNETS;
       const ids = [
         ...scene.bodies.map((body) => body.ids),
         ...grounds.map(({ id }) => [id]),
@@ -1064,6 +1205,13 @@ export const createMotion = (scene: Scene, fine = 1): Motion => {
           charge ? [{ ids: ids[i], at, charge }] : [],
         ),
         zones: zonesNow(),
+        magnets,
+        zoneAt: (at) => zoneAt(at).inPage,
+        magneticAt: (at) => {
+          const [x, y] = magneticAt(magnets, at);
+          const { inPage } = zoneAt(at);
+          return [x + inPage[0], y + inPage[1]];
+        },
       };
     },
     fieldOver: (at, id) => {
@@ -1075,10 +1223,12 @@ export const createMotion = (scene: Scene, fine = 1): Motion => {
       );
       const zone = zoneAt(at);
       const [x, y] = fieldAt(others, at);
+      const [bx, by] = magneticAt(magnetsNow() ?? NO_MAGNETS, at, mine);
       return {
         electric: [x + zone.electric[0], y + zone.electric[1]],
         potential: potentialAt(others, at),
         magnetic: zone.magnetic,
+        inPage: [bx + zone.inPage[0], by + zone.inPage[1]],
       };
     },
     readPin: (id) => {

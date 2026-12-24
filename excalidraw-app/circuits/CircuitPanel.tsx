@@ -14,6 +14,7 @@ const CHOICES: Partial<Record<Amount, readonly number[]>> = {
   volts: [1.5, 4.5, 9, 12],
   ohms: [1, 10, 100, 1000],
   farads: [0.01, 0.1, 1],
+  turns: [100, 500, 2000],
   closed: [1, 0],
 };
 const UNITS: Partial<Record<Amount, string>> = {
@@ -26,6 +27,7 @@ const SET: Partial<Record<Circuit["is"], Amount>> = {
   resistor: "ohms",
   lamp: "ohms",
   capacitor: "farads",
+  coil: "turns",
   switch: "closed",
 };
 
@@ -96,7 +98,7 @@ export const CircuitPanel = ({
                 ? value
                   ? m.isClosed
                   : m.isOpen
-                : `${value} ${UNITS[key]}`,
+                : [value, UNITS[key]].join(" ").trim(),
               amountOf(now, key) === value,
               () => set({ ...now, [key]: value }),
             ),

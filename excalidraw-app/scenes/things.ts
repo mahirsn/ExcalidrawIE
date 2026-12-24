@@ -8,6 +8,7 @@ import { readGas } from "../gas/model";
 import { readOptics } from "../optics/model";
 import { readWave } from "../waves/model";
 import { unitsOf } from "../behaviors/play";
+import { isWire } from "../circuits/scene";
 import { readRules } from "../physics/rules";
 import { findScene } from "../physics/scene";
 
@@ -15,11 +16,16 @@ import { readControl } from "./controls";
 
 const isControlShape = ({ customData }: ExcalidrawElement) =>
   customData?.controlShape === true;
-/** A thing that nothing touches and that doesn't fall is only drawn. */
+/**
+ * A thing that nothing touches and that doesn't fall is only drawn, unless it
+ * acts from afar.
+ */
 const isOnlyDrawn = (element: ExcalidrawElement) => {
-  const { behaves, collides } = readRules(element);
+  const { behaves, collides, pulls, charge, magnet, current } =
+    readRules(element);
   return (
     collides === false &&
+    !(pulls || charge || magnet || current) &&
     (behaves === "stays" ||
       (!behaves && (element.type === "line" || element.type === "arrow")))
   );
@@ -78,8 +84,11 @@ export const physicsOfThings = (things: readonly ExcalidrawElement[]) => {
     // an exercise, an animation, light: its circles are drawn, and don't fall
     return null;
   }
+  const hasCircuit = things.some((element) => readCircuit(element));
   const falling = things.filter(
     (element) =>
+      // a floor beside a circuit has to say that it is none of its wires
+      !(hasCircuit && isWire(element)) &&
       !isOnlyDrawn(element) &&
       !animated.has(element.id) &&
       // a lens is a body only if somebody says so

@@ -70,6 +70,13 @@ export const LIMITS = {
   magnetic: [-1_000_000, 1_000_000],
   electricX: [-10_000_000, 10_000_000],
   electricY: [-10_000_000, 10_000_000],
+  /** of a zone, in the page: T to the right and up, as that of the Earth */
+  magneticX: [-1000, 1000],
+  magneticY: [-1000, 1000],
+  /** A·m²: a magnet, whose north is its right end, or its upper one */
+  magnet: [-1_000_000, 1_000_000],
+  /** A out of the page, or into it: a wire that is seen from its end */
+  current: [-1_000_000, 1_000_000],
   /** at the start: to the right and up in m/s, and turning in rad/s */
   speedX: [-100, 100],
   speedY: [-100, 100],
@@ -80,6 +87,8 @@ export const LIMITS = {
   torque: [-10_000, 10_000],
   /** of a hinge that is dry, in N·m: what it takes to turn it at all */
   hingeFriction: [0, 10_000],
+  /** of a hinge in oil, in N·m for each rad/s */
+  hingeDamping: [0, 1000],
   /**
    * A hinge with a motor turns this fast, in rad/s clockwise, as long as it
    * has the torque for it, in N·m. Then its friction isn't asked for.

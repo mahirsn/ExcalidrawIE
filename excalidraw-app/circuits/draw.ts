@@ -8,6 +8,7 @@ import type { View } from "./scene";
 const FLOW = "#f08c00";
 const GLOW = "#ffd43b";
 const WRONG = "#e03131";
+const COPPER = "#d9480f";
 /** units between two dots */
 const APART = 24;
 /** A: less than this isn't seen to flow */
@@ -99,6 +100,21 @@ export const drawCircuit = ({ ways, parts }: View): Shape[] => {
           ...{ stroke: INK, fill: PAPER },
         });
       }
+    } else if (is === "coil") {
+      // seen from its side: around the axis, and on by one turn
+      const count = Math.max(4, Math.min(14, Math.round(long / 14)));
+      const lean = long / count / 2;
+      line(
+        Array.from({ length: count * 16 + 1 }, (_, i) => {
+          const turn = (i / 16) * 2 * Math.PI;
+          const by = (i / (count * 16) - 0.5) * (long - 2 * lean);
+          return at(
+            by + lean * Math.sin(turn),
+            (part.wide / 2) * -Math.cos(turn),
+          );
+        }),
+        COPPER,
+      );
     } else if (is === "capacitor" && !hasText) {
       const high = Math.min(size * 0.35, 20);
       for (const by of [-5, 5]) {

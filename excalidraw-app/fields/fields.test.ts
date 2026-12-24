@@ -106,6 +106,9 @@ describe("a charge in a zone", () => {
         { ids: ["b"], ...MINUS },
       ],
       zones: [],
+      magnets: { poles: [], wires: [] },
+      magneticAt: () => [0, 0] as const,
+      zoneAt: () => [0, 0] as const,
     };
     const area = [-400, -300, 800, 600] as const;
     const none = { fieldLines: false, potentials: false };

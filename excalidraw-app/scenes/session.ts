@@ -284,7 +284,14 @@ export const createSession = (
     string,
     Partial<Record<Amount | WaveAmount | CircuitAmount | GasAmount, number>>
   >();
-  const circuit = createCircuit(things, (id) => bent.get(id));
+  const circuit = createCircuit(
+    things,
+    (id) => bent.get(id),
+    () => {
+      const now = player?.motion?.fields();
+      return now ? { poles: now.magnets.poles, zoneAt: now.zoneAt } : null;
+    },
+  );
   const gases = createGases(things, (id) => bent.get(id));
   let isDirty = true;
   let isRestarted = false;
@@ -813,6 +820,8 @@ export const createSession = (
             gravity: 9.81,
             ...{ pulls: 0, charge: 0 },
             ...{ magnetic: 0, electricX: 0, electricY: 0 },
+            ...{ magneticX: 0, magneticY: 0, magnet: 0, current: 0 },
+            hingeDamping: 0,
             stiffness: 20,
             weight: 1,
             depth: 0.1,
@@ -966,6 +975,9 @@ export const createSession = (
     }
     waves?.tick(TICK, player.steps());
     circuit?.tick(TICK, player.steps());
+    if (circuit) {
+      player.motion?.setCoils(circuit.coils());
+    }
     gases?.tick(TICK, player.steps());
     if (player.steps() % EVERY === 0) {
       takePoints();
@@ -1052,6 +1064,7 @@ export const createSession = (
   const backToStart = () => {
     settle();
     player.reset();
+    player.motion?.setCoils([]);
     play.reset();
     remember();
     graphs.clear();

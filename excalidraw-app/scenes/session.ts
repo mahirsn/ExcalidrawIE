@@ -13,6 +13,7 @@ import { createPlay } from "../behaviors/play";
 import { tellLight } from "../optics/measure";
 import { readOptics } from "../optics/model";
 import { thingsOf as thingsOfLight, trace } from "../optics/trace";
+import { createCircuit } from "../circuits/scene";
 import { readWave } from "../waves/model";
 import { createWaves } from "../waves/scene";
 import { readRules } from "../physics/rules";
@@ -29,6 +30,8 @@ import { endsOfTool, isTool, isToolValue, measureOf } from "./tools";
 import type { Look, Timeline } from "../animation/timeline";
 import type { Play } from "../behaviors/play";
 import type { Amount } from "../optics/model";
+import type { Amount as CircuitAmount } from "../circuits/model";
+import type { CircuitPlay } from "../circuits/scene";
 import type { Amount as WaveAmount } from "../waves/model";
 import type { Waves } from "../waves/scene";
 import type { Light, Thing } from "../optics/trace";
@@ -95,6 +98,7 @@ export type Session = {
   light(): { things: Thing[]; light: Light } | null;
   /** its tanks of water; null where there are none */
   readonly waves: Waves | null;
+  readonly circuit: CircuitPlay | null;
   opacityOf(id: string): number;
   lookOf(id: string): Look | null;
   /** Goes to a moment, forward or back. */
@@ -271,7 +275,11 @@ export const createSession = (
   const trailing = new Set<string>();
   const opacity = new Map<string, number>();
   const settings = { speed, lean: 0 };
-  const bent = new Map<string, Partial<Record<Amount | WaveAmount, number>>>();
+  const bent = new Map<
+    string,
+    Partial<Record<Amount | WaveAmount | CircuitAmount, number>>
+  >();
+  const circuit = createCircuit(things, (id) => bent.get(id));
   let isDirty = true;
   let isRestarted = false;
 
@@ -342,6 +350,7 @@ export const createSession = (
     settings,
     bent,
     light: () => lightNow(),
+    circuit,
     get waves() {
       return waves;
     },
@@ -944,6 +953,7 @@ export const createSession = (
       settle();
     }
     waves?.tick(TICK, player.steps());
+    circuit?.tick(TICK, player.steps());
     if (player.steps() % EVERY === 0) {
       takePoints();
     }
@@ -1042,6 +1052,7 @@ export const createSession = (
       return lightNow();
     },
     waves,
+    circuit,
     timeline,
     end:
       timeline && !timeline.endless && !drawn?.bodies.length && !controls.size
@@ -1232,6 +1243,7 @@ export const createSession = (
         ...player.state(),
         ...(shines && { light: tellLight(shines.things, shines.light) }),
         ...(waves && { waves: waves.tell() }),
+        ...(circuit && { circuit: circuit.tell() }),
         ...(timeline && {
           animated: timeline.moving.map(({ id }) => {
             const pose = timeline.pose(id, player.time())!;

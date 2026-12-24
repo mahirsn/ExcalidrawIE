@@ -124,6 +124,7 @@ jobs:
               test e2e/optics.mjs
               test e2e/waves.mjs
               test e2e/string.mjs
+              test e2e/circuit.mjs
               test e2e/hinges.mjs
               test e2e/tools.mjs
               test e2e/walls.mjs

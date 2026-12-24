@@ -13,6 +13,7 @@ import { readAnimation } from "../animation/model";
 import { readBehavior } from "../behaviors/model";
 import { readOptics } from "../optics/model";
 import { areStacked } from "../physics/scene";
+import { readCircuit } from "../circuits/model";
 import { amountOf, readWave } from "../waves/model";
 
 import { readControl } from "./controls";
@@ -93,6 +94,7 @@ export const canConvert = (elements: Elements, selected: Selection) => {
         readControl(part.customData) ||
         readOptics(part) ||
         readWave(part) ||
+        readCircuit(part) ||
         readAnimation(part).length > 0,
     )
   );

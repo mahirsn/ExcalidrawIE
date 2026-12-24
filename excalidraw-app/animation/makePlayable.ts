@@ -9,6 +9,7 @@ import {
   isInteractTool,
   toggleInteractTool,
 } from "../simulations/interactTool";
+import { readCircuit } from "../circuits/model";
 import { readWave } from "../waves/model";
 
 import { namesIn, readAnimation } from "./model";
@@ -41,6 +42,16 @@ export const makePlayable = (api: ExcalidrawImperativeAPI, id: string) => {
         );
       })
     : [];
+  // all of a circuit: its parts, and every line that may be a wire
+  const inCircuit =
+    own && readCircuit(own)
+      ? beside.filter(
+          (element) =>
+            readCircuit(element) ||
+            element.type === "line" ||
+            element.type === "arrow",
+        )
+      : [];
   const inWater = isWater
     ? beside.filter((element) => {
         const [x1, y1, x2, y2] = getCommonBounds([element]);
@@ -58,7 +69,7 @@ export const makePlayable = (api: ExcalidrawImperativeAPI, id: string) => {
   ]);
   const ids = [
     ...wanted,
-    ...[...inWater, ...onString].map((element) => element.id),
+    ...[...inWater, ...onString, ...inCircuit].map((element) => element.id),
   ].flatMap((one) =>
     (members.get(keys.get(one) ?? "") ?? []).map((element) => element.id),
   );

@@ -21,6 +21,7 @@ import { atom, useAtom, useSetAtom } from "../app-jotai";
 import { useHostSlot } from "../hostSlot";
 import { later } from "../later";
 import { useLightMessages } from "../optics/messages";
+import { useCircuitMessages } from "../circuits/messages";
 import { useWaveMessages } from "../waves/messages";
 import { isPart } from "../scenes/model";
 import { playIcon } from "../simulations/icons";
@@ -47,6 +48,9 @@ const LightPanel = later(
   async () => (await import("../optics/LightPanel")).LightPanel,
 );
 
+const CircuitPanel = later(
+  async () => (await import("../circuits/CircuitPanel")).CircuitPanel,
+);
 const WavePanel = later(
   async () => (await import("../waves/WavePanel")).WavePanel,
 );
@@ -78,10 +82,11 @@ const BehaviorsOf = ({ api }: { api: ExcalidrawImperativeAPI }) => {
   const moves = useAnimationMessages();
   const { light } = useLightMessages();
   const { waves } = useWaveMessages();
+  const { circuit } = useCircuitMessages();
   /** what is set up: what hands do with it, or what it does by itself */
-  const [tab, setTab] = useState<"hands" | "itself" | "light" | "waves">(
-    "hands",
-  );
+  const [tab, setTab] = useState<
+    "hands" | "itself" | "light" | "waves" | "circuit"
+  >("hands");
   const isInScene = api
     .getSceneElements()
     .some((element) => selectedElementIds[element.id] && isPart(element));
@@ -163,6 +168,7 @@ const BehaviorsOf = ({ api }: { api: ExcalidrawImperativeAPI }) => {
                   ["itself", moves.byItself],
                   ["light", light],
                   ["waves", waves],
+                  ["circuit", circuit],
                 ] as const
               ).map(([name, label]) => (
                 <button
@@ -182,6 +188,8 @@ const BehaviorsOf = ({ api }: { api: ExcalidrawImperativeAPI }) => {
             <>
               {tab === "light" ? (
                 <LightPanel api={api} />
+              ) : tab === "circuit" ? (
+                <CircuitPanel api={api} onMake={isInScene ? undefined : make} />
               ) : tab === "waves" ? (
                 <WavePanel api={api} onMake={isInScene ? undefined : make} />
               ) : (

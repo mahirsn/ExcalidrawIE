@@ -18,6 +18,7 @@ import { hearPointersFirst, keepEvent } from "../firstPointer";
 import { paintRope } from "../physics/pulley";
 import { takePicture } from "../physics/stage";
 import { setLit } from "../optics/lit";
+import { drawCircuit } from "../circuits/draw";
 import { paintLight } from "../optics/paint";
 import { thingsOf as thingsOfLight, trace } from "../optics/trace";
 import { overrideRender } from "../renderOverrides";
@@ -772,6 +773,9 @@ export const openHost = (
     if (shines) {
       paintLight(painter, shines.things, shines.light, unit, dark);
     }
+    if (session.circuit) {
+      paintShapes(painter, drawCircuit(session.circuit.view()), dark);
+    }
     // what a hand drew lies above, as it does when nothing is played
     paintShapes(painter, vectorsOf(scene, unit), dark);
     // an open list lies above the others
@@ -1041,6 +1045,18 @@ export const openHost = (
         }
         const at = inScene(scene, point);
         const hand = handOf(scene, list, at, MISS / zoom.value);
+        const lever =
+          !hand && scene.session.circuit?.switchAt(at, MISS / zoom.value);
+        if (lever) {
+          endTrial(scene, "person");
+          keepEvent(event);
+          list = null;
+          scene.session.circuit!.flip(lever);
+          scene.session.played();
+          scene.begun = true;
+          tell();
+          return;
+        }
         const unit = hand ? null : scene.session.play.at(at, MISS / zoom.value);
         const body =
           hand || unit

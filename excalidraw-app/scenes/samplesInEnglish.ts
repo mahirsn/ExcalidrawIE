@@ -52,6 +52,16 @@ export const IN_ENGLISH: Readonly<Record<string, string>> = {
   "Büyük dişliye 4 N·m'den fazla\nsürtünme ver: motor yetmez.":
     "Give the large gear a friction\nabove 4 N·m: the motor stalls.",
 
+  // a circuit
+  "Pil gerilimi": "Battery voltage",
+  "1. lambanın direnci": "Resistance of lamp 1",
+  "2. lambanın direnci": "Resistance of lamp 2",
+  "Toplam akım": "Total current",
+  "1. lambanın gücü": "Power of lamp 1",
+  "2. lambanın gücü": "Power of lamp 2",
+  "Anahtarlara dokun:\naçılıp kapanırlar.":
+    "Tap the switches\nto open or close them.",
+
   // waves
   "Dalga alanı": "Wave field",
   "Genlik A": "Amplitude A",

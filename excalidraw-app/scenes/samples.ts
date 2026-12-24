@@ -4,6 +4,7 @@
  * very same ones that people get.
  */
 import { GEARS } from "./sampleOfGears";
+import { CIRCUIT } from "./sampleOfCircuit";
 import { STRING } from "./sampleOfString";
 import { SLITS } from "./sampleOfWaves";
 import { LENS, PRISM, REFRACTION } from "./samplesOfLight";
@@ -36,6 +37,8 @@ export type SampleThing = {
   optics?: Record<string, unknown>;
   /** see waves/model.ts */
   wave?: Record<string, unknown>;
+  /** see circuits/model.ts */
+  circuit?: Record<string, unknown>;
   /** see animation/model.ts */
   animation?: readonly Record<string, unknown>[];
   control?: Partial<Omit<Control, "bindings">> & {
@@ -602,6 +605,7 @@ export const SCENE_SAMPLES: readonly Sample[] = [
   WAVES,
   SLITS,
   STRING,
+  CIRCUIT,
   LENS,
   REFRACTION,
   PRISM,

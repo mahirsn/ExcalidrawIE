@@ -20,6 +20,7 @@ export type Capability = {
     | "timeline"
     | "ray_tracing"
     | "wave_equation"
+    | "circuit"
     | "formula"
     | "interaction"
     | "sandbox"
@@ -365,6 +366,27 @@ export const CAPABILITIES: readonly Capability[] = [
     },
   ),
   there(
+    "circuit",
+    { en: "Electric circuits", tr: "Elektrik devreleri" },
+    {
+      solver: "circuit",
+      elements: [
+        "a box, a circle or a line with `circuit`: battery, resistor, lamp, switch, capacitor, ammeter or voltmeter",
+        "any other line that ends at one, or at another wire: a wire",
+      ],
+      properties: ["volts", "innerOhms", "ohms", "farads", "closed"],
+      measurements: ["amperes", "voltage", "watts"],
+      interactions: ["tap a switch"],
+      limitations: [
+        "Kirchhoff's laws, solved anew each step; capacitors by the trapezoidal rule. No coils, no alternating current, no diodes.",
+        "Wires join where one ends within 14 units of a part or of another wire; two that only cross don't touch. `loose` in the state tells ends that touch nothing.",
+        "A wire has 0.00001 Ω, so a battery that is shorted gives a very large current, told as `shorted`.",
+        "A lamp keeps its resistance, however hot. Parts stay where they were drawn. Up to 60 parts and 150 wires.",
+        "`amperes`, `voltage` and `watts` are sizes; only of a battery, a capacitor and a voltmeter they have a sign.",
+      ],
+    },
+  ),
+  there(
     "exercise",
     { en: "Exercises", tr: "Etkileşimli alıştırmalar" },
     {
@@ -436,9 +458,9 @@ export const CAPABILITIES: readonly Capability[] = [
     "A material is only its density, friction and bounce so far.",
   ),
   planned(
-    "electricity",
-    "Circuits and field lines",
-    "Devreler ve alan çizgileri",
+    "electric_field",
+    "Field lines of charges",
+    "Yüklerin alan çizgileri",
     "Only the forces between charges, see `attraction`.",
   ),
   planned(

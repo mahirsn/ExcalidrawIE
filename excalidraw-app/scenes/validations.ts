@@ -362,6 +362,233 @@ const STRINGS = (() => {
   ];
 })();
 
+/** Circuits of drawn lines: each is a part, and they meet at their ends. */
+const CIRCUITS = (() => {
+  const part = (
+    id: string,
+    points: readonly XY[],
+    circuit: Record<string, unknown>,
+  ): ExcalidrawElement => ({
+    ...line(id, points),
+    customData: { circuit },
+  });
+  const wire = (id: string, points: readonly XY[]): ExcalidrawElement => ({
+    ...line(id, points),
+    customData: {},
+  });
+  const [left, right, top, below] = [0, 400, 0, 300];
+  /** a battery on the left, from below to above, and wires around */
+  const battery = (volts: number, inner = 0) =>
+    part(
+      "battery",
+      [
+        [left, below],
+        [left, top],
+      ],
+      { is: "battery", volts, inner },
+    );
+  const about = {
+    mechanism: "circuit",
+    seconds: 0.5,
+  };
+  return [
+    (() => {
+      const [volts, a, b, c] = [12, 2, 6, 3];
+      const whole = a + (b * c) / (b + c);
+      const all = volts / whole;
+      return {
+        ...{ id: "series_parallel", ...about },
+        title: {
+          en: "One resistor before two side by side",
+          tr: "Seri ve paralel dirençler",
+        },
+        formula: "I = V/(R₁ + R₂R₃/(R₂ + R₃)), I₂ = I·R₃/(R₂ + R₃)",
+        parts: [
+          battery(volts),
+          part(
+            "a",
+            [
+              [left, top],
+              [200, top],
+            ],
+            { is: "resistor", ohms: a },
+          ),
+          wire("over", [
+            [200, top],
+            [right, top],
+          ]),
+          part(
+            "b",
+            [
+              [200, top],
+              [200, below],
+            ],
+            { is: "resistor", ohms: b },
+          ),
+          part(
+            "c",
+            [
+              [right, top],
+              [right, below],
+            ],
+            {
+              ...{ is: "lamp", ohms: c },
+            },
+          ),
+          wire("back", [
+            [right, below],
+            [left, below],
+          ]),
+        ],
+        expect: [
+          says("a", "amperes", 0.5, all, 0.001),
+          says("b", "amperes", 0.5, (all * c) / (b + c), 0.001),
+          says("c", "watts", 0.5, ((all * b) / (b + c)) ** 2 * c, 0.001),
+          says("battery", "watts", 0.5, volts * all, 0.001),
+        ],
+      };
+    })(),
+    (() => {
+      const [volts, r1, r2, r3, r4, r5] = [10, 1, 2, 3, 4, 5];
+      // Kirchhoff's first law in both middles, by Cramer's rule
+      const [p, q] = [1 / r1 + 1 / r2 + 1 / r5, 1 / r3 + 1 / r4 + 1 / r5];
+      const both = p * q - 1 / r5 ** 2;
+      const a = ((volts / r1) * q + volts / r3 / r5) / both;
+      const b = ((volts / r3) * p + volts / r1 / r5) / both;
+      const [up, down, l, r]: XY[] = [
+        [250, 0],
+        [250, 300],
+        [150, 150],
+        [350, 150],
+      ];
+      return {
+        ...{ id: "bridge", ...about },
+        title: {
+          en: "Wheatstone's bridge, out of balance",
+          tr: "Dengesiz Wheatstone köprüsü",
+        },
+        formula:
+          "(V − a)/R₁ = a/R₂ + (a − b)/R₅, (V − b)/R₃ + (a − b)/R₅ = b/R₄",
+        parts: [
+          battery(volts),
+          wire("w1", [[left, top], up]),
+          wire("w2", [[left, below], down]),
+          part("r1", [up, l], { is: "resistor", ohms: r1 }),
+          part("r2", [l, down], { is: "resistor", ohms: r2 }),
+          part("r3", [up, r], { is: "resistor", ohms: r3 }),
+          part("r4", [r, down], { is: "resistor", ohms: r4 }),
+          part("r5", [l, r], { is: "resistor", ohms: r5 }),
+        ],
+        expect: [
+          says("r5", "amperes", 0.5, (a - b) / r5, 0.001),
+          says("r2", "voltage", 0.5, a, 0.001),
+          says("r4", "voltage", 0.5, b, 0.001),
+        ],
+      };
+    })(),
+    (() => {
+      const [volts, inner, ohms] = [9, 1, 5];
+      const flow = volts / (inner + ohms);
+      return {
+        ...{ id: "inner_resistance", ...about },
+        title: {
+          en: "A battery with a resistance of its own",
+          tr: "İç direnci olan pil",
+        },
+        formula: "I = V/(r + R), U = V − r·I",
+        parts: [
+          battery(volts, inner),
+          part(
+            "meter",
+            [
+              [left, top],
+              [right, top],
+            ],
+            { is: "ammeter" },
+          ),
+          part(
+            "load",
+            [
+              [right, top],
+              [right, below],
+            ],
+            {
+              ...{ is: "resistor", ohms },
+            },
+          ),
+          wire("back", [
+            [right, below],
+            [left, below],
+          ]),
+          part(
+            "volt",
+            [
+              [80, below],
+              [80, 40],
+            ],
+            { is: "voltmeter" },
+          ),
+          wire("up", [
+            [80, 40],
+            [30, 40],
+            [left, top],
+          ]),
+        ],
+        expect: [
+          says("meter", "amperes", 0.5, flow, 0.001),
+          says("battery", "voltage", 0.5, volts - inner * flow, 0.001),
+          says("volt", "voltage", 0.5, ohms * flow, 0.001),
+        ],
+      };
+    })(),
+    (() => {
+      const [volts, ohms, farads] = [12, 10, 0.1];
+      const at = (t: number) => volts * (1 - Math.exp(-t / (ohms * farads)));
+      return {
+        ...{ id: "charging", mechanism: "circuit", seconds: 3 },
+        title: {
+          en: "A capacitor is charged",
+          tr: "Dirençten dolan kondansatör",
+        },
+        formula: "U = V·(1 − e^(−t/RC)), I = (V/R)·e^(−t/RC)",
+        parts: [
+          battery(volts),
+          part(
+            "resistor",
+            [
+              [left, top],
+              [right, top],
+            ],
+            {
+              ...{ is: "resistor", ohms },
+            },
+          ),
+          part(
+            "store",
+            [
+              [right, top],
+              [right, below],
+            ],
+            {
+              ...{ is: "capacitor", farads },
+            },
+          ),
+          wire("back", [
+            [right, below],
+            [left, below],
+          ]),
+        ],
+        expect: [
+          says("store", "voltage", 0.5, at(0.5), 0.002),
+          says("store", "voltage", 1, at(1), 0.002),
+          says("resistor", "amperes", 2, (volts - at(2)) / ohms, 0.002),
+          says("store", "voltage", 3, at(3), 0.002),
+        ],
+      };
+    })(),
+  ] as Experiment[];
+})();
+
 export const EXPERIMENTS: readonly Experiment[] = [
   {
     id: "free_fall",
@@ -1082,6 +1309,7 @@ export const EXPERIMENTS: readonly Experiment[] = [
     ],
   },
   ...STRINGS,
+  ...CIRCUITS,
   {
     id: "shallow_water",
     mechanism: "wave",

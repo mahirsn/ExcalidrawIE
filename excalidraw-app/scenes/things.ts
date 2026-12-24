@@ -3,6 +3,7 @@ import type { ExcalidrawElement } from "@excalidraw/element/types";
 
 import { readAnimation } from "../animation/model";
 import { readBehavior } from "../behaviors/model";
+import { readCircuit } from "../circuits/model";
 import { readOptics } from "../optics/model";
 import { readWave } from "../waves/model";
 import { unitsOf } from "../behaviors/play";
@@ -30,9 +31,9 @@ export const controlsOf = (elements: readonly ExcalidrawElement[]) =>
       return control ? [[element.id, control] as const] : [];
     }),
   );
-/** Light and waves meet it: it is no body, unless somebody says so. */
+/** Light, waves or a current meet it: no body, unless somebody says so. */
 const isForWaves = (element: ExcalidrawElement) =>
-  !!(readOptics(element) || readWave(element));
+  !!(readOptics(element) || readWave(element) || readCircuit(element));
 
 /** The parts of a scene that aren't controls. */
 export const thingsOf = (elements: readonly ExcalidrawElement[]) =>

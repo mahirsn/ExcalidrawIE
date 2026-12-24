@@ -7,6 +7,7 @@
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 
 import { readBehavior } from "../behaviors/model";
+import { readCircuit } from "../circuits/model";
 import { readOptics } from "../optics/model";
 import { readRules } from "../physics/rules";
 import { readWave } from "../waves/model";
@@ -18,6 +19,7 @@ export const MECHANISMS = [
   "native_animation",
   "native_optics",
   "native_waves",
+  "native_circuit",
   "interactive_exercise",
   "analytical_visualization",
   "html_simulation",
@@ -39,6 +41,8 @@ export type Mechanism = {
   optics: string[];
   /** tanks of water, and what sends waves, stops or measures them there */
   waves: string[];
+  /** the parts of a circuit; wires are the lines between them */
+  circuit: string[];
   /** what can be dragged or tapped */
   exercise: string[];
   controls: number;
@@ -61,6 +65,9 @@ export const mechanismOf = (parts: readonly ExcalidrawElement[]): Mechanism => {
   const waves = things
     .filter((element) => readWave(element))
     .map(({ id }) => id);
+  const circuit = things
+    .filter((element) => readCircuit(element))
+    .map(({ id }) => id);
   const html = parts.filter(isHtml).map(({ id }) => id);
   const exercise = things
     .filter((element) => readBehavior(element))
@@ -71,6 +78,7 @@ export const mechanismOf = (parts: readonly ExcalidrawElement[]): Mechanism => {
     animated.length && "native_animation",
     optics.length && "native_optics",
     waves.length && "native_waves",
+    circuit.length && "native_circuit",
     exercise.length && "interactive_exercise",
     html.length && "html_simulation",
   ].filter((kind): kind is Mechanism["kind"] => !!kind);
@@ -93,6 +101,7 @@ export const mechanismOf = (parts: readonly ExcalidrawElement[]): Mechanism => {
     animated,
     optics,
     waves,
+    circuit,
     exercise,
     controls: controls.length,
   };

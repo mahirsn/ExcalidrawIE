@@ -14,6 +14,12 @@ import {
 } from "../optics/model";
 import { LIMITS, readRules } from "../physics/rules";
 import {
+  amountOf as circuitAmountOf,
+  AMOUNTS as CIRCUIT_AMOUNTS,
+  LIMITS as CIRCUIT_LIMITS,
+  readCircuit,
+} from "../circuits/model";
+import {
   AMOUNTS as WAVE_AMOUNTS,
   LIMITS as WAVE_LIMITS,
   amountOf as waveAmountOf,
@@ -26,6 +32,11 @@ import type { Pose } from "../animation/timeline";
 import type { Formed } from "../optics/measure";
 import type { Amount, Role } from "../optics/model";
 import type { Light, Thing } from "../optics/trace";
+import type {
+  Amount as CircuitAmount,
+  PartKind as CircuitPart,
+} from "../circuits/model";
+import type { CircuitPlay, Reading as Flow } from "../circuits/scene";
 import type { Amount as WaveAmount, Role as WaveRole } from "../waves/model";
 import type { Waves } from "../waves/scene";
 import type { LiveRule, Motion, Pinned, Reading } from "../physics/engine";
@@ -85,9 +96,13 @@ export type Context = {
   readonly opacity: Map<string, number>;
   readonly settings: { speed: number; lean: number };
   /** what is set of a source, a glass or a lens, by element */
-  readonly bent: Map<string, Partial<Record<Amount | WaveAmount, number>>>;
+  readonly bent: Map<
+    string,
+    Partial<Record<Amount | WaveAmount | CircuitAmount, number>>
+  >;
   light(): { things: Thing[]; light: Light } | null;
   readonly waves: Waves | null;
+  readonly circuit: CircuitPlay | null;
   act(action: Action): void;
   controlValue(id: string, axis?: "x" | "y"): Value;
   setControl(id: string, value: Value): void;
@@ -341,6 +356,56 @@ const waveAt = (
   ...{ min, max, step: 0, live: true, controls: SHOWS },
   usual: () => 0,
   read: ({ waves }, own) => (waves && read(waves, own)) ?? NaN,
+});
+
+const partOf = ({ elements }: Context, id: string) => {
+  const element = elements.get(id);
+  return element ? readCircuit(element) : null;
+};
+/** What a part of a circuit is like. */
+const electric = (
+  id: string,
+  name: Name,
+  unit: string,
+  key: Exclude<CircuitAmount, "closed">,
+  [min, max, step]: readonly [number, number, number],
+): Property => ({
+  ...named({
+    ...{ id, name, group: "physics", unit },
+    isOf: (context, own) => {
+      const part = partOf(context, own);
+      return !!part && CIRCUIT_AMOUNTS[part.is].includes(key);
+    },
+  }),
+  type: "number",
+  ...{ min, max, step, live: true, controls: DIALS },
+  usual: (context, own) => circuitAmountOf(partOf(context, own)!, key),
+  write: ({ bent }, own, value) => {
+    const [least, most] = CIRCUIT_LIMITS[key];
+    bent.set(own, {
+      ...bent.get(own),
+      [key]: Math.min(most, Math.max(least, numberOf(value))),
+    });
+  },
+});
+const flowing = (
+  key: keyof Flow,
+  name: Name,
+  unit: string,
+  parts: readonly CircuitPart[] | null,
+  [min, max]: readonly [number, number],
+): Property => ({
+  ...named({
+    ...{ id: key, name, group: "measure", unit },
+    isOf: (context, own) => {
+      const part = partOf(context, own);
+      return !!part && (!parts || parts.includes(part.is));
+    },
+  }),
+  type: "number",
+  ...{ min, max, step: 0, live: true, controls: SHOWS },
+  usual: () => 0,
+  read: ({ circuit }, own) => circuit?.read(own)?.[key] ?? NaN,
 });
 
 const vector = (id: Vector, name: Name): Property => ({
@@ -1171,6 +1236,63 @@ export const PROPERTIES: Property[] = [
     ["probe"],
     (waves, id) => waves.read(id)?.height,
     [0, 2],
+  ),
+
+  // ---- circuits ----
+  electric(
+    "volts",
+    ["Pil gerilimi", "Battery voltage"],
+    "V",
+    "volts",
+    [0, 24, 0.5],
+  ),
+  electric(
+    "innerOhms",
+    ["İç direnç", "Inner resistance"],
+    "Ω",
+    "inner",
+    [0, 10, 0.1],
+  ),
+  electric("ohms", ["Direnç", "Resistance"], "Ω", "ohms", [1, 100, 1]),
+  electric("farads", ["Sığa", "Capacitance"], "F", "farads", [0.01, 1, 0.01]),
+  {
+    ...named({
+      ...{ id: "closed", name: ["Anahtar kapalı", "Switch closed"] },
+      ...{ group: "physics", unit: "" },
+      isOf: (context, id) => partOf(context, id)?.is === "switch",
+    }),
+    type: "boolean",
+    ...{ min: 0, max: 1, step: 1, live: true, controls: SWITCHES },
+    usual: (context, id) =>
+      circuitAmountOf(partOf(context, id)!, "closed") >= 0.5,
+    read: ({ circuit }, id) => !!circuit?.isClosed(id),
+    write: ({ bent }, id, value) => {
+      bent.set(id, { ...bent.get(id), closed: numberOf(value) ? 1 : 0 });
+    },
+  },
+  flowing(
+    "amperes",
+    ["Akım", "Current"],
+    "A",
+    [
+      ...(["battery", "resistor", "lamp", "switch"] as const),
+      ...(["capacitor", "ammeter"] as const),
+    ],
+    [0, 5],
+  ),
+  flowing(
+    "voltage",
+    ["Uçlarındaki gerilim", "Voltage across"],
+    "V",
+    null,
+    [0, 24],
+  ),
+  flowing(
+    "watts",
+    ["Güç", "Power"],
+    "W",
+    ["battery", "resistor", "lamp", "capacitor"],
+    [0, 50],
   ),
 
   // ---- the whole scene ----

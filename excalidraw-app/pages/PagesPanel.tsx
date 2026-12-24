@@ -62,6 +62,12 @@ const RotateIcon = createIcon(
   </g>,
   { width: 24, height: 24 },
 );
+const moveIcon = createIcon(
+  <g {...stroke} strokeLinecap="round" strokeLinejoin="round">
+    <path d="M8 19V5M4.5 8.5 8 5l3.5 3.5M16 5v14M12.5 15.5 16 19l3.5-3.5" />
+  </g>,
+  { width: 24, height: 24 },
+);
 const selectIcon = createIcon(
   <g {...stroke} strokeLinecap="round" strokeLinejoin="round">
     <rect x="4" y="4" width="16" height="16" rx="3" />
@@ -96,7 +102,7 @@ const Thumbnail = ({
   elements: readonly NonDeletedExcalidrawElement[];
 }) => {
   const ref = useRef<HTMLDivElement>(null);
-  const scale = Math.min(THUMB.width / page.width, THUMB.height / page.height);
+  const scale = thumbScale(page);
   const onPage = elements.filter((element) => {
     const [left, top, right, bottom] = getCommonBounds([element]);
     return (
@@ -154,6 +160,10 @@ const Thumbnail = ({
     />
   );
 };
+
+/** how large it is in the panel */
+const thumbScale = ({ width, height }: Page) =>
+  Math.min(THUMB.width / width, THUMB.height / height);
 
 /** A page number that is used when it is entered. */
 const NumberField = ({
@@ -366,6 +376,7 @@ const Panel = ({
 
   const [saving, setSaving] = useState(false);
   /** what is to be done with the pages, once it is known as what */
+  const [moving, setMoving] = useState(false);
   const [asking, setAsking] = useState<"save" | "share" | null>(null);
   useEffect(() => setAsking(null), [chosen]);
   const savePages = async (as: "pdf" | "picture") => {
@@ -584,6 +595,15 @@ const Panel = ({
                     type="button"
                     data-corner={index + 1}
                     className="mms-pages-panel__corner"
+                    style={{
+                      // in the corner of the page, not of its place
+                      right: `calc(50% - ${
+                        (page.width * thumbScale(page)) / 2
+                      }px)`,
+                      top: `calc(50% - ${
+                        (page.height * thumbScale(page)) / 2
+                      }px - 0.6875rem)`,
+                    }}
                     title={m.bookmark}
                     aria-label={`${m.bookmark}: ${m.page(index + 1)}`}
                     aria-pressed={page.bookmark}
@@ -705,6 +725,31 @@ const Panel = ({
         </div>
       ) : (
         <div className="mms-pages-panel__bar mms-pages-panel__actions">
+          {moving && last > 0 && (
+            <div className="mms-pages-panel__as Island">
+              <span>{m.move}</span>
+              {action(
+                "up",
+                m.moveUp,
+                collapseUpIcon,
+                () => moveTo(selected - 1),
+                selected === 0,
+              )}
+              <NumberField
+                label={m.moveTo}
+                value={selected + 1}
+                max={last + 1}
+                onEnter={(number) => moveTo(number - 1)}
+              />
+              {action(
+                "down",
+                m.moveDown,
+                collapseDownIcon,
+                () => moveTo(selected + 1),
+                selected >= last,
+              )}
+            </div>
+          )}
           {action("add", m.addPage, PlusIcon, () =>
             arrange((steps) => {
               steps.splice(selected + 1, 0, "blank");
@@ -729,32 +774,12 @@ const Panel = ({
             picture,
           )}
           {action(
-            "bookmark",
-            m.bookmark,
-            BookmarkIcon,
-            () => toggleBookmark(page),
-            picture,
-            page.bookmark,
-          )}
-          {action(
-            "up",
-            m.moveUp,
-            collapseUpIcon,
-            () => moveTo(selected - 1),
-            selected === 0,
-          )}
-          <NumberField
-            label={m.moveTo}
-            value={selected + 1}
-            max={last + 1}
-            onEnter={(number) => moveTo(number - 1)}
-          />
-          {action(
-            "down",
-            m.moveDown,
-            collapseDownIcon,
-            () => moveTo(selected + 1),
-            selected >= last,
+            "move",
+            m.move,
+            moveIcon,
+            () => setMoving(!moving),
+            last === 0,
+            moving,
           )}
           {action("clear", m.clearPage, eraser, clear)}
           {action("delete", m.deletePage, TrashIcon, () =>

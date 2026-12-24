@@ -737,6 +737,7 @@ await run(
           el.type === "freedraw" && el.y > at.y && el.y < at.y + at.height,
       ).length;
     };
+    await act("move");
     const [one] = await pdfPages();
     const ink = await inkOn(one.id);
     await act("down");

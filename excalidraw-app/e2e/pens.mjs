@@ -241,6 +241,8 @@ await run(PHONE, async ({ page, check, open, shot, scene, stroke, hold }) => {
     (await scene()).filter((el) => !el.isDeleted).length === inkIds.length,
     `${(await scene()).length} of ${inkIds.length}`,
   );
+  check("drawing puts the size away", (await sizeBox.count()) === 0);
+  await pen("Tükenmez kalem").tap();
   await page.locator('.mms-pens__size button[title="Düz"]').tap();
   await pen("Tükenmez kalem").tap();
   check("and goes when tapped again", (await sizeBox.count()) === 0);

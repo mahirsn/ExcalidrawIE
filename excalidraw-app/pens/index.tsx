@@ -125,10 +125,28 @@ const PenBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
   const isStraight = state.straight.includes(pen.type);
   const isTapePen = pen.type === "tape";
   const [sizing, setSizing] = useState(false);
+  // it goes with a tap anywhere else, and that does what it does
+  useEffect(() => {
+    if (!sizing) {
+      return;
+    }
+    const onDown = ({ target }: PointerEvent) => {
+      if (!(target as Element).closest?.(".mms-pens")) {
+        setSizing(false);
+      }
+    };
+    window.addEventListener("pointerdown", onDown, true);
+    return () => window.removeEventListener("pointerdown", onDown, true);
+  }, [sizing]);
   const straightRef = useRef(isStraight);
   straightRef.current = isStraight || isTapePen;
   const fitRef = useRef(false);
   fitRef.current = state.fit && pen.type === "highlighter";
+  const isMarking = drawing && pen.type === "highlighter";
+  useEffect(() => {
+    container?.classList.toggle("mms-marking", isMarking);
+    return () => container?.classList.remove("mms-marking");
+  }, [container, isMarking]);
   useTapeTaps(api);
   useMakeRoom(api);
   useEffect(
@@ -354,7 +372,11 @@ const PenBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
         </div>
       )}
       {state.favorites.length > 0 && (
-        <div className="mms-pens__favorites">
+        <div
+          className="mms-pens__favorites"
+          role="group"
+          aria-label={m.favorites}
+        >
           {state.favorites.map((favorite) => (
             <button
               key={Object.values(favorite).join()}

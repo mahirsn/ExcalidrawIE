@@ -127,8 +127,15 @@
     color: var(--color-primary);
   }
 
+  // a way to draw, not another pen in hand: it is told by a line around it
   .mms-pens__option {
     padding: 0;
+
+    &[aria-pressed="true"] {
+      color: var(--color-primary);
+      background: transparent;
+      box-shadow: inset 0 0 0 1.5px var(--color-primary);
+    }
   }
 
   .mms-pens__star {
@@ -152,7 +159,45 @@
     border-left: 1px solid var(--default-border-color);
     overflow-x: auto;
     scrollbar-width: none;
+
+    // the pen in hand is filled in the bar already
+    button[aria-pressed="true"] {
+      background: transparent;
+      box-shadow: inset 0 0 0 1.5px var(--color-primary);
+    }
   }
+}
+
+// beside the bar, not in it: the pens stay where they are when there are more
+.excalidraw .exc-region-top-center .mms-pens__favorites {
+  position: absolute;
+  top: 0;
+  left: calc(100% + 0.5rem);
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 10rem;
+  height: 100%;
+  padding: 0.25rem;
+  background: var(--island-bg-color);
+  border: 0;
+  border-radius: var(--border-radius-lg);
+  box-shadow: var(--shadow-island);
+}
+
+// The editor's choice between drawing and shapes opens where the pens are:
+// it goes to their other side, and away while their size is set.
+.excalidraw .tool-popover-content:has([data-testid="toolbar-freedraw"]) {
+  &[data-side="bottom"] {
+    margin-top: 3.25rem;
+  }
+
+  &[data-side="top"] {
+    margin-bottom: 3.25rem;
+  }
+}
+
+.excalidraw:has(.mms-pens__size, .mms-pens__edit) .tool-popover-content {
+  visibility: hidden;
 }
 
 .excalidraw .App-bottom-bar .mms-pens .mms-pens__size {

@@ -242,6 +242,38 @@ const wave = z
   .describe(
     "waves by the wave equation: interference, diffraction and refraction come of themselves. They run in a scene; null takes it away",
   );
+/** the limits are the app's own: see circuits/model.ts there */
+const circuit = z
+  .object({
+    is: z
+      .enum([
+        "battery",
+        "resistor",
+        "lamp",
+        "switch",
+        "capacitor",
+        "ammeter",
+        "voltmeter",
+      ])
+      .describe(
+        "for a box, a circle or a line. Its two ends are those of its longer side: left and right, or bottom and top; the right or upper one of a battery is +. Lines that end within 14 units of an end, or on another line, are wires and need no `circuit`. An ammeter goes in the way of the current, a voltmeter beside a part",
+      ),
+    volts: z.number().min(0).max(10000).optional().describe("of a battery, 9"),
+    inner: z.number().min(0).max(1000).optional().describe("Ω in a battery, 0"),
+    ohms: z
+      .number()
+      .min(0.01)
+      .max(1e7)
+      .optional()
+      .describe("of a resistor or a lamp, 10"),
+    farads: z.number().min(1e-6).max(10).optional().describe("0.1 by default"),
+    closed: z.boolean().optional().describe("of a switch, true by default"),
+  })
+  .nullable()
+  .optional()
+  .describe(
+    "a part of an electric circuit, reckoned by Kirchhoff's laws in a scene; null takes it away",
+  );
 /** the limits are the app's own: see optics/model.ts there */
 const optics = z
   .object({
@@ -423,6 +455,7 @@ export const addShape = {
   animation,
   optics,
   wave,
+  circuit,
   data,
   x: number().optional(),
   y: number().optional(),
@@ -443,6 +476,7 @@ export const updateShape = {
   animation,
   optics,
   wave,
+  circuit,
   data,
   locked: z
     .boolean()
@@ -576,7 +610,8 @@ export const createElements = (shape) => {
     shape.behavior ||
     shape.animation ||
     shape.optics ||
-    shape.wave
+    shape.wave ||
+    shape.circuit
       ? {
           customData: defined({
             data: shape.data,
@@ -585,6 +620,7 @@ export const createElements = (shape) => {
             animation: shape.animation ?? undefined,
             optics: shape.optics ?? undefined,
             wave: shape.wave ?? undefined,
+            circuit: shape.circuit ?? undefined,
           }),
         }
       : {}),
@@ -692,7 +728,8 @@ export const changeElement = (note, { id, ...shape }) => {
     shape.behavior !== undefined ||
     shape.animation !== undefined ||
     shape.optics !== undefined ||
-    shape.wave !== undefined
+    shape.wave !== undefined ||
+    shape.circuit !== undefined
   ) {
     const { customData } = element;
     props.customData = defined({
@@ -715,6 +752,10 @@ export const changeElement = (note, { id, ...shape }) => {
           : shape.optics ?? undefined,
       wave:
         shape.wave === undefined ? customData?.wave : shape.wave ?? undefined,
+      circuit:
+        shape.circuit === undefined
+          ? customData?.circuit
+          : shape.circuit ?? undefined,
     });
   }
   if (shape.name !== undefined) {
@@ -917,6 +958,7 @@ export const describe = (element) => {
     animation: element.customData?.animation,
     optics: element.customData?.optics,
     wave: element.customData?.wave,
+    circuit: element.customData?.circuit,
     running: simulation ? !simulation.paused : undefined,
     strokeColor:
       element.strokeColor === "transparent" ? undefined : element.strokeColor,

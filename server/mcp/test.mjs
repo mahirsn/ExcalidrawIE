@@ -296,6 +296,23 @@ test("an exercise: pieces, places and a button", async () => {
   const water = await agent("convert_to_scene", { frameId: pond.ids[0] });
   assert.equal(water.mechanism.kind, "native_waves");
   assert.equal(water.mechanism.waves.length, 2);
+  const board = await agent("add_elements", {
+    elements: [
+      { id: "h", type: "frame", x: 0, y: 40_000, width: 600, height: 400 },
+      {
+        ...{ type: "rectangle", frameId: "h", x: 100, y: 40_300 },
+        ...{ width: 100, height: 40, circuit: { is: "battery", volts: 6 } },
+      },
+      {
+        ...{ type: "rectangle", frameId: "h", x: 100, y: 40_100 },
+        ...{ width: 100, height: 40, circuit: { is: "lamp", ohms: 12 } },
+      },
+    ],
+  });
+  const flow = await agent("convert_to_scene", { frameId: board.ids[0] });
+  assert.equal(flow.mechanism.kind, "native_circuit");
+  assert.equal(flow.mechanism.circuit.length, 2);
+  await agent("delete_elements", { ids: [board.ids[0]], contents: true });
   await agent("delete_elements", { ids: [pond.ids[0]], contents: true });
   await agent("update_elements", { updates: [{ id: lens, optics: null }] });
   assert.equal(

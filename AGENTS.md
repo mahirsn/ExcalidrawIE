@@ -18,3 +18,13 @@ Workflow for changing translations:
    - Uploads land as unapproved suggestions. A string with an approved translation keeps exporting the approved one, so changing an approved translation also needs an approval (Crowdin editor, or the API: add the translation, then `POST /approvals`).
 4. Sync back: `crowdin download -b master` in the same checkout. The output matches the integration's files byte for byte, so its next sync finds nothing to push.
 5. Check `git diff`: the edited files should match your edits exactly (a mismatch means Crowdin still exports another translation). Commit and push to `l10n_master`; CI recomputes `percentages.json`.
+
+# mmscalidraw
+
+This fork adds modules to Excalidraw. Before any change read `docs/STANDARDS.md`: it is binding for people and agents. In short:
+
+- Never change `packages/`; everything of ours lives in `excalidraw-app/` and is registered in `modules.tsx`.
+- Design first: reuse what Excalidraw has, no second control for the same thing, values from `docs/DESIGN_SYSTEM.md`.
+- Mechanics are reckoned by the engine, not drawn by formulas, and compared with an analytic result before they count as done.
+- Say only what was measured, and on what. Reproduce a reported bug in a test before fixing it.
+- Important UI changes are scored by an independent reviewer with real screenshots (`docs/DESIGN_REVIEW.md`).

@@ -33,3 +33,12 @@ pnpm fix             # Auto-fix formatting and linting issues
 - A package can't import itself by name: use relative imports inside a package
 - Build system uses esbuild for packages, Vite for the app
 - TypeScript throughout with strict configuration
+
+# mmscalidraw
+
+This fork adds modules to Excalidraw. The rules for it are kept in one place and always apply:
+
+@docs/STANDARDS.md
+
+- UI values: `docs/DESIGN_SYSTEM.md`. Architecture: `docs/ARCHITECTURE.md`.
+- In this fork `packages/` is never changed, so that upstream can be merged.

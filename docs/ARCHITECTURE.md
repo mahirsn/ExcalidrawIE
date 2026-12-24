@@ -166,3 +166,8 @@ Olay → koşul → eylem listesi, veri olarak saklanır. Kod çalıştırılmaz
 - "Başa dön" yerleri, hızları, zamanı, izleri, grafikleri ve adımları geri alır, kontrollerin değerine dokunmaz. "Varsayılanlar" kontrolleri de ilk değerine döndürür. Açı, uzunluk ve başlangıç hızı gibi özellikler değişince sahne başa döner; sürtünme, kütle ve yerçekimi oynarken değişir.
 - Alan (`field`) formülünü her karede küçük bir resme boyar; çözünürlüğü kare başına 5 ms'lik bütçeye göre kendisi ayarlar.
 - Kabul testleri: `scenes.test.ts` (10–15), `chains.test.ts` (01–06), `session.test.ts` (kontroller ve 07–09), `e2e/sceneAgents.mjs`, `e2e/controls.mjs`, `e2e/samples.mjs`. MCP sunucusunun sahne modeli `server/mcp` içinde `npm run build` ile derlenir.
+- Katmanlar, canlı test ve yeni çözücü ekleme kuralları `SIMULATION_ARCHITECTURE.md`'dedir; neyin hesaplandığı `ENGINE_CAPABILITIES.md`, ölçümler `SCIENTIFIC_VALIDATION.md`.
+- Bir testin `outcome` alanı sonucu söyler: `passed` yalnızca `expect` ile verilen değerler tuttuğunda gelir, beklenti yoksa `measured` olur. Yalnız HTML içeren sahne `unsupported_mechanism` döner.
+- Atış hızı (`startSpeed`) çizilen yönü korur; yön `startAngle` ile ayrıca değişir.
+- Her şeyden 500 m uzaklaşan gövde durdurulur ve `gone` ile bildirilir; başa dönünce yerine gelir.
+- Boş kalan bölge öğesi (`exc-region-item`) kabıyla birlikte gizlenmelidir. Yalnız içi gizlenirse Excalidraw'ın çubuğu bazı genişliklerde onu sonsuza kadar açıp kapatır ve uygulama çöker (`e2e/widths.mjs`).

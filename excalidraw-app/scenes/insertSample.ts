@@ -117,17 +117,26 @@ const elementOf = (
 /** px at the bottom that the buttons take, to the left and to the right */
 const BUTTONS = [204, 104] as const;
 const EDGE = 16;
+/** px that they are high, with what is below them */
+const BUTTONS_HIGH = 64;
 
-/** Between the buttons at the bottom, if it isn't smaller for that. */
+/** Between the buttons at the bottom, if it isn't smaller for that, or above. */
 const besideButtons = (
   width: number,
   height: number,
   screen: { width: number; height: number },
+  /** pages stand in the middle, and have buttons of their own there */
+  isOnPage: boolean,
 ) => {
+  if (document.querySelector(".excalidraw--mobile")) {
+    return {};
+  }
   const room = screen.height - toolsHigh() - HIGH - 4 - EDGE;
   const zoom = Math.min(1, room / height);
   const [left, right] = BUTTONS;
-  return zoom * width <= screen.width - left - right ? { left, right } : {};
+  return !isOnPage && zoom * width <= screen.width - left - right
+    ? { left, right }
+    : { bottom: BUTTONS_HIGH };
 };
 
 const inEnglish = (sample: Sample): Sample => {
@@ -275,7 +284,7 @@ export const insertSample = (
     // the bar of the scene lies above its frame
     offsets: {
       ...{ ui: true, top: toolsHigh() + HIGH + 4 },
-      ...besideButtons(width, height, state),
+      ...besideButtons(width, height, state, !!page),
     },
   });
   // it was asked for to be used: it is ready for hands

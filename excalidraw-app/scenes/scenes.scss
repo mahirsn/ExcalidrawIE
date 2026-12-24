@@ -263,7 +263,9 @@
 // them: a control is a frame that is drawn anew by what the panel says
 .excalidraw:has(.mms-control) {
   .selected-shape-actions,
-  .compact-shape-actions {
+  .compact-shape-actions,
+  // floats below them once a pen was seen
+  .exc-region-item--pen-mode {
     display: none;
   }
 }
@@ -396,13 +398,32 @@
     border-radius: 50%;
   }
 
-  .mms-control__bound span {
+  // what it is connected to, and the way to another
+  .mms-control__to {
     flex: 1;
-    padding: 0 0.5rem;
+    justify-content: flex-start;
+    min-width: 0;
+    text-align: start;
+
+    span {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    svg {
+      flex-shrink: 0;
+    }
 
     &.is-wrong {
       color: var(--color-danger);
     }
+  }
+
+  .is-danger {
+    margin-inline-start: auto;
+    color: var(--color-danger);
   }
 
   svg {

@@ -1,5 +1,6 @@
 /** What a control is called, how far it goes, and what it is tied to. */
 import { LinkIcon, TrashIcon } from "@excalidraw/excalidraw/components/icons";
+import clsx from "clsx";
 import { useEffect, useState } from "react";
 
 import type { ExcalidrawElement } from "@excalidraw/element/types";
@@ -14,6 +15,7 @@ import {
   takesMany,
 } from "./bind";
 import { DISPLAYS, NUMERIC, readControl } from "./controls";
+import { unlinkIcon } from "./icons";
 import { useSceneMessages } from "./messages";
 import { findProperty } from "./properties";
 import { isTool } from "./tools";
@@ -83,7 +85,12 @@ const optionsFrom = (text: string) =>
     });
 
 /** What is to be bound next: things somebody taps, then a property of them. */
-export type Picking = { control: string; of: readonly string[] };
+export type Picking = {
+  control: string;
+  of: readonly string[];
+  /** the binding, or the number of the series, that it takes the place of */
+  instead?: string | number;
+};
 
 export const ControlPanel = ({
   api,
@@ -171,9 +178,20 @@ export const ControlPanel = ({
   }
   if (picking && session) {
     const choices = choicesFor(session, kind, picking.of);
+    const { instead } = picking;
+    const without = {
+      ...session,
+      controls: new Map(session.controls).set(box.id, {
+        ...session.controls.get(box.id)!,
+        bindings: bindings.filter(({ id }) => id !== instead),
+        series: series.filter((_, i) => i !== instead),
+      }),
+    };
     const choose = (property: Property) => {
-      change(bound(session, box.id, picking.of, property, isTurkish));
+      change(bound(without, box.id, picking.of, property, isTurkish));
       onPick(null);
+      // how far it goes, and from where, is what is set next
+      setMore(NUMERIC.includes(kind));
     };
     return (
       <div className="mms-control Island" role="dialog" aria-label={m.pick}>
@@ -194,14 +212,13 @@ export const ControlPanel = ({
               {property.unit && <small>{property.unit}</small>}
             </button>
           ))}
-          {!choices.length && <p>{m.nothingToBind}</p>}
+          {!choices.length && (
+            <p>{picking.of.length > 1 ? m.nothingShared : m.nothingToBind}</p>
+          )}
         </div>
         <div>
-          <button
-            type="button"
-            onClick={() => onPick({ control: box.id, of: [] })}
-          >
-            {m.pick}
+          <button type="button" onClick={() => onPick({ ...picking, of: [] })}>
+            {m.others}
           </button>
           <button type="button" onClick={() => onPick(null)}>
             {m.cancel}
@@ -290,14 +307,24 @@ export const ControlPanel = ({
       )}
       {bindings.map((binding) => (
         <div key={binding.id} className="mms-control__bound">
-          <span className={isWrong(binding.id) && "is-wrong"}>
-            {`${binding.to
+          <button
+            type="button"
+            className={clsx("mms-control__to", {
+              "is-wrong": isWrong(binding.id),
+            })}
+            title={m.rebind}
+            onClick={() =>
+              onPick({ control: box.id, of: [], instead: binding.id })
+            }
+          >
+            {LinkIcon}
+            <span>{`${binding.to
               .map(({ of }) => nameOf(of))
               .join(", ")} · ${propertyName(
               binding.to[0].of,
               binding.to[0].property,
-            )}`}
-          </span>
+            )}`}</span>
+          </button>
           {NUMERIC.includes(kind) && (
             <button
               type="button"
@@ -321,22 +348,31 @@ export const ControlPanel = ({
               change({ bindings: bindings.filter((one) => one !== binding) })
             }
           >
-            {TrashIcon}
+            {unlinkIcon}
           </button>
         </div>
       ))}
       {series.map((one, i) => (
         <div key={i} className="mms-control__bound">
-          <span style={{ color: one.color }}>
-            {`${nameOf(one.of)} · ${propertyName(one.of, one.property)}`}
-          </span>
+          <button
+            type="button"
+            className="mms-control__to"
+            style={{ color: one.color }}
+            title={m.rebind}
+            onClick={() => onPick({ control: box.id, of: [], instead: i })}
+          >
+            {LinkIcon}
+            <span>
+              {`${nameOf(one.of)} · ${propertyName(one.of, one.property)}`}
+            </span>
+          </button>
           <button
             type="button"
             aria-label={m.unbind}
             title={m.unbind}
             onClick={() => change({ series: series.filter((_, k) => k !== i) })}
           >
-            {TrashIcon}
+            {unlinkIcon}
           </button>
         </div>
       ))}
@@ -348,7 +384,7 @@ export const ControlPanel = ({
             onClick={() => onPick({ control: box.id, of: [] })}
           >
             {LinkIcon}
-            {m.pick}
+            {bindings.length || series.length ? m.another : m.pick}
           </button>
         )}
         <button
@@ -358,8 +394,14 @@ export const ControlPanel = ({
         >
           {more ? m.less : m.moreOf}
         </button>
-        <button type="button" onClick={() => removeControl(api, box.id)}>
-          {m.remove}
+        <button
+          type="button"
+          className="is-danger"
+          title={m.remove}
+          aria-label={m.remove}
+          onClick={() => removeControl(api, box.id)}
+        >
+          {TrashIcon}
         </button>
       </div>
     </div>

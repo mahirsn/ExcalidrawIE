@@ -168,7 +168,7 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
   await bar.getByRole("button", { name: "Kaydırıcı", exact: true }).tap();
   const panel = page.locator(".mms-control");
   await panel.waitFor();
-  await panel.getByRole("button", { name: "Nesne seç" }).tap();
+  await panel.getByRole("button", { name: "Nesneye bağla" }).tap();
   await page.waitForTimeout(500);
   await shot("controls-pick");
   check(
@@ -227,6 +227,25 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
   check(
     "a dashed line shows to what",
     (await page.locator(".mms-scene-ties line").count()) === 1,
+  );
+  await panel.locator(".mms-control__to").tap();
+  await page.touchscreen.tap(
+    ...at(block.x + block.width / 2, block.y + block.height / 2),
+  );
+  await panel
+    .getByRole("button", { name: /^Sürtünme/ })
+    .first()
+    .tap();
+  await page.waitForTimeout(500);
+  await shot("controls-rebound");
+  const changed = (await there()).find(({ id }) => id === made.id)?.customData
+    .control;
+  check(
+    "a tap on what it is tied to changes that, and its range goes along",
+    changed?.bindings.length === 1 &&
+      changed.bindings[0].to[0].property === "friction" &&
+      changed.label.startsWith("Sürtünme"),
+    JSON.stringify(changed),
   );
   await page.keyboard.press("Escape");
   await page.waitForTimeout(200);

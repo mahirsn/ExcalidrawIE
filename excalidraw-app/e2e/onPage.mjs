@@ -4,7 +4,7 @@
  */
 import { TABLET, run } from "./run.mjs";
 
-await run(TABLET, async ({ page, check, open, shot, scene }) => {
+await run(TABLET, async ({ page, check, open, shot, scene, hold }) => {
   await open();
   const there = async () => (await scene()).filter((el) => !el.isDeleted);
   const framesOf = (all) => all.filter(({ type }) => type === "frame");
@@ -57,6 +57,12 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
       ...(await there()).filter(({ customData }) => customData?.control),
     ]),
     JSON.stringify([await onScreen(frame), await pageBox()]),
+  );
+
+  check(
+    "it ends above the buttons at the bottom",
+    (await onScreen(frame))[3] <= 800 - 60,
+    JSON.stringify(await onScreen(frame)),
   );
 
   // ---- controls that are added, and cancelled ----
@@ -118,5 +124,39 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
         Number(getComputedStyle(document.querySelector(selector)).zIndex);
       return layer(".mms-scene-slot") < layer(".layer-ui__wrapper");
     }),
+  );
+
+  // ---- once a pen was seen, the editor has a button for it at the left ----
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("p");
+  await page.waitForTimeout(300);
+  await hold([
+    [x + 30, 690],
+    [x + 60, 696],
+    [x + 90, 688],
+  ]);
+  const penButton = page.locator(".ToolIcon__penMode").first();
+  check("the button for pens is there", await penButton.isVisible());
+  await page.keyboard.press("v");
+  await named("Simülasyon ayarları").tap();
+  await named("Başlangıcı düzenle").tap();
+  await named("Kontrol ekle").tap();
+  await named("Tablo").tap();
+  const panel = page.locator(".mms-control");
+  await panel.waitFor();
+  await page.waitForTimeout(400);
+  await shot("page-pen");
+  const [a, b] = [
+    await panel.boundingBox(),
+    (await penButton.isVisible()) ? await penButton.boundingBox() : null,
+  ];
+  check(
+    "it doesn't lie over the panel of a control",
+    !b ||
+      b.x >= a.x + a.width ||
+      b.x + b.width <= a.x ||
+      b.y >= a.y + a.height ||
+      b.y + b.height <= a.y,
+    JSON.stringify([a, b]),
   );
 });

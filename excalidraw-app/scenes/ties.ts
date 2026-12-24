@@ -47,6 +47,7 @@ export const useTies = (
   const frame = box?.frameId ?? null;
   // as text, so that nothing begins anew while it stays the same
   const picked = picking ? picking.of.join(" ") : null;
+  const instead = picking?.instead;
   useEffect(() => {
     if (!id || !frame) {
       return;
@@ -203,6 +204,7 @@ export const useTies = (
                 control: id,
                 // a second tap takes it out again
                 of: chosen.includes(of) ? others : [...others, of],
+                instead,
               });
             }
           },
@@ -224,5 +226,5 @@ export const useTies = (
       unhear?.();
       svg.remove();
     };
-  }, [api, slot, id, frame, picked, onPick]);
+  }, [api, slot, id, frame, picked, instead, onPick]);
 };

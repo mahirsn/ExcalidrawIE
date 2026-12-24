@@ -15,7 +15,7 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
   const insert = async () => {
     await page.locator(".App-toolbar__extra-tools-trigger").click();
     await page.getByRole("menuitem", { name: "Simülasyon ekle" }).click();
-    await page.locator(".mms-sim-dialog .RadioGroup__choice").nth(2).click();
+    await page.locator(".mms-sim-dialog .RadioGroup__choice").nth(0).click();
     await page
       .locator(".mms-sim-dialog__samples button")
       .filter({ hasText: name })

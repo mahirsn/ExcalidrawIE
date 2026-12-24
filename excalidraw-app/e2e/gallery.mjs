@@ -177,7 +177,7 @@ await run(
       await more.click();
       await take("tools");
       await page.getByRole("menuitem", { name: "Simülasyon ekle" }).click();
-      await page.locator(".mms-sim-dialog .RadioGroup__choice").nth(2).click();
+      await page.locator(".mms-sim-dialog .RadioGroup__choice").nth(0).click();
       await take("simulations");
       await page
         .locator(".mms-sim-dialog__samples button")

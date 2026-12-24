@@ -61,7 +61,7 @@ await run(
       await page.keyboard.press("Delete");
       await page.locator(".App-toolbar__extra-tools-trigger").tap();
       await page.getByRole("menuitem", { name: "Insert simulation" }).tap();
-      await page.locator(".mms-sim-dialog .RadioGroup__choice").nth(2).tap();
+      await page.locator(".mms-sim-dialog .RadioGroup__choice").nth(0).tap();
       await page
         .locator(".mms-sim-dialog__samples button")
         .filter({ hasText: name })

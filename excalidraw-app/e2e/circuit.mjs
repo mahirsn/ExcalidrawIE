@@ -36,8 +36,8 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
     [148, 205],
     [90, 205],
     [90, 120],
-    [790, 120],
-    [790, 205],
+    [740, 120],
+    [740, 205],
     [722, 205],
   ];
   await line([272, 205], [598, 205]);
@@ -91,7 +91,7 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
   // ---- the sample, and a finger on its switch ----
   await page.locator(".App-toolbar__extra-tools-trigger").click();
   await page.getByRole("menuitem", { name: "Simülasyon ekle" }).click();
-  await page.locator(".mms-sim-dialog .RadioGroup__choice").nth(2).click();
+  await page.locator(".mms-sim-dialog .RadioGroup__choice").nth(0).click();
   await page
     .locator(".mms-sim-dialog__samples button")
     .filter({ hasText: "iki lamba" })

@@ -3,10 +3,10 @@ import { TABLET, run } from "./run.mjs";
 
 // between the editor's panel on the left and the one below
 const PIECE = [300, 150];
-const PLACE = [760, 150];
+const PLACE = [600, 150];
 const BUTTON = [300, 320];
 const SECRET = [530, 320];
-const END = [760, 320];
+const END = [530, 460];
 
 await run(TABLET, async ({ page, check, open, shot, scene, fingers }) => {
   await open();
@@ -116,7 +116,7 @@ await run(TABLET, async ({ page, check, open, shot, scene, fingers }) => {
       options,
     );
   const alone = await inkAt(PLACE);
-  await pull([805, 195], { rest: 50 });
+  await pull([645, 195], { rest: 50 });
   const mark = page.locator(".mms-behavior-mark");
   check("it says that it is right", (await mark.textContent()) === "✓");
   await shot("behaviors-right");

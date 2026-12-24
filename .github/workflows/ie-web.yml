@@ -115,6 +115,7 @@ jobs:
               test e2e/scenes.mjs
               test e2e/sceneAgents.mjs
               test e2e/controls.mjs
+              test e2e/onPage.mjs
               test e2e/samples.mjs 7
               test e2e/samples.mjs 8
               test e2e/samples.mjs 9

@@ -14,3 +14,19 @@ Dayanak: v0.47.0'ın gerçek tarayıcıda çekilmiş 147 ekran görüntüsü (`e
 | 8 | Telefonda laboratuvar yazıları 4-5 px | büyük | Açık: tam ekran ya da tek sütun gerekir |
 | 9 | Sayfa düğmeleri 28×32, pencere sekmeleri 24 px yüksek | küçük | Düzeltildi: 36 px. Sayfa listesindeki sıra düğmesi açık |
 | 10 | Grafik başlığı çerçeveye yapışık; sol alttaki düğmeler çerçevenin altını örtüyor | küçük | Açık |
+
+## İkinci turun bulguları (v0.49.0)
+
+| # | Bulgu | Önem | Durum |
+| --- | --- | --- | --- |
+| 1 | Telefonda laboratuvar yazıları okunmuyor | büyük | Açık |
+| 2 | Sayfa panelinde ▲ 1 ▼ gezinme sanılıyor, yer imi iki yerde | büyük | Değiştirildi: taşıma tek düğmenin arkasında, yer imi yalnızca sayfanın köşesinde |
+| 3 | Davranış paneli sıkışık, sözcükleri belirsiz | büyük | Değiştirildi: uzun seçenekler açılır liste, sekmeler "Etkileşim" ve "Animasyon" |
+| 4 | Menüde Excalidraw'ın bağlantıları ve İngilizce satırları | büyük | Bırakıldı: Excalidraw'ın kendi menüsü ve çevirileri |
+| 5 | Eğik düzlemde 17 kontrol birden | büyük | Bırakıldı: hepsi örneğin istenen içeriği |
+| 6 | "Kontrol ekle" listesi yalnızca yazı | küçük | Değiştirildi: her kontrolün küçük resmi var |
+| 7 | Telefonda "Çöp kutusu" kesik | küçük | Değiştirildi: sekmeler daha dar |
+| 8 | Grafik başlığı çerçeveye yapışık, alttaki düğmeler çerçeveyi örtüyor | küçük | Açık |
+| 9 | Karşılama yazıları ve fare ipuçları dokunmatikte de var | küçük | Açık |
+
+"Değiştirildi" denenler henüz bağımsız olarak yeniden puanlanmadı.

@@ -40,7 +40,7 @@ install -m 644 mmscalidraw-mcp.service /etc/systemd/system/
 systemctl daemon-reload && systemctl enable --now mmscalidraw-mcp
 ```
 
-To keep the key off the server, run it next to the agent instead, with the link of the session: `npm ci --ignore-scripts` in `mcp`, then `claude mcp add mmscalidraw -- node <path>/server/mcp/stdio.mjs '<link>'`.
+To keep the key off the server, run it next to the agent instead, with the link of the session: `npm ci --ignore-scripts` in `mcp`, then `claude mcp add excalidrawie -- node <path>/server/mcp/stdio.mjs '<link>'`.
 
 ## Development
 

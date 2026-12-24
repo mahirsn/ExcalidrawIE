@@ -3,16 +3,21 @@
 set -euo pipefail
 
 file=mmscalidraw-web.tar.gz
-releases=https://github.com/mahirsn/mmsnotes/releases
+ours='https://github\.com/mahirsn/(mmsnotes|ExcalidrawIE)/releases'
 cd "${STATE_DIRECTORY:?}"
 
 # .../releases/latest/download/x redirects to .../releases/download/<tag>/x
-url=$(curl -fsS --max-time 30 -o /dev/null -w '%{redirect_url}' "$releases/latest/download/$file")
-if [[ ! $url =~ ^"$releases"/download/(v[0-9]+\.[0-9]+\.[0-9]+)/"$file"$ ]]; then
+url=https://github.com/mahirsn/mmsnotes/releases/latest/download/$file
+# a renamed repository first sends to its new name
+for _ in 1 2 3; do
+  [[ $url =~ ^$ours/latest/download/"$file"$ ]] || break
+  url=$(curl -fsS --max-time 30 -o /dev/null -w '%{redirect_url}' "$url")
+done
+if [[ ! $url =~ ^$ours/download/(v[0-9]+\.[0-9]+\.[0-9]+)/"$file"$ ]]; then
   echo "unexpected address: $url" >&2
   exit 1
 fi
-tag=${BASH_REMATCH[1]}
+tag=${BASH_REMATCH[2]}
 current=$(readlink current || true)
 [ "$tag" != "$current" ] || exit 0
 

@@ -21,6 +21,9 @@ import { drawnKey as keyOf, layOut, readControl } from "./controls";
 import type { Control } from "./controls";
 import type { Shape, XY } from "./shapes";
 
+/** Of the box of a control: a large one is no rounder than a small one. */
+export const CORNERS = { type: ROUNDNESS.ADAPTIVE_RADIUS, value: 12 };
+
 const FONT = "Nunito, Assistant, sans-serif";
 const randomId = () => Math.random().toString(36).slice(2, 12);
 
@@ -57,7 +60,7 @@ const elementOf = (
         y: shape.y,
         width: shape.width,
         height: shape.height,
-        roundness: shape.round ? { type: ROUNDNESS.ADAPTIVE_RADIUS } : null,
+        roundness: shape.round ? CORNERS : null,
       });
     case "circle":
       return newElement({
@@ -157,7 +160,7 @@ export const drawControls = (
         ...plain,
         ...lookOf(own),
         groupIds,
-        roundness: { type: ROUNDNESS.ADAPTIVE_RADIUS },
+        roundness: CORNERS,
         customData: { ...box.customData, drawn: keyOf(box, control) },
       } as any),
       ...shapes.map((shape, i) => {
@@ -232,8 +235,9 @@ export const paintShapes = (
     if (shape.kind === "box") {
       const { x, y, width, height } = shape;
       // as the editor rounds them
-      const small = Math.min(width, height);
-      const round = shape.round ? (small <= 128 ? small * 0.25 : 32) : 0;
+      const round = shape.round
+        ? Math.min(CORNERS.value, Math.min(width, height) / 4)
+        : 0;
       painter.roundRect?.(x, y, width, height, round);
     } else if (shape.kind === "circle") {
       painter.arc(shape.x, shape.y, shape.r, 0, 2 * Math.PI);

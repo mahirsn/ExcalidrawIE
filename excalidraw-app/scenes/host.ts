@@ -710,7 +710,10 @@ export const openHost = (
           painter.beginPath();
           if (element.roundness && painter.roundRect) {
             // as the editor rounds its boxes
-            const round = Math.min(32, Math.min(width, height) / 4);
+            const round = Math.min(
+              element.roundness.value ?? 32,
+              Math.min(width, height) / 4,
+            );
             painter.roundRect(x, y, width, height, round);
           } else {
             painter.rect(x, y, width, height);

@@ -69,10 +69,10 @@ const between = (least, most, what) =>
 const physics = z
   .object({
     behaves: z
-      .enum(["moves", "stays", "rod", "spring", "rope", "fluid"])
+      .enum(["moves", "stays", "rod", "spring", "rope", "fluid", "hinge"])
       .optional()
       .describe(
-        "shapes: moves, stays, or fluid (a liquid or gas that fills it; draw it before what floats in it); lines: stays (ground), rod, spring, or rope (which only pulls)",
+        "shapes: moves, stays, or fluid (a liquid or gas that fills it; draw it before what floats in it), or hinge (small, drawn last on top: it holds the two upper bodies it lies on to each other, or the only one to the page); lines: stays (ground), rod, spring, or rope (which only pulls)",
       ),
     weight: between(
       0.05,
@@ -123,6 +123,18 @@ const physics = z
     forceX: between(-10_000, 10_000, "pushes all the time: N to the right"),
     forceY: between(-10_000, 10_000, "N up"),
     torque: between(-10_000, 10_000, "N·m clockwise"),
+    hingeFriction: between(0, 10_000, "of a hinge, N·m; 0 by default"),
+    motorSpeed: between(
+      -100,
+      100,
+      "makes a hinge a motor: rad/s clockwise that it brings its body to and keeps, as far as motorTorque goes; 0 is a brake",
+    ),
+    motorTorque: between(0, 10_000, "the most of a motor, N·m; 100 by default"),
+    teeth: between(
+      3,
+      500,
+      "makes a circle a gear: two that touch, each on a hinge to the page, turn each other by their numbers of teeth",
+    ),
     collides: z.boolean().optional().describe("false goes through everything"),
   })
   .optional()

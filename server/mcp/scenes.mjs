@@ -76,8 +76,12 @@ const NUMBERS = {
   forceX: [-10_000, 10_000],
   forceY: [-10_000, 10_000],
   torque: [-10_000, 10_000],
+  hingeFriction: [0, 10_000],
+  motorSpeed: [-100, 100],
+  motorTorque: [0, 10_000],
+  teeth: [3, 500],
 };
-const BEHAVES = ["moves", "stays", "rod", "spring", "rope", "fluid"];
+const BEHAVES = ["moves", "stays", "rod", "spring", "rope", "fluid", "hinge"];
 
 const sceneOf = (note, id) => {
   const element = note.get(id);

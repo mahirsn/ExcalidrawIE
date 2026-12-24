@@ -22,6 +22,8 @@ import { useSceneMessages } from "./messages";
 import { partsOf } from "./model";
 import { HIGH, TOOLS } from "./place";
 
+import type { CSSProperties } from "react";
+
 import type { Control, Now, Value } from "./controls";
 import type { Host } from "./host";
 import type { Session } from "./session";
@@ -34,6 +36,11 @@ const GAP = 12;
 /** a slider goes in so many steps from its least to its most */
 const FINE = 1000;
 const GRAPH = 170;
+/** what is set, not read */
+const SET: readonly Control["kind"][] = [
+  ...(["slider", "knob", "number", "stepper", "xy"] as const),
+  ...(["toggle", "checkbox", "radio", "dropdown", "button"] as const),
+];
 
 /** The drawing itself, and the notes that lie beside it. */
 const drawingOf = (parts: readonly ExcalidrawElement[]) => {
@@ -130,6 +137,9 @@ const Row = ({
 }) => {
   const { kind, label, unit, digits, min, max, step, log, color } = control;
   const style = { accentColor: color };
+  /** a slider in this color, filled up to where it is */
+  const filled = (share: number) =>
+    ({ "--own": color, "--share": `${share * 100}%` } as CSSProperties);
   const named = (value: Value | null | undefined) =>
     control.options.find((option) => option.value === value)?.label ??
     written(value, digits, unit);
@@ -205,7 +215,7 @@ const Row = ({
           aria-label={label}
           aria-valuetext={named(now.value)}
           data-phone-control={id}
-          style={style}
+          style={filled(shareOf(Number(now.value), min, max, log))}
           max={FINE}
           value={Math.round(shareOf(Number(now.value), min, max, log) * FINE)}
           onChange={({ target }) =>
@@ -230,7 +240,7 @@ const Row = ({
                 type="range"
                 aria-label={`${label} ${axis}`}
                 aria-valuetext={written(value, digits, unit)}
-                style={style}
+                style={filled(shareOf(value, least, most))}
                 max={FINE}
                 value={Math.round(shareOf(value, least, most) * FINE)}
                 onChange={({ target }) =>
@@ -273,6 +283,7 @@ export const PhoneView = ({
   const { width, height } = useUIAppState();
   const session = useRef<Session | null>(null);
   const [, again] = useState(0);
+  const [reading, setReading] = useState(false);
   const { shown, notes } = drawingOf(partsOf(api.getSceneElements(), frame));
 
   // where one was, to go back there
@@ -313,6 +324,15 @@ export const PhoneView = ({
   }, [host, frame]);
 
   const now = session.current;
+  // a field is part of the drawing
+  const all = [...(now?.controls ?? [])].filter(
+    ([, { kind }]) => kind !== "field",
+  );
+  const set = all.filter(([, { kind }]) => SET.includes(kind));
+  const read = all.filter(([, { kind }]) => !SET.includes(kind));
+  // both at once don't fit: what is measured would be far below
+  const hasTabs = set.length > 2 && read.length > 0;
+  const rows = !hasTabs ? all : reading ? read : set;
   return (
     <div
       className="mms-phone-view Island"
@@ -324,22 +344,34 @@ export const PhoneView = ({
         ...(width <= height && { left: 0 }),
       }}
     >
-      {now &&
-        [...now.controls]
-          // a field is part of the drawing
-          .filter(([, { kind }]) => kind !== "field")
-          .map(([id, control]) => (
-            <Row
-              key={id}
-              id={id}
-              control={control}
-              now={now.nowOf(id)}
-              onSet={(value, axis) => {
-                void host.setControl(frame, id, value, axis);
-              }}
-              onPress={() => void host.press(frame, id)}
-            />
+      {hasTabs && (
+        <div className="mms-phone-view__tabs" role="tablist">
+          {[false, true].map((of) => (
+            <button
+              key={String(of)}
+              type="button"
+              role="tab"
+              aria-selected={reading === of}
+              onClick={() => setReading(of)}
+            >
+              {of ? m.measured : m.controls}
+            </button>
           ))}
+        </div>
+      )}
+      {now &&
+        rows.map(([id, control]) => (
+          <Row
+            key={id}
+            id={id}
+            control={control}
+            now={now.nowOf(id)}
+            onSet={(value, axis) => {
+              void host.setControl(frame, id, value, axis);
+            }}
+            onPress={() => void host.press(frame, id)}
+          />
+        ))}
       {notes.map((note) => (
         <p key={note.id}>{note.type === "text" && note.text}</p>
       ))}

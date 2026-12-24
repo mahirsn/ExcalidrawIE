@@ -37,16 +37,20 @@ export const FAINT = "#adb5bd";
 export const PAPER = "#ffffff";
 export const ACCENT = "#4263eb";
 
-/** An estimate of how wide a text is, where nothing can measure it. */
+/** How wide a text is in Excalifont, about: here nothing can measure it. */
 export const widthOf = (text: string, size: number) =>
   [...text].reduce(
     (sum, letter) =>
       sum +
-      (/[.,:;'|!iıjl ]/.test(letter)
-        ? 0.3
-        : /[A-ZMWmw@%]/.test(letter)
-        ? 0.72
-        : 0.55),
+      (/[.,:;'|!iıl·]/.test(letter)
+        ? 0.27
+        : /[ ()\-1jr°²³]/.test(letter)
+        ? 0.41
+        : /[A-ZÇĞİÖŞÜmw@%]/.test(letter)
+        ? 0.71
+        : /\d/.test(letter)
+        ? 0.63
+        : 0.56),
     0,
   ) * size;
 

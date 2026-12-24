@@ -7,7 +7,6 @@ import { useExcalidrawContainer } from "@excalidraw/excalidraw/components/App.co
 import {
   CloseIcon,
   frameToolIcon,
-  UndoIcon,
 } from "@excalidraw/excalidraw/components/icons";
 import { useUIAppState } from "@excalidraw/excalidraw/context/ui-appState";
 import { useEffect, useRef, useState } from "react";
@@ -19,6 +18,7 @@ import { useHostSlot } from "../hostSlot";
 import { canConvert, convertToScene } from "../scenes/convert";
 import { useSceneMessages } from "../scenes/messages";
 import { isPart } from "../scenes/model";
+import { startIcon } from "../scenes/icons";
 import { pauseIcon, playIcon } from "../simulations/icons";
 
 import { arrowIcon, gravityIcon, trailIcon } from "./icons";
@@ -195,7 +195,7 @@ const PhysicsBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
               setPlaying(!playing);
             },
           )}
-          {button(m.reset, UndoIcon, () => stage.current?.reset())}
+          {button(m.reset, startIcon, () => stage.current?.reset())}
           {!viewModeEnabled && (
             <button
               type="button"
@@ -213,7 +213,6 @@ const PhysicsBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
           )}
           {toggle("trails", trailIcon)}
           {toggle("arrows", arrowIcon)}
-          <span>{m.hint}</span>
           {button(m.close, CloseIcon, close)}
         </div>
       </div>,

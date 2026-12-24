@@ -12,7 +12,6 @@ import {
   adjustmentsIcon,
   checkIcon,
   PlusIcon,
-  UndoIcon,
 } from "@excalidraw/excalidraw/components/icons";
 import { useUIAppState } from "@excalidraw/excalidraw/context/ui-appState";
 import { useEffect, useReducer, useRef, useState } from "react";
@@ -45,7 +44,7 @@ import {
   saveEdit,
 } from "./convert";
 import { openHost } from "./host";
-import { stepIcon, stopIcon } from "./icons";
+import { startIcon, stepIcon, stopIcon } from "./icons";
 import { KindIcon } from "./kindIcons";
 import { drawControls, isOfControl } from "./look";
 import { PART, PhoneView } from "./PhoneView";
@@ -66,6 +65,23 @@ import type { Host, SceneInfo } from "./host";
 const NARROWEST = 90;
 /** smaller than this, what the controls of a scene say can't be read */
 const READABLE = 0.7;
+
+/** Within the screen, and above the tools of a phone. */
+const fit = (list: HTMLElement | null) => {
+  const editor = list?.closest(".excalidraw");
+  if (list && editor) {
+    const tools = editor.classList.contains("excalidraw--mobile") ? 104 : 16;
+    const free =
+      editor.getBoundingClientRect().bottom -
+      list.getBoundingClientRect().top -
+      tools;
+    list.style.maxHeight = `${Math.max(free, 128)}px`;
+    // the bar may be nearer to the left than it is wide
+    const over =
+      list.getBoundingClientRect().left - editor.getBoundingClientRect().left;
+    list.style.right = `${Math.min(0, over - 8)}px`;
+  }
+};
 
 const place = (container: HTMLElement, slot: HTMLElement) => {
   if (slot.parentElement !== container) {
@@ -166,7 +182,10 @@ const SceneBar = ({
           {m.addControl}
         </button>
         {open && (
-          <div className="mms-scene-bar__more mms-scene-bar__kinds Island">
+          <div
+            className="mms-scene-bar__more mms-scene-bar__kinds Island"
+            ref={fit}
+          >
             {KINDS.map((kind) => (
               <button
                 key={kind}
@@ -214,7 +233,7 @@ const SceneBar = ({
       {status === "paused" &&
         !info.length &&
         button(m.step, stepIcon, () => void host.step(id))}
-      {status !== "ready" && button(m.reset, UndoIcon, () => host.reset(id))}
+      {status !== "ready" && button(m.reset, startIcon, () => host.reset(id))}
       {info.lost > 0 &&
         !definition.walls &&
         !api.getAppState().viewModeEnabled && (

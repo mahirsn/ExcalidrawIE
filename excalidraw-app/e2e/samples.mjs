@@ -112,7 +112,7 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
     await page.waitForTimeout(1000);
     check(
       "a planet in the wrong place goes back",
-      (await look([255, 216, 168], [535, 325, 50, 50])).found > 50,
+      (await look([253, 126, 20], [535, 325, 50, 50])).found > 20,
     );
     await solve();
     await shotOf("solved");

@@ -3,7 +3,6 @@ import { useI18n } from "@excalidraw/excalidraw/i18n";
 const en = {
   title: "Physics",
   start: "Set in motion",
-  hint: "Pull things, or tap one to set it up",
   behaves: "Behaviour",
   moves: "Moves",
   stays: "Stays",
@@ -71,7 +70,6 @@ export type Messages = typeof en;
 const tr: Messages = {
   title: "Fizik",
   start: "Hareket ettir",
-  hint: "Çekip bırak, ayar için dokun",
   behaves: "Davranış",
   moves: "Hareketli",
   stays: "Sabit",

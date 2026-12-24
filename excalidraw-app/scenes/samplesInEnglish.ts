@@ -63,8 +63,8 @@ export const IN_ENGLISH: Readonly<Record<string, string>> = {
 
   // a circuit
   "Pil gerilimi": "Battery voltage",
-  "1. lambanın direnci": "Resistance of lamp 1",
-  "2. lambanın direnci": "Resistance of lamp 2",
+  "1. lambanın direnci": "Lamp 1",
+  "2. lambanın direnci": "Lamp 2",
   "Toplam akım": "Total current",
   "1. lambanın gücü": "Power of lamp 1",
   "2. lambanın gücü": "Power of lamp 2",
@@ -80,7 +80,7 @@ export const IN_ENGLISH: Readonly<Record<string, string>> = {
 
   // magnets
   "Mıknatısın gücü": "Magnet strength",
-  "Sağ pusulada B": "B at the right one",
+  "Sağ pusulada B": "B on the right",
   "Mıknatısı tutup çevir:\npusulalar ona uyar.":
     "Take the magnet and turn it:\nthe compasses follow.",
   "Dışarı akan akım": "Current, outwards",
@@ -119,7 +119,7 @@ export const IN_ENGLISH: Readonly<Record<string, string>> = {
   "Faz farkı": "Phase difference",
   "Düğüm ve karınları göster": "Show nodes and antinodes",
   "Faz 2πft": "Phase 2πft",
-  "Probdaki dalga": "Wave at the probe",
+  "Probdaki dalga": "At the probe",
   "Probdaki genlik": "Amplitude there",
   "Yol farkı / λ": "Path diff. / λ",
   "1. kaynak, yatay": "Source 1, across",

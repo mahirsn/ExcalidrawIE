@@ -27,6 +27,39 @@ import { IN_ENGLISH } from "./samplesInEnglish";
 
 import type { Sample, SampleThing } from "./samples";
 
+/** Smaller than this, the lines of a hatched fill can't be told apart. */
+const HATCHED = 30;
+
+/** Lines of a light color are hardly seen: theirs is darker. */
+const LINES: Readonly<Record<string, string>> = {
+  "#a5d8ff": "#4dabf7",
+  "#74c0fc": "#228be6",
+  "#ced4da": "#868e96",
+  "#e9ecef": "#adb5bd",
+  "#f1f3f5": "#adb5bd",
+  "#ffd8a8": "#fd7e14",
+  "#ffe8cc": "#ffa94d",
+  "#ffec99": "#fab005",
+  "#ffd43b": "#fab005",
+  "#b2f2bb": "#40c057",
+  "#ffc9c9": "#fa5252",
+  "#ff8787": "#fa5252",
+};
+
+/** By hand, like all that is drawn here; only where light goes it is exact. */
+const strokesOf = (thing: SampleThing) => {
+  const { control, optics, wave, animation, fill } = thing;
+  const { width = 0, height = 0 } = thing;
+  const isExact = !!(control || optics || wave);
+  const isHatched =
+    !isExact && !animation && Math.min(width, height) >= HATCHED;
+  return {
+    roughness: isExact ? 0 : 1,
+    fillStyle: isHatched ? ("hachure" as const) : ("solid" as const),
+    ...(isHatched && fill && { backgroundColor: LINES[fill] ?? fill }),
+  };
+};
+
 const elementOf = (
   { type, angle = 0, stroke, fill, thick, ...thing }: SampleThing,
   [dx, dy]: readonly [number, number],
@@ -37,10 +70,9 @@ const elementOf = (
     y: thing.y + dy,
     angle: ((angle * Math.PI) / 180) as any,
     frameId,
-    roughness: 0,
     strokeColor: stroke ?? "#1e1e1e",
     backgroundColor: fill ?? "transparent",
-    fillStyle: "solid" as const,
+    ...strokesOf({ type, fill, ...thing }),
     strokeWidth: thick ?? 2,
     roundness: null,
     strokeStyle: thing.dashed ? ("dashed" as const) : ("solid" as const),
@@ -50,7 +82,7 @@ const elementOf = (
       ...shared,
       text: thing.text ?? "",
       fontSize: thing.size ?? 16,
-      fontFamily: FONT_FAMILY.Nunito,
+      fontFamily: FONT_FAMILY.Excalifont,
     });
   }
   if (type === "line" || type === "arrow") {

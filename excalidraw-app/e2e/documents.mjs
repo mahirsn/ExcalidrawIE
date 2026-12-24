@@ -479,7 +479,13 @@ await run(TABLET, async ({ page: first, check }) => {
   fresh.setDefaultTimeout(15000);
   await fresh.goto(url, { waitUntil: "commit" });
   await newCanvas(fresh);
-  await fresh.getByText("Bir kalem seç ve yaz.").waitFor();
+  await fresh.locator(".main-menu-trigger").waitFor();
+  check(
+    "an empty note is empty",
+    (await fresh
+      .locator(".welcome-screen-center, .welcome-screen-decor")
+      .count()) === 0,
+  );
   await fresh.locator(".main-menu-trigger").click();
   await fresh.getByText("Tercihler").waitFor();
   const links = await fresh

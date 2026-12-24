@@ -12,6 +12,21 @@ export const stopIcon = (
   </svg>
 );
 
+/** back to where it began; not the arrow that takes back a drawing */
+export const startIcon = (
+  <svg
+    aria-hidden="true"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.5"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <path d="M18 5.5v13l-9-6.5zM5.5 5.5v13" />
+  </svg>
+);
+
 /** on, by one step */
 export const stepIcon = (
   <svg

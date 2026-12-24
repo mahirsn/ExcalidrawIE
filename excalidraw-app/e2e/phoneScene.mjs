@@ -88,6 +88,15 @@ await run(
     await page.waitForTimeout(300);
     check("a switch is turned off", !(await friction.isChecked()));
 
+    await panel.getByRole("tab", { name: "Ölçümler" }).tap();
+    const graph = await panel.locator("canvas").first().boundingBox();
+    check(
+      "what is measured is one tap away",
+      graph &&
+        graph.y + graph.height <= height &&
+        !(await panel.getByRole("slider").count()),
+      JSON.stringify(graph),
+    );
     const speed = panel
       .locator("div", { hasText: /^Hız/ })
       .locator("[data-phone-value]");

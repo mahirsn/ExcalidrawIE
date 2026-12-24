@@ -24,7 +24,7 @@ import type { Shape, XY } from "./shapes";
 /** Of the box of a control: a large one is no rounder than a small one. */
 export const CORNERS = { type: ROUNDNESS.ADAPTIVE_RADIUS, value: 12 };
 
-const FONT = "Nunito, Assistant, sans-serif";
+const FONT = "Excalifont, Xiaolai, Assistant, sans-serif";
 const randomId = () => Math.random().toString(36).slice(2, 12);
 
 const plain = {
@@ -96,7 +96,7 @@ const elementOf = (
         y: shape.y,
         text: shape.text,
         fontSize: shape.size,
-        fontFamily: FONT_FAMILY.Nunito,
+        fontFamily: FONT_FAMILY.Excalifont,
         textAlign: shape.align,
         verticalAlign: "middle",
       });

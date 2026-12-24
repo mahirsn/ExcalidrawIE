@@ -28,7 +28,7 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
   await bar.waitFor();
   await page.waitForTimeout(800);
   await bar.locator("button").last().tap();
-  await bar.getByRole("button", { name: "Başlangıcı düzenle" }).tap();
+  await bar.getByRole("button", { name: "Simülasyonu düzenle" }).tap();
   await page.waitForTimeout(400);
   const view = () =>
     page.evaluate(() => {
@@ -49,6 +49,7 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
     );
   }
   await page.waitForTimeout(300);
+  await page.getByRole("button", { name: "Elektrik ve manyetik" }).tap();
   await page.locator('[data-rule="magnet"]').getByText("N–S").tap();
   await shot("magnets-panel");
   const { magnet } = (await box()).customData.physics;

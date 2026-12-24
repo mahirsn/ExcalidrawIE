@@ -1,6 +1,6 @@
 .excalidraw .mms-physics {
   position: absolute;
-  bottom: 5rem;
+  bottom: calc(5rem + var(--mms-low, 0px));
   left: 50%;
   z-index: var(--zIndex-layerUI);
   box-sizing: border-box;
@@ -81,7 +81,47 @@
     height: 1.25rem;
   }
 
-  &__mass {
+  // stays while the rest is scrolled
+  > .mms-physics__head {
+    position: sticky;
+    top: -0.5rem;
+    z-index: 1;
+    margin-top: -0.5rem;
+    padding-top: 0.25rem;
+    background: var(--island-bg-color);
+
+    span {
+      flex: 1;
+      font-weight: 600;
+    }
+  }
+
+  section {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    border-top: 1px solid var(--default-border-color);
+  }
+
+  &__kind {
+    justify-content: space-between !important;
+    font-size: 0.75rem !important;
+    opacity: 0.8;
+  }
+
+  &__slider {
+    // on a line of its own, together with the number
+    flex: 1 1 calc(100% - 9.5rem);
+    min-width: 0;
+    height: 2rem;
+    margin: 0 0.5rem;
+    accent-color: var(--color-primary);
+    // a finger on it doesn't scroll the panel
+    touch-action: none;
+    cursor: pointer;
+  }
+
+  &__amount {
     display: flex;
     gap: 0.25rem;
     align-items: center;
@@ -89,7 +129,7 @@
 
     input {
       box-sizing: border-box;
-      width: 4rem;
+      width: 4.75rem;
       height: 2.25rem;
       padding: 0 0.5rem;
       font: inherit;
@@ -105,14 +145,28 @@
 // what one thing does, beside the drawing instead of over it
 .excalidraw .mms-physics.is-right,
 .excalidraw .mms-physics.is-left {
-  top: calc(4.5rem + var(--sat, 0px));
+  top: calc(4.5rem + var(--sat, 0px) + var(--mms-below, 0px));
   bottom: auto;
-  max-height: calc(100% - 9.5rem - var(--sat, 0px));
+  width: 20rem;
+  max-height: calc(100% - 9.5rem - var(--sat, 0px) - var(--mms-below, 0px));
   overflow-y: auto;
   transform: none;
 
   > .mms-physics__rules {
     padding-bottom: 0;
+
+    // all it can be, below the name
+    [data-rule="behaves"] {
+      justify-content: flex-start;
+
+      span {
+        flex-basis: 100%;
+      }
+
+      button {
+        flex: 1 0 auto;
+      }
+    }
   }
 }
 
@@ -122,7 +176,7 @@
 }
 
 .excalidraw .mms-physics.is-left {
-  left: 1rem;
+  left: calc(1rem + var(--mms-taken, 0px));
 }
 
 .excalidraw:has(.sidebar--docked) .mms-physics.is-right {
@@ -132,6 +186,16 @@
 // above both rows of the editor's own buttons there
 .excalidraw.excalidraw--mobile .mms-physics {
   bottom: 7rem;
+
+  .mms-physics__rules {
+    max-height: 40vh;
+    overflow-y: auto;
+  }
+
+  // the number does, and the drawing stays in sight
+  .mms-physics__slider {
+    display: none;
+  }
 }
 
 .excalidraw .mms-light-stage,

@@ -3,7 +3,6 @@
  * that show others, steps. They come alive in the interaction mode, and are
  * set up in a panel that the menu opens.
  */
-import { getCommonBounds } from "@excalidraw/excalidraw";
 import { useExcalidrawContainer } from "@excalidraw/excalidraw/components/App.context";
 import {
   adjustmentsIcon,
@@ -40,7 +39,7 @@ import { BehaviorPanel } from "./BehaviorPanel";
 import { useBehaviorMessages } from "./messages";
 import { hasBehaviors, openBehaviors } from "./stage";
 
-import { sideFor } from "./beside";
+import { sideOf } from "./beside";
 
 import "./behaviors.scss";
 
@@ -116,22 +115,12 @@ const BehaviorsOf = ({ api }: { api: ExcalidrawImperativeAPI }) => {
   const stage = useRef<BehaviorStage | null>(null);
   // found once for each selection: it doesn't jump while one sets it up
   const side = useMemo(() => {
-    const chosen = api
-      .getSceneElements()
-      .filter(({ id }) => selectedElementIds[id]);
-    if (!panel || !chosen.length) {
+    if (!panel) {
       return "right";
     }
-    const { scrollX, scrollY, zoom, width, height } = api.getAppState();
-    const [left, top, right, bottom] = getCommonBounds(chosen);
-    return sideFor(
-      [
-        (left + scrollX) * zoom.value,
-        (top + scrollY) * zoom.value,
-        (right + scrollX) * zoom.value,
-        (bottom + scrollY) * zoom.value,
-      ],
-      { width, height },
+    return sideOf(
+      api,
+      Object.keys(selectedElementIds).filter((id) => selectedElementIds[id]),
       container?.querySelector(".compact-shape-actions") ? 80 : 224,
     );
   }, [api, container, panel, selectedElementIds]);

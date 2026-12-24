@@ -23,7 +23,7 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
   await bar.waitFor();
   await page.waitForTimeout(800);
   await bar.locator("button").last().tap();
-  await bar.getByRole("button", { name: "Başlangıcı düzenle" }).tap();
+  await bar.getByRole("button", { name: "Simülasyonu düzenle" }).tap();
   await page.waitForTimeout(400);
   /** a tap on the left edge of the one of this type */
   const choose = async (type) => {
@@ -51,6 +51,7 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
     JSON.stringify(zone),
   );
   await choose("ellipse");
+  await page.getByRole("button", { name: "Elektrik ve manyetik" }).tap();
   await row("charge").getByText("+").tap();
   await shot("fields-charge");
   check("a circle has a charge", (await rulesOf("ellipse")).charge > 0);

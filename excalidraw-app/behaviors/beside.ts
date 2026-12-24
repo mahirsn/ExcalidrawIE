@@ -1,4 +1,7 @@
 /** Where a panel stands so that what it sets up is still seen. */
+import { getCommonBounds } from "@excalidraw/excalidraw";
+
+import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
 export type Side = "bottom" | "right" | "left";
 
@@ -22,10 +25,12 @@ export const sideFor = (
   { width, height }: { width: number; height: number },
   /** px at the left that the properties take */
   taken = 80,
+  /** px */
+  wide = WIDTH,
 ): Side => {
   const places: [Side, Box][] = [
-    ["right", [width - EDGE - WIDTH, TOP, width - EDGE, TOP + HEIGHT]],
-    ["left", [taken + EDGE, TOP, taken + EDGE + WIDTH, TOP + HEIGHT]],
+    ["right", [width - EDGE - wide, TOP, width - EDGE, TOP + HEIGHT]],
+    ["left", [taken + EDGE, TOP, taken + EDGE + wide, TOP + HEIGHT]],
     [
       "bottom",
       [
@@ -43,4 +48,30 @@ export const sideFor = (
     }
   }
   return best[0];
+};
+
+/** The place that leaves these elements in sight, as they are on the screen. */
+export const sideOf = (
+  api: ExcalidrawImperativeAPI,
+  ids: readonly string[],
+  taken?: number,
+  wide?: number,
+): Side => {
+  const chosen = api.getSceneElements().filter(({ id }) => ids.includes(id));
+  if (!chosen.length) {
+    return "right";
+  }
+  const { scrollX, scrollY, zoom, width, height } = api.getAppState();
+  const [left, top, right, bottom] = getCommonBounds(chosen);
+  return sideFor(
+    [
+      (left + scrollX) * zoom.value,
+      (top + scrollY) * zoom.value,
+      (right + scrollX) * zoom.value,
+      (bottom + scrollY) * zoom.value,
+    ],
+    { width, height },
+    taken,
+    wide,
+  );
 };

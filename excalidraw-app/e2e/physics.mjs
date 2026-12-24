@@ -253,6 +253,46 @@ await run(TABLET, async ({ page, check, open, shot, scene, hold, fingers }) => {
         .locator('button[aria-pressed="true"]', { hasText: "Ağır" })
         .count()) === 1,
   );
+  const rulesOfBall = async () => (await scene()).at(-1).customData?.physics;
+  const friction = rules.locator('[data-rule="friction"]');
+  await friction.locator('input[type="text"]').fill("0,35");
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(400);
+  check(
+    "a number is as exact as it is written",
+    (await rulesOfBall()).friction === 0.35,
+    JSON.stringify(await rulesOfBall()),
+  );
+  const rail = await friction.locator('input[type="range"]').boundingBox();
+  await page.mouse.move(rail.x + rail.width * 0.2, rail.y + rail.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(rail.x + rail.width / 2, rail.y + rail.height / 2, {
+    steps: 6,
+  });
+  check(
+    "a slider changes nothing until it is let go",
+    (await rulesOfBall()).friction === 0.35,
+  );
+  await page.mouse.up();
+  await page.waitForTimeout(400);
+  check(
+    "and then the drawing has its number",
+    Math.abs((await rulesOfBall()).friction - 1) < 0.1,
+    (await rulesOfBall()).friction,
+  );
+  await shot("physics-numbers");
+  check(
+    "electric things are put away until they are asked for",
+    (await rules.locator('[data-rule="charge"]').count()) === 0,
+  );
+  await page.getByRole("button", { name: "Elektrik ve manyetik" }).tap();
+  check(
+    "and are there with their unit",
+    /µC/.test(await rules.locator('[data-rule="charge"]').textContent()),
+  );
+  await page.getByRole("button", { name: "Daralt" }).tap();
+  check("the panel folds", (await rules.count()) === 0);
+  await page.getByRole("button", { name: "Genişlet" }).tap();
   await rules.getByText("Sabit", { exact: true }).tap();
   await page.waitForTimeout(400);
   check(
@@ -269,8 +309,10 @@ await run(TABLET, async ({ page, check, open, shot, scene, hold, fingers }) => {
       ",0",
   );
   await page.locator('.mms-physics button[title="Kapat"]').tap();
-  await page.keyboard.press("Control+z");
-  await page.keyboard.press("Control+z");
+  // the weight, the friction twice and gravity
+  for (let i = 0; i < 4; i++) {
+    await page.keyboard.press("Control+z");
+  }
   check(
     "a rule is one step to undo",
     (await scene()).length === 2 &&

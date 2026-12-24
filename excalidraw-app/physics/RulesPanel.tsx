@@ -1,5 +1,13 @@
 /** How one thing of a scene behaves: what it is, how heavy, how bouncy. */
+import {
+  collapseDownIcon,
+  collapseUpIcon,
+} from "@excalidraw/excalidraw/components/icons";
+import { useState } from "react";
+
 import { halfOf } from "../fields/magnets";
+
+import { Amount, isNumeric } from "./Amount";
 
 import { DENSITY } from "./materials";
 import { STRONG } from "./setRules";
@@ -42,45 +50,6 @@ type Row = {
   choices: [label: string, value: Rules[keyof Rules], isOn?: boolean][];
   /** kg, where it can be told exactly */
   mass?: number;
-};
-
-const MassField = ({
-  mass,
-  label,
-  onChange,
-}: {
-  mass: number;
-  label: string;
-  onChange: (mass: number) => void;
-}) => {
-  const shown = String(Number(mass.toPrecision(3)));
-  return (
-    <label className="mms-physics__mass">
-      <input
-        key={shown}
-        type="text"
-        inputMode="decimal"
-        aria-label={label}
-        defaultValue={shown}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") {
-            event.currentTarget.blur();
-          }
-        }}
-        onBlur={({ currentTarget }) => {
-          const next = Number(currentTarget.value.trim().replace(",", "."));
-          if (next >= 0.001 && next <= 10_000) {
-            if (currentTarget.value !== shown) {
-              onChange(next);
-            }
-          } else {
-            currentTarget.value = shown;
-          }
-        }}
-      />
-      kg
-    </label>
-  );
 };
 
 const aroundMiddle = (points: readonly XY[]) => {
@@ -406,6 +375,57 @@ const gravityRow = ({ bodies, links }: Scene, m: Messages): Row => ({
   ],
 });
 
+const KINDS = {
+  mechanical: ["bounce", "friction", "stiffness", "teeth"],
+  electrical: ["charge", "magnet", "current"],
+} as const;
+type Kind = keyof typeof KINDS;
+/** fewer rows than this are seen at a glance */
+const MANY = 5;
+/** what was opened stays so for the next thing that is tapped */
+const kept: Partial<Record<Kind, boolean>> = {};
+
+const RuleRow = ({
+  row: { rule, now, choices, mass },
+  messages: m,
+  onChange,
+}: {
+  row: Row;
+  messages: Messages;
+  onChange: (rules: Rules) => void;
+}) => (
+  <div role="group" aria-label={m[rule]} data-rule={rule}>
+    <span>{m[rule]}</span>
+    {choices.map(([label, value, isOn = value === now]) => (
+      <button
+        key={label}
+        type="button"
+        aria-pressed={isOn}
+        onClick={() => value !== now && onChange({ [rule]: value })}
+      >
+        {label}
+      </button>
+    ))}
+    {mass !== undefined ? (
+      <Amount
+        rule="mass"
+        value={mass}
+        label={m.massName}
+        onChange={(next) => onChange({ mass: next })}
+      />
+    ) : (
+      isNumeric(rule) && (
+        <Amount
+          rule={rule}
+          value={typeof now === "number" ? now : undefined}
+          label={m[rule]}
+          onChange={(next) => onChange({ [rule]: next })}
+        />
+      )
+    )}
+  </div>
+);
+
 /** `id`: of one thing, or null for the whole scene. */
 export const RulesPanel = ({
   scene,
@@ -417,31 +437,48 @@ export const RulesPanel = ({
   id: string | null;
   messages: Messages;
   onChange: (rules: Rules) => void;
-}) => (
-  <div className="mms-physics__rules">
-    {(id === null ? [gravityRow(scene, m)] : rowsOf(scene, id, m)).map(
-      ({ rule, now, choices, mass }) => (
-        <div key={rule} role="group" aria-label={m[rule]} data-rule={rule}>
-          <span>{m[rule]}</span>
-          {choices.map(([label, value, isOn = value === now]) => (
+}) => {
+  const [opened, setOpened] = useState(kept);
+  const rows = id === null ? [gravityRow(scene, m)] : rowsOf(scene, id, m);
+  const kindOf = ({ rule }: Row) =>
+    rows.length < MANY
+      ? undefined
+      : (Object.keys(KINDS) as Kind[]).find((kind) =>
+          (KINDS[kind] as readonly string[]).includes(rule),
+        );
+  const show = (row: Row) => (
+    <RuleRow key={row.rule} row={row} messages={m} onChange={onChange} />
+  );
+  return (
+    <div className="mms-physics__rules">
+      {rows.filter((row) => !kindOf(row)).map(show)}
+      {(Object.keys(KINDS) as Kind[]).map((kind) => {
+        const own = rows.filter((row) => kindOf(row) === kind);
+        if (!own.length) {
+          return null;
+        }
+        // what has a charge, or is a magnet, shows it
+        const isOpen =
+          opened[kind] ??
+          (kind === "mechanical" || own.some(({ now }) => !!now));
+        return (
+          <section key={kind} data-kind={kind}>
             <button
-              key={label}
               type="button"
-              aria-pressed={isOn}
-              onClick={() => value !== now && onChange({ [rule]: value })}
+              className="mms-physics__kind"
+              aria-expanded={isOpen}
+              onClick={() => {
+                kept[kind] = !isOpen;
+                setOpened({ ...kept });
+              }}
             >
-              {label}
+              {m[kind]}
+              {isOpen ? collapseUpIcon : collapseDownIcon}
             </button>
-          ))}
-          {mass !== undefined && (
-            <MassField
-              mass={mass}
-              label={m.mass}
-              onChange={(next) => onChange({ mass: next })}
-            />
-          )}
-        </div>
-      ),
-    )}
-  </div>
-);
+            {isOpen && own.map(show)}
+          </section>
+        );
+      })}
+    </div>
+  );
+};

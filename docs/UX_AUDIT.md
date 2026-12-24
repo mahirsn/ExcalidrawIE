@@ -19,7 +19,7 @@ Dayanak: v0.47.0'ın gerçek tarayıcıda çekilmiş 147 ekran görüntüsü (`e
 
 | # | Bulgu | Önem | Durum |
 | --- | --- | --- | --- |
-| 1 | Telefonda laboratuvar yazıları okunmuyor | büyük | Açık |
+| 1 | Telefonda laboratuvar yazıları okunmuyor | büyük | Değiştirildi: "Büyüt" çizimi üstte, kontrolleri altta 16 px yazıyla gösterir; belge değişmez |
 | 2 | Sayfa panelinde ▲ 1 ▼ gezinme sanılıyor, yer imi iki yerde | büyük | Değiştirildi: taşıma tek düğmenin arkasında, yer imi yalnızca sayfanın köşesinde |
 | 3 | Davranış paneli sıkışık, sözcükleri belirsiz | büyük | Değiştirildi: uzun seçenekler açılır liste, sekmeler "Etkileşim" ve "Animasyon" |
 | 4 | Menüde Excalidraw'ın bağlantıları ve İngilizce satırları | büyük | Bırakıldı: Excalidraw'ın kendi menüsü ve çevirileri |

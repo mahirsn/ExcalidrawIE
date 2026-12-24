@@ -180,7 +180,7 @@ export const createServer = (getNote) => {
 
   tool(
     "add_elements",
-    "Draws: boxes, ellipses and diamonds (`text` goes inside), texts, lines, arrows, freehand strokes, and frames, which hold and clip what has their `frameId`. An arrow with `start` and `end` stays tied to two shapes when they move. All of it is one step, and people can edit and erase it. Later ones are in front. A drawing can move by the laws of physics (100 units are a metre): circles and boxes fall and collide; a line whose end points at the middle of one and stops at its edge is a rod to hang it on, a zigzag line a spring; other lines, flat boxes and what is locked stay, as ground, slopes and walls. `physics` says it where that isn't enough. convert_to_scene makes a lasting simulation of it, which run_scene_test can test; else a person starts it: they select the things and press “Hareket ettir” (Set in motion). For exercises, `behavior` lets things be dragged to their places, tapped to show others, and come step by step, in the interaction mode.",
+    "Draws: boxes, ellipses and diamonds (`text` goes inside), texts, lines, arrows, freehand strokes, and frames, which hold and clip what has their `frameId`. An arrow with `start` and `end` stays tied to two shapes when they move. All of it is one step, and people can edit and erase it. Later ones are in front. A drawing can move by the laws of physics (100 units are a metre): circles and boxes fall and collide; a line whose end points at the middle of one and stops at its edge is a rod to hang it on, a zigzag line a spring; other lines, flat boxes and what is locked stay, as ground, slopes and walls. `physics` says it where that isn't enough. convert_to_scene makes a lasting simulation of it, which run_scene_test can test; else a person starts it: they select the things and press “Hareket ettir” (Set in motion). For light, `optics` makes things sources, mirrors, glass or lenses: draw no rays, they are traced. To show what happens step by step (biology, chemistry, a proof), give things an `animation` and make a scene of them. For exercises, `behavior` lets things be dragged to their places, tapped to show others, and come step by step, in the interaction mode.",
     {
       elements: z
         .array(z.object({ ...addShape, control: controlSchema() }))
@@ -205,37 +205,52 @@ export const createServer = (getNote) => {
             return own;
           });
           draft.add(created.flat(), { behind });
-          elements.forEach(({ frameId, start, end, behavior }, i) => {
-            const [{ id, customData }] = created[i];
-            if (behavior) {
-              // by the names of this call, or the ids of what was there
-              const { target, click } = behavior;
-              draft.set(id, {
-                customData: {
-                  ...customData,
-                  behavior: {
-                    ...behavior,
-                    ...(target && { target: idOf(target) }),
-                    ...(click && {
-                      click: click.map(({ ids, ...action }) => ({
-                        ...action,
-                        ...(ids && { ids: ids.map(idOf) }),
-                      })),
-                    }),
+          elements.forEach(
+            ({ frameId, start, end, behavior, animation }, i) => {
+              const [{ id, customData }] = created[i];
+              if (animation) {
+                const named = (key) => (step) =>
+                  step[key] ? { ...step, [key]: idOf(step[key]) } : step;
+                draft.set(id, {
+                  customData: {
+                    ...customData,
+                    animation: animation
+                      .map(named("to"))
+                      .map(named("along"))
+                      .map(named("hold")),
                   },
-                },
-              });
-            }
-            if (frameId) {
-              draft.putInFrame([id], idOf(frameId));
-            }
-            if (start) {
-              draft.bind(id, "start", idOf(start));
-            }
-            if (end) {
-              draft.bind(id, "end", idOf(end));
-            }
-          });
+                });
+              }
+              if (behavior) {
+                // by the names of this call, or the ids of what was there
+                const { target, click } = behavior;
+                draft.set(id, {
+                  customData: {
+                    ...draft.get(id).customData,
+                    behavior: {
+                      ...behavior,
+                      ...(target && { target: idOf(target) }),
+                      ...(click && {
+                        click: click.map(({ ids, ...action }) => ({
+                          ...action,
+                          ...(ids && { ids: ids.map(idOf) }),
+                        })),
+                      }),
+                    },
+                  },
+                });
+              }
+              if (frameId) {
+                draft.putInFrame([id], idOf(frameId));
+              }
+              if (start) {
+                draft.bind(id, "start", idOf(start));
+              }
+              if (end) {
+                draft.bind(id, "end", idOf(end));
+              }
+            },
+          );
           // tied to things of this call, which all are there now
           elements.forEach(({ control }, i) => {
             if (control) {

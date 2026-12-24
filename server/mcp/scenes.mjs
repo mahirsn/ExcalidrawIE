@@ -20,7 +20,7 @@ export const isScene = (element) =>
 const isPart = ({ id, customData }) => customData?.scenePart === id;
 
 const KINDS =
-  "`kind` says what makes it go: `native_physics` is reckoned by the laws of motion, `interactive_exercise` is dragged and tapped, `analytical_visualization` only follows formulas, `html_simulation` is a page nothing here can look into, `hybrid_simulation` is several of these, `drawing` none. A formula or a page is no proof that something is simulated.";
+  "`kind` says what makes it go: `native_physics` is reckoned by the laws of motion, `native_animation` goes by the steps it was given, `native_optics` traces light by Snell's law and Fresnel's equations, `interactive_exercise` is dragged and tapped, `analytical_visualization` only follows formulas, `html_simulation` is a page nothing here can look into, `hybrid_simulation` is several of these, `drawing` none. A formula or a page is no proof that something is simulated.";
 
 /** the limits are the app's own: see scenes/model.ts there */
 const settings = {
@@ -37,10 +37,32 @@ const settings = {
   trails: z.boolean().optional().describe("shows where things went"),
   arrows: z.boolean().optional().describe("shows how fast things are"),
   seed: z.number().int().min(0).optional().describe("of what is random"),
+  loop: z
+    .boolean()
+    .optional()
+    .describe("an animation begins again when it is over"),
+  stages: z
+    .array(
+      z.object({
+        at: z.number().min(0).max(3600).describe("s since the start"),
+        name: z.string().max(80),
+        waits: z
+          .boolean()
+          .optional()
+          .describe("it stops there until somebody goes on"),
+      }),
+    )
+    .max(40)
+    .optional()
+    .describe("the parts of an animation, which its bar names and goes to"),
 };
 const NUMBERS = {
   weight: [0.05, 50],
   mass: [0.001, 10_000],
+  density: [0.01, 25_000],
+  depth: [0.001, 10],
+  resistance: [0, 5],
+  calming: [0, 20],
   bounce: [0, 1],
   friction: [0, 2],
   staticFriction: [0, 3],
@@ -55,7 +77,7 @@ const NUMBERS = {
   forceY: [-10_000, 10_000],
   torque: [-10_000, 10_000],
 };
-const BEHAVES = ["moves", "stays", "rod", "spring", "rope"];
+const BEHAVES = ["moves", "stays", "rod", "spring", "rope", "fluid"];
 
 const sceneOf = (note, id) => {
   const element = note.get(id);
@@ -107,7 +129,7 @@ export const copiedData = (customData, names) =>
   Object.fromEntries(
     Object.entries(customData).map(([key, value]) => [
       key,
-      ["scene", "scenePart", "behavior", "control"].includes(key)
+      ["scene", "scenePart", "behavior", "control", "animation"].includes(key)
         ? renamed(value, names)
         : value,
     ]),
@@ -199,6 +221,8 @@ export const addSceneTools = ({
             ...(rest.locked && { locked: true }),
             physics: rest.customData?.physics,
             behavior: rest.customData?.behavior,
+            animation: rest.customData?.animation,
+            optics: rest.customData?.optics,
             control: rest.customData?.control,
           })),
         others: all.filter((element) => !isPart(element)).map(({ id }) => id),
@@ -488,6 +512,15 @@ export const addSceneTools = ({
     async (note, input) => {
       sceneOf(note, input.sceneId);
       return json(await ask(note, "step", input));
+    },
+  );
+  tool(
+    "seek_scene",
+    `Goes to a moment of a scene, forward or back, and stops there; tells where everything is then.${ASKED}`,
+    { sceneId, time: z.number().min(0).max(600).describe("s since the start") },
+    async (note, input) => {
+      sceneOf(note, input.sceneId);
+      return json(await ask(note, "seek", input));
     },
   );
   tool(

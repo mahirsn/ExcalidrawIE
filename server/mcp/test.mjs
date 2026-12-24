@@ -228,6 +228,64 @@ test("an exercise: pieces, places and a button", async () => {
       },
     ],
   });
+  const { ids: moving } = await agent("add_elements", {
+    elements: [
+      { id: "ship", type: "ellipse", animation: [{ for: 2, by: [90, 0] }] },
+      {
+        type: "rectangle",
+        behavior: { drag: true },
+        animation: [{ at: 1, hold: "ship" }, { to: "ship" }],
+      },
+    ],
+  });
+  const [ship, load] = moving;
+  const loaded = (await stored()).find(({ id }) => id === load).customData;
+  assert.deepEqual(loaded.animation, [{ at: 1, hold: ship }, { to: ship }]);
+  assert.deepEqual(loaded.behavior, { drag: true });
+  await agent("update_elements", { updates: [{ id: load, animation: null }] });
+  assert.equal(
+    (await stored()).find(({ id }) => id === load).customData.animation,
+    undefined,
+  );
+  await assert.rejects(
+    agent("update_elements", {
+      updates: [{ id: load, animation: [{ fill: "url(x)" }] }],
+    }),
+  );
+  await agent("delete_elements", { ids: moving });
+
+  const bench = await agent("add_elements", {
+    elements: [
+      { id: "f", type: "frame", x: 0, y: 20_000, width: 800, height: 400 },
+      {
+        ...{ id: "lamp", type: "line", frameId: "f" },
+        points: [
+          [50, 20_160],
+          [100, 20_160],
+        ],
+        optics: { is: "source", rays: 5, spread: 10 },
+      },
+      {
+        ...{ id: "lens", type: "line", frameId: "f" },
+        points: [
+          [400, 20_100],
+          [400, 20_300],
+        ],
+        optics: { is: "lens", focal: 100 },
+      },
+    ],
+  });
+  const [lit, , lens] = bench.ids;
+  const { mechanism } = await agent("convert_to_scene", {
+    frameId: lit,
+  });
+  assert.equal(mechanism.kind, "native_optics");
+  await agent("update_elements", { updates: [{ id: lens, optics: null }] });
+  assert.equal(
+    (await stored()).find(({ id }) => id === lens).customData.optics,
+    undefined,
+  );
+  await agent("delete_elements", { ids: [lit], contents: true });
   const [place, piece, hint, button] = ids;
   const of = async (id) =>
     (await stored()).find((element) => element.id === id).customData?.behavior;
@@ -595,7 +653,7 @@ test("scenes: made once, asked on a device, and a drawing again", async () => {
     "validated",
   );
   assert.equal(
-    mechanisms.find(({ id }) => id === "fluid").validation,
+    mechanisms.find(({ id }) => id === "wave").validation,
     "not_implemented",
   );
   await assert.rejects(
@@ -916,7 +974,7 @@ test("schemas that every client can read", async () => {
   );
   test.after(() => client.close());
   const { tools } = await client.listTools();
-  assert.equal(tools.length, 51);
+  assert.equal(tools.length, 52);
   const check = (schema, where) => {
     assert.ok(!("$ref" in schema), `${where} refers to another part`);
     assert.ok(!Array.isArray(schema.items), `${where} is a tuple`);

@@ -69,10 +69,10 @@ const between = (least, most, what) =>
 const physics = z
   .object({
     behaves: z
-      .enum(["moves", "stays", "rod", "spring", "rope"])
+      .enum(["moves", "stays", "rod", "spring", "rope", "fluid"])
       .optional()
       .describe(
-        "shapes: moves or stays; lines: stays (ground), rod, spring, or rope (which only pulls)",
+        "shapes: moves, stays, or fluid (a liquid or gas that fills it; draw it before what floats in it); lines: stays (ground), rod, spring, or rope (which only pulls)",
       ),
     weight: between(
       0.05,
@@ -80,6 +80,22 @@ const physics = z
       "how heavy it is for its size, in kg for each m²; 1 by default",
     ),
     mass: between(0.001, 10_000, "in kg, whatever its size: instead of weight"),
+    density: between(
+      0.01,
+      25_000,
+      "kg/m³, of a body (instead of mass and weight) or a fluid. Water 1000, olive oil 920, mercury 13600, pine 373, oak 710, ice 917, glass 2600, aluminium 2700, iron 7860, air 1.29",
+    ),
+    depth: between(
+      0.001,
+      10,
+      "m into the page, 0.1 by default: volume is area × depth",
+    ),
+    resistance: between(0, 5, "of a fluid: drag coefficient C, 1 by default"),
+    calming: between(
+      0,
+      20,
+      "of a fluid: how fast bobbing dies out, 1/s, 1 by default; 0 for exact laws",
+    ),
     bounce: between(0, 1, "1 loses nothing"),
     friction: between(
       0,
@@ -95,6 +111,12 @@ const physics = z
     stiffness: between(1, 2000, "of a spring, in N/m, 20 by default"),
     damping: between(0, 1000, "of a spring, in N for each m/s"),
     drag: between(0, 1000, "of the air, in N for each m/s"),
+    pulls: between(
+      0,
+      100_000,
+      "pulls all others from afar, as a sun: G·M in m³/s². A circle around it at r needs the speed √(pulls/r); set gravity to 0",
+    ),
+    charge: between(-1000, 1000, "µC; like ones push each other away"),
     speedX: between(-100, 100, "at the start, in m/s to the right"),
     speedY: between(-100, 100, "at the start, in m/s up"),
     spin: between(-100, 100, "at the start, in rad/s clockwise"),
@@ -146,6 +168,132 @@ const behavior = z
   .optional()
   .describe(
     "what it does in the interaction mode; null takes it away. A group acts as one: give it to one of its elements",
+  );
+/** the limits are the app's own: see optics/model.ts there */
+const optics = z
+  .object({
+    is: z
+      .enum(["source", "mirror", "glass", "lens", "wall", "screen"])
+      .describe(
+        "source: light leaves the end of a line, along it, or the middle of a shape; mirror; glass: a closed shape light goes through (prism, slab, ball, water); lens: an ideal thin one, a line or a narrow shape; wall takes all light; screen measures it",
+      ),
+    rays: z.number().int().min(1).max(200).optional(),
+    spread: z
+      .number()
+      .min(-170)
+      .max(360)
+      .optional()
+      .describe("degrees the rays part by; below 0 they come together"),
+    aim: z
+      .number()
+      .min(-180)
+      .max(180)
+      .optional()
+      .describe("degrees the light is turned from its line, up from it"),
+    beam: z
+      .number()
+      .min(0)
+      .max(5000)
+      .optional()
+      .describe("units across which parallel rays start"),
+    wavelength: z
+      .number()
+      .min(0)
+      .max(780)
+      .optional()
+      .describe("nm, e.g. 650 red; 0 is white, which parts in glass with abbe"),
+    intensity: z.number().min(0).max(1).optional(),
+    index: z
+      .number()
+      .min(1)
+      .max(4)
+      .optional()
+      .describe("of glass: refractive index; 1.5 by default, water 1.333"),
+    abbe: z
+      .number()
+      .min(0)
+      .max(100)
+      .optional()
+      .describe(
+        "of glass: Abbe number, smaller parts colors more (flint 36); 0, the default, doesn't",
+      ),
+    absorbs: z
+      .number()
+      .min(0)
+      .max(1)
+      .optional()
+      .describe("of glass: share lost in each 100 units"),
+    focal: z
+      .number()
+      .min(-10_000)
+      .max(10_000)
+      .optional()
+      .describe("of a lens, in units (cm); below 0 it spreads light"),
+    reflects: z
+      .number()
+      .min(0)
+      .max(1)
+      .optional()
+      .describe("of a mirror: the share it gives back; 1 by default"),
+  })
+  .nullable()
+  .optional()
+  .describe(
+    "what it is for light; rays are traced and shown at once, and follow when things are moved; null takes it away",
+  );
+/** the limits are the app's own: see animation/model.ts there */
+const animation = z
+  .array(
+    z.object({
+      at: z.number().min(0).max(3600).optional().describe("s, when it begins"),
+      for: z
+        .number()
+        .min(0)
+        .max(3600)
+        .optional()
+        .describe("s, how long; 0 at once. For hold: 0 is until the end"),
+      ease: z.enum(["smooth", "linear", "in", "out"]).optional(),
+      times: z
+        .number()
+        .int()
+        .min(0)
+        .max(10_000)
+        .optional()
+        .describe("how often, 0 for ever"),
+      back: z.boolean().optional().describe("and back again, each time"),
+      by: z
+        .array(number())
+        .length(2)
+        .optional()
+        .describe("moves by [x, y] from where it is then; y is down"),
+      to: z
+        .string()
+        .max(100)
+        .optional()
+        .describe("its middle goes to the middle of this element"),
+      along: z
+        .string()
+        .max(100)
+        .optional()
+        .describe("goes as this line or freehand stroke does, start to end"),
+      heads: z.boolean().optional().describe("with along: turns with the line"),
+      turn: z.number().min(-36_000).max(36_000).optional().describe("degrees"),
+      scale: z.number().min(0).max(50).optional().describe("to this size"),
+      opacity: z.number().min(0).max(1).optional().describe("0 is not seen"),
+      stroke: color().optional(),
+      fill: color().optional(),
+      hold: z
+        .string()
+        .max(100)
+        .optional()
+        .describe("goes along with this element as if fixed to it"),
+    }),
+  )
+  .max(60)
+  .nullable()
+  .optional()
+  .describe(
+    'its steps in a scene, on one clock: several at the same `at` go together. Something that comes later: {"at":0,"opacity":0}, then {"at":3,"for":0.5,"opacity":1}. A group acts as one: give them to one of its elements. All steps anew; null takes them away',
   );
 const tie = (end) =>
   z
@@ -199,6 +347,8 @@ export const addShape = {
   end: tie("end"),
   physics,
   behavior,
+  animation,
+  optics,
   data,
   x: number().optional(),
   y: number().optional(),
@@ -216,6 +366,8 @@ export const updateShape = {
   end: tie("end"),
   physics,
   behavior,
+  animation,
+  optics,
   data,
   locked: z
     .boolean()
@@ -344,12 +496,18 @@ export const createElements = (shape) => {
   const { type, x = 0, y = 0 } = shape;
   const styled = {
     ...styleProps(shape, type),
-    ...(shape.data || shape.physics || shape.behavior
+    ...(shape.data ||
+    shape.physics ||
+    shape.behavior ||
+    shape.animation ||
+    shape.optics
       ? {
           customData: defined({
             data: shape.data,
             physics: shape.physics,
             behavior: shape.behavior ?? undefined,
+            animation: shape.animation ?? undefined,
+            optics: shape.optics ?? undefined,
           }),
         }
       : {}),
@@ -451,7 +609,13 @@ export const changeElement = (note, { id, ...shape }) => {
     height: shape.height,
   });
   const props = { ...place, ...styleProps(shape, element.type) };
-  if (shape.data || shape.physics || shape.behavior !== undefined) {
+  if (
+    shape.data ||
+    shape.physics ||
+    shape.behavior !== undefined ||
+    shape.animation !== undefined ||
+    shape.optics !== undefined
+  ) {
     const { customData } = element;
     props.customData = defined({
       ...customData,
@@ -463,6 +627,14 @@ export const changeElement = (note, { id, ...shape }) => {
         shape.behavior === undefined
           ? customData?.behavior
           : shape.behavior ?? undefined,
+      animation:
+        shape.animation === undefined
+          ? customData?.animation
+          : shape.animation ?? undefined,
+      optics:
+        shape.optics === undefined
+          ? customData?.optics
+          : shape.optics ?? undefined,
     });
   }
   if (shape.name !== undefined) {
@@ -662,6 +834,8 @@ export const describe = (element) => {
     data: element.customData?.data,
     physics: element.customData?.physics,
     behavior: element.customData?.behavior,
+    animation: element.customData?.animation,
+    optics: element.customData?.optics,
     running: simulation ? !simulation.paused : undefined,
     strokeColor:
       element.strokeColor === "transparent" ? undefined : element.strokeColor,

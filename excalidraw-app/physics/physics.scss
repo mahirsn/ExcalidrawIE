@@ -102,6 +102,33 @@
   }
 }
 
+// what one thing does, beside the drawing instead of over it
+.excalidraw .mms-physics.is-right,
+.excalidraw .mms-physics.is-left {
+  top: calc(4.5rem + var(--sat, 0px));
+  bottom: auto;
+  max-height: calc(100% - 9.5rem - var(--sat, 0px));
+  overflow-y: auto;
+  transform: none;
+
+  > .mms-physics__rules {
+    padding-bottom: 0;
+  }
+}
+
+.excalidraw .mms-physics.is-right {
+  right: 1rem;
+  left: auto;
+}
+
+.excalidraw .mms-physics.is-left {
+  left: 1rem;
+}
+
+.excalidraw:has(.sidebar--docked) .mms-physics.is-right {
+  right: calc(var(--right-sidebar-width) + 1rem);
+}
+
 // above both rows of the editor's own buttons there
 .excalidraw.excalidraw--mobile .mms-physics {
   bottom: 7rem;

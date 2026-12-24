@@ -53,7 +53,7 @@ await run(TABLET, async ({ page, check, open, shot, scene, hold }) => {
     (await rules.locator('[data-rule="weight"]').count()) === 1,
   );
   await shot("group-panel");
-  await page.mouse.click(1100, 300);
+  await page.mouse.click(200, 400);
   await button("Oynat").tap();
   await page.waitForTimeout(4000);
   await shot("group-falls");
@@ -98,6 +98,10 @@ await run(TABLET, async ({ page, check, open, shot, scene, hold }) => {
     JSON.stringify(rope.customData),
   );
   await shot("rope-panel");
+  check(
+    "its panel stands beside it",
+    (await page.locator(".mms-physics.is-right").boundingBox()).x > 600,
+  );
   await button("Oynat").tap();
   await page.waitForTimeout(600);
   await shot("rope-swings");

@@ -2,18 +2,20 @@
  * Physics in the drawing: things that are selected together can fall, roll,
  * swing and hit each other. The engine is loaded when it is first played.
  */
-import { CaptureUpdateAction } from "@excalidraw/excalidraw";
+import { CaptureUpdateAction, getCommonBounds } from "@excalidraw/excalidraw";
 import { useExcalidrawContainer } from "@excalidraw/excalidraw/components/App.context";
 import {
   CloseIcon,
   frameToolIcon,
 } from "@excalidraw/excalidraw/components/icons";
 import { useUIAppState } from "@excalidraw/excalidraw/context/ui-appState";
-import { useEffect, useRef, useState } from "react";
+import clsx from "clsx";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
+import { sideFor } from "../behaviors/beside";
 import { useHostSlot } from "../hostSlot";
 import { canConvert, convertToScene } from "../scenes/convert";
 import { useSceneMessages } from "../scenes/messages";
@@ -59,6 +61,31 @@ const PhysicsBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
   const stage = useRef<Stage | null>(null);
   const loading = useRef(false);
   const gone = useRef(false);
+
+  // found once for each thing: it doesn't jump while one sets it up
+  const side = useMemo(() => {
+    const ids = open?.scene.bodies.find((body) =>
+      body.ids.includes(picked ?? ""),
+    )?.ids ?? [picked];
+    const chosen = api.getSceneElements().filter(({ id }) => ids.includes(id));
+    if (!chosen.length) {
+      return "right";
+    }
+    const { scrollX, scrollY, zoom, width, height } = api.getAppState();
+    const [left, top, right, bottom] = getCommonBounds(chosen);
+    const best = sideFor(
+      [
+        (left + scrollX) * zoom.value,
+        (top + scrollY) * zoom.value,
+        (right + scrollX) * zoom.value,
+        (bottom + scrollY) * zoom.value,
+      ],
+      { width, height },
+      0,
+    );
+    // the bar is at the bottom
+    return best === "left" ? "left" : "right";
+  }, [api, open, picked]);
 
   // away with the editor
   useEffect(() => {
@@ -179,16 +206,20 @@ const PhysicsBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
   );
 
   if (open) {
-    return createPortal(
+    const rules = (picked || gravity) && !viewModeEnabled && (
+      <RulesPanel
+        scene={open.scene}
+        id={gravity ? null : picked}
+        messages={m}
+        onChange={(rules) => change(gravity ? null : picked, rules)}
+      />
+    );
+    // a phone has no place beside the drawing
+    const isBeside =
+      !gravity && !container?.classList.contains("excalidraw--mobile");
+    const bar = (
       <div className="mms-physics Island" role="toolbar" aria-label={m.title}>
-        {(picked || gravity) && !viewModeEnabled && (
-          <RulesPanel
-            scene={open.scene}
-            id={gravity ? null : picked}
-            messages={m}
-            onChange={(rules) => change(gravity ? null : picked, rules)}
-          />
-        )}
+        {!isBeside && rules}
         <div>
           {button(
             playing ? m.pause : m.play,
@@ -218,7 +249,17 @@ const PhysicsBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
           {toggle("arrows", arrowIcon)}
           {button(m.close, CloseIcon, close)}
         </div>
-      </div>,
+      </div>
+    );
+    return createPortal(
+      <>
+        {isBeside && rules && (
+          <div className={clsx("mms-physics Island", `is-${side}`)}>
+            {rules}
+          </div>
+        )}
+        {bar}
+      </>,
       slot,
     );
   }

@@ -154,6 +154,13 @@ await run(
       await page.getByText("Ajan bağla (MCP)").click();
       await take("agents");
     });
+    // a menu that is open is so again after a reload
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    if (await page.locator(".main-menu, .dropdown-menu").count()) {
+      await page.locator(".main-menu-trigger").click();
+    }
+    await page.waitForTimeout(600);
     await page.reload();
     await page.waitForSelector("canvas.interactive", { timeout: 90000 });
     await page.waitForTimeout(800);

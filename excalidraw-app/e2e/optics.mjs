@@ -1,0 +1,223 @@
+/**
+ * Light as a person draws it: a line shines, a mirror gives it back, glass
+ * bends it, and it follows when things are dragged with the editor's own
+ * tools. That the angles are right is tested in optics.test.ts and by the
+ * experiments; here they are measured once more, on the screen.
+ */
+import { TABLET, run } from "./run.mjs";
+
+const SAMPLES = ["Mercekte görüntü", "Kırılma", "Prizmada"];
+
+await run(TABLET, async ({ page, check, open, shot, scene }) => {
+  await open();
+  const drag = async (from, to) => {
+    await page.mouse.move(...from);
+    await page.mouse.down();
+    await page.mouse.move(...to, { steps: 6 });
+    await page.mouse.up();
+    await page.waitForTimeout(250);
+  };
+  const draw = async (key, from, to) => {
+    await page.keyboard.press(key);
+    await drag(from, to);
+  };
+  const LIGHT = ".mms-light-stage";
+  /** Where light is in a column of the screen, top to bottom. */
+  const lit = (x, [top, bottom], stage = LIGHT) =>
+    page.evaluate(
+      ({ x, top, bottom, stage }) => {
+        const canvas = document.querySelector(stage);
+        if (!canvas) {
+          return [];
+        }
+        const ratio = devicePixelRatio;
+        const high = Math.round((bottom - top) * ratio);
+        const { data } = canvas
+          .getContext("2d")
+          .getImageData(
+            Math.round(x * ratio),
+            Math.round(top * ratio),
+            1,
+            high,
+          );
+        const spots = [];
+        let begun = -1;
+        for (let y = 0; y <= high; y++) {
+          const isLit = y < high && data[4 * y + 3] > 60;
+          if (isLit && begun < 0) {
+            begun = y;
+          } else if (!isLit && begun >= 0) {
+            spots.push(top + (begun + y - 1) / 2 / ratio);
+            begun = -1;
+          }
+        }
+        return spots;
+      },
+      { x, top, bottom, stage },
+    );
+
+  // ---- a line shines ----
+  await draw("l", [150, 250], [250, 300]);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("v");
+  await page.locator(".App-toolbar__extra-tools-trigger").tap();
+  await page.getByText("Davranışlar").tap();
+  const panel = page.locator(".mms-behaviors");
+  await panel.getByText("Işık", { exact: true }).tap();
+  const choose = (name) =>
+    panel.getByRole("button", { name, exact: true }).tap();
+  const pick = async (...place) => {
+    await page.keyboard.press("Escape");
+    await page.mouse.click(...place);
+    await page.waitForTimeout(100);
+  };
+  await pick(200, 275);
+  await choose("Kaynak");
+  await page.waitForTimeout(300);
+  await shot("optics-source");
+  const [free] = await lit(450, [320, 600]);
+  check("light goes on where the line points", Math.abs(free - 400) < 2, free);
+
+  // ---- glass bends it ----
+  await draw("r", [400, 200], [600, 600]);
+  await page.keyboard.press("v");
+  await choose("Cam");
+  await page.waitForTimeout(300);
+  await shot("optics-glass");
+  // in at (400, 375) with tan = ½; then sin β = sin α / 1.5
+  const within = Math.asin(Math.sin(Math.atan(0.5)) / 1.5);
+  const inside = (await lit(550, [380, 520]))[0];
+  check(
+    "glass bends it by Snell's law",
+    Math.abs(inside - (375 + 150 * Math.tan(within))) < 2,
+    [inside, 375 + 150 * Math.tan(within)],
+  );
+  const [out] = await lit(700, [380, 600]);
+  const wanted = 375 + 200 * Math.tan(within) + 50;
+  check("and lets it out as it came in", Math.abs(out - wanted) < 2, [
+    out,
+    wanted,
+  ]);
+
+  // ---- with the editor's own hand ----
+  await pick(500, 250);
+  await drag([500, 250], [500, 650]);
+  const [again] = await lit(550, [400, 520]);
+  check("moved away, the way is straight again", Math.abs(again - 450) < 2, [
+    again,
+  ]);
+  await page.keyboard.press("Control+z");
+  await page.waitForTimeout(300);
+  check(
+    "and undo bends it as before",
+    Math.abs((await lit(550, [380, 520]))[0] - inside) < 1,
+  );
+
+  // ---- a mirror ----
+  await draw("l", [850, 620], [1100, 620]);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("v");
+  await pick(1050, 620);
+  check(
+    "a line can't be glass",
+    (await panel.getByRole("button", { name: "Cam", exact: true }).count()) ===
+      0,
+  );
+  await choose("Ayna");
+  await page.waitForTimeout(300);
+  await shot("optics-mirror");
+  // it falls and rises by half a pixel for each
+  const back = await lit(1090, [450, 610]);
+  const meets = 700 + (620 - out) * 2;
+  check(
+    "a mirror gives it back at the same angle",
+    back.some((y) => Math.abs(y - (620 - (1090 - meets) / 2)) < 3),
+    [back, 620 - (1090 - meets) / 2],
+  );
+  check(
+    "only what things are is kept, and no ray",
+    (await scene()).filter((el) => !el.isDeleted).length === 3,
+  );
+  await page.keyboard.press("Control+a");
+  await page.keyboard.press("Delete");
+  await page.waitForTimeout(300);
+  check(
+    "without a source there is no light",
+    (await page.locator(LIGHT).count()) === 0,
+  );
+  await panel.locator('button[title="Kapat"]').tap();
+
+  // ---- the samples ----
+  for (const [number, name] of SAMPLES.entries()) {
+    await page.locator(".App-toolbar__extra-tools-trigger").click();
+    await page.getByRole("menuitem", { name: "Simülasyon ekle" }).click();
+    await page.locator(".mms-sim-dialog .RadioGroup__choice").nth(2).click();
+    await page
+      .locator(".mms-sim-dialog__samples button")
+      .filter({ hasText: name })
+      .click();
+    await page.locator("[data-scene]").first().waitFor();
+    await page.waitForTimeout(1200);
+    await shot(`optics-sample-${number + 1}`);
+    const all = (await scene()).filter((el) => !el.isDeleted);
+    const frame = all.find((el) => el.type === "frame");
+    const view = await page.evaluate(() => {
+      const { scrollX, scrollY, zoom } = JSON.parse(
+        localStorage.getItem("excalidraw-state"),
+      );
+      return { scrollX, scrollY, zoom: zoom.value };
+    });
+    const at = (x, y) => [
+      (frame.x + x + view.scrollX) * view.zoom,
+      (frame.y + y + view.scrollY) * view.zoom,
+    ];
+    if (!number) {
+      const document = JSON.stringify(all);
+      /** the violet spot of the image, on the scene's own canvas */
+      const image = () =>
+        page.evaluate(() => {
+          const canvas = window.document.querySelector(".mms-scene-stage");
+          const { data, width } = canvas
+            .getContext("2d")
+            .getImageData(0, 0, canvas.width, canvas.height);
+          let [found, x, y] = [0, 0, 0];
+          for (let i = 0; i < data.length; i += 4) {
+            if (
+              data[i + 3] > 240 &&
+              Math.abs(data[i] - 156) < 8 &&
+              Math.abs(data[i + 1] - 54) < 8 &&
+              Math.abs(data[i + 2] - 181) < 8
+            ) {
+              found++;
+              x += (i / 4) % width;
+              y += Math.floor(i / 4 / width);
+            }
+          }
+          const ratio = devicePixelRatio;
+          return [x / found / ratio, y / found / ratio];
+        });
+      const near = ([x, y], [px, py]) => Math.hypot(x - px, y - py) < 3;
+      // 1/120 = 1/300 + 1/b: b = 200, and −2/3 as high
+      const first = await image();
+      check("the image is where the formula says", near(first, at(650, 300)), [
+        first,
+        at(650, 300),
+      ]);
+      // the lens is dragged by 60 to the left: a = 240 = b
+      await drag(at(450, 350), at(390, 350));
+      const second = await image();
+      check("it moves with the lens", near(second, at(630, 320)), [
+        second,
+        at(630, 320),
+      ]);
+      await shot("optics-lens-moved");
+      check(
+        "the document hears nothing of it",
+        JSON.stringify((await scene()).filter((el) => !el.isDeleted)) ===
+          document,
+      );
+    }
+    await page.keyboard.press("Control+z");
+    await page.waitForTimeout(400);
+  }
+});

@@ -515,6 +515,81 @@ await run(TABLET, async ({ page, check, open, shot }) => {
     );
   }
 
+  {
+    // a carrier takes a load along a line and lets it go
+    const { ids } = await call("add_elements", {
+      elements: [
+        { type: "frame", id: "f", x: 2000, y: 0, width: 600, height: 400 },
+        {
+          ...{ type: "line", id: "way", frameId: "f" },
+          points: [
+            [2100, 300],
+            [2300, 300],
+            [2300, 100],
+          ],
+        },
+        {
+          ...{ type: "ellipse", id: "carrier", frameId: "f" },
+          ...{ x: 2080, y: 280, width: 40, height: 40 },
+          animation: [{ at: 0, for: 4, along: "way", ease: "linear" }],
+        },
+        {
+          ...{ type: "rectangle", frameId: "f" },
+          ...{ x: 2090, y: 240, width: 20, height: 20 },
+          animation: [
+            { at: 0, for: 2, hold: "carrier" },
+            { at: 3, for: 1, opacity: 0 },
+          ],
+        },
+      ],
+    });
+    const [frame, , carrier, load] = ids;
+    const made = await call("convert_to_scene", {
+      frameId: frame,
+      stages: [
+        { at: 0, name: "Carried" },
+        { at: 2, name: "Let go" },
+      ],
+    });
+    check(
+      "steps somebody gave are told apart from physics",
+      made.mechanism?.kind === "native_animation" &&
+        !made.mechanism.bodies.length,
+      JSON.stringify(made.mechanism),
+    );
+    const seek = async (time) => {
+      const { state } = await call("seek_scene", {
+        sceneId: made.sceneId,
+        time,
+      });
+      return Object.fromEntries(state.animated.map((one) => [one.id, one]));
+    };
+    const [later, sooner] = [await seek(3.5), await seek(1)];
+    check(
+      "an agent goes to any moment, and back",
+      later[carrier].x === 2300 &&
+        later[carrier].y === 150 &&
+        later[load].x === 2300 &&
+        later[load].opacity === 0.5 &&
+        sooner[carrier].x === 2200 &&
+        sooner[load].x === 2200,
+      JSON.stringify([later, sooner]),
+    );
+    const told = await call("run_scene_test", {
+      ...{ sceneId: made.sceneId, steps: 480 },
+      expect: [
+        { of: carrier, property: "y", at: 3, value: 200, tolerance: 0.01 },
+        { of: load, property: "opacity", at: 4, value: 0, tolerance: 0.01 },
+      ],
+    });
+    check(
+      "and tests it like any other",
+      told.measured?.outcome === "passed",
+      JSON.stringify(told.measured?.expected ?? told),
+    );
+    await call("delete_elements", { ids: [frame], contents: true });
+  }
+
   const gone = await call("run_scene_test", { sceneId, steps: 14_400 });
   check(
     "a long test ends, too",

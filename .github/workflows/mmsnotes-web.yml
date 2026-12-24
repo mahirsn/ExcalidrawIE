@@ -34,11 +34,11 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --dir excalidraw-app/pages install --ignore-workspace --frozen-lockfile
       - run: pnpm test:typecheck
-      - run: pnpm exec vitest run excalidraw-app/eraser excalidraw-app/pens excalidraw-app/voice excalidraw-app/shapes excalidraw-app/physics excalidraw-app/scenes excalidraw-app/behaviors excalidraw-app/fullScreen excalidraw-app/writingPad excalidraw-app/penRemote excalidraw-app/links excalidraw-app/documents excalidraw-app/pages
+      - run: pnpm exec vitest run excalidraw-app/eraser excalidraw-app/pens excalidraw-app/voice excalidraw-app/shapes excalidraw-app/physics excalidraw-app/scenes excalidraw-app/behaviors excalidraw-app/animation excalidraw-app/optics excalidraw-app/fullScreen excalidraw-app/writingPad excalidraw-app/penRemote excalidraw-app/links excalidraw-app/documents excalidraw-app/pages
         if: ${{ !cancelled() }}
       - if: ${{ !cancelled() }}
         run: >
-          pnpm exec eslint --max-warnings=0 --ext .ts,.tsx,.mjs excalidraw-app/simulations excalidraw-app/pages excalidraw-app/pens excalidraw-app/eraser excalidraw-app/voice excalidraw-app/update excalidraw-app/room excalidraw-app/shapes excalidraw-app/physics excalidraw-app/scenes excalidraw-app/behaviors excalidraw-app/fullScreen excalidraw-app/writingPad excalidraw-app/penRemote excalidraw-app/links excalidraw-app/documents excalidraw-app/agents excalidraw-app/e2e server/room server/mcp excalidraw-app/App.tsx excalidraw-app/modules.tsx excalidraw-app/toolbarItems.tsx excalidraw-app/phoneMessages.tsx excalidraw-app/native.ts excalidraw-app/editorKeys.ts excalidraw-app/hostSlot.ts excalidraw-app/firstPointer.ts excalidraw-app/renderOverrides.ts excalidraw-app/penButton.ts
+          pnpm exec eslint --max-warnings=0 --ext .ts,.tsx,.mjs excalidraw-app/simulations excalidraw-app/pages excalidraw-app/pens excalidraw-app/eraser excalidraw-app/voice excalidraw-app/update excalidraw-app/room excalidraw-app/shapes excalidraw-app/physics excalidraw-app/scenes excalidraw-app/behaviors excalidraw-app/animation excalidraw-app/optics excalidraw-app/fullScreen excalidraw-app/writingPad excalidraw-app/penRemote excalidraw-app/links excalidraw-app/documents excalidraw-app/agents excalidraw-app/e2e server/room server/mcp excalidraw-app/App.tsx excalidraw-app/modules.tsx excalidraw-app/later.tsx excalidraw-app/toolbarItems.tsx excalidraw-app/phoneMessages.tsx excalidraw-app/native.ts excalidraw-app/editorKeys.ts excalidraw-app/hostSlot.ts excalidraw-app/firstPointer.ts excalidraw-app/renderOverrides.ts excalidraw-app/penButton.ts
 
 
   room:
@@ -119,6 +119,9 @@ jobs:
               test e2e/samples.mjs 8
               test e2e/samples.mjs 9
               test e2e/physics.mjs
+              test e2e/animation.mjs
+              test e2e/animationPanel.mjs
+              test e2e/optics.mjs
               test e2e/behaviors.mjs
               ;;
             drawing)

@@ -242,9 +242,106 @@ await run(TABLET, async ({ page, check, open, shot, scene, hold, fingers }) => {
       (await scene()).at(-1).customData?.physics === undefined,
   );
   await page.keyboard.press("Control+z");
+  await page.keyboard.press("Control+z");
+
+  // ---- a box on water ----
+  const box = async ([x1, y1], [x2, y2]) => {
+    await page.keyboard.press("r");
+    await page.mouse.move(x1, y1);
+    await page.mouse.down();
+    await page.mouse.move(x2, y2, { steps: 5 });
+    await page.mouse.up();
+  };
+  await box([350, 380], [850, 620]);
+  await box([350, 630], [850, 640]);
+  await box([560, 300], [640, 360]);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Control+a");
+  await page.locator(".mms-physics button").first().tap();
+  await stage.waitFor();
+  await page.locator('.mms-physics button[title="Duraklat"]').tap();
+  await page.locator('.mms-physics button[title="Başa dön"]').tap();
+  await page.mouse.click(450, 550);
+  await rules.getByText("Sıvı", { exact: true }).tap();
+  await page.waitForTimeout(400);
+  check(
+    "a box becomes water",
+    (await scene())[0].customData?.physics?.behaves === "fluid" &&
+      (await scene())[0].backgroundColor === "#a5d8ff" &&
+      (
+        await rules.locator('[aria-pressed="true"]').allTextContents()
+      ).join() === "Sıvı,Su",
+    JSON.stringify((await scene())[0].customData),
+  );
+  await page.mouse.click(600, 330);
+  await rules.getByText("Buz", { exact: true }).tap();
+  await page.waitForTimeout(300);
+  await shot("physics-water");
+  const above = await painted(STAGE);
+  await page.locator('.mms-physics button[title="Oynat"]').tap();
+  await page.waitForTimeout(6000);
+  const floats = await painted(STAGE);
+  await shot("physics-floats");
+  // 0.917 of 60 units are under the surface at 380: its top goes from 300 to 375
+  check(
+    "ice floats with 8 % above the water",
+    Math.abs(floats.y1 - above.y1 - 75) < 1.5 &&
+      Math.abs(floats.y2 - above.y2 - 75) < 1.5,
+    JSON.stringify([above, floats]),
+  );
+  await page.locator('.mms-physics button[title="Kapat"]').tap();
+  await page.keyboard.press("Control+a");
+  await page.keyboard.press("Delete");
+
+  // ---- two boxes on a rope over a wheel, the rope by hand ----
+  await page.keyboard.press("o");
+  await page.mouse.move(570, 170);
+  await page.mouse.down();
+  await page.mouse.move(630, 230, { steps: 5 });
+  await page.mouse.up();
+  await box([545, 350], [595, 400]);
+  await box([590, 350], [670, 430]);
+  await page.keyboard.press("p");
+  const rope = [
+    ...Array.from({ length: 18 }, (_, i) => [570 + (i % 2), 365 - i * 9]),
+    ...Array.from({ length: 13 }, (_, i) => [
+      600 - Math.cos((i / 12) * Math.PI) * 31,
+      200 - Math.sin((i / 12) * Math.PI) * 31,
+    ]),
+    ...Array.from({ length: 18 }, (_, i) => [630 - (i % 2), 206 + i * 9]),
+  ];
+  await page.mouse.move(...rope[0]);
+  await page.mouse.down();
+  for (const point of rope) {
+    await page.mouse.move(...point);
+  }
+  await page.mouse.up();
+  await page.keyboard.press("v");
+  await page.keyboard.press("Control+a");
+  await page.locator(".mms-physics button").first().tap();
+  await stage.waitFor();
+  await page.locator('.mms-physics button[title="Duraklat"]').tap();
+  await page.locator('.mms-physics button[title="Başa dön"]').tap();
+  await page.waitForTimeout(200);
+  const hangs = await painted(STAGE);
+  await page.locator('.mms-physics button[title="Oynat"]').tap();
+  let sinks = hangs;
+  for (let i = 0; i < 40 && sinks.y2 < hangs.y2 + 60; i++) {
+    await page.waitForTimeout(40);
+    sinks = await painted(STAGE);
+  }
+  await page.locator('.mms-physics button[title="Duraklat"]').tap();
+  await shot("physics-pulley");
+  check(
+    "the bigger box sinks, the smaller goes up, and the wheel holds them",
+    sinks.y2 >= hangs.y2 + 60 && Math.abs(sinks.x1 - hangs.x1) < 6,
+    JSON.stringify([hangs, sinks]),
+  );
+  await page.locator('.mms-physics button[title="Kapat"]').tap();
+  await page.keyboard.press("Control+a");
+  await page.keyboard.press("Delete");
 
   // ---- on a page of a PDF ----
-  await page.keyboard.press("Control+z");
   await page.locator(".main-menu-trigger").tap();
   await page.getByText("Sayfalar ve PDF").tap();
   await page.locator(".mms-pages-dialog input[data-open-pdf]").setInputFiles({

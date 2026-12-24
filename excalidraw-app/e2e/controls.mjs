@@ -26,7 +26,7 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
       .filter((el) => el.customData?.control)
       .map((el) => [el.customData.control.name, el]),
   );
-  check("the laboratory has its controls", boxes.size === 26, boxes.size);
+  check("the laboratory has its controls", boxes.size === 23, boxes.size);
   check(
     "they are shapes of the drawing, and nothing is a page of its own",
     all.filter((el) => el.customData?.controlShape).length > 60 &&
@@ -117,9 +117,9 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
   await page.waitForTimeout(200);
   const without = await count([47, 158, 68], field);
   check("and gone when that is off", without === 0, without);
-  await tap("again");
+  await button("Başa dön").tap();
   await page.waitForTimeout(200);
-  check("a button puts it back", (await status()) === "ready");
+  check("its bar puts it back", (await status()) === "ready");
 
   // the ramp follows the slider while it is moved
   await slide("theta", 0.5, { hold: true });
@@ -127,9 +127,9 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
   await shot("controls-steep");
   await page.mouse.up();
   check("something is painted", (await live()) > 1000);
-  await tap("go");
+  await button("Oynat").tap();
   await page.waitForTimeout(300);
-  check("a button plays it", (await status()) === "playing");
+  check("and plays it with what was set", (await status()) === "playing");
   await slide("theta", 0.2, { hold: true });
   await page.waitForTimeout(400);
   const held = await page.evaluate(() =>
@@ -143,7 +143,7 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
     )) === held,
   );
   await page.mouse.up();
-  await tap("again");
+  await button("Başa dön").tap();
   check(
     "the document hears nothing of all this",
     JSON.stringify(await there()) === before,

@@ -2,11 +2,15 @@ import { describe, expect, it } from "vitest";
 
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 
-import { fieldOf, layOut } from "./controls";
+import { fieldOf, layOut, renamedPlaces } from "./controls";
 import { readFormula } from "./expression";
+import { handOf } from "./hands";
 import { freePlace } from "./place";
 import { SCENE_SAMPLES } from "./samples";
 import { createSession } from "./session";
+
+import type { Session } from "./session";
+import type { XY } from "./shapes";
 
 /**
  * The bounds are set before anything is measured: 1 % of what a formula says
@@ -767,5 +771,74 @@ describe("the samples", () => {
         "1",
       ),
     ).toBe(true);
+  });
+});
+
+describe("tools to measure with", () => {
+  const at = { x: 0, y: 0, width: 228, height: 48 };
+  const tool = (kind: string, value: string, more = {}) => ({
+    ...control("tool", { kind, value }),
+    ...at,
+    ...more,
+  });
+  const value = (session: Session) => session.nowOf("tool").value;
+
+  it("measures metres and degrees between its ends", () => {
+    expect(
+      value(createSession([tool("ruler", "0,0 300,400")] as any)),
+    ).toBeCloseTo(5, 9);
+    const angle = (ends: string) =>
+      value(createSession([tool("protractor", ends)] as any));
+    expect(angle("0,0 100,0 100,-100")).toBeCloseTo(45, 9);
+    expect(angle("0,0 100,0 -100,-1")).toBeCloseTo(179.427, 3);
+    expect(angle("0,0 100,0 100,100")).toBeCloseTo(45, 9);
+    // what isn't understood is as if it were new
+    expect(
+      value(createSession([tool("ruler", "0,0 nowhere")] as any)),
+    ).toBeCloseTo(2, 9);
+  });
+
+  it("stays on a body, wherever that goes", () => {
+    const ball = drawn({
+      ...{ id: "ball", type: "ellipse", x: 180, y: -20, width: 40, height: 40 },
+      customData: { physics: { behaves: "moves", mass: 1 } },
+    });
+    const session = createSession([ball, tool("ruler", "200,0 @ball")] as any);
+    expect(value(session)).toBeCloseTo(0, 9);
+    for (let i = 0; i < 120; i++) {
+      session.tick();
+    }
+    expect(Number(value(session))).toBeGreaterThan(4.8);
+    expect(Number(value(session))).toBeCloseTo(
+      Number(session.current({ of: "ball", property: "distance" })),
+      1,
+    );
+  });
+
+  it("is had by an end, or by all of it, and leaves the rest to others", () => {
+    const session = createSession([tool("ruler", "0,0 200,0")] as any);
+    const scene = { id: "s", session, boxes: new Map([["tool", at]]) };
+    const drag = (from: XY, to: XY) => {
+      const hand = handOf(scene, null, from, 10)!;
+      const [[given]] = hand.move!(to)!.set!;
+      session.set("tool", given);
+    };
+    drag([202, 3], [302, 3]);
+    expect(value(session)).toBeCloseTo(3, 9);
+    drag([150, 2], [150, 502]);
+    expect(session.nowOf("tool").ends!.map(({ at }) => at)).toEqual([
+      [0, 500],
+      [300, 500],
+    ]);
+    // where it was drawn there is nothing of it any more
+    expect(handOf(scene, null, [100, 20], 10)).toBe(null);
+  });
+
+  it("goes with copies of what it is on", () => {
+    const { value } = renamedPlaces(
+      { kind: "ruler", value: "1,2 @ball" },
+      new Map([["ball", "other"]]),
+    ) as any;
+    expect(value).toBe("1,2 @other");
   });
 });

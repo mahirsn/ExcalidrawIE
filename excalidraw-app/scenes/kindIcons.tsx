@@ -76,6 +76,8 @@ const SHAPES: Record<Kind, ReactNode> = {
       <path d="M12 13.5V10M10 4h4" />
     </>
   ),
+  ruler: <path d="M3 8h18v8H3zM7 8v3M11 8v4M15 8v3M19 8v4" />,
+  protractor: <path d="M4 18h16M4 18 15 6M11.5 18a7 7 0 0 0-2.4-5.3" />,
   field: (
     <path d="M4 7h6M8 5l2 2-2 2M14 7h6M18 5l2 2-2 2M4 17h6M8 15l2 2-2 2M14 17h6M18 15l2 2-2 2" />
   ),

@@ -23,6 +23,7 @@ import { createPlayer, TICK } from "./player";
 import { findProperty, isKnownProperty } from "./properties";
 import { changed, joined, placeOf as drawnAt } from "./start";
 import { controlsOf, physicsOfThings, thingsOf } from "./things";
+import { endsOfTool, isTool, isToolValue, measureOf } from "./tools";
 
 import type { Look, Timeline } from "../animation/timeline";
 import type { Play } from "../behaviors/play";
@@ -37,6 +38,7 @@ import type { Formula, Many } from "./expression";
 import type { Player, SceneState } from "./player";
 import type { Action, Context, Property, Vector } from "./properties";
 import type { Change } from "./start";
+import type { Tool } from "./tools";
 
 /** a graph takes a point at every so many steps */
 const EVERY = 4;
@@ -76,6 +78,8 @@ export type Session = {
   /** Where things are, by element; what isn't in it is where it was drawn. */
   places(): Map<string, Matrix>;
   nowOf(id: string): Now;
+  /** the body whose middle is nearest there, if one is that near */
+  bodyNear(at: XY, reach: number): string | null;
   /** What a property is at this moment. */
   current(place: Place): Value | null;
   set(id: string, value: Value, axis?: "x" | "y"): void;
@@ -146,6 +150,11 @@ export const createSession = (
   const controls = controlsOf(elements);
   const things = thingsOf(elements);
   const byId = new Map(things.map((element) => [element.id, element]));
+  const boxes = new Map(
+    elements
+      .filter(({ id }) => controls.has(id))
+      .map((element) => [element.id, element]),
+  );
   const drawn = physicsOfThings(things);
   const physical = new Set([
     ...(drawn?.bodies ?? []).flatMap(({ ids }) => ids),
@@ -228,6 +237,9 @@ export const createSession = (
       return options.some((option) => option.value === value)
         ? value
         : values.get(id)!;
+    }
+    if (isTool(kind)) {
+      return axis === "x" && isToolValue(kind, value) ? value : values.get(id)!;
     }
     return kind === "value" ? numberOf(value) || 0 : numberOf(value) !== 0;
   };
@@ -668,12 +680,27 @@ export const createSession = (
     ];
 
   const asked = new Set<string>();
+  const middleOf = (id: string): XY | null => {
+    const body = player.motion?.read(id);
+    const element = byId.get(id);
+    return body
+      ? [body.at[0] * 100, body.at[1] * 100]
+      : timeline?.pose(id, player.time())?.middle ??
+          (element
+            ? [element.x + element.width / 2, element.y + element.height / 2]
+            : null);
+  };
+  const endsNow = (id: string, kind: Tool) =>
+    endsOfTool(kind, values.get(id), boxes.get(id)!, middleOf);
   const valueOf = (id: string): Value | null => {
     const control = controls.get(id);
     if (!control) {
       return null;
     }
     const own = values.get(id)!;
+    if (isTool(control.kind)) {
+      return measureOf(control.kind, endsNow(id, control.kind));
+    }
     if (asked.has(id) || cyclic.has(id)) {
       return own;
     }
@@ -1104,8 +1131,21 @@ export const createSession = (
             ? shown({ from: id, control, binding: both }, current(both.to[0]))
             : valueOf(id),
         valueY: valuesY.get(id),
+        ...(isTool(control.kind) && { ends: endsNow(id, control.kind) }),
         ...(broke && DISPLAYS.includes(control.kind) && { broken: true }),
       };
+    },
+    bodyNear: (at, reach) => {
+      settle();
+      const [nearest] = (player.physics?.bodies ?? [])
+        .flatMap(({ ids: [id] }) => {
+          const middle = middleOf(id);
+          return middle
+            ? { id, far: Math.hypot(middle[0] - at[0], middle[1] - at[1]) }
+            : [];
+        })
+        .sort((a, b) => a.far - b.far);
+      return nearest?.far <= reach ? nearest.id : null;
     },
     current: (place) => {
       settle();

@@ -71,6 +71,8 @@ const en = {
   kind_graph: "Graph",
   kind_stopwatch: "Stopwatch",
   kind_field: "Field",
+  kind_ruler: "Ruler",
+  kind_protractor: "Protractor",
 };
 
 export type SceneMessages = typeof en;
@@ -146,6 +148,8 @@ const tr: SceneMessages = {
   kind_graph: "Grafik",
   kind_stopwatch: "Kronometre",
   kind_field: "Alan",
+  kind_ruler: "Cetvel",
+  kind_protractor: "Açıölçer",
 };
 
 export const useSceneMessages = () =>

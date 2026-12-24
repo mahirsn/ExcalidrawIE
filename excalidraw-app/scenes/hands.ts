@@ -12,6 +12,8 @@ import {
   valueAt,
 } from "./controls";
 
+import { isTool, partAt, writeEnds } from "./tools";
+
 import type { Control, Value } from "./controls";
 import type { Session } from "./session";
 import type { Box, XY } from "./shapes";
@@ -60,8 +62,40 @@ export const handOf = (
       };
     }
   }
+  // tools lie anywhere, not only where they were drawn
+  for (const [id, box] of [...boxes].reverse()) {
+    const { kind } = session.controls.get(id)!;
+    const ends = isTool(kind) ? session.nowOf(id).ends! : [];
+    const part = ends.length ? partAt(ends, at, miss) : null;
+    if (part === null) {
+      continue;
+    }
+    return {
+      ...{ control: id, kind },
+      move: (to) => {
+        const [dx, dy] = [to[0] - at[0], to[1] - at[1]];
+        const next = ends.map((end, i) => {
+          if (part !== "all" && part !== i) {
+            return end;
+          }
+          const place: XY = [end.at[0] + dx, end.at[1] + dy];
+          const on =
+            part === "all"
+              ? null
+              : session.bodyNear(place, Math.max(10, miss / 2));
+          return { at: place, on };
+        });
+        return { set: [[writeEnds(next, box)]] };
+      },
+    };
+  }
   const hits = (by: number) =>
-    [...boxes].reverse().find(([, box]) => isIn(box, at, by));
+    [...boxes]
+      .reverse()
+      .find(
+        ([one, box]) =>
+          !isTool(session.controls.get(one)!.kind) && isIn(box, at, by),
+      );
   const [id, box] = hits(0) ?? hits(miss / 2) ?? [];
   if (!id || !box) {
     return null;

@@ -16,6 +16,7 @@ import {
 import { DISPLAYS, NUMERIC, readControl } from "./controls";
 import { useSceneMessages } from "./messages";
 import { findProperty } from "./properties";
+import { isTool } from "./tools";
 
 import type { Control, Value } from "./controls";
 import type { Property } from "./properties";
@@ -236,7 +237,7 @@ export const ControlPanel = ({
           />
         )}
         {more &&
-          DISPLAYS.includes(kind) &&
+          (DISPLAYS.includes(kind) || isTool(kind)) &&
           kind !== "graph" &&
           kind !== "stopwatch" &&
           numberField("digits")}
@@ -339,14 +340,16 @@ export const ControlPanel = ({
         </div>
       ))}
       <div>
-        <button
-          type="button"
-          className="is-main"
-          onClick={() => onPick({ control: box.id, of: [] })}
-        >
-          {LinkIcon}
-          {m.pick}
-        </button>
+        {!isTool(kind) && (
+          <button
+            type="button"
+            className="is-main"
+            onClick={() => onPick({ control: box.id, of: [] })}
+          >
+            {LinkIcon}
+            {m.pick}
+          </button>
+        )}
         <button
           type="button"
           aria-expanded={more}

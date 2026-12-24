@@ -15,6 +15,7 @@ import {
   type Shape,
   type XY,
 } from "./shapes";
+import { drawTool, endsOfTool, isTool, isToolValue, measureOf } from "./tools";
 
 export const KINDS = [
   "slider",
@@ -33,6 +34,8 @@ export const KINDS = [
   "graph",
   "stopwatch",
   "field",
+  "ruler",
+  "protractor",
 ] as const;
 export type Kind = typeof KINDS[number];
 export type Value = number | boolean | string;
@@ -132,6 +135,8 @@ export const SIZES: Record<Kind, readonly [number, number]> = {
   graph: [340, 220],
   stopwatch: [170, 52],
   field: [400, 300],
+  ruler: [228, 48],
+  protractor: [180, 130],
 };
 export const sizeOf = (
   kind: Kind,
@@ -244,6 +249,10 @@ export const readControl = (customData: unknown): Control | null => {
     ? valueOf(given.value, options[0]?.value ?? "")
     : kind === "value"
     ? within(given.value, -1e9, 1e9, 0)
+    : isTool(kind)
+    ? isToolValue(kind, given.value)
+      ? (given.value as string)
+      : ""
     : 0;
   return {
     kind,
@@ -257,7 +266,9 @@ export const readControl = (customData: unknown): Control | null => {
     minY,
     maxY,
     step,
-    unit: textOf(given.unit, 20),
+    unit:
+      textOf(given.unit, 20) ||
+      (kind === "ruler" ? "m" : kind === "protractor" ? "°" : ""),
     digits: Math.round(
       within(
         given.digits,
@@ -265,6 +276,8 @@ export const readControl = (customData: unknown): Control | null => {
         8,
         step > 0 && numeric
           ? Math.max(0, Math.min(4, Math.ceil(-Math.log10(step) - 1e-9)))
+          : kind === "protractor"
+          ? 1
           : 2,
       ),
     ),
@@ -351,6 +364,14 @@ export const renamedPlaces = (
   const { bindings, series, across } = given;
   return {
     ...given,
+    // the ends of a tool that are on things
+    ...(isTool(given.kind) &&
+      typeof given.value === "string" && {
+        value: given.value.replace(
+          /@([\w-]+)/g,
+          (_, id: string) => `@${idOf(id)}`,
+        ),
+      }),
     ...(Array.isArray(bindings) && {
       bindings: bindings.map((binding) =>
         isRecord(binding)
@@ -453,6 +474,8 @@ export type Now = {
   open?: boolean;
   /** of a graph: points of each series, in the units of its axes */
   points?: readonly (readonly XY[])[];
+  /** of a tool to measure with */
+  ends?: readonly { at: XY; on: string | null }[];
   /** what a display shows isn't there */
   broken?: boolean;
 };
@@ -552,6 +575,15 @@ export const listRowOf = (box: Box, index: number): Box => ({
 export const layOut = (control: Control, box: Box, now: Now): Shape[] => {
   const { kind, label, color, unit, digits, min, max, log, options } = control;
   const { x, y, width, height } = box;
+  if (isTool(kind)) {
+    const ends = now.ends ?? endsOfTool(kind, control.value, box);
+    const words = written(measureOf(kind, ends), digits, unit);
+    return [
+      // only to have hold of it in the drawing
+      { kind: "box", ...box, round: true, thick: 0 },
+      ...drawTool(kind, ends, words, color),
+    ];
+  }
   const shapes: Shape[] = [
     {
       kind: "box",

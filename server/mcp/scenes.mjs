@@ -40,6 +40,14 @@ const settings = {
     .boolean()
     .optional()
     .describe("the edges of the frame stop bodies, so nothing gets lost"),
+  fieldLines: z
+    .boolean()
+    .optional()
+    .describe("draws the field lines of what has a charge"),
+  potentials: z
+    .boolean()
+    .optional()
+    .describe("draws lines of equal potential around charges"),
   seed: z.number().int().min(0).optional().describe("of what is random"),
   loop: z
     .boolean()
@@ -75,6 +83,11 @@ const NUMBERS = {
   damping: [0, 1000],
   drag: [0, 1000],
   dragSquared: [0, 1000],
+  pulls: [0, 100_000],
+  charge: [-1000, 1000],
+  magnetic: [-1_000_000, 1_000_000],
+  electricX: [-10_000_000, 10_000_000],
+  electricY: [-10_000_000, 10_000_000],
   speedX: [-100, 100],
   speedY: [-100, 100],
   spin: [-100, 100],
@@ -86,7 +99,16 @@ const NUMBERS = {
   motorTorque: [0, 10_000],
   teeth: [3, 500],
 };
-const BEHAVES = ["moves", "stays", "rod", "spring", "rope", "fluid", "hinge"];
+const BEHAVES = [
+  "moves",
+  "stays",
+  "rod",
+  "spring",
+  "rope",
+  "fluid",
+  "hinge",
+  "field",
+];
 
 const sceneOf = (note, id) => {
   const element = note.get(id);
@@ -107,6 +129,8 @@ const summary = (note, frame) => {
     trails,
     arrows,
     walls = false,
+    fieldLines = false,
+    potentials = false,
     seed,
   } = frame.customData.scene;
   const { x, y, width, height } = frame;
@@ -117,6 +141,7 @@ const summary = (note, frame) => {
     parts: inside(note, frame.id).filter(isPart).length,
     kind: mechanismOf(inside(note, frame.id).filter(isPart)).kind,
     ...{ autoplay, speed, trails, arrows, walls, seed },
+    ...{ fieldLines, potentials },
   };
 };
 

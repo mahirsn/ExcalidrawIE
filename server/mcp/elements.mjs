@@ -69,10 +69,19 @@ const between = (least, most, what) =>
 const physics = z
   .object({
     behaves: z
-      .enum(["moves", "stays", "rod", "spring", "rope", "fluid", "hinge"])
+      .enum([
+        "moves",
+        "stays",
+        "rod",
+        "spring",
+        "rope",
+        "fluid",
+        "hinge",
+        "field",
+      ])
       .optional()
       .describe(
-        "shapes: moves, stays, or fluid (a liquid or gas that fills it; draw it before what floats in it), or hinge (small, drawn last on top: it holds the two upper bodies it lies on to each other, or the only one to the page); lines: stays (ground), rod, spring, or rope (which only pulls)",
+        "shapes: moves, stays, or fluid (a liquid or gas that fills it; draw it before what floats in it), or hinge (small, drawn last on top: it holds the two upper bodies it lies on to each other, or the only one to the page), or field (a zone that does nothing but act on the charges in it, see `magnetic`, `electricX` and `electricY`; draw it first); lines: stays (ground), rod, spring, or rope (which only pulls)",
       ),
     weight: between(
       0.05,
@@ -122,6 +131,13 @@ const physics = z
       "pulls all others from afar, as a sun: G·M in m³/s². A circle around it at r needs the speed √(pulls/r); set gravity to 0",
     ),
     charge: between(-1000, 1000, "µC; like ones push each other away"),
+    magnetic: between(
+      -1_000_000,
+      1_000_000,
+      "of a field: T out of the page, negative into it. r = m·v/(q·B): with 0.01 kg, 1000 µC and 2 m/s, 20 T make a circle of 1 m",
+    ),
+    electricX: between(-10_000_000, 10_000_000, "of a field: V/m to the right"),
+    electricY: between(-10_000_000, 10_000_000, "of a field: V/m up"),
     speedX: between(-100, 100, "at the start, in m/s to the right"),
     speedY: between(-100, 100, "at the start, in m/s up"),
     spin: between(-100, 100, "at the start, in rad/s clockwise"),

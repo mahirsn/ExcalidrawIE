@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 
 import acceptance from "./fixtures/acceptance.json";
+import { bound, choicesFor } from "./bind";
 import { measure } from "./measure";
 import {
   adoptCopies,
@@ -16,6 +17,7 @@ import {
   setParts,
 } from "./model";
 import { createPlayer, TICK } from "./player";
+import { createSession } from "./session";
 
 const G = 9.81;
 
@@ -432,5 +434,44 @@ describe("a label", () => {
     });
     const scene = physicsOf([{ ...ball, groupIds: ["g"] } as any, text]);
     expect(scene?.bodies[0].ids).toEqual([ball.id, "t"]);
+  });
+});
+
+describe("a control that is tied by hand", () => {
+  const ball = make("ellipse", "ball", [0, 0, 40, 40]);
+  const knob = (control: {}) =>
+    make("rectangle", "knob", [0, 200, 120, 140], undefined, {
+      strokeColor: "#1e1e1e",
+      customData: { control: { kind: "knob", name: "k1", ...control } },
+    });
+  const tie = (control: {}, id: string) => {
+    const session = createSession([ball, knob(control)]);
+    const property = choicesFor(session, "knob", ["ball"]).find(
+      (one) => one.id === id,
+    )!;
+    return { ...control, ...bound(session, "knob", ["ball"], property, false) };
+  };
+
+  it("counts as the first property does", () => {
+    const { min, max, digits, bindings } = tie({}, "x");
+    expect(max! - min!).toBeGreaterThan(100);
+    expect(digits).toBe(0);
+    expect(bindings![0].range).toBeUndefined();
+  });
+
+  it("goes from end to end of one that counts otherwise", () => {
+    const across = { ...tie({}, "x"), min: 0, max: 1000, value: 668 };
+    const both = tie(across, "friction");
+    expect(both.bindings![1].range).toEqual([0, 1]);
+    const session = createSession([ball, knob(both)]);
+    expect(session.current({ of: "ball", property: "friction" })).toBeCloseTo(
+      0.668,
+      5,
+    );
+  });
+
+  it("gives one that counts alike the same number", () => {
+    const { bindings } = tie(tie({}, "friction"), "staticFriction");
+    expect(bindings![1].range).toBeUndefined();
   });
 });

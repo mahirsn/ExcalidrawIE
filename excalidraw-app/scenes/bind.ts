@@ -227,6 +227,20 @@ const lyingOn = (session: Session, id: string) => {
     .map(({ ids }) => ids[0]);
 };
 
+const decimalsOf = (step: number) =>
+  Math.min(4, Math.max(0, Math.ceil(-Math.log10(step) - 1e-9)));
+
+/**
+ * Whether the numbers of a control mean something to one more property. Else
+ * its whole way is the whole way of that, as 0 to 1000 is no friction.
+ */
+const fits = ({ unit, min, max }: Control, property: Property) =>
+  property.type !== "number" ||
+  ((property.unit ?? "") === (unit ?? "") &&
+    min >= property.min &&
+    max <= property.max &&
+    max - min >= (property.max - property.min) / 10);
+
 /**
  * Ties a control to a property. The first one it is tied to also tells what
  * it is called, in which unit it counts and how far it goes.
@@ -273,6 +287,9 @@ export const bound = (
       ? "both"
       : "write",
     ...(others.length && { with: others }),
+    ...(bindings.length &&
+      NUMERIC.includes(kind) &&
+      !fits(control, property) && { range: [property.min, property.max] }),
   };
   const usual =
     session.current(places[0]) ?? property.usual(session.context, of);
@@ -304,6 +321,7 @@ export const bound = (
           min: property.min,
           max: property.max,
           step: property.step,
+          digits: decimalsOf(property.step),
           value: onStep(
             Number(usual) || 0,
             property.min,

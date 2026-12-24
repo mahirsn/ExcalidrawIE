@@ -190,24 +190,49 @@ const behavior = z
 const wave = z
   .object({
     is: z
-      .enum(["tank", "source", "barrier", "medium", "probe"])
+      .enum(["tank", "source", "barrier", "medium", "probe", "string"])
       .describe(
-        "tank: a rectangle that is water seen from above, behind all others; the others go in it. source: a line sends straight waves, another shape round ones from its middle; barrier: throws waves back, leave gaps between lines as slits; medium: a closed shape where waves are slower or faster; probe measures them at its middle",
+        "tank: a rectangle that is water seen from above, behind all others; the others go in it. source: a line sends straight waves, another shape round ones from its middle; barrier: throws waves back, leave gaps between lines as slits; medium: a closed shape where waves are slower or faster; probe measures them at its middle; string: a line whose first point is swung, with waves along it. Bends in the line are how it is plucked: with `swing` 0 it starts from that shape. A probe near it measures it, in cm",
       ),
     speed: z
       .number()
       .min(0.05)
       .max(5)
       .optional()
-      .describe("m/s, of a tank (1 by default) or a medium; 100 units are 1 m"),
-    damping: z.number().min(0).max(5).optional().describe("of a tank, 1/s"),
+      .describe(
+        "m/s, of a tank (1 by default), a medium or a string; 100 units are 1 m",
+      ),
+    damping: z
+      .number()
+      .min(0)
+      .max(5)
+      .optional()
+      .describe("of a tank or a string, 1/s"),
+    swing: z
+      .number()
+      .min(0)
+      .max(100)
+      .optional()
+      .describe(
+        "cm to each side, of the first point of a string, 15 by default",
+      ),
+    once: z
+      .boolean()
+      .optional()
+      .describe("of a string: a single bump, 1 / frequency long"),
+    end: z
+      .enum(["fixed", "loose", "open"])
+      .optional()
+      .describe(
+        "of a string, its last point: fixed (default) sends waves back upside down, loose as they came, open sends nothing back",
+      ),
     frequency: z
       .number()
       .min(0)
       .max(10)
       .optional()
       .describe(
-        "Hz, of a source, 2 by default; speed / frequency is the wavelength: keep it over a 25th of the tank",
+        "Hz, of a source or a string, 2 by default; speed / frequency is the wavelength: keep it over a 25th of the tank",
       ),
     amplitude: z.number().min(0).max(10).optional().describe("of a source"),
     phase: z.number().min(-360).max(360).optional().describe("degrees"),

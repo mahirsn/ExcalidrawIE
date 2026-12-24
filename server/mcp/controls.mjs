@@ -83,7 +83,11 @@ const controlShape = () => ({
     .optional()
     .describe("what formulas call it"),
   label: z.string().max(80).optional(),
-  value: value().optional().describe("at the start"),
+  value: value()
+    .optional()
+    .describe(
+      'at the start. Of a ruler: its two ends, and of a protractor: its corner and the ends of both arms, each as "x,y" from the left top corner of its box or as "@id" of a body, on which it stays: "14,34 @ball"',
+    ),
   valueY: number().optional(),
   min: number().optional(),
   max: number().optional(),
@@ -225,7 +229,7 @@ export const drawControl = (draft, id) => {
   });
   draft.set(id, {
     ...lookOf(own),
-    roundness: { type: 3 },
+    roundness: { type: 3, value: 12 },
     groupIds,
     customData: { ...box.customData, drawn: drawnKey(box, control) },
   });

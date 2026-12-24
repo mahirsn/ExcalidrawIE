@@ -17,6 +17,7 @@ import { useSetAtom } from "./app-jotai";
 import { BehaviorMenuItem, Behaviors } from "./behaviors";
 import { DocumentBar } from "./documents";
 import { Eraser } from "./eraser";
+import { Ergonomics, ErgonomicsItems } from "./ergonomics";
 import { FullScreen, FullScreenItem } from "./fullScreen";
 import { Ink } from "./ink";
 import { TextLinks } from "./links";
@@ -85,6 +86,7 @@ export const Modules = ({
     <WritingPad excalidrawAPI={excalidrawAPI} />
     <TextLinks excalidrawAPI={excalidrawAPI} />
     <FullScreen />
+    <Ergonomics />
     <PhoneMessages excalidrawAPI={excalidrawAPI} />
     <ToolbarItems items={TOOLS} />
     <Updates />
@@ -112,6 +114,7 @@ export const ModulePreferences = () => {
   return (
     <>
       <MainMenu.Separator />
+      <ErgonomicsItems />
       <MainMenu.Item icon={MagicIcon} onSelect={() => openAgents(true)}>
         {agents.title}
       </MainMenu.Item>

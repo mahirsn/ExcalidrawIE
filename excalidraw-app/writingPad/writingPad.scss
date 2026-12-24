@@ -1,6 +1,6 @@
 .excalidraw .mms-pad {
   position: absolute;
-  bottom: 4.5rem;
+  bottom: calc(4.5rem + var(--mms-low, 0px));
   left: 50%;
   z-index: var(--zIndex-layerUI);
   box-sizing: border-box;
@@ -88,7 +88,7 @@
 
 // above both rows of the editor's own buttons there, and the pens
 .excalidraw.excalidraw--mobile .mms-pad {
-  bottom: 10.5rem;
+  bottom: calc(10.5rem + var(--mms-low, 0px));
 }
 
 // it would push the pens over the pad

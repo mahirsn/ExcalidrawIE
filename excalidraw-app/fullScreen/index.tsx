@@ -1,32 +1,47 @@
 /**
  * The whole screen for the paper, as in Samsung Notes: the bar with the menu
  * and the name goes, and Android's status bar with it. The tools stay, so one
- * can go on writing, and a button in the corner brings everything back.
+ * can go on writing, and a button in the corner brings everything back. Not
+ * pinned, they go too while one writes, and a tap at the top brings them back.
  */
 import { useExcalidrawContainer } from "@excalidraw/excalidraw/components/App.context";
-import { fullscreenIcon } from "@excalidraw/excalidraw/components/icons";
+import {
+  collapseDownIcon,
+  fullscreenIcon,
+  PinIcon,
+} from "@excalidraw/excalidraw/components/icons";
 import { useI18n } from "@excalidraw/excalidraw/i18n";
 import {
   MainMenu,
   Region,
   useEditorInterface,
 } from "@excalidraw/excalidraw/index";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
-import { atom, useAtom, useSetAtom } from "../app-jotai";
+import { useAtom, useSetAtom } from "../app-jotai";
+import { useClosing } from "../overlay";
 import { isNativeApp, setFullScreen } from "../native";
 
 import { leaveIcon } from "./icons";
+import { fullScreenAtom, toolsPinnedAtom } from "./state";
 
 import "./fullScreen.scss";
 
-const fullScreenAtom = atom(false);
-
 const useMessages = () =>
   useI18n().langCode.startsWith("tr")
-    ? { enter: "Tam ekran", leave: "Tam ekrandan çık" }
-    : { enter: "Full screen", leave: "Leave full screen" };
+    ? {
+        enter: "Tam ekran",
+        leave: "Tam ekrandan çık",
+        pin: "Araçlar sabit kalsın",
+        show: "Araçları göster",
+      }
+    : {
+        enter: "Full screen",
+        leave: "Leave full screen",
+        pin: "Keep the tools in place",
+        show: "Show the tools",
+      };
 
 /** A phone has no room for the button. */
 export const FullScreenItem = () => {
@@ -44,6 +59,38 @@ export const FullScreen = () => {
   const [full, setFull] = useAtom(fullScreenAtom);
   const { container } = useExcalidrawContainer();
   const m = useMessages();
+  const phone = useEditorInterface().formFactor === "phone";
+  const [pinned, setPinned] = useAtom(toolsPinnedAtom);
+  const [away, setAway] = useState(false);
+
+  // they go when the canvas is touched, not by themselves under a hand
+  const goes = full && !pinned && !phone;
+  useEffect(() => {
+    if (!goes || !container) {
+      return;
+    }
+    const hide = (event: PointerEvent) => {
+      if (
+        event.target instanceof HTMLCanvasElement &&
+        event.target.classList.contains("interactive")
+      ) {
+        setAway(true);
+      }
+    };
+    container.addEventListener("pointerdown", hide, true);
+    return () => {
+      container.removeEventListener("pointerdown", hide, true);
+      setAway(false);
+    };
+  }, [goes, container]);
+  const isAway = goes && away;
+  useEffect(() => {
+    container?.classList.toggle("mms-tools-away", isAway);
+    return () => container?.classList.remove("mms-tools-away");
+  }, [container, isAway]);
+
+  // the browser has its own way out with Escape
+  useClosing(full, () => setFull(false), { escape: false });
 
   // the next note begins with its bar
   useEffect(() => () => setFull(false), [setFull]);
@@ -99,15 +146,41 @@ export const FullScreen = () => {
   }
   return container
     ? createPortal(
-        <button
-          type="button"
-          className="mms-full-screen"
-          title={m.leave}
-          aria-label={m.leave}
-          onClick={() => setFull(false)}
-        >
-          {leaveIcon}
-        </button>,
+        <>
+          {isAway && (
+            <button
+              type="button"
+              className="mms-tools-show"
+              title={m.show}
+              aria-label={m.show}
+              onClick={() => setAway(false)}
+            >
+              {collapseDownIcon}
+            </button>
+          )}
+          <div className="mms-full-screen">
+            {!phone && (
+              <button
+                type="button"
+                title={m.pin}
+                aria-label={m.pin}
+                aria-pressed={pinned}
+                onClick={() => setPinned(!pinned)}
+              >
+                {PinIcon}
+              </button>
+            )}
+            <button
+              type="button"
+              className="mms-full-screen__leave"
+              title={m.leave}
+              aria-label={m.leave}
+              onClick={() => setFull(false)}
+            >
+              {leaveIcon}
+            </button>
+          </div>
+        </>,
         container,
       )
     : null;

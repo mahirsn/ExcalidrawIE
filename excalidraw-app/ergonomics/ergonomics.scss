@@ -1,0 +1,78 @@
+.excalidraw.mms-tools-low {
+  // what else is at the bottom goes above the tools
+  --mms-low: 3.75rem;
+
+  .exc-region-column-center {
+    justify-content: flex-end;
+    padding-bottom: 0.75rem;
+  }
+
+  .exc-region-top-center > .mms-pens-slot {
+    top: auto;
+    bottom: calc(100% + 0.5rem);
+  }
+
+  .mms-pens .mms-pens__size,
+  .mms-pens .mms-pens__edit {
+    top: auto;
+    bottom: calc(100% + 0.5rem);
+  }
+
+  &.mms-tools-away .exc-region-top-center {
+    translate: 0 14rem;
+  }
+
+  .mms-tools-show {
+    top: auto;
+    bottom: 0;
+    border-radius: var(--border-radius-lg) var(--border-radius-lg) 0 0;
+
+    svg {
+      rotate: 180deg;
+    }
+  }
+}
+
+// a left hand lies on the left: what is set for a tool is at the right
+.excalidraw.mms-left-handed {
+  .exc-region-columns {
+    position: relative;
+  }
+
+  .exc-region-center-left {
+    position: absolute;
+    top: 3.25rem;
+    right: 0;
+    width: max-content;
+    max-height: calc(100% - 4.25rem);
+    contain: none;
+  }
+
+  .mms-control {
+    right: calc(1rem + 5rem);
+    left: auto;
+  }
+
+  .mms-physics.is-left {
+    left: 1rem;
+  }
+
+  .mms-physics.is-right {
+    right: calc(1rem + var(--mms-taken, 0px));
+  }
+
+  .mms-behaviors[data-side="left"] {
+    left: 1rem;
+  }
+
+  .mms-behaviors[data-side="right"] {
+    right: 6rem;
+  }
+}
+
+// no keyboard, no keys to be told of
+@media (pointer: coarse) {
+  .excalidraw .dropdown-menu-item__shortcut {
+    display: none;
+  }
+}

@@ -150,6 +150,7 @@ jobs:
               test e2e/writingPad.mjs phone
               test e2e/penRemote.mjs
               test e2e/penBar.mjs
+              test e2e/ergonomics.mjs
               test e2e/voice.mjs
               test e2e/update.mjs
               test e2e/big.mjs 300

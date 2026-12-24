@@ -19,7 +19,7 @@ await run(
       }
       await page.waitForTimeout(800);
     };
-    const leave = page.locator(".mms-full-screen");
+    const leave = page.locator(".mms-full-screen__leave");
     const toolsBefore = await page.locator(".App-toolbar").boundingBox();
     await enter();
     await shot(`full-screen${phone ? "-phone" : ""}`);
@@ -35,7 +35,7 @@ await run(
         (await seen(".undo-button-container, [data-testid=button-undo]")) > 0,
     );
     const [button, tools] = await Promise.all([
-      leave.boundingBox(),
+      page.locator(".mms-full-screen").boundingBox(),
       page.locator(".App-toolbar").boundingBox(),
     ]);
     check(
@@ -57,6 +57,32 @@ await run(
     await page.mouse.up();
     check("one can write", (await scene()).length === 1);
 
+    if (!phone) {
+      const at = async () =>
+        (await page.locator(".App-toolbar").boundingBox()).y;
+      const pin = page.getByRole("button", { name: "Araçlar sabit kalsın" });
+      const show = page.getByRole("button", { name: "Araçları göster" });
+      check("pinned tools stay while one writes", (await at()) === tools.y);
+      await pin.tap();
+      check("not pinned, they are there until then", (await at()) === tools.y);
+      await page.mouse.move(120, 420);
+      await page.mouse.down();
+      await page.mouse.move(300, 480, { steps: 8 });
+      await page.waitForTimeout(400);
+      check("and go while one writes", (await at()) < -40, await at());
+      await page.mouse.up();
+      check(
+        "what was written is whole",
+        (await scene()).length === 2 && (await scene())[1].width > 170,
+        (await scene())[1]?.width,
+      );
+      await shot("full-screen-away");
+      await show.tap();
+      await page.waitForTimeout(400);
+      check("a tap at the top brings them back", (await at()) === tools.y);
+      check("and what asks for that goes", (await show.count()) === 0);
+      await pin.tap();
+    }
     await leave.tap();
     await page.waitForTimeout(500);
     check(

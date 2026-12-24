@@ -1,6 +1,6 @@
 .excalidraw .mms-voice {
   position: absolute;
-  bottom: 5rem;
+  bottom: calc(5rem + var(--mms-low, 0px));
   left: 50%;
   z-index: var(--zIndex-layerUI);
   box-sizing: border-box;
@@ -139,7 +139,7 @@
 
 // above the toolbar of a phone
 .excalidraw:has(.App-bottom-bar) .mms-voice {
-  bottom: 9.5rem;
+  bottom: calc(9.5rem + var(--mms-low, 0px));
 }
 
 @keyframes mms-voice {

@@ -225,10 +225,11 @@ export const CAPABILITIES: readonly Capability[] = [
     { en: "Drag that grows with speed", tr: "Hızla artan direnç" },
     {
       elements: BODIES,
-      properties: ["drag"],
+      properties: ["drag", "dragSquared"],
       measurements: ["speed"],
       limitations: [
-        "F = −c·v, not from size or shape. For v² put the bodies into a `fluid` of air.",
+        "F = −c·v − k·v²: `drag` is c and `dragSquared` is k = ½·ρ·C·A, given by you, not found from size or shape. In a `fluid` they are.",
+        "It doesn't slow turning, and there is no wind.",
       ],
     },
   ),

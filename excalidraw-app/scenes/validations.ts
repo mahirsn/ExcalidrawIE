@@ -562,6 +562,52 @@ export const EXPERIMENTS: readonly Experiment[] = [
       ],
     };
   })(),
+  (() => {
+    const [m, k] = [1, 0.5];
+    const last = Math.sqrt((m * G) / k);
+    const speed = (t: number) => last * Math.tanh((G * t) / last);
+    return {
+      id: "drag_squared",
+      mechanism: "drag",
+      title: {
+        en: "Falls through air to its last speed",
+        tr: "Havada düşüş, limit hıza kadar",
+      },
+      formula: "v = v_t·tanh(g·t/v_t), v_t = √(m·g/k)",
+      parts: [ball("ball", [0, 0], { mass: m, dragSquared: k })],
+      seconds: 3,
+      expect: [
+        says("ball", "speed", 0.5, speed(0.5), 0.01),
+        says("ball", "speed", 3, speed(3), 0.01),
+      ],
+    };
+  })(),
+  (() => {
+    const [m, k, v] = [1, 0.1, 10];
+    const slower = 1 + (k * v * 2) / m;
+    return {
+      id: "coasting",
+      mechanism: "drag",
+      title: {
+        en: "Slowed by the air alone",
+        tr: "Yalnızca havanın yavaşlattığı top",
+      },
+      formula: "v = v₀/(1 + k·v₀·t/m), x = (m/k)·ln(1 + k·v₀·t/m)",
+      parts: [
+        ball("ball", [0, 0], {
+          mass: m,
+          gravity: 0,
+          speedX: v,
+          dragSquared: k,
+        }),
+      ],
+      seconds: 2,
+      expect: [
+        says("ball", "speed", 2, v / slower, 0.01),
+        says("ball", "x", 2, 100 * (m / k) * Math.log(slower), 0.01),
+      ],
+    };
+  })(),
   {
     id: "orbit",
     mechanism: "attraction",

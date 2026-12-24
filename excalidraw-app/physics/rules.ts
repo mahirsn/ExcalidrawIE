@@ -52,6 +52,8 @@ export const LIMITS = {
   damping: [0, 1000],
   /** of the air, in newtons for each m/s */
   drag: [0, 1000],
+  /** of the air as it swirls, in newtons for each (m/s)²: ½·ρ·C·A */
+  dragSquared: [0, 1000],
   /**
    * how it pulls all others from afar: they fall towards it with this over
    * the square of their distance; G·M in m³/s²

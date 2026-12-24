@@ -642,6 +642,15 @@ export const PROPERTIES: Property[] = [
     0.01,
     20,
   ),
+  rule(
+    "dragSquared",
+    ["Hava direnci, v² ile", "Drag of the air, with v²"],
+    "N·s²/m²",
+    0,
+    isBody,
+    0.001,
+    2,
+  ),
   rule("forceX", ["Kuvvet, yatay", "Force across"], "N", 0, isBody, 0.1, 200),
   rule("forceY", ["Kuvvet, yukarı", "Force up"], "N", 0, isBody, 0.1, 200),
   rule(

@@ -109,6 +109,7 @@ export type LiveRule =
   | "stiffness"
   | "damping"
   | "drag"
+  | "dragSquared"
   | "forceX"
   | "forceY"
   | "torque"
@@ -721,10 +722,16 @@ export const createMotion = (scene: Scene, fine = 1): Motion => {
       const way = (body.getLinearVelocity().length() * step) / inside[i];
       body.setBullet(radius !== null && way > 0.5);
       isFast ||= way > 0.25;
-      const { drag, forceX, forceY, torque } = now.rulesAt(i);
+      const { drag, dragSquared, forceX, forceY, torque } = now.rulesAt(i);
       if (drag) {
         // what the air takes of the speed in this time, never more than all
         const left = Math.exp((-drag * step) / body.getMass());
+        body.setLinearVelocity(Vec2.mul(left, body.getLinearVelocity()));
+      }
+      if (dragSquared) {
+        // v' = −k·v²/m, solved for this time
+        const speed = body.getLinearVelocity().length();
+        const left = 1 / (1 + (dragSquared * speed * step) / body.getMass());
         body.setLinearVelocity(Vec2.mul(left, body.getLinearVelocity()));
       }
       if (forceX || forceY) {

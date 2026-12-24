@@ -67,7 +67,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [input, scenes, drawing, pages, sharing]
+        part: [input, scenes, drawing, pages, sharing, gallery]
     env:
       CHROMIUM: /usr/bin/google-chrome
       ROOM_SERVER: http://127.0.0.1:3002
@@ -143,6 +143,12 @@ jobs:
               test e2e/links.mjs phone
               test e2e/big.mjs 1000
               ;;
+            gallery)
+              for view in tablet tabletHigh phone phoneWide desktop; do test e2e/gallery.mjs $view; done
+              test e2e/gallery.mjs tablet dark
+              test e2e/gallery.mjs phone dark
+              test e2e/widths.mjs
+              ;;
             sharing)
               test e2e/collab.mjs
               test e2e/agents.mjs
@@ -154,5 +160,7 @@ jobs:
         if: always()
         with:
           name: screenshots-${{ matrix.part }}
-          path: ${{ runner.temp }}/*.png
+          path: |
+            ${{ runner.temp }}/*.png
+            ${{ runner.temp }}/gallery-*.json
           retention-days: 3

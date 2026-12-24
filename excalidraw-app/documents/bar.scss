@@ -48,7 +48,11 @@
 }
 
 // Links to Excalidraw's own paid service, which knows nothing of these notes.
-.excalidraw a:is(
+// What holds one goes as well: empty, it still takes a gap, and at some widths
+// the bar then hides and shows it for ever.
+.excalidraw .exc-region-item:has(> .plus-banner),
+.excalidraw
+  a:is(
     [href^="https://plus.excalidraw.com"],
     [href^="https://app.excalidraw.com"]
   ) {

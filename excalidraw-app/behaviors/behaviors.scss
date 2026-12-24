@@ -10,9 +10,12 @@
 
   &__top {
     display: flex;
+    position: sticky;
+    top: -0.5rem;
+    z-index: 1;
     justify-content: space-between;
-
     align-items: flex-start;
+    background: var(--island-bg-color);
     padding-bottom: 0.25rem;
     margin-bottom: 0.25rem;
     border-bottom: 1px solid var(--default-border-color);
@@ -37,9 +40,11 @@
 .excalidraw:not(.excalidraw--mobile) .mms-behaviors {
   &[data-side="right"],
   &[data-side="left"] {
-    top: 4.5rem;
+    top: calc(4.5rem + var(--sat, 0px));
     bottom: auto;
-    max-height: calc(100% - 9.5rem);
+    max-height: calc(100% - 9.5rem - var(--sat, 0px));
+    // its tabs stay where they are, whatever is below them
+    width: 27rem;
     overflow-y: auto;
     transform: none;
   }

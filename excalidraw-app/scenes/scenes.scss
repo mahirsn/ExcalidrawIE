@@ -1,9 +1,20 @@
 .excalidraw .mms-scene-slot {
   position: absolute;
   inset: 0;
-  z-index: var(--zIndex-layerUI);
+  // below the tools and menus of the editor, like other buttons on the canvas
+  z-index: var(--zIndex-canvasButtons);
   // what is in it takes touches, it doesn't
   pointer-events: none;
+
+  // over the tools of a phone
+  &:has(.mms-phone-view) {
+    z-index: var(--zIndex-layerUI);
+  }
+
+  // one panel at a time
+  &:has(.mms-scene-bar__more) > .mms-physics {
+    display: none;
+  }
 
   > [data-scene] {
     position: absolute;
@@ -13,6 +24,11 @@
 
     &[hidden] {
       display: none;
+    }
+
+    // a menu lies over the bars of other scenes
+    &:has([aria-expanded="true"]) {
+      z-index: 2;
     }
   }
 }
@@ -126,6 +142,20 @@
 // what it says about the keyboard lies under the bar
 .excalidraw:has(.mms-scene-bar--editing) .HintViewer {
   display: none;
+}
+
+.excalidraw .mms-scene-bar__more > .mms-scene-bar__bound {
+  align-items: center;
+
+  span {
+    flex: 1;
+    padding: 0 0.5rem;
+    opacity: 0.7;
+  }
+
+  button {
+    color: var(--color-primary);
+  }
 }
 
 .excalidraw .mms-scene-bar__more .mms-physics__rules > div {
@@ -257,12 +287,12 @@
 
 .excalidraw .mms-control {
   position: absolute;
-  top: 4.5rem;
+  top: calc(4.5rem + var(--sat, 0px));
   left: 0.75rem;
   box-sizing: border-box;
   width: 13.5rem;
   max-width: calc(100% - 1rem);
-  max-height: calc(100% - 10rem);
+  max-height: calc(100% - 10rem - var(--sat, 0px));
   padding: 0.5rem;
   overflow-y: auto;
   font-size: 0.8125rem;

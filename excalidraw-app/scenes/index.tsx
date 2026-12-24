@@ -24,7 +24,7 @@ import { useHostSlot } from "../hostSlot";
 import { usePhysicsMessages } from "../physics/messages";
 import { RulesPanel } from "../physics/RulesPanel";
 import { readRules } from "../physics/rules";
-import { alsoOf, setRules } from "../physics/setRules";
+import { withRules } from "../physics/setRules";
 import { pauseIcon, playIcon } from "../simulations/icons";
 import {
   isInteractTool,
@@ -47,12 +47,12 @@ import {
 import { openHost } from "./host";
 import { startIcon, stepIcon, stopIcon } from "./icons";
 import { KindIcon } from "./kindIcons";
-import { drawControls, isOfControl } from "./look";
+import { drawControls, drawnWith, isOfControl } from "./look";
 import { PART, PhoneView } from "./PhoneView";
 import { Scrubber } from "./Scrubber";
 import { useTies } from "./ties";
 import { useSceneMessages } from "./messages";
-import { HIGH, TOOLS } from "./place";
+import { HIGH, toolsHigh } from "./place";
 import { adoptCopies, partsOf, physicsOf, SPEEDS } from "./model";
 
 import "./scenes.scss";
@@ -112,6 +112,20 @@ const SceneBar = ({
   const isPhone = useEditorInterface().formFactor === "phone";
   const isLarge = isPhone && !!large;
   const { id, status, definition } = info;
+  const bar = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+    // like the menus of the editor: whatever is touched beside it closes it
+    const onDown = ({ target }: PointerEvent) => {
+      if (!bar.current?.contains(target as Node)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener("pointerdown", onDown, true);
+    return () => document.removeEventListener("pointerdown", onDown, true);
+  }, [open]);
   const button = (
     label: string,
     icon: React.ReactNode,
@@ -170,6 +184,7 @@ const SceneBar = ({
   if (editing) {
     return (
       <div
+        ref={bar}
         className="mms-scene-bar mms-scene-bar--editing Island"
         role="toolbar"
         aria-label={m.scene}
@@ -226,7 +241,12 @@ const SceneBar = ({
     );
   }
   return (
-    <div className="mms-scene-bar Island" role="toolbar" aria-label={m.scene}>
+    <div
+      ref={bar}
+      className="mms-scene-bar Island"
+      role="toolbar"
+      aria-label={m.scene}
+    >
       {status === "playing"
         ? button(m.pause, pauseIcon, () => host.pause(id))
         : button(m.play, playIcon, start)}
@@ -310,7 +330,24 @@ const SceneBar = ({
               {m[what]}
             </button>
           ))}
-          <Gravity api={api} frame={id} />
+          <Gravity
+            api={api}
+            frame={id}
+            onChoose={(control) => {
+              setOpen(false);
+              api.setActiveTool({ type: "selection" });
+              api.updateScene({
+                appState: {
+                  selectedElementIds: Object.fromEntries(
+                    drawnWith(api.getSceneElements(), control).map((one) => [
+                      one.id,
+                      true as const,
+                    ]),
+                  ),
+                },
+              });
+            }}
+          />
           {info.changed && (
             <button type="button" onClick={() => host.defaults(id)}>
               {m.defaults}
@@ -350,33 +387,42 @@ const changeRules = (
   ids: readonly string[],
   rules: Rules,
 ) => {
-  const all = api.getSceneElementsIncludingDeleted();
-  const meant = alsoOf(all, ids, rules);
   api.updateScene({
-    elements: all.map((element) =>
-      meant.includes(element.id) ? setRules(element, rules) : element,
-    ),
+    elements: withRules(api.getSceneElementsIncludingDeleted(), ids, rules),
     captureUpdate: CaptureUpdateAction.IMMEDIATELY,
   });
 };
 
-/** What pulls all bodies of a scene, unless a control of it says so. */
+/** What pulls all bodies of a scene, or the control that says so. */
 const Gravity = ({
   api,
   frame,
+  onChoose,
 }: {
   api: ExcalidrawImperativeAPI;
   frame: string;
+  onChoose: (control: ExcalidrawElement) => void;
 }) => {
   const m = usePhysicsMessages();
   const parts = partsOf(api.getSceneElements(), frame);
   const physics = physicsOf(parts);
-  const isBound = parts.some((part) =>
+  const setter = parts.find((part) =>
     readControl(part.customData)?.bindings.some(({ to }) =>
       to.some(({ property }) => property === "gravity"),
     ),
   );
-  return physics?.bodies.length && !isBound ? (
+  if (setter) {
+    // it is set there: this leads to it
+    return (
+      <div className="mms-scene-bar__bound">
+        <span>{m.gravity}</span>
+        <button type="button" onClick={() => onChoose(setter)}>
+          {readControl(setter.customData)!.label || m.gravity}
+        </button>
+      </div>
+    );
+  }
+  return physics?.bodies.length ? (
     <RulesPanel
       scene={physics}
       id={null}
@@ -532,6 +578,7 @@ const ScenesOf = ({ api }: { api: ExcalidrawImperativeAPI }) => {
     const put = () => {
       frame = 0;
       const { scrollX, scrollY, zoom, width, height } = api.getAppState();
+      const tools = toolsHigh();
       const elements = new Map(
         api.getSceneElements().map((element) => [element.id, element]),
       );
@@ -554,11 +601,11 @@ const ScenesOf = ({ api }: { api: ExcalidrawImperativeAPI }) => {
           right - left < NARROWEST ||
           right < 40 ||
           left > width - 40 ||
-          bottom < TOOLS + HIGH ||
+          bottom < tools + HIGH ||
           top > height;
         // at the right end of its frame, or as much of that as is seen
         const x = Math.min(right, free - 8);
-        const y = Math.max(TOOLS, top - HIGH);
+        const y = Math.max(tools, top - HIGH);
         bar.style.transform = `translate(${x}px, ${y}px) translateX(-100%)`;
       }
     };

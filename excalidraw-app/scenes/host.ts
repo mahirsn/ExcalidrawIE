@@ -35,7 +35,7 @@ import { handOf } from "./hands";
 import { isHtml } from "./kind";
 import { paintShapes } from "./look";
 import { childrenOf, isScene, partsOf, readDefinition } from "./model";
-import { HIGH, TOOLS } from "./place";
+import { HIGH, toolsHigh } from "./place";
 
 import type { Unit } from "../behaviors/play";
 import type { XY } from "../physics/scene";
@@ -857,6 +857,7 @@ export const openHost = (
 
   const draw = (now: number) => {
     frame = requestAnimationFrame(draw);
+    let isAnySeen = false;
     const seconds = (now - before) / 1000;
     before = now;
     const { width, height, scrollX, scrollY, zoom, theme } = api.getAppState();
@@ -888,6 +889,7 @@ export const openHost = (
       if (asleep) {
         continue;
       }
+      isAnySeen = true;
       const { session } = scene;
       if (session.restarted()) {
         // another start: its way until now was that of the old one
@@ -956,6 +958,11 @@ export const openHost = (
           });
       }
       paint(scene, unit, toView);
+    }
+    if (!isAnySeen) {
+      // until the view or the drawing changes there is nothing to paint
+      cancelAnimationFrame(frame);
+      frame = 0;
     }
   };
 
@@ -1417,14 +1424,20 @@ export const openHost = (
         (Math.max(0, wide) * Math.max(0, high)) / (state.width * state.height),
       whole:
         left >= 0 &&
-        top >= TOOLS &&
+        top >= toolsHigh() &&
         right <= state.width &&
         bottom <= state.height,
     };
   };
 
   container.append(canvas);
-  const unwatch = api.onChange(follow);
+  const unwatch = [
+    api.onChange(() => {
+      follow();
+      wake();
+    }),
+    api.onScrollChange(wake),
+  ];
   follow();
 
   return {
@@ -1645,7 +1658,8 @@ export const openHost = (
         return false;
       }
       if (!seenOf(own).whole) {
-        const room = state.height - TOOLS - HIGH;
+        const tools = toolsHigh();
+        const room = state.height - tools - HIGH;
         const zoom = Math.max(
           0.1,
           Math.min(
@@ -1658,7 +1672,7 @@ export const openHost = (
           appState: {
             zoom: { value: zoom } as typeof state.zoom,
             scrollX: state.width / 2 / zoom - own.x - own.width / 2,
-            scrollY: (TOOLS + HIGH + room / 2) / zoom - own.y - own.height / 2,
+            scrollY: (tools + HIGH + room / 2) / zoom - own.y - own.height / 2,
           },
         });
       }
@@ -1671,7 +1685,7 @@ export const openHost = (
     close: () => {
       closed = true;
       cancelAnimationFrame(frame);
-      unwatch();
+      unwatch.forEach((stop) => stop());
       unhear();
       listeners.clear();
       running.clear();

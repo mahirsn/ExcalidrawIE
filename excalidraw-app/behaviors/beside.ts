@@ -3,7 +3,7 @@
 export type Side = "bottom" | "right" | "left";
 
 /** px: about what the panel takes, whatever is in it */
-const WIDTH = 400;
+const WIDTH = 432;
 const HEIGHT = 440;
 const EDGE = 16;
 /** above and below, what the editor has there */
@@ -16,7 +16,7 @@ const shared = (a: Box, b: Box) =>
   Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) *
   Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
 
-/** The place that covers the least of `chosen`; the middle when it can. */
+/** The place that covers the least of `chosen`; the right when it can. */
 export const sideFor = (
   chosen: Box,
   { width, height }: { width: number; height: number },
@@ -24,6 +24,8 @@ export const sideFor = (
   taken = 80,
 ): Side => {
   const places: [Side, Box][] = [
+    ["right", [width - EDGE - WIDTH, TOP, width - EDGE, TOP + HEIGHT]],
+    ["left", [taken + EDGE, TOP, taken + EDGE + WIDTH, TOP + HEIGHT]],
     [
       "bottom",
       [
@@ -33,8 +35,6 @@ export const sideFor = (
         height - BOTTOM,
       ],
     ],
-    ["right", [width - EDGE - WIDTH, TOP, width - EDGE, TOP + HEIGHT]],
-    ["left", [taken + EDGE, TOP, taken + EDGE + WIDTH, TOP + HEIGHT]],
   ];
   let best = places[0];
   for (const place of places) {

@@ -120,7 +120,7 @@ const BehaviorsOf = ({ api }: { api: ExcalidrawImperativeAPI }) => {
       .getSceneElements()
       .filter(({ id }) => selectedElementIds[id]);
     if (!panel || !chosen.length) {
-      return "bottom";
+      return "right";
     }
     const { scrollX, scrollY, zoom, width, height } = api.getAppState();
     const [left, top, right, bottom] = getCommonBounds(chosen);

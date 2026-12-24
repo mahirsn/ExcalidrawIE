@@ -20,7 +20,7 @@ import {
 import { isOfControl, paintShapes } from "./look";
 import { useSceneMessages } from "./messages";
 import { partsOf } from "./model";
-import { HIGH, TOOLS } from "./place";
+import { HIGH, toolsHigh } from "./place";
 
 import type { CSSProperties } from "react";
 
@@ -69,11 +69,12 @@ const showDrawing = (
   const [left, top, right, bottom] = getCommonBounds(shown);
   const { width, height, zoom } = api.getAppState();
   const wide = width > height;
+  const tools = toolsHigh();
   const room = {
     x: GAP,
-    y: TOOLS + HIGH,
+    y: tools + HIGH,
     width: (wide ? width * (1 - PART) : width) - 2 * GAP,
-    height: (wide ? height : height * (1 - PART)) - TOOLS - HIGH - GAP,
+    height: (wide ? height : height * (1 - PART)) - tools - HIGH - GAP,
   };
   const value = Math.min(
     4,

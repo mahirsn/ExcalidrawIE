@@ -3,8 +3,8 @@ import { sideFor } from "./beside";
 const TABLET = { width: 1200, height: 800 };
 
 describe("where the panel stands", () => {
-  it("is the middle while it covers nothing there", () => {
-    expect(sideFor([100, 100, 300, 200], TABLET)).toBe("bottom");
+  it("is the right while it covers nothing there", () => {
+    expect(sideFor([100, 100, 300, 200], TABLET)).toBe("right");
   });
 
   it("is beside what lies in the middle", () => {

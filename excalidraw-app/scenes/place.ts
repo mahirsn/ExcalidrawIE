@@ -1,7 +1,12 @@
 /** px: how high the bar of a scene is, with the gap below it */
 export const HIGH = 46;
-/** px at the top of the screen that the tools take */
-export const TOOLS = 68;
+const TOOLS = 68;
+/** px at the top of the screen that the tools take, below what the device has */
+export const toolsHigh = () => {
+  const editor = document.querySelector(".excalidraw");
+  const inset = editor && getComputedStyle(editor).getPropertyValue("--sat");
+  return TOOLS + (parseFloat(inset || "") || 0);
+};
 
 const GAP = 60;
 

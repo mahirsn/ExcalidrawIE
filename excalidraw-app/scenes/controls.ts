@@ -460,12 +460,26 @@ export type Now = {
 const PAD = 12;
 
 const nice = (least: number, most: number): [number, number] => {
-  if (!(most > least)) {
+  // what is left of rounding is nothing to look at closely
+  if (!(most - least > 1e-6 * Math.max(1, Math.abs(least)))) {
     const by = Math.max(1, Math.abs(least) * 0.1);
     return [least - by, most + by];
   }
   const step = 10 ** Math.floor(Math.log10(most - least)) / 2;
   return [Math.floor(least / step) * step, Math.ceil(most / step) * step];
+};
+
+/** The part of a line from there on, beginning right at its edge. */
+const since = (points: readonly XY[], from: number): readonly XY[] => {
+  const first = points.findIndex((point) => point[0] >= from);
+  if (first < 1) {
+    return first ? [] : points;
+  }
+  const [[ax, ay], [bx, by]] = [points[first - 1], points[first]];
+  return [
+    [from, ay + ((by - ay) * (from - ax)) / (bx - ax)],
+    ...points.slice(first),
+  ];
 };
 
 const short = (value: number) =>
@@ -942,9 +956,16 @@ export const layOut = (control: Control, box: Box, now: Now): Shape[] => {
       break;
     case "graph": {
       const field = fieldOf(control, box);
-      const all = (now.points ?? []).flat();
+      const given = now.points ?? [];
+      // against time only the last while is shown
+      const from = control.across
+        ? -Infinity
+        : given.flat().reduce((a, [px]) => Math.max(a, px), 0) - control.span;
+      const lines = given.map((points) => since(points, from));
+      const all = lines.flat();
       const xs = all.map((point) => point[0]);
-      const ys = all.map((point) => point[1]);
+      // of all there was: else the axis would jump as something comes to rest
+      const ys = given.flat().map((point) => point[1]);
       const least = (values: number[]) =>
         values.reduce((a, b) => Math.min(a, b), Infinity);
       const most = (values: number[]) =>
@@ -991,7 +1012,7 @@ export const layOut = (control: Control, box: Box, now: Now): Shape[] => {
           11,
         );
       }
-      (now.points ?? []).forEach((points, i) => {
+      lines.forEach((points, i) => {
         if (points.length > 1) {
           line(points.map(place), control.series[i]?.color ?? color, 2);
         }

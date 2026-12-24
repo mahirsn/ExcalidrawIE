@@ -29,10 +29,10 @@ Başlıklar PhET'in resmî [meta veri servisinden](https://phet.colorado.edu/ser
 | Color Vision | Yok | Işık ve algı | P4 |
 | Molecules and Light, Blackbody Spectrum | Yok | Işıma | P4 |
 | Waves Intro, Wave Interference | Kısmen | Su dalgası var; ses ve ışık görünümü yok |  |
-| Wave on a String | Yok | İp üstünde ilerleyen dalga | P3 |
+| Wave on a String | Kısmen | Var, v0.55.0; gerginlikten hız ve elle sallama yok | P3 |
 | Fourier: Making Waves | Kısmen | Toplam formülle gösterilir, simülasyon değildir | P3 |
-| Ohm's Law, Resistance in a Wire | Kısmen | Yalnızca formül; devre çözücüsü yok | P4 |
-| Circuit Construction Kit: DC, AC ve Virtual Lab'leri | Yok | Devre çözücüsü | P4 |
+| Ohm's Law, Resistance in a Wire | Kısmen | Devre çözücüsü var, v0.56.0; telin boyundan ve kesitinden direnç yok | P4 |
+| Circuit Construction Kit: DC, AC ve Virtual Lab'leri | Kısmen | Doğru akım var, v0.56.0; alternatif akım ve bobin yok | P4 |
 | Capacitor Lab: Basics | Yok | Devre ve alan | P4 |
 | Coulomb's Law, Charges and Fields | Kısmen | Kuvvet hesaplanır; alan çizgisi ve potansiyel görünümü yok | P4 |
 | Balloons and Static Electricity, John Travoltage | Yok | Yük | P4 |

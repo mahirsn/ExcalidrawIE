@@ -1,6 +1,6 @@
 # Bilimsel doğrulama
 
-Sonucu kâğıt üzerinde bilinen 49 deney, öbür sahnelerle aynı motorda oynar. Hata sınırları ölçümden önce `scenes/validations.ts` içine yazıldı; yalnız yarıklarınki kesin çözüm bulununca yeniden kondu. Tablo Galaxy Tab S9'da, Node 22'de ölçüldü (24 Aralık 2026); uygulamanın kendisinde değil. Tarayıcıda `get_validation_results` (`where: "device"`) aynı deneyleri çalıştırır.
+Sonucu kâğıt üzerinde bilinen 53 deney, öbür sahnelerle aynı motorda oynar. Hata sınırları ölçümden önce `scenes/validations.ts` içine yazıldı; yalnız yarıklarınki kesin çözüm bulununca yeniden kondu. Tablo Galaxy Tab S9'da, Node 22'de ölçüldü (24 Aralık 2026); uygulamanın kendisinde değil. Tarayıcıda `get_validation_results` (`where: "device"`) aynı deneyleri çalıştırır.
 
 Son sütun, motorun adımı iki kat kaba / olağan / iki kat ince iken göreli hatadır. Birimler SI'dır; dalgalar cm ve kaynağın genliğiyle ölçülür. Dalga ızgarasının kendi adımı vardır: 0,5× onu kabalaştırmaz, 2× inceltir. Yarıkların analitik değeri Huygens'in yaklaşık toplamı değil, yarıktaki suyun hareketi de çözülerek bulunan kesin kırınımdır (`waves/slits.ts`).
 
@@ -101,6 +101,20 @@ Son sütun, motorun adımı iki kat kaba / olağan / iki kat ince iken göreli h
 |  |  | middle.waveNow, 2.00 s | -40.0000 | -40.0000 | 0.0000 | 1.2000 | %1.79 / %0.00 / %0.00 |
 |  |  | middle.waveNow, 3.50 s | 20.0000 | 20.0000 | 0.0000 | 1.2000 | %0.80 / %0.00 / %0.00 |
 |  |  | middle.waveNow, 4.00 s | 40.0000 | 40.0000 | 0.0000 | 1.2000 | %2.14 / %0.00 / %0.00 |
+| Seri ve paralel dirençler | `I = V/(R₁ + R₂R₃/(R₂ + R₃)), I₂ = I·R₃/(R₂ + R₃)` | a.amperes, 0.50 s | 3.0000 | 3.0000 | 0.0000 | 0.0030 | %0.00 / %0.00 / %0.00 |
+|  |  | b.amperes, 0.50 s | 1.0000 | 1.0000 | 0.0000 | 0.0020 | %0.00 / %0.00 / %0.00 |
+|  |  | c.watts, 0.50 s | 12.0000 | 11.9998 | 0.0002 | 0.0120 | %0.00 / %0.00 / %0.00 |
+|  |  | battery.watts, 0.50 s | 36.0000 | 35.9997 | 0.0003 | 0.0360 | %0.00 / %0.00 / %0.00 |
+| Dengesiz Wheatstone köprüsü | `(V − a)/R₁ = a/R₂ + (a − b)/R₅, (V − b)/R₃ + (a − b)/R₅ = b/R₄` | r5.amperes, 0.50 s | 0.1290 | 0.1290 | 0.0000 | 0.0020 | %0.00 / %0.00 / %0.00 |
+|  |  | r2.voltage, 0.50 s | 6.5806 | 6.5806 | 0.0001 | 0.0066 | %0.00 / %0.00 / %0.00 |
+|  |  | r4.voltage, 0.50 s | 5.9355 | 5.9354 | 0.0001 | 0.0059 | %0.00 / %0.00 / %0.00 |
+| İç direnci olan pil | `I = V/(r + R), U = V − r·I` | meter.amperes, 0.50 s | 1.5000 | 1.5000 | 0.0000 | 0.0020 | %0.00 / %0.00 / %0.00 |
+|  |  | battery.voltage, 0.50 s | 7.5000 | 7.5000 | 0.0000 | 0.0075 | %0.00 / %0.00 / %0.00 |
+|  |  | volt.voltage, 0.50 s | 7.5000 | 7.5000 | 0.0000 | 0.0075 | %0.00 / %0.00 / %0.00 |
+| Dirençten dolan kondansatör | `U = V·(1 − e^(−t/RC)), I = (V/R)·e^(−t/RC)` | store.voltage, 0.50 s | 4.7216 | 4.7211 | 0.0005 | 0.0094 | %0.01 / %0.01 / %0.01 |
+|  |  | store.voltage, 1.00 s | 7.5854 | 7.5852 | 0.0003 | 0.0152 | %0.00 / %0.00 / %0.00 |
+|  |  | resistor.amperes, 2.00 s | 0.1624 | 0.1624 | 0.0000 | 0.0020 | %0.01 / %0.01 / %0.01 |
+|  |  | store.voltage, 3.00 s | 11.4026 | 11.4025 | 0.0000 | 0.0228 | %0.00 / %0.00 / %0.00 |
 | Sığ suya geçen dalga | `\|u₂\| = 2·c₂/(c₁ + c₂)` | there.waveHeight, 7.00 s | 0.6667 | 0.6634 | 0.0033 | 0.0500 | %0.50 / %0.50 / %0.14 |
 | Çift yarıkta girişim | `u = (k/2)·\|∫ w·H₀(k·r) ds\|, with w from (k/2)·∫ w·H₀ ds = 1 in the slits` | y250.waveHeight, 3.50 s | 0.4961 | 0.4936 | 0.0024 | 0.0300 | %0.49 / %0.49 / %1.64 |
 |  |  | y335.waveHeight, 3.50 s | 0.0409 | 0.0347 | 0.0062 | 0.0300 | %15.14 / %15.14 / %3.46 |

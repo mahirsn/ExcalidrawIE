@@ -17,7 +17,8 @@ Her adım küçük, tek başına sınanabilir ve geri alınabilir. Biten adım `
 | P3 | Dalga denklemi, tek ve çift yarık | Bitti, v0.49.0; su dalgası, ışık dalgası değil |
 | P3 | Telde dalga: sabit, serbest ve sonsuz uç, çekilen tel | Bitti, v0.55.0; hız verilir, gerginlikten hesaplanmaz |
 | P3 | Ölçüm aletleri: cetvel, açıölçer | Bitti, v0.53.0; terazi, dinamometre ve termometre yok |
-| P4 | Elektrik, manyetizma, tanecik, ısı | Bekliyor |
+| P4 | Elektrik devreleri: pil, direnç, lamba, anahtar, kondansatör, ölçü aletleri | Bitti, v0.56.0; bobin ve alternatif akım yok |
+| P4 | Alan çizgileri, manyetizma, tanecik, ısı | Bekliyor |
 
 ## Kabul deneyleri
 

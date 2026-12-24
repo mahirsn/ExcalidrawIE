@@ -21,7 +21,7 @@ import type { Play } from "../behaviors/play";
 import type { LiveRule, Matrix } from "../physics/engine";
 import type { XY } from "../physics/scene";
 import type { Binding, Control, Now, Place, Value } from "./controls";
-import type { Formula } from "./expression";
+import type { Formula, Many } from "./expression";
 import type { Player, SceneState } from "./player";
 import type { Action, Context, Property, Vector } from "./properties";
 import type { Change } from "./start";
@@ -858,7 +858,7 @@ export const createSession = (
         return spots;
       }
       // all but the place is the same for every spot
-      const known = new Map(
+      const known = new Map<string, Many>(
         formula.names.map((name) => [
           name,
           isTime(name)
@@ -868,17 +868,21 @@ export const createSession = (
             : NaN,
         ]),
       );
+      const across = Float64Array.from(
+        { length: columns },
+        (_, column) =>
+          box.x + ((column + 0.5) * box.width) / columns - origin[0],
+      );
+      known.set("x", across);
       const look = (name: string) => known.get(name)!;
       const { min, max } = control;
       const [middle, half] = [(min + max) / 2, (max - min) / 2];
       for (let row = 0; row < rows; row++) {
         known.set("y", box.y + ((row + 0.5) * box.height) / rows - origin[1]);
+        const found = formula.values(look, columns);
         for (let column = 0; column < columns; column++) {
-          known.set(
-            "x",
-            box.x + ((column + 0.5) * box.width) / columns - origin[0],
-          );
-          const value = (formula.value(look) - middle) / half;
+          const here = typeof found === "number" ? found : found[column];
+          const value = (here - middle) / half;
           spots[row * columns + column] = Number.isFinite(value)
             ? Math.max(-1, Math.min(1, value))
             : 0;

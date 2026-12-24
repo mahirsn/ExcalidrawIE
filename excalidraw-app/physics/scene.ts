@@ -254,7 +254,8 @@ const holds = (end: XY, other: XY, bodies: readonly Body[]) => {
       ) / between(end, other);
     if (
       away <= least &&
-      beside < 0.6 * reach(body) &&
+      // what ends within a box is tied to it there, as a weight to a beam
+      (beside < 0.6 * reach(body) || (body.radius === null && !away)) &&
       outside(other, body) > 0
     ) {
       [found, least] = [i, away];

@@ -243,7 +243,11 @@ export const createGas = (
       return;
     }
     // not through a wall between them
-    if (walls.some(({ at, open }) => !open && x[i] < at !== x[k] < at)) {
+    const isBetween = (at: number) => {
+      const [one, other] = [x[i] < at, x[k] < at];
+      return one !== other;
+    };
+    if (walls.some(({ at, open }) => !open && isBetween(at))) {
       return;
     }
     const closing = (vx[i] - vx[k]) * dx + (vy[i] - vy[k]) * dy;

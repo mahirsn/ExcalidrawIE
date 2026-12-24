@@ -472,7 +472,8 @@ export const createCircuit = (
             const drive = conductance * (slow * had - pushed);
             return { from, to, conductance, drive };
           }
-          case "capacitor": {
+          default: {
+            // a capacitor
             if (!seconds) {
               return through(0, -part.held);
             }

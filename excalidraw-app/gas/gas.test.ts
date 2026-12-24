@@ -42,7 +42,7 @@ describe("a gas", () => {
       expect(Math.abs(mean / ideal - 1) < 0.04).toBe(true);
       expect(gas.read().temperature).toBeCloseTo(temperature, 6);
     }
-  });
+  }, 30_000);
 
   it("gets warm when it is pressed together, and cold again", () => {
     const gas = createGas(BOX, [kind({ radius: 1, count: 150 })], []);

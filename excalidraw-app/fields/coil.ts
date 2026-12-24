@@ -89,7 +89,8 @@ export const fluxThrough = (
         (Math.sign(a) * shareThrough(a, asideA, radius) -
           Math.sign(b) * shareThrough(b, asideB, radius));
       // within a magnet that is in the ring, it all goes back to the north
-      if (a > 0 !== b > 0) {
+      const [fromA, fromB] = [a > 0, b > 0];
+      if (fromA !== fromB) {
         const through = asideB + ((asideA - asideB) * b) / (b - a);
         if (Math.abs(through) < radius) {
           sum += MU * north.strength * Math.sign(a - b);

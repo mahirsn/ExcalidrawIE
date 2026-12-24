@@ -10,6 +10,7 @@ import { THROW } from "./sampleOfThrow";
 import { SLITS } from "./sampleOfWaves";
 import { DIFFUSION, PISTON } from "./samplesOfGas";
 import { CHARGES, LORENTZ } from "./samplesOfFields";
+import { CRADLE, DENSITY, TORQUE } from "./samplesOfForces";
 import { FALLING, GENERATOR } from "./samplesOfCoils";
 import { COMPASSES, WIRE } from "./samplesOfMagnets";
 import { LENS, PRISM, REFRACTION } from "./samplesOfLight";
@@ -611,6 +612,9 @@ export const WAVES: Sample = {
 
 export const SCENE_SAMPLES: readonly Sample[] = [
   INCLINE,
+  CRADLE,
+  TORQUE,
+  DENSITY,
   ORBITS,
   CIRCLE,
   GEARS,

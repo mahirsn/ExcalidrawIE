@@ -319,6 +319,20 @@ describe("how it moves", () => {
     expect(d * 150).toBeCloseTo(motion.bodies[0].at()[1] - 30, 1);
   });
 
+  it("a weight that hangs from the end of a beam is tied to it there", () => {
+    const { links } = sceneOf(
+      shape("rectangle", "beam", [0, 0], 400, 30, {
+        customData: { physics: { behaves: "moves" } },
+      }),
+      line("rope", [
+        [150, 5],
+        [150, 90],
+      ]),
+      ball("weight", [150, 110], 20),
+    )!;
+    expect(links).toMatchObject([{ from: { body: 0 }, to: { body: 1 } }]);
+  });
+
   it("hands the hit on in Newton's cradle", () => {
     const angle = (-40 * Math.PI) / 180;
     const motion = play(

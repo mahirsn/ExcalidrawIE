@@ -87,15 +87,7 @@ export const CHARGES: Sample = {
     slider("q2", [620, 110], "minus", "charge", "2. yük", {
       ...{ unit: "µC", min: -10, max: 10, step: 1, value: -5 },
     }),
-    value(
-      "E1",
-      [620, 190],
-      "minus",
-      "fieldNow",
-      "2. yükün yerindeki E",
-      "V/m",
-      0,
-    ),
-    value("V1", [620, 236], "minus", "voltNow", "2. yükün yerindeki V", "V", 0),
+    value("E1", [620, 190], "minus", "fieldNow", "2. yükte E", "V/m", 0),
+    value("V1", [620, 236], "minus", "voltNow", "2. yükte V", "V", 0),
   ],
 };

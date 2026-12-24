@@ -1,5 +1,14 @@
 /** What the samples say, for those who don't read Turkish. */
 export const IN_ENGLISH: Readonly<Record<string, string>> = {
+  // forces
+  Tahta: "Wood",
+  Buz: "Ice",
+  Sıvı: "Liquid",
+  "Tahtanın batanı": "Wood submerged",
+  "Kaldırma kuvveti": "Buoyancy",
+  "Sol kütle (1 m)": "Left mass (1 m)",
+  "Sağ kütle (2 m)": "Right mass (2 m)",
+  Eğim: "Tilt",
   // the inclined plane
   "Eğim açısı": "Slope angle",
   "Statik sürtünme": "Static friction",
@@ -65,17 +74,17 @@ export const IN_ENGLISH: Readonly<Record<string, string>> = {
   // coils
   "Dönme hızı": "How fast it turns",
   "Sarım sayısı": "Turns",
-  "Bobinin gerilimi (V) – zaman (s)": "Voltage of the coil (V) – time (s)",
+  "Bobinin gerilimi (V) – zaman (s)": "Coil voltage (V) – time (s)",
   "Anahtarı aç: mıknatısı\nfrenleyen kalmaz.":
     "Open the switch: nothing\nslows the magnet then.",
 
   // magnets
-  "Mıknatısın gücü": "Strength of the magnet",
+  "Mıknatısın gücü": "Magnet strength",
   "Sağ pusulada B": "B at the right one",
   "Mıknatısı tutup çevir:\npusulalar ona uyar.":
     "Take the magnet and turn it:\nthe compasses follow.",
   "Dışarı akan akım": "Current, outwards",
-  "Pusulalarda B": "B at the compasses",
+  "Pusulalarda B": "B around it",
 
   // a throw
   "Topun yeri ve hızı": "Place and speed of the ball",
@@ -99,8 +108,8 @@ export const IN_ENGLISH: Readonly<Record<string, string>> = {
   "Kinetik enerji": "Kinetic energy",
   "1. yük": "Charge 1",
   "2. yük": "Charge 2",
-  "2. yükün yerindeki E": "E at charge 2",
-  "2. yükün yerindeki V": "V at charge 2",
+  "2. yükte E": "E at charge 2",
+  "2. yükte V": "V at charge 2",
 
   // waves
   "Dalga alanı": "Wave field",
@@ -111,8 +120,8 @@ export const IN_ENGLISH: Readonly<Record<string, string>> = {
   "Düğüm ve karınları göster": "Show nodes and antinodes",
   "Faz 2πft": "Phase 2πft",
   "Probdaki dalga": "Wave at the probe",
-  "Probdaki genlik": "Amplitude at the probe",
-  "Yol farkı / λ": "Path difference / λ",
+  "Probdaki genlik": "Amplitude there",
+  "Yol farkı / λ": "Path diff. / λ",
   "1. kaynak, yatay": "Source 1, across",
   "1. kaynak, düşey": "Source 1, down",
   "2. kaynak, yatay": "Source 2, across",

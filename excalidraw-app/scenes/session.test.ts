@@ -14,6 +14,7 @@ import { readFormula } from "./expression";
 import { handOf } from "./hands";
 import { freePlace, placeWithin } from "./place";
 import { SCENE_SAMPLES } from "./samples";
+import { IN_ENGLISH } from "./samplesInEnglish";
 import { createSession } from "./session";
 import { placeOf } from "./tools";
 
@@ -540,6 +541,24 @@ describe("the samples", () => {
           },
         }),
     );
+
+  it("have room for what is written on their controls, in both languages", () => {
+    const cut = SCENE_SAMPLES.flatMap((sample) => {
+      const session = createSession(partsOf(sample));
+      return sample.things.flatMap(({ id, x, y, width = 0, height = 0 }) => {
+        const own = session.controls.get(id);
+        const box = { x, y, width, height };
+        return own
+          ? [own.label, IN_ENGLISH[own.label] ?? own.label].filter((label) =>
+              layOut({ ...own, label }, box, session.nowOf(id)).some(
+                (shape) => shape.kind === "text" && shape.text.endsWith("…"),
+              ),
+            )
+          : [];
+      });
+    });
+    expect(cut).toEqual([]);
+  });
 
   it("have nothing wrong with them, and all in their frame", () => {
     for (const sample of SCENE_SAMPLES) {

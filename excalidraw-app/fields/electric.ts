@@ -89,11 +89,12 @@ export const fieldLines = (
       if (!half) {
         break;
       }
-      at = [at[0] + step * half[0], at[1] + step * half[1]];
+      const next: XY = [at[0] + step * half[0], at[1] + step * half[1]];
+      at = next;
       const met = all.find(
         (other) =>
           other.charge * sign < 0 &&
-          Math.hypot(at[0] - other.at[0], at[1] - other.at[1]) < begin,
+          Math.hypot(next[0] - other.at[0], next[1] - other.at[1]) < begin,
       );
       if (met) {
         came.get(met)!.push(Math.atan2(at[1] - met.at[1], at[0] - met.at[0]));
@@ -193,7 +194,8 @@ export const equalPotential = (
           const cuts: XY[] = [];
           for (let i = 0; i < 3; i++) {
             const [a, b] = [spots[i], spots[(i + 1) % 3]];
-            if (a.value < level !== b.value < level) {
+            const [isLow, isNextLow] = [a.value < level, b.value < level];
+            if (isLow !== isNextLow) {
               const t = (level - a.value) / (b.value - a.value);
               cuts.push([
                 a.at[0] + t * (b.at[0] - a.at[0]),

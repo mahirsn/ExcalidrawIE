@@ -1,6 +1,6 @@
 # Bilimsel doğrulama
 
-Sonucu kâğıt üzerinde bilinen 45 deney, öbür sahnelerle aynı motorda oynar. Hata sınırları ölçümden önce `scenes/validations.ts` içine yazıldı; yalnız yarıklarınki kesin çözüm bulununca yeniden kondu. Tablo Galaxy Tab S9'da, Node 22'de ölçüldü (24 Aralık 2026); uygulamanın kendisinde değil. Tarayıcıda `get_validation_results` (`where: "device"`) aynı deneyleri çalıştırır.
+Sonucu kâğıt üzerinde bilinen 49 deney, öbür sahnelerle aynı motorda oynar. Hata sınırları ölçümden önce `scenes/validations.ts` içine yazıldı; yalnız yarıklarınki kesin çözüm bulununca yeniden kondu. Tablo Galaxy Tab S9'da, Node 22'de ölçüldü (24 Aralık 2026); uygulamanın kendisinde değil. Tarayıcıda `get_validation_results` (`where: "device"`) aynı deneyleri çalıştırır.
 
 Son sütun, motorun adımı iki kat kaba / olağan / iki kat ince iken göreli hatadır. Birimler SI'dır; dalgalar cm ve kaynağın genliğiyle ölçülür. Dalga ızgarasının kendi adımı vardır: 0,5× onu kabalaştırmaz, 2× inceltir. Yarıkların analitik değeri Huygens'in yaklaşık toplamı değil, yarıktaki suyun hareketi de çözülerek bulunan kesin kırınımdır (`waves/slits.ts`).
 
@@ -87,6 +87,20 @@ Son sütun, motorun adımı iki kat kaba / olağan / iki kat ince iken göreli h
 |  |  | at2.waveHeight, 3.00 s | 0.8893 | 0.8863 | 0.0030 | 0.0600 | %0.33 / %0.33 / %0.37 |
 | Duvardan dönen dalga | `\|u\| = 2·\|cos(k·d)\|: 2 at the wall, 0 a quarter wave before it` | crest.waveHeight, 6.00 s | 2.0000 | 2.0143 | 0.0143 | 0.1000 | %0.71 / %0.71 / %0.94 |
 |  |  | still.waveHeight, 6.00 s | 0.0000 | 0.0172 | 0.0172 | 0.1000 | 0.0172 / 0.0172 / 0.0174 |
+| Ucu sabit tel | `u = A·sin(ω·(t − x/c)) − A·sin(ω·(t − (2L − x)/c))` | x70.waveNow, 3.40 s | 3.0902 | 3.0902 | 0.0000 | 0.3000 | %0.20 / %0.00 / %0.00 |
+|  |  | x230.waveNow, 3.40 s | 13.0902 | 13.0902 | 0.0000 | 0.3000 | %0.84 / %0.00 / %0.00 |
+|  |  | x350.waveNow, 3.40 s | -16.1803 | -16.1803 | 0.0000 | 0.3000 | %0.09 / %0.00 / %0.00 |
+| Ucu serbest tel | `u = A·sin(ω·(t − x/c)) + A·sin(ω·(t − (2L − x)/c))` | x70.waveNow, 3.40 s | 3.0902 | 3.0902 | 0.0000 | 0.3000 | %0.20 / %0.00 / %0.00 |
+|  |  | x230.waveNow, 3.40 s | 6.9098 | 6.9098 | 0.0000 | 0.3000 | %1.74 / %0.00 / %0.00 |
+|  |  | x350.waveNow, 3.40 s | -0.0000 | 0.0000 | 0.0000 | 0.3000 | %114965242412393.16 / %3305.99 / %8608.46 |
+| Sonu olmayan tel | `u = A·sin(ω·(t − x/c))` | x70.waveNow, 7.15 s | -9.5106 | -9.5106 | 0.0000 | 0.3000 | %0.03 / %0.00 / %0.00 |
+|  |  | x230.waveNow, 7.15 s | -0.0000 | 0.0000 | 0.0000 | 0.3000 | %147065813365479.97 / %37713.42 / %8702.75 |
+|  |  | x350.waveNow, 7.15 s | 5.8779 | 5.8779 | 0.0000 | 0.3000 | %0.40 / %0.00 / %0.00 |
+| Çekilip bırakılan tel | `u(L/2) = h·(1 − 4t/T) for t ≤ T/2, T = 2L/c` | middle.waveNow, 0.50 s | 20.0000 | 20.0000 | 0.0000 | 1.2000 | %0.66 / %0.00 / %0.00 |
+|  |  | middle.waveNow, 1.00 s | 0.0000 | 0.0000 | 0.0000 | 1.2000 | 0.1416 / 0.0000 / 0.0000 |
+|  |  | middle.waveNow, 2.00 s | -40.0000 | -40.0000 | 0.0000 | 1.2000 | %1.79 / %0.00 / %0.00 |
+|  |  | middle.waveNow, 3.50 s | 20.0000 | 20.0000 | 0.0000 | 1.2000 | %0.80 / %0.00 / %0.00 |
+|  |  | middle.waveNow, 4.00 s | 40.0000 | 40.0000 | 0.0000 | 1.2000 | %2.14 / %0.00 / %0.00 |
 | Sığ suya geçen dalga | `\|u₂\| = 2·c₂/(c₁ + c₂)` | there.waveHeight, 7.00 s | 0.6667 | 0.6634 | 0.0033 | 0.0500 | %0.50 / %0.50 / %0.14 |
 | Çift yarıkta girişim | `u = (k/2)·\|∫ w·H₀(k·r) ds\|, with w from (k/2)·∫ w·H₀ ds = 1 in the slits` | y250.waveHeight, 3.50 s | 0.4961 | 0.4936 | 0.0024 | 0.0300 | %0.49 / %0.49 / %1.64 |
 |  |  | y335.waveHeight, 3.50 s | 0.0409 | 0.0347 | 0.0062 | 0.0300 | %15.14 / %15.14 / %3.46 |

@@ -15,6 +15,7 @@ Her adım küçük, tek başına sınanabilir ve geri alınabilir. Biten adım `
 | P2 | Cisimler arası çekim ve yük kuvveti | Bitti, v0.48.0 |
 | P2 | Menteşe, dişli, motor | Bitti, v0.51.0; planet dişli, kayış ve kremayer yok |
 | P3 | Dalga denklemi, tek ve çift yarık | Bitti, v0.49.0; su dalgası, ışık dalgası değil |
+| P3 | Telde dalga: sabit, serbest ve sonsuz uç, çekilen tel | Bitti, v0.55.0; hız verilir, gerginlikten hesaplanmaz |
 | P3 | Ölçüm aletleri: cetvel, açıölçer | Bitti, v0.53.0; terazi, dinamometre ve termometre yok |
 | P4 | Elektrik, manyetizma, tanecik, ısı | Bekliyor |
 

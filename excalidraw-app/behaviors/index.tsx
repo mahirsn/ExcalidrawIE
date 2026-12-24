@@ -23,6 +23,7 @@ import { later } from "../later";
 import { useLightMessages } from "../optics/messages";
 import { useCircuitMessages } from "../circuits/messages";
 import { useGasMessages } from "../gas/messages";
+import { useHeatMessages } from "../heat/messages";
 import { useWaveMessages } from "../waves/messages";
 import { startIcon } from "../scenes/icons";
 import { isPart } from "../scenes/model";
@@ -57,6 +58,9 @@ const CircuitPanel = later(
   async () => (await import("../circuits/CircuitPanel")).CircuitPanel,
 );
 const GasPanel = later(async () => (await import("../gas/GasPanel")).GasPanel);
+const HeatPanel = later(
+  async () => (await import("../heat/HeatPanel")).HeatPanel,
+);
 const WavePanel = later(
   async () => (await import("../waves/WavePanel")).WavePanel,
 );
@@ -90,10 +94,11 @@ const BehaviorsOf = ({ api }: { api: ExcalidrawImperativeAPI }) => {
   const { waves } = useWaveMessages();
   const { circuit } = useCircuitMessages();
   const { gas } = useGasMessages();
+  const { heat } = useHeatMessages();
   const { scene: name } = useSceneMessages();
   /** what is set up: what hands do with it, or what it does by itself */
   const [tab, setTab] = useState<
-    "hands" | "itself" | "light" | "waves" | "circuit" | "gas"
+    "hands" | "itself" | "light" | "waves" | "circuit" | "gas" | "heat"
   >("hands");
   const isInScene = api
     .getSceneElements()
@@ -200,6 +205,7 @@ const BehaviorsOf = ({ api }: { api: ExcalidrawImperativeAPI }) => {
                   ["waves", waves],
                   ["circuit", circuit],
                   ["gas", gas],
+                  ["heat", heat],
                 ] as const
               ).map(([name, label]) => (
                 <button
@@ -221,6 +227,8 @@ const BehaviorsOf = ({ api }: { api: ExcalidrawImperativeAPI }) => {
                 <LightPanel api={api} />
               ) : tab === "gas" ? (
                 <GasPanel api={api} onMake={isInScene ? undefined : make} />
+              ) : tab === "heat" ? (
+                <HeatPanel api={api} onMake={isInScene ? undefined : make} />
               ) : tab === "circuit" ? (
                 <CircuitPanel api={api} onMake={isInScene ? undefined : make} />
               ) : tab === "waves" ? (

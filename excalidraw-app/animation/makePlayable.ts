@@ -11,6 +11,7 @@ import {
 } from "../simulations/interactTool";
 import { readCircuit } from "../circuits/model";
 import { readGas } from "../gas/model";
+import { readHeat } from "../heat/model";
 import { readWave } from "../waves/model";
 
 import { namesIn, readAnimation } from "./model";
@@ -59,6 +60,19 @@ export const makePlayable = (
             element.type === "arrow",
         )
       : [];
+  // all that heat goes through: one is close to another
+  const warm = own && readHeat(own) ? [own] : [];
+  for (const one of warm) {
+    const [x1, y1, x2, y2] = getCommonBounds([one]);
+    for (const other of beside) {
+      if (!warm.includes(other) && readHeat(other)) {
+        const [a1, b1, a2, b2] = getCommonBounds([other]);
+        if (a1 <= x2 + 12 && a2 >= x1 - 12 && b1 <= y2 + 12 && b2 >= y1 - 12) {
+          warm.push(other);
+        }
+      }
+    }
+  }
   const inWater = isWater
     ? beside.filter((element) => {
         const [x1, y1, x2, y2] = getCommonBounds([element]);
@@ -76,7 +90,9 @@ export const makePlayable = (
   ]);
   const ids = [
     ...wanted,
-    ...[...inWater, ...onString, ...inCircuit].map((element) => element.id),
+    ...[...inWater, ...onString, ...inCircuit, ...warm].map(
+      (element) => element.id,
+    ),
   ].flatMap((one) =>
     (members.get(keys.get(one) ?? "") ?? []).map((element) => element.id),
   );

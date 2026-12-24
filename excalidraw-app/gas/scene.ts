@@ -24,6 +24,8 @@ export type GasView = {
   discs: { x: number; y: number; radius: number; color: string }[];
 };
 export type GasPlay = {
+  /** as at the start: walls as they were drawn, too */
+  reset(): void;
   tick(seconds: number, steps: number): void;
   /** null: it is no part of a gas */
   read(id: string): Reading | null;
@@ -168,13 +170,18 @@ export const createGases = (
   const partsOf = (one: Filled) => [one.box, ...one.gases, ...one.meters];
 
   let last = 0;
+  const reset = () => {
+    flipped.clear();
+    for (const one of boxes) {
+      one.gas = null;
+    }
+    last = 0;
+  };
   return {
+    reset,
     tick: (seconds, steps) => {
       if (steps !== last + 1) {
-        flipped.clear();
-        for (const one of boxes) {
-          one.gas = null;
-        }
+        reset();
       }
       last = steps;
       boxes.forEach((one) => settle(one).tick(seconds));

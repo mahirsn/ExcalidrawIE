@@ -37,3 +37,29 @@ export const freePlace = (
   }
   return place;
 };
+
+/**
+ * Where a tool goes that may lie over things: the first empty place inside,
+ * row by row, or the corner if there is none.
+ */
+export const placeWithin = (
+  [x1, y1, x2, y2]: readonly [number, number, number, number],
+  width: number,
+  height: number,
+  taken: readonly (readonly [number, number, number, number])[],
+  gap = 20,
+): [number, number] => {
+  for (let y = y1 + gap; y + height + gap <= y2; y += gap) {
+    for (let x = x1 + gap; x + width + gap <= x2; x += gap) {
+      if (
+        !taken.some(
+          ([left, top, right, bottom]) =>
+            left < x + width && right > x && top < y + height && bottom > y,
+        )
+      ) {
+        return [x, y];
+      }
+    }
+  }
+  return [x1 + gap, y1 + gap];
+};

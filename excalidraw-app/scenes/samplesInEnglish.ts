@@ -73,9 +73,9 @@ export const IN_ENGLISH: Readonly<Record<string, string>> = {
     "Drag the yellow sources and the green probe.",
   Frekans: "Frequency",
   Genlik: "Amplitude",
-  "Elin salınımı": "Swing of the hand",
+  "Elin salınımı": "Swing",
   Sönüm: "Dying away",
-  "Telin hızı": "Speed on the string",
+  "Telin hızı": "Speed",
   "Sağ uç sabit: dalga ters döner.\nFrekansı değiştir, durağan dalgayı bul.":
     "The right end is fixed: waves come back\nupside down. Change the frequency to\nfind a standing wave.",
   "İkinci yarığı kapat": "Close the second slit",

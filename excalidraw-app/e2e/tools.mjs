@@ -24,6 +24,7 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
   await page.waitForTimeout(800);
   await bar.locator("button").last().tap();
   await bar.getByRole("button", { name: "Başlangıcı düzenle" }).tap();
+  const size = (await scene()).find((el) => el.type === "frame");
   for (const kind of ["Cetvel", "Açıölçer"]) {
     await bar.getByRole("button", { name: "Kontrol ekle" }).tap();
     await bar.getByRole("button", { name: kind, exact: true }).tap();
@@ -41,6 +42,15 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
   check(
     "a ruler and a protractor are in the scene",
     !!ruler && all.some((el) => el.customData?.control?.kind === "protractor"),
+  );
+  const frame = all.find((el) => el.type === "frame");
+  check(
+    "they lie in it, and it is as large as before",
+    frame.width === size.width &&
+      frame.height === size.height &&
+      ruler.x > frame.x &&
+      ruler.x + ruler.width < frame.x + frame.width,
+    [size.width, frame.width, ruler.x],
   );
   const before = JSON.stringify(await scene());
   const at = await page.evaluate(() => {

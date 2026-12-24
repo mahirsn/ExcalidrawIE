@@ -6,7 +6,7 @@ import { isLostFrom } from "./bounds";
 import { fieldOf, layOut, renamedPlaces } from "./controls";
 import { readFormula } from "./expression";
 import { handOf } from "./hands";
-import { freePlace } from "./place";
+import { freePlace, placeWithin } from "./place";
 import { SCENE_SAMPLES } from "./samples";
 import { createSession } from "./session";
 
@@ -740,6 +740,11 @@ describe("the samples", () => {
     expect(freePlace([20, 10], 200, 80, taken)).toEqual([360, 10]);
     expect(freePlace([20, 10], 200, 80, taken, true)).toEqual([20, 160]);
     expect(freePlace([400, 10], 200, 80, taken)).toEqual([400, 10]);
+    // a tool stays inside, whatever lies there
+    const frame = [0, 0, 600, 300] as const;
+    expect(placeWithin(frame, 200, 40, [[0, 0, 300, 90]])).toEqual([300, 20]);
+    expect(placeWithin(frame, 200, 40, [[0, 0, 600, 90]])).toEqual([20, 100]);
+    expect(placeWithin(frame, 200, 40, [[0, 0, 600, 300]])).toEqual([20, 20]);
   });
 
   it("a graph against time shows only the last of it, within its field", () => {

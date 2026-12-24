@@ -20,6 +20,8 @@ import {
 } from "./controls";
 import { drawControls, drawnWith, isOfControl } from "./look";
 import { childrenOf, partsOf } from "./model";
+import { placeWithin } from "./place";
+import { isTool } from "./tools";
 import { propertiesOf } from "./properties";
 import { endsOf } from "./start";
 
@@ -82,13 +84,18 @@ export const addControl = (
             x < x2 && x + width > x1 && y < y2 && y + height > y1,
         ),
     );
-  const [x, y] = free ?? [
-    // or else a new column, for which the frame grows
-    boxes.length
-      ? Math.max(...boxes.map((box) => box.x + box.width)) + GAP
-      : left,
-    own.y + 2 * GAP,
-  ];
+  const [x, y] = isTool(kind)
+    ? placeWithin(
+        [own.x, own.y, own.x + own.width, own.y + own.height],
+        ...([width, height, taken] as const),
+      )
+    : free ?? [
+        // or else a new column, for which the frame grows
+        boxes.length
+          ? Math.max(...boxes.map((box) => box.x + box.width)) + GAP
+          : left,
+        own.y + 2 * GAP,
+      ];
   const group = Math.random().toString(36).slice(2, 12);
   const numbers = new Set(
     boxes.map(({ customData }) => readControl(customData)!.name),

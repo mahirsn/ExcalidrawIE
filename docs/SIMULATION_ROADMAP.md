@@ -13,7 +13,8 @@ Her adım küçük, tek başına sınanabilir ve geri alınabilir. Biten adım `
 | P2 | Makara ve Atwood | Bitti, v0.48.0; makara dönmez, sürtünmesizdir |
 | P2 | Cisimler arası çekim ve yük kuvveti | Bitti, v0.48.0 |
 | P2 | Menteşe, dişli, motor | Bekliyor |
-| P3 | Dalga denklemi, tek ve çift yarık; ölçüm aletleri | Bekliyor |
+| P3 | Dalga denklemi, tek ve çift yarık | Bitti, v0.49.0; su dalgası, ışık dalgası değil |
+| P3 | Ölçüm aletleri: cetvel, açıölçer | Bekliyor |
 | P4 | Elektrik, manyetizma, tanecik, ısı | Bekliyor |
 
 ## Kabul deneyleri
@@ -23,7 +24,7 @@ Her adım küçük, tek başına sınanabilir ve geri alınabilir. Biten adım `
 | Çift sarkaç | Enerji korunumu sınandı; yörünge karşılaştırması yok |
 | Yüzen tahta, sıvı yoğunluğu, su ve yağ katmanları | Sınandı, `SCIENTIFIC_VALIDATION.md` |
 | Çoklu ayna, havadan cama ışın, tam yansıma, prizma, mercekte görüntü | Sınandı, `SCIENTIFIC_VALIDATION.md` |
-| Tek ve çift yarık | Çözücü yok |
+| Tek ve çift yarık | Su dalgasıyla sınandı, `SCIENTIFIC_VALIDATION.md` |
 | Atwood | Sınandı, `SCIENTIFIC_VALIDATION.md` |
 | Gezegen yörüngesi | Sınandı, `SCIENTIFIC_VALIDATION.md` |
 | DNA eşlenmesi, transkripsiyon, translasyon | Sıra ve baz eşleşmesi `scenes/life.test.ts` ile sınandı |

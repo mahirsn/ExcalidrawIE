@@ -28,7 +28,8 @@ Başlıklar PhET'in resmî [meta veri servisinden](https://phet.colorado.edu/ser
 | Geometric Optics, Basics | Kurulabilir | İkinci cisim noktası için ikinci kaynak gerekir |  |
 | Color Vision | Yok | Işık ve algı | P4 |
 | Molecules and Light, Blackbody Spectrum | Yok | Işıma | P4 |
-| Wave on a String, Waves Intro, Wave Interference | Yok | Dalga denklemi; alan kontrolü yalnızca formül gösterir | P3 |
+| Waves Intro, Wave Interference | Kısmen | Su dalgası var; ses ve ışık görünümü yok |  |
+| Wave on a String | Yok | İp üstünde ilerleyen dalga | P3 |
 | Fourier: Making Waves | Kısmen | Toplam formülle gösterilir, simülasyon değildir | P3 |
 | Ohm's Law, Resistance in a Wire | Kısmen | Yalnızca formül; devre çözücüsü yok | P4 |
 | Circuit Construction Kit: DC, AC ve Virtual Lab'leri | Yok | Devre çözücüsü | P4 |

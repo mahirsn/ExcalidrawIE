@@ -1,8 +1,8 @@
 # Bilimsel doğrulama
 
-Sonucu kâğıt üzerinde bilinen 32 deney, öbür sahnelerle aynı motorda oynar. Hata sınırları ölçümden önce `scenes/validations.ts` içine yazıldı. Tablo Galaxy Tab S9'da, Node 22'de ölçüldü (24 Aralık 2026); uygulamanın kendisinde değil. Tarayıcıda `get_validation_results` (`where: "device"`) aynı deneyleri çalıştırır.
+Sonucu kâğıt üzerinde bilinen 37 deney, öbür sahnelerle aynı motorda oynar. Hata sınırları ölçümden önce `scenes/validations.ts` içine yazıldı; yalnız yarıklarınki kesin çözüm bulununca yeniden kondu. Tablo Galaxy Tab S9'da, Node 22'de ölçüldü (24 Aralık 2026); uygulamanın kendisinde değil. Tarayıcıda `get_validation_results` (`where: "device"`) aynı deneyleri çalıştırır.
 
-Son sütun, motorun adımı iki kat kaba / olağan / iki kat ince iken göreli hatadır. Birimler SI'dır.
+Son sütun, motorun adımı iki kat kaba / olağan / iki kat ince iken göreli hatadır. Birimler SI'dır; dalgalar cm ve kaynağın genliğiyle ölçülür. Dalga ızgarasının kendi adımı vardır: 0,5× onu kabalaştırmaz, 2× inceltir. Yarıkların analitik değeri Huygens'in yaklaşık toplamı değil, yarıktaki suyun hareketi de çözülerek bulunan kesin kırınımdır (`waves/slits.ts`).
 
 | Deney | Formül | Ölçülen | Analitik | Ölçüm | Mutlak hata | Sınır | 0,5× / 1× / 2× |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -74,6 +74,19 @@ Son sütun, motorun adımı iki kat kaba / olağan / iki kat ince iken göreli h
 |  |  | lens.magnification, 5.00 s | 2.0000 | 2.0000 | 0.0000 | 0.0000 | %0.00 / %0.00 / %0.00 |
 |  |  | lens.imageBlur, 5.00 s | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0000 / 0.0000 / 0.0000 |
 | Yarıçapı 4 m olan ayna | `1/a + 1/b = 2/R near the axis` | mirror.imageDistance, 0.00 s | 300.0000 | 299.9964 | 0.0036 | 0.3000 | %0.00 / %0.00 / %0.00 |
+| Suda iki kaynak | `u = π·\|H₀(k·r₁) + H₀(k·r₂)\|, k = 2π·f/c` | from0.waterWavelength, 0.00 s | 50.0000 | 50.0000 | 0.0000 | 0.0000 | %0.00 / %0.00 / %0.00 |
+|  |  | at0.waveHeight, 3.00 s | 0.8107 | 0.7900 | 0.0207 | 0.0600 | %2.55 / %2.55 / %1.80 |
+|  |  | at1.waveHeight, 3.00 s | 0.0977 | 0.0854 | 0.0123 | 0.0600 | %12.56 / %12.56 / %7.40 |
+|  |  | at2.waveHeight, 3.00 s | 0.8893 | 0.8863 | 0.0030 | 0.0600 | %0.33 / %0.33 / %0.37 |
+| Duvardan dönen dalga | `\|u\| = 2·\|cos(k·d)\|: 2 at the wall, 0 a quarter wave before it` | crest.waveHeight, 6.00 s | 2.0000 | 2.0143 | 0.0143 | 0.1000 | %0.71 / %0.71 / %0.94 |
+|  |  | still.waveHeight, 6.00 s | 0.0000 | 0.0172 | 0.0172 | 0.1000 | 0.0172 / 0.0172 / 0.0174 |
+| Sığ suya geçen dalga | `\|u₂\| = 2·c₂/(c₁ + c₂)` | there.waveHeight, 7.00 s | 0.6667 | 0.6634 | 0.0033 | 0.0500 | %0.50 / %0.50 / %0.14 |
+| Çift yarıkta girişim | `u = (k/2)·\|∫ w·H₀(k·r) ds\|, with w from (k/2)·∫ w·H₀ ds = 1 in the slits` | y250.waveHeight, 3.50 s | 0.4961 | 0.4936 | 0.0024 | 0.0300 | %0.49 / %0.49 / %1.64 |
+|  |  | y335.waveHeight, 3.50 s | 0.0409 | 0.0347 | 0.0062 | 0.0300 | %15.14 / %15.14 / %3.46 |
+|  |  | y410.waveHeight, 3.50 s | 0.3762 | 0.3804 | 0.0042 | 0.0300 | %1.11 / %1.11 / %0.90 |
+| Tek yarıkta kırınım | `u = (k/2)·\|∫ w·H₀(k·r) ds\|, with w from (k/2)·∫ w·H₀ ds = 1 in the slits` | y250.waveHeight, 3.50 s | 0.9217 | 0.9044 | 0.0173 | 0.0461 | %1.88 / %1.88 / %0.49 |
+|  |  | y330.waveHeight, 3.50 s | 0.4862 | 0.4785 | 0.0077 | 0.0300 | %1.58 / %1.58 / %0.24 |
+|  |  | y387.waveHeight, 3.50 s | 0.1839 | 0.1816 | 0.0023 | 0.0300 | %1.27 / %1.27 / %0.36 |
 | Makarada 3 kg ve 2 kg | `a = g·(m₁ − m₂)/(m₁ + m₂), T = 2·m₁·m₂·g/(m₁ + m₂)` | light.vy, 1.00 s | 1.9620 | 1.9620 | 0.0000 | 0.0196 | %0.00 / %0.00 / %0.00 |
 |  |  | heavy.awayY, 1.00 s | -0.9810 | -0.9820 | 0.0010 | 0.0098 | %0.21 / %0.10 / %0.05 |
 |  |  | rope.tension, 1.00 s | 23.5440 | 23.5440 | 0.0000 | 0.2354 | %0.00 / %0.00 / %0.00 |
@@ -93,7 +106,7 @@ Son sütun, motorun adımı iki kat kaba / olağan / iki kat ince iken göreli h
 
 ## Kanıtlamadıkları
 
-- Yalnızca iki boyutlu katı cisimler, çubuk, ip, yay ve doğrusal direnç sınandı. Listede olmayan mekanik için bir şey söylemezler.
+- Yalnızca iki boyutlu katı cisimler, çubuk, ip, yay, makara, sıvı, çekim, ışın ve su dalgası sınandı. Listede olmayan mekanik için bir şey söylemezler.
 - Çift sarkaçta yalnız enerji karşılaştırıldı; kaotik yörünge karşılaştırılmadı.
 - Üst üste kutular ve domino `scenes.test.ts` ile `chains.test.ts` içindedir; analitik karşılıkları yoktur, kararlılık sınanır.
 - Elde gerçek S Pen ile yapılan deney ve kurulu APK'daki süre ölçülmedi.

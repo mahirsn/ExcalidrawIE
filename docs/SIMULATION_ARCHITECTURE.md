@@ -13,6 +13,7 @@ Bir simülasyon, çizimdeki sıradan Excalidraw nesneleridir. Çerçevenin `cust
 | Animasyon | `animation/timeline.ts` | Zamanın saf fonksiyonu: ileri, geri ve her cihazda aynı yer |
 | Uzaktan etki | `physics/mutual.ts` | Kütle çekimi ve yükler, 1/r² |
 | Işık | `optics/trace.ts`, `optics/layer.ts` | Işın izleme; sahnede oturumun, sahne dışında çizimin anlık yerlerinden |
+| Dalga | `waves/tank.ts`, `waves/scene.ts` | Dalga denklemi, 200 hücrelik ızgara; duvarlar hücrelerin arasında |
 | Oynatıcı | `scenes/player.ts` | 1/120 s'lik saat, durum, 500 m uzaklaşanı durdurma |
 | Oturum | `scenes/session.ts` | Kontroller, bağlar, formüller, alıştırmalar |
 | Ölçer | `scenes/measure.ts` | Her adımı ölçer; ekransız kopyada ve ekrandaki sahnede aynı kod |

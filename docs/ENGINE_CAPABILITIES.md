@@ -18,13 +18,13 @@ Asıl liste koddadır (`scenes/capabilities.ts`) ve ajanlar onu `get_engine_capa
 | Sabit kuvvet ve tork | `force` | Doğrulandı | At the middle of the body, in the directions of the canvas. |
 | Canlandırma | `animation` | Doğrulandı | It shows what somebody told it to; it reckons no biology, chemistry or physics. What moves by steps isn't a body: nothing falls on it or bounces off it. A shape doesn't become another shape; a group fades and changes color as a whole. Up to 60 steps for a thing. |
 | Işık: ayna, cam, prizma, mercek | `optics` | Doğrulandı | Rays only: no interference, diffraction or polarization. `lens` is an ideal thin lens (paraxial); draw `glass` with curved edges for a real one, with its aberration. Ellipses and arcs of circles are exact; of other curves the edge between two points is flat, with its direction blended. White light is 9 wavelengths; dispersion is by Cauchy's formula from the index and Abbe number. Up to 300 bounces of a ray and 6000 pieces in all; light below 0.4 % is let go. `incomplete` says when that was too few. |
+| Su dalgaları: girişim, kırınım, kırılma | `wave` | Doğrulandı | u_tt = c²·∇²u on a grid of up to 200 cells along the longer side; edges take waves in, barriers throw them back. A wave shorter than 7 cells runs too slowly: `tooShort` in the state says so. The amplitude of a point is meant a wavelength away from it. Up to 2 tanks in a scene; a tank isn't moved or turned. One speed for all frequencies: no dispersion, no breaking, nothing floats on it. Beside exact solutions it is about 1 to 3 % off where waves are high; where they put each other out, by up to 0.02 of the source's amplitude. |
 | Etkileşimli alıştırmalar | `exercise` | Fizik değil | No physics in it. `script` of run_scene_test uses it. |
 | Formüller ve alanlar | `formula` | Fizik değil | It shows what a formula says and simulates nothing: `analytical_visualization`. |
 | HTML sayfaları | `html` | Fizik değil | Kept apart: it can't be measured, stepped or seen by tools. |
 | Motor, dişli, sürtünmeli menteşe | `motor` | Yok | Only rods that turn freely. |
 | Işık ve ısı özellikleri olan malzemeler | `material` | Yok | A material is only its density, friction and bounce so far. |
-| Ortamda ilerleyen dalgalar | `wave` | Yok | Fields show formulas; no wave equation is solved. |
-| Yükler ve devreler | `electricity` | Yok | No solver. |
+| Devreler ve alan çizgileri | `electricity` | Yok | Only the forces between charges, see `attraction`. |
 | Mıknatıs ve indüksiyon | `magnetism` | Yok | No solver. |
 | Isı ve gazlar | `thermodynamics` | Yok | No solver. |
 

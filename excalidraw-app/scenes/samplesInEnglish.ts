@@ -62,6 +62,9 @@ export const IN_ENGLISH: Readonly<Record<string, string>> = {
   "Anahtarlara dokun:\naçılıp kapanırlar.":
     "Tap the switches\nto open or close them.",
 
+  // a throw
+  "Topun yeri ve hızı": "Place and speed of the ball",
+
   // gases
   "Kabın eni": "Width of the box",
   "Çeper (0: yalıtık)": "Sides (0: insulated)",

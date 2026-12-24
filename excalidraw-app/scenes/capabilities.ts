@@ -471,10 +471,13 @@ export const CAPABILITIES: readonly Capability[] = [
   ),
   there(
     "measuring_tools",
-    { en: "Ruler and protractor", tr: "Cetvel ve açıölçer" },
+    {
+      en: "Ruler, protractor and axes",
+      tr: "Cetvel, açıölçer ve koordinat sistemi",
+    },
     {
       solver: "interaction",
-      elements: ["control of the kind ruler or protractor"],
+      elements: ["control of the kind ruler, protractor or axes"],
       properties: ["value"],
       interactions: [
         "drag an end, or all of it",
@@ -483,6 +486,7 @@ export const CAPABILITIES: readonly Capability[] = [
       limitations: [
         "They measure the drawing at 100 units for each metre, between points: not along a curve, and nothing is pushed by them.",
         "An angle is 0° to 180°, whichever way round.",
+        "Axes write x to the right and y up from their origin; `value` of them is how far the point is from it.",
       ],
     },
   ),

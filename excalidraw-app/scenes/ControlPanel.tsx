@@ -242,6 +242,7 @@ export const ControlPanel = ({
           kind !== "stopwatch" &&
           numberField("digits")}
         {kind === "graph" && numberField("span")}
+        {kind === "table" && numberField("step")}
         {(kind === "radio" || kind === "dropdown") && (
           <Field
             label={m.control_options}

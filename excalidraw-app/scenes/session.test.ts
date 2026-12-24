@@ -3,12 +3,19 @@ import { describe, expect, it } from "vitest";
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 
 import { isLostFrom } from "./bounds";
-import { fieldOf, layOut, renamedPlaces } from "./controls";
+import {
+  fieldOf,
+  layOut,
+  renamedPlaces,
+  rowsOf,
+  writeControl,
+} from "./controls";
 import { readFormula } from "./expression";
 import { handOf } from "./hands";
 import { freePlace, placeWithin } from "./place";
 import { SCENE_SAMPLES } from "./samples";
 import { createSession } from "./session";
+import { placeOf } from "./tools";
 
 import type { Session } from "./session";
 import type { XY } from "./shapes";
@@ -283,6 +290,38 @@ describe("an inclined plane with controls", () => {
     expect(points[30][1]).toBeCloseTo(Number(session.nowOf("v").value), 6);
     session.reset();
     expect(session.nowOf("graph").points![0].length).toBe(1);
+  });
+
+  it("a table has a row for each step of time, the last ones below", () => {
+    const table = {
+      kind: "table",
+      series: [
+        { of: "block", property: "speed", label: "v" },
+        { of: "block", property: "distance", label: "s" },
+      ],
+    };
+    const session = createSession(slope(control("table", table)));
+    run(session, 240);
+    const { points } = session.nowOf("table");
+    const rows = rowsOf(points!, 0.5, 8);
+    expect(rows.map(([time]) => time.toFixed(1))).toEqual([
+      ...["0.0", "0.5", "1.0", "1.5", "2.0"],
+    ]);
+    expect(rows[4][1]).toBeCloseTo(Number(session.nowOf("v").value), 6);
+    expect(
+      rowsOf(points!, 0.5, 2).map(([time]) => Math.round(time * 10)),
+    ).toEqual([15, 20]);
+    const own = session.controls.get("table")!;
+    expect(own.step).toBe(0.5);
+    const words = layOut(
+      own,
+      { x: 0, y: 0, width: 320, height: 220 },
+      session.nowOf("table"),
+    ).flatMap((shape) => (shape.kind === "text" ? [shape.text] : []));
+    expect(words.slice(0, 4)).toEqual(["table", "t (s)", "v", "s"]);
+    expect(words).toContain("2.0");
+    // how far apart its rows are is kept with it
+    expect(writeControl({ ...own, step: 2 }).step).toBe(2);
   });
 });
 
@@ -806,6 +845,18 @@ describe("tools to measure with", () => {
     expect(
       value(createSession([tool("ruler", "0,0 nowhere")] as any)),
     ).toBeCloseTo(2, 9);
+  });
+
+  it("tells a place from the origin of axes, up and to the right", () => {
+    const session = createSession([tool("axes", "0,200 120,50")] as any);
+    const { ends } = session.nowOf("tool");
+    expect(placeOf(ends!)).toEqual([1.2, 1.5]);
+    const words = layOut(
+      session.controls.get("tool")!,
+      { x: 0, y: 0, width: 328, height: 228 },
+      session.nowOf("tool"),
+    ).flatMap((shape) => (shape.kind === "text" ? [shape.text] : []));
+    expect(words).toEqual(["1", "2", "3", "1", "2", "1.20 m ; 1.50 m"]);
   });
 
   it("stays on a body, wherever that goes", () => {

@@ -19,7 +19,7 @@ import { readWave } from "../waves/model";
 import { createWaves } from "../waves/scene";
 import { readRules } from "../physics/rules";
 
-import { DISPLAYS, NUMERIC, onStep, shareOf } from "./controls";
+import { DISPLAYS, isRecorder, NUMERIC, onStep, shareOf } from "./controls";
 import { WALLS, withWalls } from "./bounds";
 import { readFormula } from "./expression";
 import { createPlayer, TICK } from "./player";
@@ -924,12 +924,13 @@ export const createSession = (
 
   const takePoints = () => {
     for (const [id, { kind, series, across }] of controls) {
-      if (kind !== "graph") {
+      if (!isRecorder(kind)) {
         continue;
       }
       const lines = graphs.get(id) ?? series.map(() => []);
       graphs.set(id, lines);
-      const x = across ? numberOf(current(across)) : player.time();
+      const x =
+        across && kind === "graph" ? numberOf(current(across)) : player.time();
       series.forEach((place, i) => {
         const y = numberOf(current(place));
         if (Number.isFinite(x) && Number.isFinite(y)) {
@@ -1157,7 +1158,7 @@ export const createSession = (
     nowOf: (id) => {
       settle();
       const control = controls.get(id)!;
-      if (control.kind === "graph") {
+      if (isRecorder(control.kind)) {
         return { value: null, points: graphs.get(id) ?? [] };
       }
       const both = control.bindings.find(({ way }) => way === "both");

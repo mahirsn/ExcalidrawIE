@@ -148,7 +148,7 @@ const DIALS: readonly Kind[] = [
   "button",
 ];
 const SWITCHES: readonly Kind[] = ["toggle", "checkbox", "button"];
-const SHOWS: readonly Kind[] = ["value", "gauge", "progress", "graph"];
+const SHOWS: readonly Kind[] = ["value", "gauge", "progress", "graph", "table"];
 
 const isBody = ({ physics }: Context, id: string) =>
   !!physics?.bodies.some(({ ids }) => ids[0] === id);

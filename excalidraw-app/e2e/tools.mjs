@@ -103,4 +103,27 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
   const left = await blueAt(middle);
   check("it goes along as the ball falls", left < 0.2, left);
   check("the document is as it was", JSON.stringify(await scene()) === before);
+
+  // ---- axes and a table, in a sample ----
+  await page.keyboard.press("v");
+  await page.keyboard.press("Control+a");
+  await page.keyboard.press("Delete");
+  await page.locator(".App-toolbar__extra-tools-trigger").tap();
+  await page.getByRole("menuitem", { name: "Simülasyon ekle" }).tap();
+  await page.locator(".mms-sim-dialog .RadioGroup__choice").nth(2).tap();
+  await page
+    .locator(".mms-sim-dialog__samples button")
+    .filter({ hasText: "Atılan top" })
+    .tap();
+  await bar.waitFor();
+  await page.waitForTimeout(1200);
+  await shot("tools-throw");
+  await bar.getByRole("button", { name: "Oynat" }).tap();
+  await page.waitForTimeout(900);
+  await bar.getByRole("button", { name: "Duraklat" }).tap();
+  await shot("tools-table");
+  check(
+    "the throw is measured",
+    (await bar.getAttribute("data-status")) === "paused",
+  );
 });

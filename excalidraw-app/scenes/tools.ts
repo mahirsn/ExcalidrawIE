@@ -1,6 +1,7 @@
 /**
  * Tools to measure with: a ruler has two ends and a protractor a corner and
- * two arms, which hands put anywhere in the scene. An end that is put on the
+ * two arms; axes have an origin, and a point whose place they tell. Hands put
+ * them anywhere in the scene. An end that is put on the
  * middle of a body stays on it. Where they are is the value of the control:
  * places in units from the corner of its box, or things, as in "20,30 @ball".
  */
@@ -8,7 +9,7 @@ import { FAINT, INK, PAPER, widthOf } from "./shapes";
 
 import type { Box, Shape, XY } from "./shapes";
 
-export const TOOLS = ["ruler", "protractor"] as const;
+export const TOOLS = ["ruler", "protractor", "axes"] as const;
 export type Tool = typeof TOOLS[number];
 export const isTool = (kind: string): kind is Tool =>
   (TOOLS as readonly string[]).includes(kind);
@@ -23,7 +24,9 @@ export type End = XY | string;
 
 const usualEnds = (kind: Tool, { width, height }: Omit<Box, "x" | "y">) => {
   const low = height - 14;
-  return kind === "ruler"
+  return kind === "axes"
+    ? [[14, low] as const, [0.6 * width, 0.4 * height] as const]
+    : kind === "ruler"
     ? [[14, low] as const, [width - 14, low] as const]
     : [
         [14, low] as const,
@@ -34,7 +37,7 @@ const usualEnds = (kind: Tool, { width, height }: Omit<Box, "x" | "y">) => {
 
 const read = (kind: Tool, value: unknown): End[] | null => {
   const parts = typeof value === "string" ? value.split(" ") : [];
-  return parts.length === (kind === "ruler" ? 2 : 3) &&
+  return parts.length === (kind === "protractor" ? 3 : 2) &&
     parts.every((part) => PLACE.test(part) || THING.test(part))
     ? parts.map((part) => {
         if (part.startsWith("@")) {
@@ -75,10 +78,14 @@ export const writeEnds = (
     )
     .join(" ");
 
+/** Metres from an origin to the right and up. */
+export const placeOf = ([from, to]: readonly { at: XY }[]) =>
+  [(to.at[0] - from.at[0]) / METRE, (from.at[1] - to.at[1]) / METRE] as const;
+
 /** Metres between the ends, or the degrees between the arms: 0 to 180. */
 export const measureOf = (kind: Tool, ends: readonly { at: XY }[]) => {
   const [[ax, ay], [bx, by], [cx, cy] = [0, 0]] = ends.map(({ at }) => at);
-  if (kind === "ruler") {
+  if (kind !== "protractor") {
     return Math.hypot(bx - ax, by - ay) / METRE;
   }
   const [ux, uy, vx, vy] = [bx - ax, by - ay, cx - ax, cy - ay];
@@ -91,13 +98,56 @@ export const drawTool = (
   ends: readonly { at: XY; on: string | null }[],
   said: string,
   color: string,
+  /** how large axes are */
+  { width, height }: Omit<Box, "x" | "y">,
 ): Shape[] => {
   const shapes: Shape[] = [];
   const line = (points: XY[], stroke: string, thick: number) =>
     shapes.push({ kind: "line", points, stroke, thick });
   const [a, b, c] = ends.map(({ at }) => at);
   let words: XY;
-  if (kind === "ruler") {
+  if (kind === "axes") {
+    const [right, up] = [width - 28, height - 28];
+    const arrow = (to: XY) =>
+      shapes.push({
+        ...{ kind: "line", points: [a, to], stroke: INK, thick: 2 },
+        arrow: true,
+      });
+    arrow([a[0] + right + 10, a[1]]);
+    arrow([a[0], a[1] - up - 10]);
+    const mark = (text: string, [x, y]: XY) =>
+      shapes.push({
+        ...{ kind: "text", x, y, text, size: 11, stroke: INK },
+        align: "center",
+      });
+    for (const [long, isAcross] of [
+      [right, true],
+      [up, false],
+    ] as const) {
+      const step = long > 2500 ? 5 * METRE : METRE / 2;
+      for (let far = step; far <= long + 1e-6; far += step) {
+        const at: XY = isAcross ? [a[0] + far, a[1]] : [a[0], a[1] - far];
+        const tip: XY = isAcross ? [at[0], a[1] - 6] : [a[0] + 6, at[1]];
+        line([at, tip], INK, 1);
+        if (!(far % METRE)) {
+          mark(
+            String(far / METRE),
+            isAcross ? [at[0], a[1] + 11] : [a[0] - 11, at[1]],
+          );
+        }
+      }
+    }
+    for (const foot of [
+      [b[0], a[1]],
+      [a[0], b[1]],
+    ] as const) {
+      shapes.push({
+        ...{ kind: "line", points: [b, foot], stroke: color, thick: 1 },
+        dashed: true,
+      });
+    }
+    words = [b[0], b[1] - 22];
+  } else if (kind === "ruler") {
     const long = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
     const [ux, uy] = [(b[0] - a[0]) / long, (b[1] - a[1]) / long];
     // the numbers and marks lie above it, whichever end is the first

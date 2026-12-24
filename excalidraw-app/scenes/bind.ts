@@ -12,6 +12,7 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import {
   DISPLAYS,
   GRAPH_COLORS,
+  isRecorder,
   NUMERIC,
   onStep,
   readControl,
@@ -205,7 +206,7 @@ export const choicesFor = (
 
 /** A display shows one thing; anything else can have to do with many. */
 export const takesMany = (kind: Kind) =>
-  kind === "graph" || !DISPLAYS.includes(kind);
+  isRecorder(kind) || !DISPLAYS.includes(kind);
 
 /** The bodies that lie on a line go along when it is tilted. */
 const lyingOn = (session: Session, id: string) => {
@@ -264,9 +265,9 @@ export const bound = (
   const [of] = things;
   const places = things.map((thing) => ({ of: thing, property: property.id }));
   const name = property.name[isTurkish ? "tr" : "en"];
-  if (kind === "graph") {
+  if (isRecorder(kind)) {
     return {
-      ...(!series.length && { label: name }),
+      ...(!series.length && kind === "graph" && { label: name }),
       series: [
         ...series,
         ...places.map((place, i) => ({

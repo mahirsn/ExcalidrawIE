@@ -15,7 +15,14 @@ import {
   type Shape,
   type XY,
 } from "./shapes";
-import { drawTool, endsOfTool, isTool, isToolValue, measureOf } from "./tools";
+import {
+  drawTool,
+  endsOfTool,
+  isTool,
+  isToolValue,
+  measureOf,
+  placeOf,
+} from "./tools";
 
 export const KINDS = [
   "slider",
@@ -32,10 +39,12 @@ export const KINDS = [
   "progress",
   "gauge",
   "graph",
+  "table",
   "stopwatch",
   "field",
   "ruler",
   "protractor",
+  "axes",
 ] as const;
 export type Kind = typeof KINDS[number];
 export type Value = number | boolean | string;
@@ -102,6 +111,8 @@ export type Control = {
   span: number;
 };
 
+/** What keeps what was: as lines, or as rows of numbers. */
+export const isRecorder = (kind: Kind) => kind === "graph" || kind === "table";
 export const NUMERIC: readonly Kind[] = [
   "slider",
   "knob",
@@ -114,6 +125,7 @@ export const DISPLAYS: readonly Kind[] = [
   "progress",
   "gauge",
   "graph",
+  "table",
   "stopwatch",
   "field",
 ];
@@ -133,10 +145,12 @@ export const SIZES: Record<Kind, readonly [number, number]> = {
   progress: [240, 52],
   gauge: [170, 130],
   graph: [340, 220],
+  table: [320, 220],
   stopwatch: [170, 52],
   field: [400, 300],
   ruler: [228, 48],
   protractor: [180, 130],
+  axes: [328, 228],
 };
 export const sizeOf = (
   kind: Kind,
@@ -229,7 +243,10 @@ export const readControl = (customData: unknown): Control | null => {
   const minY = within(given.minY, -1e9, 1e9, min);
   const maxY = Math.max(minY + 1e-9, within(given.maxY, -1e9, 1e9, max));
   const numeric = NUMERIC.includes(kind);
-  const step = within(given.step, 0, 1e9, (max - min) / 100);
+  const step =
+    kind === "table"
+      ? within(given.step, 0.05, 60, 0.5)
+      : within(given.step, 0, 1e9, (max - min) / 100);
   const options = listOf(given.options, 12).flatMap((option) =>
     isRecord(option)
       ? {
@@ -268,7 +285,11 @@ export const readControl = (customData: unknown): Control | null => {
     step,
     unit:
       textOf(given.unit, 20) ||
-      (kind === "ruler" ? "m" : kind === "protractor" ? "°" : ""),
+      (kind === "ruler" || kind === "axes"
+        ? "m"
+        : kind === "protractor"
+        ? "°"
+        : ""),
     digits: Math.round(
       within(
         given.digits,
@@ -334,6 +355,7 @@ export const writeControl = (control: Control) => {
         ["kind", "value", "label"].includes(key) ||
         (NUMERIC.includes(control.kind) &&
           ["min", "max", "step"].includes(key)) ||
+        (control.kind === "table" && key === "step") ||
         (["gauge", "progress"].includes(control.kind) &&
           ["min", "max"].includes(key)) ||
         JSON.stringify(value) !== JSON.stringify(usual[key as keyof Control]),
@@ -505,6 +527,35 @@ const since = (points: readonly XY[], from: number): readonly XY[] => {
   ];
 };
 
+/**
+ * Rows of a table, the last ones that there is room for: what was there when
+ * a new step of time began.
+ */
+export const rowsOf = (
+  lines: readonly (readonly XY[])[],
+  step: number,
+  most: number,
+) => {
+  const [first = []] = lines;
+  const starts = first.flatMap(([time], i) =>
+    !i ||
+    Math.floor(time / step + 1e-6) > Math.floor(first[i - 1][0] / step + 1e-6)
+      ? [i]
+      : [],
+  );
+  return starts.slice(-most).map((start) => {
+    const [time] = first[start];
+    return [
+      time,
+      // one of them may have had no number for a while
+      ...lines.map((line) => {
+        const own = line.find(([when]) => Math.abs(when - time) < 1e-6);
+        return own ? own[1] : NaN;
+      }),
+    ];
+  });
+};
+
 const short = (value: number) =>
   Math.abs(value) >= 1000 || (value && Math.abs(value) < 0.01)
     ? value.toExponential(0)
@@ -577,11 +628,16 @@ export const layOut = (control: Control, box: Box, now: Now): Shape[] => {
   const { x, y, width, height } = box;
   if (isTool(kind)) {
     const ends = now.ends ?? endsOfTool(kind, control.value, box);
-    const words = written(measureOf(kind, ends), digits, unit);
+    const words =
+      kind === "axes"
+        ? placeOf(ends)
+            .map((part) => written(part, digits, unit))
+            .join(" ; ")
+        : written(measureOf(kind, ends), digits, unit);
     return [
       // only to have hold of it in the drawing
       { kind: "box", ...box, round: true, thick: 0 },
-      ...drawTool(kind, ends, words, color),
+      ...drawTool(kind, ends, words, color, box),
     ];
   }
   const shapes: Shape[] = [
@@ -986,6 +1042,42 @@ export const layOut = (control: Control, box: Box, now: Now): Shape[] => {
       // what it shows is painted in it, from its formula
       text(fitting(label, 13, width - 2 * PAD), [x + PAD, y + 14], "left", 13);
       break;
+    case "table": {
+      const { series } = control;
+      const wide = (width - 2 * PAD) / (series.length + 1);
+      const at = (column: number) => x + PAD + (column + 1) * wide;
+      const top = y + (label ? 44 : 20);
+      text(fitting(label, 14, width - 2 * PAD), [x + PAD, y + 15], "left");
+      ["t (s)", ...series.map((one) => one.label)].forEach((words, i) =>
+        text(
+          fitting(words, 12, wide - 8),
+          [at(i), top],
+          "right",
+          12,
+          i ? series[i - 1].color : INK,
+        ),
+      );
+      line(
+        [
+          [x + PAD, top + 11],
+          [x + width - PAD, top + 11],
+        ],
+        FAINT,
+        1,
+      );
+      const most = Math.max(1, Math.floor((y + height - top - 16) / 20));
+      rowsOf(now.points ?? [], control.step, most).forEach((row, i) =>
+        row.forEach((cell, column) =>
+          text(
+            written(cell, column ? digits : (control.step * 10) % 1 ? 2 : 1),
+            [at(column), top + 24 + i * 20],
+            "right",
+            13,
+          ),
+        ),
+      );
+      break;
+    }
     case "graph": {
       const field = fieldOf(control, box);
       const given = now.points ?? [];

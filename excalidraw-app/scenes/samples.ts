@@ -6,6 +6,7 @@
 import { GEARS } from "./sampleOfGears";
 import { CIRCUIT } from "./sampleOfCircuit";
 import { STRING } from "./sampleOfString";
+import { THROW } from "./sampleOfThrow";
 import { SLITS } from "./sampleOfWaves";
 import { DIFFUSION, PISTON } from "./samplesOfGas";
 import { CHARGES, LORENTZ } from "./samplesOfFields";
@@ -613,6 +614,7 @@ export const SCENE_SAMPLES: readonly Sample[] = [
   GEARS,
   WAVES,
   SLITS,
+  THROW,
   STRING,
   CIRCUIT,
   LORENTZ,

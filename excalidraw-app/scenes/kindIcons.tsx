@@ -70,6 +70,7 @@ const SHAPES: Record<Kind, ReactNode> = {
   ),
   gauge: <path d="M4 16a8 8 0 0 1 16 0M12 16l3.5-5" />,
   graph: <path d="M4 4v16h16M7 16l4-6 3 3 5-7" />,
+  table: <path d="M4 5h16v14H4zM4 10h16M4 14.5h16M10 5v14" />,
   stopwatch: (
     <>
       <circle cx="12" cy="13.5" r="6.5" />
@@ -77,6 +78,7 @@ const SHAPES: Record<Kind, ReactNode> = {
     </>
   ),
   ruler: <path d="M3 8h18v8H3zM7 8v3M11 8v4M15 8v3M19 8v4" />,
+  axes: <path d="M6 20V4M4 6l2-2 2 2M4 18h16M18 16l2 2-2 2M13 10h.01" />,
   protractor: <path d="M4 18h16M4 18 15 6M11.5 18a7 7 0 0 0-2.4-5.3" />,
   field: (
     <path d="M4 7h6M8 5l2 2-2 2M14 7h6M18 5l2 2-2 2M4 17h6M8 15l2 2-2 2M14 17h6M18 15l2 2-2 2" />

@@ -9,7 +9,14 @@ import { useEffect, useRef, useState } from "react";
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
-import { clock, layOut, shareOf, valueAt, written } from "./controls";
+import {
+  clock,
+  isRecorder,
+  layOut,
+  shareOf,
+  valueAt,
+  written,
+} from "./controls";
 import { isOfControl, paintShapes } from "./look";
 import { useSceneMessages } from "./messages";
 import { partsOf } from "./model";
@@ -126,7 +133,7 @@ const Row = ({
   const named = (value: Value | null | undefined) =>
     control.options.find((option) => option.value === value)?.label ??
     written(value, digits, unit);
-  if (kind === "graph") {
+  if (isRecorder(kind)) {
     return <Graph control={control} now={now} />;
   }
   if (kind === "button") {

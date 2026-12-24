@@ -74,10 +74,12 @@ const en = {
   kind_progress: "Bar",
   kind_gauge: "Gauge",
   kind_graph: "Graph",
+  kind_table: "Table",
   kind_stopwatch: "Stopwatch",
   kind_field: "Field",
   kind_ruler: "Ruler",
   kind_protractor: "Protractor",
+  kind_axes: "Axes",
 };
 
 export type SceneMessages = typeof en;
@@ -157,10 +159,12 @@ const tr: SceneMessages = {
   kind_progress: "Çubuk",
   kind_gauge: "Gösterge",
   kind_graph: "Grafik",
+  kind_table: "Tablo",
   kind_stopwatch: "Kronometre",
   kind_field: "Alan",
   kind_ruler: "Cetvel",
   kind_protractor: "Açıölçer",
+  kind_axes: "Koordinat",
 };
 
 export const useSceneMessages = () =>

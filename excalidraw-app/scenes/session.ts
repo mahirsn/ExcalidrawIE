@@ -108,7 +108,10 @@ export const createSession = (
     trails: allTrails = false,
     values: given = {},
     origin = [0, 0],
+    fine = 1,
   }: {
+    /** how much finer the steps of the engine are, to test how they matter */
+    fine?: number;
     /** the corner of the frame: places are told from there */
     origin?: readonly [number, number];
     speed?: number;
@@ -515,6 +518,7 @@ export const createSession = (
         change.what === name ||
         (change.what === "size" && name === "radius") ||
         (change.what === "push" && name === "startSpeed") ||
+        (change.what === "aim" && name === "startAngle") ||
         (change.what === "rule" && isRuleOf(name, change.rule!))
       ) {
         return change.value;
@@ -670,12 +674,12 @@ export const createSession = (
       context.set(id, "staticFriction", 0);
     }
 
-    // pushes go along with how a thing lies by then
-    const isPush = ({ what }: Change) => what === "push" || what === "rule";
-    const inOrder = [
-      ...changes.filter((change) => !isPush(change)),
-      ...changes.filter(isPush),
-    ];
+    // pushes go along with how a thing lies by then, and what has no speed
+    // can't be aimed
+    const LAST = ["rule", "push", "aim"];
+    const inOrder = [...changes].sort(
+      (a, b) => LAST.indexOf(a.what) - LAST.indexOf(b.what),
+    );
     const starting = inOrder.filter(({ id }) => physical.has(id));
     const key = JSON.stringify(starting);
     if (key !== geometry || !player.motion) {
@@ -683,7 +687,7 @@ export const createSession = (
         isRestarted ||= player.steps() > 0;
         geometry = key;
         begun = changed(things, starting);
-        player = createPlayer(physicsOfThings(begun.elements));
+        player = createPlayer(physicsOfThings(begun.elements), fine);
         remember();
         graphs.clear();
         takePoints();
@@ -758,7 +762,7 @@ export const createSession = (
   };
 
   // it has to be there before one can tell what is wrong
-  player = createPlayer(drawn);
+  player = createPlayer(drawn, fine);
   remember();
   for (const wire of wires) {
     const wrong = wrongWith(wire);

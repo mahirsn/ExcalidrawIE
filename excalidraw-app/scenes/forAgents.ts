@@ -16,5 +16,8 @@ export {
   sizeOf,
   writeControl,
 } from "./controls";
+export { tellCapabilities } from "./capabilities";
+export { mechanismOf } from "./kind";
 export { findProperty, PROPERTIES, propertiesOf } from "./properties";
 export { createSession } from "./session";
+export { validateAll } from "./validations";

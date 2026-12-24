@@ -1,0 +1,75 @@
+/**
+ * What makes a scene go: laws of motion that are reckoned, an exercise for
+ * hands, formulas that only move or draw something, or a page of HTML that
+ * nothing here knows the inside of. Whoever tests a scene has to know that:
+ * a formula that draws a wave is no proof that waves are simulated.
+ */
+import type { ExcalidrawElement } from "@excalidraw/element/types";
+
+import { readBehavior } from "../behaviors/model";
+import { readRules } from "../physics/rules";
+
+import { controlsOf, physicsOfThings, thingsOf } from "./things";
+
+export const MECHANISMS = [
+  "native_physics",
+  "interactive_exercise",
+  "analytical_visualization",
+  "html_simulation",
+  "hybrid_simulation",
+  "drawing",
+] as const;
+
+export type Mechanism = {
+  kind: typeof MECHANISMS[number];
+  /** what moves by the laws of motion */
+  bodies: string[];
+  /** those that do so only because of their shape: nobody said it */
+  automatic: string[];
+  /** pages of HTML, which only a person sees run */
+  html: string[];
+  /** what can be dragged or tapped */
+  exercise: string[];
+  controls: number;
+};
+
+export const isHtml = ({ type, customData }: ExcalidrawElement) =>
+  type === "embeddable" && customData?.simulation?.kind === "simulation";
+
+/** Of the parts of a scene. */
+export const mechanismOf = (parts: readonly ExcalidrawElement[]): Mechanism => {
+  const things = thingsOf(parts);
+  const byId = new Map(things.map((element) => [element.id, element]));
+  const bodies = (physicsOfThings(things)?.bodies ?? []).map(
+    ({ ids: [id] }) => id,
+  );
+  const html = parts.filter(isHtml).map(({ id }) => id);
+  const exercise = things
+    .filter((element) => readBehavior(element))
+    .map(({ id }) => id);
+  const controls = [...controlsOf(parts).values()];
+  const found = [
+    bodies.length && "native_physics",
+    exercise.length && "interactive_exercise",
+    html.length && "html_simulation",
+  ].filter((kind): kind is Mechanism["kind"] => !!kind);
+  return {
+    kind:
+      found.length > 1
+        ? "hybrid_simulation"
+        : found[0] ??
+          (controls.some(
+            ({ formula, rate, bindings }) =>
+              formula || rate || bindings.length > 0,
+          )
+            ? "analytical_visualization"
+            : "drawing"),
+    bodies,
+    automatic: bodies.filter(
+      (id) => !Object.keys(readRules(byId.get(id)!)).length,
+    ),
+    html,
+    exercise,
+    controls: controls.length,
+  };
+};

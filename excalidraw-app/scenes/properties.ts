@@ -362,7 +362,28 @@ export const PROPERTIES: Property[] = [
       ...{ min: -20, max: 20, step: 0.1 },
     },
     (id, value) => ({ what: "push", id, value }),
-    () => 0,
+    ({ elements }, id) => {
+      const { speedX = 0, speedY = 0 } = readRules(elements.get(id)!);
+      return Math.hypot(speedX, speedY);
+    },
+  ),
+  start(
+    {
+      id: "startAngle",
+      name: ["Atış açısı", "Angle at the start"],
+      group: "start",
+      unit: "°",
+      isOf: isBody,
+      ...{ min: -180, max: 180, step: 1 },
+    },
+    (id, value) => ({ what: "aim", id, value }),
+    ({ elements }, id) => {
+      const element = elements.get(id)!;
+      const { speedX = 0, speedY = 0 } = readRules(element);
+      return speedX || speedY
+        ? (Math.atan2(speedY, speedX) * 180) / Math.PI
+        : (-element.angle * 180) / Math.PI;
+    },
   ),
   ...(
     [

@@ -348,6 +348,11 @@ export class Draft {
               .filter(
                 (other) =>
                   other.containerId === id ||
+                  // what a control is drawn with is nothing without it
+                  (element.customData?.control &&
+                    other.customData?.controlShape === true &&
+                    !!element.groupIds?.[0] &&
+                    other.groupIds?.[0] === element.groupIds[0]) ||
                   (contents &&
                     element.type === "frame" &&
                     other.frameId === id),

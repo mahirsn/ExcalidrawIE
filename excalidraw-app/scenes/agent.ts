@@ -3,6 +3,7 @@
  * play them, and test copies of them. It changes nothing in the document;
  * that is done where the agent is, as one step that a person can undo.
  */
+import type { ExcalidrawElement } from "@excalidraw/element/types";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
 import { answerAgents } from "../agents/channel";
@@ -12,8 +13,9 @@ import { isScene, partsOf } from "./model";
 
 import type { AgentCommand } from "../agents/channel";
 import type { Value } from "./controls";
-import type { Host } from "./host";
-import type { Measured } from "./measure";
+import type { Host, TrialEnd } from "./host";
+import type { Expected } from "./measure";
+import type { Order } from "./rehearse";
 
 const MOST_STEPS = 120 * 120;
 const MOST_SAMPLES = 60;
@@ -28,7 +30,11 @@ const KEPT = 20;
 type Test = {
   id: string;
   sceneId: string;
-  status: "running" | "done" | "failed" | "cancelled";
+  /** `stopped`: before its end, `by` whom */
+  status: "running" | "done" | "failed" | "cancelled" | "stopped";
+  /** on the screen, where people see it */
+  live?: true;
+  by?: TrialEnd;
   measured?: unknown;
   error?: string;
   stop?: () => void;
@@ -62,13 +68,21 @@ export const serveAgents = (api: ExcalidrawImperativeAPI, host: Host) => {
     return element;
   };
   const infoOf = (id: string) => {
-    const { definition, status, ...info } = host.info(id)!;
-    return { ...info, now: status, speed: definition.speed };
+    const { definition, status, trial, ...info } = host.info(id)!;
+    return {
+      ...info,
+      ...{ now: status, speed: definition.speed },
+      ...(trial && { testing: trial.title }),
+    };
   };
   const stateOf = async (id: string) => {
     const now = host.state(id);
     if (now) {
       return now;
+    }
+    if (host.info(id)?.changed) {
+      // its controls were set, and it is away from the screen since
+      return (await host.open(id))?.state();
     }
     const { createSession } = await import("./session");
     return createSession(partsOf(api.getSceneElements(), id)).state();
@@ -94,23 +108,123 @@ export const serveAgents = (api: ExcalidrawImperativeAPI, host: Host) => {
     );
   };
 
-  const told = ({ stop, ...test }: Test) => test;
-
-  const startTest = ({ values }: AgentCommand) => {
-    const id = String(values.testId ?? "").slice(0, 80);
-    const before = tests.get(id);
-    if (before) {
-      // asked twice: it is still the one test
-      return told(before);
+  const told = ({ stop, ...test }: Test) => ({
+    ...test,
+    ...(test.live &&
+      test.status === "running" && {
+        progress: host.tested(test.sceneId),
+        // then it waits until somebody sees it
+        waiting: !host.seen(test.sceneId) || document.hidden,
+      }),
+  });
+  const keepTest = (test: Test) => {
+    tests.set(test.id, test);
+    for (const old of [...tests.keys()].slice(0, -KEPT)) {
+      if (tests.get(old)!.status !== "running") {
+        tests.delete(old);
+      }
     }
+    return told(test);
+  };
+  /** The one with that id if it was asked for twice; or the new id. */
+  const idOf = ({ values }: AgentCommand): string | Test => {
+    const id = String(values.testId ?? "").slice(0, 80);
     if (!id) {
       throw new Error("A test needs an id.");
     }
+    return tests.get(id) ?? id;
+  };
+  const taskOf = (
+    values: Record<string, unknown>,
+    scene: ExcalidrawElement,
+    parts: number,
+  ) => {
+    const steps = numberOf(values.steps, 1, MOST_STEPS, 240);
+    const samples = Math.max(
+      2,
+      Math.min(MOST_SAMPLES, Math.floor(MOST_TOLD / Math.max(1, parts))),
+    );
+    return {
+      steps,
+      every: Math.max(
+        numberOf(values.every, 1, MOST_STEPS, steps),
+        Math.ceil(steps / samples),
+      ),
+      controls: (values.controls ?? {}) as Record<string, unknown>,
+      frame: [scene.x, scene.y, scene.width, scene.height] as const,
+      expect: (Array.isArray(values.expect) ? values.expect : []) as Expected[],
+      script: (Array.isArray(values.script) ? values.script : []) as Order[],
+    };
+  };
+
+  /** Plays a test where people see it, and can stop it. */
+  const startLive = async (command: AgentCommand) => {
+    const id = idOf(command);
+    if (typeof id !== "string") {
+      return told(id);
+    }
+    const { values } = command;
+    const scene = sceneOf(values);
+    if (host.info(scene.id)?.trial) {
+      throw new Error("Another test is running in this scene.");
+    }
+    if (values.focus !== false) {
+      host.focus(scene.id);
+    }
+    const task = taskOf(
+      values,
+      scene,
+      partsOf(api.getSceneElements(), scene.id).length,
+    );
+    const begun = await host.test(scene.id, {
+      task,
+      title: String(values.title || "").slice(0, 40),
+      speed: Math.min(4, Math.max(0.1, Number(values.speed) || 1)),
+      back: values.back !== false,
+      onEnd: (measured, by) => {
+        const now = tests.get(id);
+        if (now) {
+          const rest = short({ ...measured, every: task.every }) as object;
+          tests.set(id, {
+            ...now,
+            ...(by === "done"
+              ? { status: "done", measured: rest }
+              : {
+                  ...{ status: "stopped", by },
+                  measured: {
+                    ...rest,
+                    outcome: "interrupted",
+                    reasons: ["It was stopped before its end."],
+                  },
+                }),
+          });
+        }
+      },
+    });
+    if (!begun) {
+      throw new Error("The scene couldn't be opened.");
+    }
+    return keepTest({
+      ...{ id, sceneId: scene.id, status: "running", live: true },
+      stop: () => host.stopTest(scene.id, "agent"),
+    });
+  };
+
+  const startTest = (command: AgentCommand) => {
+    const id = idOf(command);
+    if (typeof id !== "string") {
+      return told(id);
+    }
+    const { values } = command;
     if (
-      [...tests.values()].filter(({ status }) => status === "running").length >=
-      MOST_TESTS
+      [...tests.values()].filter(
+        ({ status, live }) => status === "running" && !live,
+      ).length >= MOST_TESTS
     ) {
       throw new Error("Other tests are still running.");
+    }
+    if (command.do === "validate") {
+      return runApart(id, "", { validate: values.fine }, 0);
     }
     const scene = sceneOf(values);
     const changes = (values.changes ?? {}) as Record<string, any>;
@@ -127,15 +241,16 @@ export const serveAgents = (api: ExcalidrawImperativeAPI, host: Host) => {
         };
       }
     }
-    const steps = numberOf(values.steps, 1, MOST_STEPS, 240);
-    const samples = Math.max(
-      2,
-      Math.min(MOST_SAMPLES, Math.floor(MOST_TOLD / Math.max(1, parts.length))),
-    );
-    const every = Math.max(
-      numberOf(values.every, 1, MOST_STEPS, steps),
-      Math.ceil(steps / samples),
-    );
+    const task = taskOf(values, scene, parts.length);
+    return runApart(id, scene.id, { parts, ...task }, task.every);
+  };
+
+  const runApart = (
+    id: string,
+    sceneId: string,
+    message: unknown,
+    every: number,
+  ) => {
     const worker = new Worker(new URL("./test.worker.ts", import.meta.url), {
       type: "module",
     });
@@ -144,7 +259,7 @@ export const serveAgents = (api: ExcalidrawImperativeAPI, host: Host) => {
       worker.terminate();
       const now = tests.get(id);
       if (now?.status === "running") {
-        tests.set(id, { ...told(now), ...change });
+        tests.set(id, { ...now, stop: undefined, ...change });
       }
     };
     const timer = window.setTimeout(
@@ -152,34 +267,22 @@ export const serveAgents = (api: ExcalidrawImperativeAPI, host: Host) => {
       LONGEST,
     );
     worker.onmessage = ({ data }) => {
-      const measured = data.measured as Measured | undefined;
+      const measured = data.measured as object | undefined;
       end(
         measured
-          ? { status: "done", measured: short({ ...measured, every }) }
+          ? {
+              status: "done",
+              measured: short(every ? { ...measured, every } : measured),
+            }
           : { status: "failed", error: data.error },
       );
     };
     worker.onerror = ({ message }) => end({ status: "failed", error: message });
-    worker.postMessage({
-      parts,
-      steps,
-      every,
-      controls: values.controls,
-      origin: [scene.x, scene.y],
-    });
-    const test: Test = {
-      id,
-      sceneId: scene.id,
-      status: "running",
+    worker.postMessage(message);
+    return keepTest({
+      ...{ id, sceneId, status: "running" },
       stop: () => end({ status: "cancelled" }),
-    };
-    tests.set(id, test);
-    for (const old of [...tests.keys()].slice(0, -KEPT)) {
-      if (tests.get(old)!.status !== "running") {
-        tests.delete(old);
-      }
-    }
-    return told(test);
+    });
   };
 
   /** What the agent changed just before may still be on its way. */
@@ -218,6 +321,16 @@ export const serveAgents = (api: ExcalidrawImperativeAPI, host: Host) => {
   const run = async (command: AgentCommand): Promise<unknown> => {
     const { values } = command;
     await catchUp(values.needs);
+    if (
+      ["play", "pause", "reset", "step", "set", "press", "defaults"].includes(
+        command.do,
+      ) &&
+      host.info(sceneOf(values).id)?.trial
+    ) {
+      throw new Error(
+        "A test is running in this scene. Stop it first (stop_live_test), or wait for its end.",
+      );
+    }
     switch (command.do) {
       case "hello":
         return { scenes: host.list().length };
@@ -296,16 +409,38 @@ export const serveAgents = (api: ExcalidrawImperativeAPI, host: Host) => {
       }
       case "snapshot": {
         const { id } = sceneOf(values);
+        const taken = await host.picture(
+          id,
+          numberOf(values.size, 100, 1000, 700),
+        );
+        // no step comes between the picture and this
         return {
           ...infoOf(id),
-          picture: await host.picture(
-            id,
-            numberOf(values.size, 100, 1000, 700),
-          ),
+          ...taken,
+          state: short(await stateOf(id)),
+          controls: await controlsNow(id),
         };
       }
       case "test":
+      case "validate":
         return startTest(command);
+      case "live":
+        return startLive(command);
+      case "focus": {
+        const { id } = sceneOf(values);
+        return { ...infoOf(id), focused: host.focus(id) };
+      }
+      case "active": {
+        const scenes = host
+          .list()
+          .map(({ id }) => ({ ...infoOf(id), seen: short(host.seen(id)) }))
+          .sort((a, b) => Number(b.seen) - Number(a.seen));
+        return {
+          active: scenes[0]?.seen ? scenes[0].id : null,
+          onScreen: !document.hidden,
+          scenes: scenes.filter(({ seen }) => seen),
+        };
+      }
       case "result": {
         const test = tests.get(String(values.testId));
         if (!test) {

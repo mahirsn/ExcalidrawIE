@@ -8,6 +8,7 @@ import { z } from "zod";
 
 import { addControlTools } from "./controls.mjs";
 import { createElements, newId } from "./elements.mjs";
+import { mechanismOf, tellCapabilities, validateAll } from "./scene-model.mjs";
 
 const isRecord = (value) =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -17,6 +18,9 @@ export const isScene = (element) =>
   isRecord(element.customData?.scene) &&
   element.customData.scene.v === 1;
 const isPart = ({ id, customData }) => customData?.scenePart === id;
+
+const KINDS =
+  "`kind` says what makes it go: `native_physics` is reckoned by the laws of motion, `interactive_exercise` is dragged and tapped, `analytical_visualization` only follows formulas, `html_simulation` is a page nothing here can look into, `hybrid_simulation` is several of these, `drawing` none. A formula or a page is no proof that something is simulated.";
 
 /** the limits are the app's own: see scenes/model.ts there */
 const settings = {
@@ -73,9 +77,13 @@ const summary = (note, frame) => {
     name: frame.name ?? "",
     area: { x, y, width, height },
     parts: inside(note, frame.id).filter(isPart).length,
+    kind: mechanismOf(inside(note, frame.id).filter(isPart)).kind,
     ...{ autoplay, speed, trails, arrows, seed },
   };
 };
+
+/** what the experiments gave: the same each time, so reckoned once */
+const validated = new Map();
 
 const without = (record, ...keys) =>
   Object.fromEntries(
@@ -159,7 +167,7 @@ export const addSceneTools = ({
 
   tool(
     "list_scenes",
-    "Lists the scenes of the note: simulations that are part of the drawing, each in a frame. `live` tells how they are on a device where the drawing is open now, if there is one.",
+    `Lists the scenes of the note: simulations that are part of the drawing, each in a frame. ${KINDS} \`live\` tells how they are on a device where the drawing is open now, if there is one.`,
     {},
     async (note) => {
       const scenes = note.elements().filter(isScene);
@@ -201,7 +209,7 @@ export const addSceneTools = ({
 
   tool(
     "convert_to_scene",
-    "Makes a lasting simulation of a frame, or of elements (a frame is put around them). It waits in the drawing, ready, with a bar to play, stop, step and put it back; it is still there when the note is opened again. One step to undo.",
+    "Makes a lasting simulation of a frame, or of elements (a frame is put around them). It waits in the drawing, ready, with a bar to play, stop, step and put it back; it is still there when the note is opened again. One step to undo. `mechanism` tells what was found in it: `bodies` that will move, and of these `automatic` ones, which do so only because they are circles or boxes. Set `behaves` to `stays`, and `collides` to false, for those that are only drawn.",
     {
       frameId: z.string().optional().describe("everything in this frame"),
       ids: z.array(z.string()).min(1).max(400).optional(),
@@ -302,7 +310,11 @@ export const addSceneTools = ({
           },
           { ifRevision },
         );
-        return answer(note, { sceneId, status: "ready" });
+        return answer(note, {
+          sceneId,
+          status: "ready",
+          mechanism: mechanismOf(inside(note, sceneId).filter(isPart)),
+        });
       }),
   );
 
@@ -425,9 +437,11 @@ export const addSceneTools = ({
         const parts = inside(note, sceneId).filter(isPart);
         const wanted = elementId
           ? parts.filter(({ id }) => id === elementId)
-          : parts.filter(({ type }) =>
-              ["rectangle", "ellipse", "diamond"].includes(type),
-            );
+          : // what stays and what controls are drawn with know no gravity
+            parts.filter(({ id }) => mechanismOf(parts).bodies.includes(id));
+        if (!elementId && parameter === "gravity" && !wanted.length) {
+          throw new Error("Nothing in this scene moves by the laws of motion.");
+        }
         if (!wanted.length || (!elementId && parameter !== "gravity")) {
           throw new Error(
             elementId
@@ -488,11 +502,11 @@ export const addSceneTools = ({
   );
   tool(
     "snapshot_scene",
-    "A picture of a scene as it is at this moment on the device where it is open. `source` says what it is: `live` is the scene itself; `placeholder` is only how it is drawn in the document, because no device answered.",
+    "A picture of a scene as it is at this moment on the device where it is open, with the state and the controls at the same step. `source` says what it is: `live` is the scene itself; `partial` is that, but pages of HTML in it can't be seen from outside, so a box with the title is drawn in the place of each (`unseen`); `placeholder` shows nothing of what goes on: there is only HTML in it, or no device answered.",
     { sceneId, size: z.number().int().min(100).max(1000).default(700) },
     async (note, input) => {
       const { x, y, width, height } = sceneOf(note, input.sceneId);
-      const { picture, ...live } = await ask(note, "snapshot", input);
+      const { picture, coverage, ...live } = await ask(note, "snapshot", input);
       const match = /^data:image\/png;base64,([A-Za-z\d+/]+=*)$/.exec(picture);
       const data =
         match?.[1] ??
@@ -505,7 +519,11 @@ export const addSceneTools = ({
           {
             type: "text",
             text: JSON.stringify({
-              source: match ? "live" : "placeholder",
+              source: !match
+                ? "placeholder"
+                : { partial: "partial", placeholder: "placeholder" }[
+                    coverage
+                  ] ?? "live",
               ...live,
             }),
           },
@@ -518,7 +536,7 @@ export const addSceneTools = ({
   // ---- tests ----
 
   const RESULT =
-    "`measured` has samples of every body, when each first touched something (s), the most it turned (rad/s), energies (J), the worst gap in a joint (m), and what a step cost on that device (ms).";
+    "`status` only says that the test has run. `measured.outcome` says how it went: `passed` or `failed` by what was `expect`ed, `measured` when nothing was, `unsupported_mechanism` (all of it is HTML, which can't be measured), `no_simulatable_parts`, `invalid_configuration`; `reasons` say why. `sound` only means that no number became infinite. `left`: when a body was out of the frame (s); `gone`: when it was so far away (500 m) that it was stopped there. `measured` also has samples of every body, when each first touched something (s), the most it turned (rad/s), energies (J), the worst gap in a joint (m), and what a step cost on that device (ms).";
   const told = (note, test) => json({ testId: test.id, ...test.answer });
   /** Waits a while, then says how far it is. */
   const follow = async (note, test, seconds) => {
@@ -539,56 +557,101 @@ export const addSceneTools = ({
     }
   };
 
+  const steps = z.number().int().min(1).max(14_400).default(240);
+  const every = z
+    .number()
+    .int()
+    .min(1)
+    .optional()
+    .describe("steps between two samples; 60 samples at most");
+  const controls = z
+    .record(z.string(), z.union([z.number(), z.boolean(), z.string()]))
+    .optional()
+    .describe(
+      "what controls are set to before it begins, by their names or ids",
+    );
+  const expect = z
+    .array(
+      z.object({
+        of: z.string().describe('id of a part or control, or "scene"'),
+        property: z.string().describe("from list_bindable_properties"),
+        value: z.union([z.number(), z.boolean()]),
+        tolerance: z.number().min(0).describe("how far off it may be"),
+        at: z.number().min(0).optional().describe("s; else at the end"),
+      }),
+    )
+    .max(50)
+    .optional()
+    .describe(
+      "what should be measured, reckoned by you beforehand: without it nothing is proved",
+    );
+  const script = z
+    .array(
+      z.object({
+        at: z.number().min(0).optional().describe("s"),
+        drag: z.string().optional().describe("id of what is dragged"),
+        to: z
+          .union([z.string(), z.array(z.number()).min(2).max(2)])
+          .optional()
+          .describe("id of a place, or [x, y] on the canvas"),
+        tap: z.string().optional().describe("id of what is tapped"),
+        set: z.string().optional().describe("a control, to `value`"),
+        value: z.union([z.number(), z.boolean(), z.string()]).optional(),
+        press: z.string().optional().describe("a button"),
+        reset: z.boolean().optional(),
+      }),
+    )
+    .max(200)
+    .optional()
+    .describe(
+      "what somebody does meanwhile, for exercises and controls. `measured.script` tells how each went (right, wrong and back, free, tapped, hidden, placed, fixed, covered), `measured.exercise` what is where and which steps are done",
+    );
+  /** Has a test begin on a device; what it was asked for is kept with it. */
+  const begin = async (note, what, input, wait) => {
+    const id = newId();
+    const begun = await note.ask(what, { ...input, testId: id });
+    if (begun.status !== "done") {
+      return json({ status: begun.status, error: begun.error });
+    }
+    const test = {
+      ...{ id, what, input, device: begun.device },
+      answer: { status: "running", sceneId: input.sceneId },
+    };
+    note.tests.set(id, test);
+    for (const old of [...note.tests.keys()].slice(0, -50)) {
+      note.tests.delete(old);
+    }
+    await follow(note, test, wait);
+    return told(note, test);
+  };
+
   tool(
     "run_scene_test",
     `Plays a copy of a scene, apart from the drawing, for a fixed number of steps of 1/120 s, and measures it. Neither the note nor what is played there changes. The same scene gives the same result. ${RESULT} When it takes longer, \`status\` is \`running\`: ask get_test_result.${ASKED}`,
     {
       sceneId,
-      steps: z.number().int().min(1).max(14_400).default(240),
-      every: z
-        .number()
-        .int()
-        .min(1)
-        .optional()
-        .describe("steps between two samples; 60 samples at most"),
+      steps,
+      every,
       changes: z
         .record(z.string(), z.object({}).passthrough())
         .optional()
         .describe(
           'physics of parts, only for this test: {"id of a part": {"friction": 0.1}}',
         ),
-      controls: z
-        .record(z.string(), z.union([z.number(), z.boolean(), z.string()]))
-        .optional()
-        .describe(
-          "what controls are set to before it begins, by their names or ids",
-        ),
+      controls,
+      expect,
+      script,
       idempotencyKey,
     },
     (note, { idempotencyKey, ...input }) => {
       sceneOf(note, input.sceneId);
-      return once(note, idempotencyKey, async () => {
-        const id = newId();
-        const begun = await note.ask("test", { ...input, testId: id });
-        if (begun.status !== "done") {
-          return json({ status: begun.status, error: begun.error });
-        }
-        const test = {
-          id,
-          device: begun.device,
-          answer: { status: "running", sceneId: input.sceneId },
-        };
-        note.tests.set(id, test);
-        for (const old of [...note.tests.keys()].slice(0, -50)) {
-          note.tests.delete(old);
-        }
-        await follow(note, test, 8);
-        return told(note, test);
-      });
+      return once(note, idempotencyKey, () => begin(note, "test", input, 8));
     },
     READ,
   );
-  const testId = z.string().describe("from run_scene_test");
+  const testId = z
+    .string()
+    .describe("from run_scene_test, start_live_test or replay_test");
   const testOf = (note, id) => {
     const test = note.tests.get(id);
     if (!test) {
@@ -607,6 +670,148 @@ export const addSceneTools = ({
       }
       await follow(note, test, 8);
       return told(note, test);
+    },
+    READ,
+  );
+
+  // ---- tests that people see ----
+
+  const LIVE = {
+    title: z
+      .string()
+      .max(40)
+      .optional()
+      .describe("what is tested: people read it at the scene meanwhile"),
+    speed: z
+      .number()
+      .min(0.1)
+      .max(4)
+      .default(1)
+      .describe("of the clock; what is measured doesn't depend on it"),
+    focus: z
+      .boolean()
+      .default(true)
+      .describe("brings the scene on the screen, unless somebody draws there"),
+    back: z
+      .boolean()
+      .default(true)
+      .describe(
+        "afterwards the scene is at its start again, with its controls as they were; false: it stands where the test ended, for a snapshot",
+      ),
+  };
+  const SEEN =
+    "It is the scene itself that plays, not a copy; the drawing doesn't change. `stopped` by `person` means that somebody ended it or took something in it: don't start it again unasked. It only goes on while the scene is on a screen (`waiting`).";
+  tool(
+    "start_live_test",
+    `Like run_scene_test, with the same steps and the same result, but played on the screen where the drawing is open, so that people can watch it. ${SEEN} It answers at once: ask get_test_progress, then get_test_result.${ASKED}`,
+    {
+      sceneId,
+      steps,
+      every,
+      controls,
+      expect,
+      script,
+      ...LIVE,
+      idempotencyKey,
+    },
+    (note, { idempotencyKey, ...input }) => {
+      sceneOf(note, input.sceneId);
+      return once(note, idempotencyKey, () => begin(note, "live", input, 0));
+    },
+    READ,
+  );
+  tool(
+    "stop_live_test",
+    "Ends a test on the screen before its end; what was measured until then is told.",
+    { testId },
+    async (note, input) => {
+      const test = testOf(note, input.testId);
+      if (test.answer.status === "running") {
+        await note.ask("cancel", input, { device: test.device });
+      }
+      await follow(note, test, 3);
+      return told(note, test);
+    },
+    READ,
+  );
+  tool(
+    "get_test_progress",
+    "How far a test is: steps made, of how many, or its `outcome` once it is over.",
+    { testId },
+    async (note, input) => {
+      const test = testOf(note, input.testId);
+      await follow(note, test, 0.3);
+      const { measured, ...answer } = test.answer;
+      return json({ testId: test.id, ...answer, outcome: measured?.outcome });
+    },
+    READ,
+  );
+  tool(
+    "replay_test",
+    `Plays a test again with all it was given, on the screen. ${SEEN}`,
+    { testId, ...LIVE },
+    async (note, { testId, ...how }) => {
+      const { input } = testOf(note, testId);
+      if (!input?.sceneId) {
+        throw new Error("That was no test of a scene.");
+      }
+      if (input.changes) {
+        throw new Error(
+          "That test changed parts of its copy (`changes`). On the screen the scene stays as it is in the drawing: set controls instead.",
+        );
+      }
+      sceneOf(note, input.sceneId);
+      return begin(note, "live", { ...input, ...how }, 0);
+    },
+    READ,
+  );
+  tool(
+    "focus_scene",
+    `Brings a scene on the screen, unless somebody is drawing there.${ASKED}`,
+    { sceneId },
+    async (note, input) => {
+      sceneOf(note, input.sceneId);
+      return json(await ask(note, "focus", input));
+    },
+    READ,
+  );
+  tool(
+    "get_active_scene",
+    `Which scenes are on the screen where the drawing is open, the largest first (\`active\`), and how they are.${ASKED}`,
+    {},
+    async (note) => json(await ask(note, "active", {})),
+    READ,
+  );
+
+  // ---- what the engine can do ----
+
+  tool(
+    "get_engine_capabilities",
+    "What is really simulated here and what isn't: every mechanism with its solver, whether it is there, checked against known results (`validated`), and its limits. With `mechanism`: its properties, measurements and experiments in full. Ask this before you build a scene; what is `not_implemented` can only be drawn or shown by formulas, and has to be called that.",
+    { mechanism: z.string().optional() },
+    async (_, { mechanism }) => json(tellCapabilities(mechanism)),
+    READ,
+  );
+  tool(
+    "get_validation_results",
+    "Experiments with a known outcome (free fall, friction, pendulums, springs, collisions and so on), played by the same engine now: the value of the formula, the measured one, errors, tolerance, and what a step cost (ms). `fine` makes the steps of the engine coarser (0.5) or finer (2): results have to agree. On `device` it runs where the drawing is open; it answers with a testId when that takes longer.",
+    {
+      mechanism: z.string().optional().describe("only on the server"),
+      fine: z.union([z.literal(0.5), z.literal(1), z.literal(2)]).default(1),
+      where: z.enum(["server", "device"]).default("server"),
+    },
+    async (note, { mechanism, fine, where }) => {
+      if (where === "device") {
+        return begin(note, "validate", { fine }, 20);
+      }
+      // it is the same each time: reckoned once
+      const key = `${fine} ${mechanism ?? ""}`;
+      if (mechanism) {
+        tellCapabilities(mechanism);
+      }
+      const result = validated.get(key) ?? validateAll(fine, mechanism);
+      validated.set(key, result);
+      return json({ ranOn: "server", ...result });
     },
     READ,
   );

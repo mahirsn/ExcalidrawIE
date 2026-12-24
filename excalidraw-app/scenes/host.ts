@@ -21,14 +21,17 @@ import { isInteractTool } from "../simulations/interactTool";
 import { fieldOf, layOut } from "./controls";
 import { createFieldPainter } from "./field";
 import { handOf } from "./hands";
+import { isHtml } from "./kind";
 import { paintShapes } from "./look";
 import { childrenOf, isScene, partsOf, readDefinition } from "./model";
+import { HIGH, TOOLS } from "./place";
 
 import type { Unit } from "../behaviors/play";
 import type { XY } from "../physics/scene";
 import type { Picture } from "../physics/stage";
 import type { Definition } from "./model";
 import type { FieldPainter } from "./field";
+import type { createMeter, Measured, Task } from "./measure";
 import type { SceneState } from "./player";
 import type { Value } from "./controls";
 import type { Did, Hand } from "./hands";
@@ -60,6 +63,8 @@ const VECTOR: Record<Vector, readonly [string, string]> = {
   friction: ["Fs", "#e8590c"],
   net: ["Fnet", "#9c36b5"],
 };
+/** ms that a test may take of a frame */
+const LONGEST_TURN = 12;
 /** with these one writes on a scene, also while it plays */
 const WRITING = ["freedraw", "laser", "text", "eraser", "image"];
 
@@ -77,6 +82,8 @@ export type SceneInfo = {
   parts: number;
   /** its controls are not as the document has them */
   changed: boolean;
+  /** what is tested in it just now, and how much of that is done: 0 to 1 */
+  trial: { title: string; share: number } | null;
   definition: Definition;
 };
 
@@ -100,6 +107,28 @@ type Running = {
   trails: Map<string, XY[]>;
   /** a control is held that made it begin anew: it waits for that */
   waits: boolean;
+  /** it is measured while it plays */
+  trial: Trial | null;
+};
+
+/** `person` took it into their hands, `changed`: the drawing did. */
+export type TrialEnd = "done" | "person" | "agent" | "changed";
+type Trial = {
+  title: string;
+  meter: ReturnType<typeof createMeter>;
+  steps: number;
+  speed: number;
+  /** seconds that no step was made for yet */
+  carry: number;
+  /** goes back to how it was, once it is over */
+  back: boolean;
+  before: ReturnType<Session["values"]> | undefined;
+  /** how much of it the bar shows, in twentieths */
+  shown: number;
+  onEnd: (measured: Measured, end: TrialEnd) => void;
+};
+export type TrialOptions = Pick<Trial, "title" | "speed" | "back" | "onEnd"> & {
+  task: Task;
 };
 
 export type Host = {
@@ -123,8 +152,32 @@ export type Host = {
   press(id: string, control: string): Promise<boolean>;
   /** Controls as the document has them. */
   defaults(id: string): void;
-  /** the frame as it is now, as a PNG in a data URL */
-  picture(id: string, size: number): Promise<string>;
+  /**
+   * The frame as it is now, as a PNG in a data URL. Pages of HTML can't be
+   * read from outside: `unseen` names them, a box with their title is drawn
+   * where they are.
+   */
+  picture(
+    id: string,
+    size: number,
+  ): Promise<{
+    picture: string;
+    coverage: "full" | "partial" | "placeholder";
+    unseen: { id: string; title: string }[];
+  }>;
+  /**
+   * Plays it from its start where it is, and measures every step. Whoever
+   * takes something in it ends that. What was set at its controls before is
+   * set again afterwards if it goes `back`.
+   */
+  test(id: string, options: TrialOptions): Promise<boolean>;
+  /** so far, or null when nothing is tested there */
+  tested(id: string): { steps: number; of: number; seconds: number } | null;
+  stopTest(id: string, by: TrialEnd): void;
+  /** how much of the screen it takes, 0 to 1 */
+  seen(id: string): number;
+  /** Brings it on the screen, unless somebody is drawing there. */
+  focus(id: string): boolean;
   /** hears when what a bar shows has changed */
   watch(listener: () => void): () => void;
   close(): void;
@@ -298,6 +351,7 @@ export const openHost = (
       offset: [0, 0],
       trails: new Map(),
       waits: false,
+      trial: null,
     };
   };
 
@@ -372,6 +426,10 @@ export const openHost = (
     if (list?.scene === id) {
       list = null;
     }
+    const ending = running.get(id);
+    if (ending?.trial) {
+      endTrial(ending, "changed");
+    }
     if (running.delete(id)) {
       hide();
       if (!running.size) {
@@ -379,6 +437,53 @@ export const openHost = (
         frame = 0;
         context?.clearRect(0, 0, canvas.width, canvas.height);
       }
+    }
+  };
+
+  // ---- tests that are seen ----
+
+  const endTrial = (scene: Running, end: TrialEnd) => {
+    const { trial } = scene;
+    if (!trial) {
+      return;
+    }
+    scene.trial = null;
+    scene.playing = false;
+    trial.onEnd(trial.meter.result(), end);
+    if (trial.back && (end === "done" || end === "agent")) {
+      if (trial.before) {
+        kept.set(scene.id, trial.before);
+      } else {
+        kept.delete(scene.id);
+      }
+      shut(scene.id);
+      follow();
+    } else {
+      keep(scene);
+    }
+    tell();
+  };
+  const goOnWith = (scene: Running, trial: Trial, seconds: number) => {
+    const until = performance.now() + LONGEST_TURN;
+    trial.carry += Math.min(seconds, 0.1) * trial.speed;
+    while (trial.carry >= trial.meter.tick) {
+      trial.carry -= trial.meter.tick;
+      const start = performance.now();
+      scene.session.tick();
+      const end = performance.now();
+      if (!trial.meter.step(end - start)) {
+        endTrial(scene, "done");
+        return;
+      }
+      if (end > until) {
+        // a slow device takes longer for it; no step is left out
+        trial.carry = 0;
+      }
+    }
+    const shown = Math.floor((20 * trial.meter.ticks()) / trial.steps);
+    if (shown !== trial.shown) {
+      trial.shown = shown;
+      tell();
     }
   };
 
@@ -618,7 +723,11 @@ export const openHost = (
         scene.waits = false;
       }
       if (scene.playing && !scene.waits) {
-        session.advance(seconds * scene.definition.speed);
+        if (scene.trial) {
+          goOnWith(scene, scene.trial, seconds);
+        } else {
+          session.advance(seconds * scene.definition.speed);
+        }
         const { trails: leaving } = session.context;
         for (const {
           ids: [id],
@@ -772,6 +881,7 @@ export const openHost = (
             : scene.session.player().motion?.grab(at, MISS / zoom.value);
         list = null;
         if (hand || unit || typeof body === "number") {
+          endTrial(scene, "person");
           keepEvent(event);
           held = {
             pointer: event.pointerId,
@@ -1008,6 +1118,9 @@ export const openHost = (
       asleep: !!scene?.playing && scene.asleep,
       time: scene?.session.player().time() ?? 0,
       changed: kept.has(element.id),
+      trial: scene?.trial
+        ? { title: scene.trial.title, share: scene.trial.shown / 20 }
+        : null,
       parts: partsOf(api.getSceneElements(), element.id).length,
       definition: readDefinition(element)!,
     };
@@ -1019,6 +1132,30 @@ export const openHost = (
       setPlaying(scene, true);
     }
     return !!scene;
+  };
+
+  /** how much of the screen a scene takes, and whether all of it is there */
+  const seenOf = ({ x, y, width, height }: ExcalidrawElement) => {
+    const { scrollX, scrollY, zoom, ...state } = api.getAppState();
+    const [left, top] = [
+      (x + scrollX) * zoom.value,
+      (y + scrollY) * zoom.value,
+    ];
+    const [right, bottom] = [
+      left + width * zoom.value,
+      top + height * zoom.value,
+    ];
+    const wide = Math.min(right, state.width) - Math.max(left, 0);
+    const high = Math.min(bottom, state.height) - Math.max(top, 0);
+    return {
+      share:
+        (Math.max(0, wide) * Math.max(0, high)) / (state.width * state.height),
+      whole:
+        left >= 0 &&
+        top >= TOOLS &&
+        right <= state.width &&
+        bottom <= state.height,
+    };
   };
 
   container.append(canvas);
@@ -1092,7 +1229,9 @@ export const openHost = (
       if (!own) {
         throw new Error("There is no such scene.");
       }
-      const scene = running.get(id);
+      // what was set at its controls counts, also when it isn't on the screen
+      const scene =
+        running.get(id) ?? (kept.has(id) ? await openToPlay(id) : undefined);
       const scale = size / Math.max(own.width, own.height);
       const image = document.createElement("canvas");
       image.width = Math.round(own.width * scale);
@@ -1117,9 +1256,13 @@ export const openHost = (
         ...(scene?.order.flat() ?? []),
         ...(scene?.session.drawnControls ?? []),
       ]);
-      const still = childrenOf(api.getSceneElements(), id).filter(
-        (element) => !moving.has(element.id),
+      const children = childrenOf(api.getSceneElements(), id);
+      const pages = children.filter(isHtml);
+      const still = children.filter(
+        (element) => !moving.has(element.id) && !isHtml(element),
       );
+      const titleOf = ({ customData }: ExcalidrawElement) =>
+        String(customData?.simulation?.title ?? "HTML").slice(0, 60);
       const put = ({ canvas: picture, x, y, width, height }: Picture) =>
         painter.drawImage(picture, x, y, width, height);
       if (still.length) {
@@ -1132,13 +1275,115 @@ export const openHost = (
         toFrame();
         put(picture);
       }
+      toFrame();
+      paintShapes(
+        painter,
+        pages.flatMap((page): Shape[] => [
+          {
+            kind: "box",
+            x: page.x,
+            y: page.y,
+            width: page.width,
+            height: page.height,
+            stroke: "#868e96",
+            thick: 2,
+          },
+          {
+            kind: "text",
+            x: page.x + page.width / 2,
+            y: page.y + page.height / 2,
+            text: `HTML: ${titleOf(page)}`,
+            size: 20,
+            align: "center",
+            stroke: "#868e96",
+          },
+        ]),
+        theme === "dark",
+      );
       if (scene) {
         paintOn(painter, scene, scale, theme === "dark", () => {
           toFrame();
           painter.translate(...scene.offset);
         });
       }
-      return image.toDataURL("image/png");
+      return {
+        picture: image.toDataURL("image/png"),
+        coverage: !pages.length
+          ? "full"
+          : still.length || moving.size
+          ? "partial"
+          : "placeholder",
+        unseen: pages.map((page) => ({ id: page.id, title: titleOf(page) })),
+      };
+    },
+    test: async (id, { task, ...options }) => {
+      const before = kept.get(id);
+      if (running.get(id)?.trial) {
+        return false;
+      }
+      // as the document has it, like a test that nobody sees
+      kept.delete(id);
+      shut(id);
+      const [scene, { createMeter }] = await Promise.all([
+        openToPlay(id),
+        import("./measure"),
+      ]);
+      if (!scene || scene.trial || !running.has(id)) {
+        return false;
+      }
+      scene.trial = {
+        ...options,
+        meter: createMeter(scene.session, scene.elements, task),
+        ...{ steps: task.steps, before, carry: 0, shown: 0 },
+      };
+      setPlaying(scene, true);
+      return true;
+    },
+    tested: (id) => {
+      const trial = running.get(id)?.trial;
+      return trial
+        ? {
+            steps: trial.meter.ticks(),
+            of: trial.steps,
+            seconds: trial.meter.ticks() * trial.meter.tick,
+          }
+        : null;
+    },
+    stopTest: (id, by) => {
+      const scene = running.get(id);
+      if (scene) {
+        endTrial(scene, by);
+      }
+    },
+    seen: (id) => {
+      const own = frameOf(id);
+      return own ? seenOf(own).share : 0;
+    },
+    focus: (id) => {
+      const own = frameOf(id);
+      const { newElement, editingTextElement, ...state } = api.getAppState();
+      if (!own || held || newElement || editingTextElement) {
+        return false;
+      }
+      if (!seenOf(own).whole) {
+        const room = state.height - TOOLS - HIGH;
+        const zoom = Math.max(
+          0.1,
+          Math.min(
+            state.zoom.value,
+            (0.95 * state.width) / own.width,
+            (0.9 * room) / own.height,
+          ),
+        );
+        api.updateScene({
+          appState: {
+            zoom: { value: zoom } as typeof state.zoom,
+            scrollX: state.width / 2 / zoom - own.x - own.width / 2,
+            scrollY: (TOOLS + HIGH + room / 2) / zoom - own.y - own.height / 2,
+          },
+        });
+      }
+      return true;
     },
     watch: (listener) => {
       listeners.add(listener);

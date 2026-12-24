@@ -589,6 +589,24 @@ test("scenes: made once, asked on a device, and a drawing again", async () => {
   const stepped = await agent("step_scene", { sceneId, count: 12 });
   assert.deepEqual([stepped.status, stepped.time], ["done", 0.1]);
   const before = (await agent("read_note")).revision;
+  const { mechanisms } = await agent("get_engine_capabilities");
+  assert.equal(
+    mechanisms.find(({ id }) => id === "rod").validation,
+    "validated",
+  );
+  assert.equal(
+    mechanisms.find(({ id }) => id === "fluid").validation,
+    "not_implemented",
+  );
+  await assert.rejects(
+    agent("get_engine_capabilities", { mechanism: "warp" }),
+    /no mechanism "warp"/,
+  );
+  const proofs = await agent("get_validation_results", { fine: 2 });
+  assert.deepEqual(
+    [proofs.ranOn, proofs.passed, proofs.of > 15],
+    ["server", proofs.of, true],
+  );
   const run = { sceneId, steps: 5, idempotencyKey: "two" };
   const tested = await agent("run_scene_test", run);
   assert.deepEqual([tested.status, tested.measured.steps], ["done", 5]);
@@ -795,6 +813,102 @@ test("controls: made, tied, wrong ties told, in one call or many", async () => {
   await agent("delete_elements", { ids: [sceneId, copy], contents: true });
 });
 
+test("a control that is deleted leaves nothing behind", async () => {
+  const agent = await overHttp();
+  const make = async () => {
+    const { ids } = await agent("add_elements", {
+      elements: [
+        { id: "f", type: "frame", x: 20000, y: 0, width: 700, height: 500 },
+        ...[
+          { id: "ball", type: "ellipse", x: 20040, y: 40 },
+          { id: "slider", type: "rectangle", x: 20040, y: 200 },
+          { id: "gauge", type: "rectangle", x: 20040, y: 300 },
+        ].map((element) => ({
+          ...{ ...element, frameId: "f", width: 60, height: 60 },
+          ...(element.id === "slider" && {
+            ...{ width: 260, control: { kind: "slider", name: "m" } },
+          }),
+          ...(element.id === "gauge" && {
+            ...{ width: 260, control: { kind: "value", name: "v" } },
+          }),
+        })),
+      ],
+    });
+    await agent("convert_to_scene", { frameId: ids[0] });
+    return ids;
+  };
+  const shapes = async () =>
+    (await stored()).filter(({ customData }) => customData?.controlShape);
+  assert.equal((await shapes()).length, 0);
+
+  // one alone
+  const [frame, ball, slider, gauge] = await make();
+  const all = (await shapes()).length;
+  await agent("delete_elements", { ids: [slider] });
+  const left = await shapes();
+  assert.ok(left.length > 0 && left.length < all);
+  await agent("undo");
+  assert.equal((await shapes()).length, all);
+
+  // gravity is for what falls
+  const { changed } = await agent("set_scene_parameter", {
+    ...{ sceneId: frame, parameter: "gravity", value: 4 },
+  });
+  assert.deepEqual(changed, [ball]);
+  assert.ok((await shapes()).every(({ customData }) => !customData.physics));
+
+  // with the frame, but without its contents: the ball stays
+  await agent("delete_elements", { ids: [frame, slider, gauge] });
+  assert.equal((await shapes()).length, 0);
+  assert.ok((await stored()).some(({ id }) => id === ball));
+  await agent("delete_elements", { ids: [ball] });
+
+  // with all that is in it
+  const [other] = await make();
+  await agent("delete_elements", { ids: [other], contents: true });
+  assert.equal((await shapes()).length, 0);
+});
+
+test("a scene says what makes it go", async () => {
+  const agent = await overHttp();
+  const { ids } = await agent("add_elements", {
+    elements: [
+      { id: "f", type: "frame", x: 30000, y: 0, width: 400, height: 400 },
+      ...[30040, 30140].map((x, i) => ({
+        ...{ type: "ellipse", frameId: "f", x, y: 40, width: 40, height: 40 },
+        ...(i && { physics: { mass: 1 } }),
+      })),
+    ],
+  });
+  const { sceneId, mechanism } = await agent("convert_to_scene", {
+    frameId: ids[0],
+  });
+  assert.equal(mechanism.kind, "native_physics");
+  assert.deepEqual(mechanism.automatic, [ids[1]]);
+  const { id } = await agent("add_simulation", {
+    ...{ source: "<p>a</p>", x: 31000, y: 0 },
+  });
+  const page = await agent("convert_to_scene", { ids: [id] });
+  assert.equal(page.mechanism.kind, "html_simulation");
+  await assert.rejects(
+    agent("set_scene_parameter", {
+      ...{ sceneId: page.sceneId, parameter: "gravity", value: 4 },
+    }),
+    /Nothing in this scene moves/,
+  );
+  const { scenes } = await agent("list_scenes");
+  assert.deepEqual(
+    [sceneId, page.sceneId].map(
+      (own) => scenes.find((scene) => scene.sceneId === own).kind,
+    ),
+    ["native_physics", "html_simulation"],
+  );
+  await agent("delete_elements", {
+    ids: [sceneId, page.sceneId],
+    contents: true,
+  });
+});
+
 test("schemas that every client can read", async () => {
   const client = new Client({ name: "test", version: "1" });
   await client.connect(
@@ -802,7 +916,7 @@ test("schemas that every client can read", async () => {
   );
   test.after(() => client.close());
   const { tools } = await client.listTools();
-  assert.equal(tools.length, 43);
+  assert.equal(tools.length, 51);
   const check = (schema, where) => {
     assert.ok(!("$ref" in schema), `${where} refers to another part`);
     assert.ok(!Array.isArray(schema.items), `${where} is a tuple`);

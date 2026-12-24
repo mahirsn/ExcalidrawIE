@@ -24,7 +24,8 @@ export type Change = {
     | "x"
     | "y"
     | "rule"
-    | "push";
+    | "push"
+    | "aim";
   id: string;
   value: number;
   /** which end of a line stays */
@@ -154,6 +155,7 @@ export const changed = (
   changes: readonly Change[],
 ) => {
   const all = new Map(elements.map((element) => [element.id, element]));
+  const started = new Map(elements.map(({ id, angle }) => [id, angle]));
   const matrices = new Map<string, Matrix>();
   const put = (id: string, matrix: Matrix, turn = 0, along = 1, across = 1) => {
     const element = all.get(id);
@@ -258,20 +260,30 @@ export const changed = (
         break;
       }
       case "push":
+      case "aim":
       case "rule": {
         const now = all.get(id)!;
         const rules = readRules(now);
+        const { speedX = 0, speedY = 0 } = rules;
+        const speed = Math.hypot(speedX, speedY);
+        // the way it was thrown, turned with it; else along the way it lies,
+        // as a block on a slope
+        const way =
+          what === "aim"
+            ? (value * Math.PI) / 180
+            : (speed ? Math.atan2(speedY, speedX) + started.get(id)! : 0) -
+              now.angle;
+        const long = what === "aim" ? speed : value;
         all.set(id, {
           ...now,
           customData: {
             ...now.customData,
             physics:
-              what === "push"
+              what !== "rule"
                 ? {
                     ...rules,
-                    // along the way it lies, as a block on a slope
-                    speedX: value * Math.cos(now.angle),
-                    speedY: -value * Math.sin(now.angle),
+                    speedX: long * Math.cos(way),
+                    speedY: long * Math.sin(way),
                   }
                 : { ...rules, [change.rule!]: value },
           },

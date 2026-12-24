@@ -111,6 +111,8 @@ export type Motion = {
   readLink(id: string): { length: number; force: number } | null;
   /** The worst of all links: how far apart what should hold is, in metres. */
   gaps(): number;
+  /** Takes a body out of what happens: it stays where it is, for good. */
+  stop(id: string): void;
   /** Nothing in it has become infinite or no number. */
   sound(): boolean;
   /** Takes what is there, or within `miss` of it, and tells which body. */
@@ -451,8 +453,9 @@ const stretched = (a: XY, b: XY, nowA: XY, nowB: XY): Matrix => {
   ];
 };
 
-export const createMotion = (scene: Scene): Motion => {
-  const step = scene.bodies.length > MANY ? 2 * STEP : STEP;
+/** `fine`: with so many times the steps, to see how much they matter. */
+export const createMotion = (scene: Scene, fine = 1): Motion => {
+  const step = (scene.bodies.length > MANY ? 2 * STEP : STEP) / fine;
   let now = build(scene, step);
   let rest = 0;
   /** the changes of speed over the last tick */
@@ -694,6 +697,12 @@ export const createMotion = (scene: Scene): Motion => {
         }
       }
       return worst;
+    },
+    stop: (id) => {
+      const body = now.made[indexOf(id)];
+      body?.setLinearVelocity(new Vec2());
+      body?.setAngularVelocity(0);
+      body?.setActive(false);
     },
     sound: () =>
       now.made.every((body) => {

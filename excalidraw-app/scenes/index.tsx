@@ -39,7 +39,7 @@ import {
   saveEdit,
 } from "./convert";
 import { openHost } from "./host";
-import { stepIcon } from "./icons";
+import { stepIcon, stopIcon } from "./icons";
 import { drawControls } from "./look";
 import { useTies } from "./ties";
 import { useSceneMessages } from "./messages";
@@ -102,6 +102,23 @@ const SceneBar = ({
     void host.play(id);
   };
 
+  if (info.trial) {
+    // an agent plays it: what it does is told, and can be ended
+    const { title, share } = info.trial;
+    return (
+      <div
+        className="mms-scene-bar mms-scene-bar--testing Island"
+        role="toolbar"
+        aria-label={m.testing}
+      >
+        <span role="status" title={title}>
+          {title ? `${m.testing}: ${title}` : m.testing}
+        </span>
+        <progress value={share} aria-label={m.testing} />
+        {button(m.stopTest, stopIcon, () => host.stopTest(id, "person"))}
+      </div>
+    );
+  }
   if (editing) {
     return (
       <div className="mms-scene-bar Island" role="toolbar" aria-label={m.scene}>

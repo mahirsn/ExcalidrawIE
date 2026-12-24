@@ -262,6 +262,103 @@ await run(TABLET, async ({ page, check, open, shot }) => {
   );
   await shot("scene-agents-control");
 
+  // ---- what is set is what is seen, whatever happened in between ----
+  const seen = async (name) => {
+    const { content, ...picture } = await call("snapshot_scene", { sceneId });
+    fs.writeFileSync(
+      `${process.argv[3]}/scene-agents-${name}.png`,
+      Buffer.from(content[0].data, "base64"),
+    );
+    return {
+      ...picture,
+      image: content[0].data,
+      value: Object.values(picture.controls ?? {}).find(
+        ({ name }) => name === "g",
+      )?.value,
+    };
+  };
+  await call("reset_scene", { sceneId });
+  await call("set_control_value", { sceneId, controlId: "g", value: 4 });
+  const low = await seen("ready-4");
+  await call("set_control_value", { sceneId, controlId: "g", value: 16 });
+  const high = await seen("ready-16");
+  check(
+    "a picture shows what a control was set to before it plays",
+    low.image !== high.image && low.value === 4 && high.value === 16,
+    JSON.stringify([low.value, high.value, high.now]),
+  );
+  const slid = await page.evaluate((id) => {
+    const element = document.querySelector(`[data-scene="${id}"]`);
+    const { x, y, height } = element.getBoundingClientRect();
+    return [x + 10, y + height + 60];
+  }, sceneId);
+  // somebody touches it with the selection: it leaves the screen
+  await page.keyboard.press("1");
+  await page.mouse.click(...slid);
+  await page.waitForTimeout(300);
+  const away = await seen("touched-16");
+  check(
+    "and still when somebody has touched the scene since",
+    away.image === high.image && away.value === 16,
+    JSON.stringify([away.value, away.now, away.image === high.image]),
+  );
+  await call("step_scene", { sceneId, count: 12 });
+  const paused = await seen("paused-16");
+  check(
+    "state, controls and picture are of the same step",
+    paused.value === 16 && paused.state.step === 12 && paused.now === "paused",
+    JSON.stringify([paused.value, paused.state?.step, paused.now]),
+  );
+  await call("reset_scene", { sceneId });
+  const kept = await call("get_control_value", { sceneId, controlId: "g" });
+  check("back at the start, controls stay as set", kept.value === 16);
+
+  // ---- a page of HTML is no simulation of ours ----
+  const { id: html } = await call("add_simulation", {
+    ...{ source: "<title>Dalga</title><p>a", x: 60, y: 1500 },
+  });
+  const { sceneId: pageScene } = await call("convert_to_scene", {
+    ids: [html],
+  });
+  const empty = await call("run_scene_test", { sceneId: pageScene, steps: 30 });
+  check(
+    "a test of HTML says that nothing was tested",
+    empty.measured?.outcome === "unsupported_mechanism",
+    JSON.stringify(empty.measured?.outcome),
+  );
+  const box = await call("snapshot_scene", { sceneId: pageScene });
+  check(
+    "and its picture that the page isn't seen in it",
+    box.source === "placeholder" && box.unseen?.[0]?.title === "Dalga",
+    JSON.stringify([box.source, box.unseen]),
+  );
+  fs.writeFileSync(
+    `${process.argv[3]}/scene-agents-html.png`,
+    Buffer.from(box.content[0].data, "base64"),
+  );
+  await call("delete_elements", { ids: [pageScene], contents: true });
+
+  // ---- what an agent expects ----
+  const orbit = await make("10", 900);
+  const [first] = (await call("get_scene_state", { sceneId: orbit.sceneId }))
+    .state.bodies;
+  const proved = await call("run_scene_test", {
+    sceneId: orbit.sceneId,
+    steps: 60,
+    expect: [
+      { of: first.id, property: "speed", value: G / 2, tolerance: 0.05 },
+      { of: first.id, property: "speed", value: 1, tolerance: 0.05, at: 0.25 },
+    ],
+  });
+  check(
+    "what was expected is compared, each on its own",
+    proved.measured?.outcome === "failed" &&
+      proved.measured.expected[0].passed &&
+      !proved.measured.expected[1].passed,
+    JSON.stringify(proved.measured?.expected),
+  );
+  await call("delete_elements", { ids: [orbit.sceneId], contents: true });
+
   // ---- the other scenes of the prompt, as measured on this machine ----
   const measured = async (number, steps, every) => {
     const scene = await make(number, 900);
@@ -311,6 +408,110 @@ await run(TABLET, async ({ page, check, open, shot }) => {
       fell.length
         ? JSON.stringify(fell.map((way) => way.filter(([, , y]) => y > 440)))
         : Math.max(...ways.flat().map(([, , y]) => y)),
+    );
+  }
+
+  // ---- the same on the screen, where people see it; its slider says 4 m/s² ----
+  {
+    await call("reset_scene", { sceneId });
+    const calm = (await call("read_note")).revision;
+    const wanted = {
+      sceneId,
+      steps: 120,
+      every: 30,
+      expect: [
+        {
+          ...{ of: ball.id, property: "vy", at: 0.5 },
+          ...{ value: -2, tolerance: 0.01 },
+        },
+      ],
+    };
+    const over = async (testId) => {
+      for (let i = 0; i < 60; i++) {
+        const now = await call("get_test_progress", { testId });
+        if (now.status !== "running") {
+          break;
+        }
+        await page.waitForTimeout(100);
+      }
+      return call("get_test_result", { testId });
+    };
+    const apart = await call("run_scene_test", wanted);
+    const live = await call("start_live_test", {
+      ...wanted,
+      title: "Serbest düşüş",
+    });
+    await bar.getByRole("button", { name: "Testi durdur" }).waitFor();
+    check(
+      "a test on the screen says so, and what it is",
+      live.status === "running" &&
+        (await bar.textContent()).includes("Test: Serbest düşüş"),
+      live.error,
+    );
+    await shot("live-test");
+    const refused = await call("play_scene", { sceneId });
+    check(
+      "nothing else is done with the scene meanwhile",
+      JSON.stringify(refused).includes("A test is running"),
+      JSON.stringify(refused).slice(0, 200),
+    );
+    const watched = await over(live.testId);
+    check(
+      "it measures what the copy measured, to the last digit",
+      watched.measured?.outcome === "passed" &&
+        JSON.stringify(watched.measured.samples) ===
+          JSON.stringify(apart.measured.samples),
+      JSON.stringify(watched.measured?.expected ?? watched),
+    );
+    check(
+      "then the scene is at its start, and the note as it was",
+      (await bar.getAttribute("data-status")) === "ready" &&
+        (await call("read_note")).revision === calm,
+    );
+    const stays = await call("replay_test", {
+      ...{ testId: live.testId, back: false, speed: 4 },
+    });
+    const there = await over(stays.testId);
+    const still = await call("snapshot_scene", { sceneId, size: 300 });
+    check(
+      "played again, it can stay where it ended, for a picture of that moment",
+      there.measured?.outcome === "passed" &&
+        still.time === 1 &&
+        still.state.bodies[0].y === there.measured.samples.at(-1).bodies[0].y,
+      `${still.time} s`,
+    );
+    const slow = await call("start_live_test", { ...wanted, steps: 6000 });
+    await bar.getByRole("button", { name: "Testi durdur" }).click();
+    const ended = await over(slow.testId);
+    check(
+      "a person ends it with one tap, and is told to have done so",
+      ended.status === "stopped" &&
+        ended.by === "person" &&
+        ended.measured.outcome === "interrupted",
+      `${ended.status} by ${ended.by} after ${ended.measured?.steps} steps`,
+    );
+    const other = await call("start_live_test", { ...wanted, steps: 6000 });
+    const stopped = await call("stop_live_test", { testId: other.testId });
+    check(
+      "an agent ends its own",
+      stopped.status === "stopped" && stopped.by === "agent",
+      stopped.status,
+    );
+    await call("focus_scene", { sceneId });
+    const active = await call("get_active_scene");
+    check(
+      "which scene is on the screen is known",
+      active.active === sceneId && active.scenes[0].seen > 0,
+      JSON.stringify(active).slice(0, 200),
+    );
+    const proofs = await call("get_validation_results", { where: "device" });
+    const proven = proofs.measured
+      ? proofs
+      : await call("get_test_result", { testId: proofs.testId });
+    check(
+      "the experiments with a known outcome hold on this device",
+      proven.measured?.of > 15 && proven.measured.passed === proven.measured.of,
+      `${proven.measured?.passed} of ${proven.measured?.of}`,
     );
   }
 

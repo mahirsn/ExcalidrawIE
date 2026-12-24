@@ -12,6 +12,12 @@ import type { Scene, XY } from "../physics/scene";
 export const TICK = 1 / 120;
 /** after a pause of the screen, no more than this is made up for */
 const LONGEST = 0.05;
+/**
+ * What is this far away from everything, in metres, and holds on to nothing,
+ * doesn't come back: it would fall ever faster, and nobody sees it. What was
+ * thrown up does, so there it may be twice as far.
+ */
+const ABYSS = 500;
 
 export type BodyState = {
   id: string;
@@ -37,6 +43,8 @@ export type BodyState = {
   normal: number;
   friction: number;
   touches: boolean;
+  /** it fell out of the scene and was taken out of what happens */
+  gone?: true;
 };
 export type SceneState = {
   /** seconds, and steps, since the start */
@@ -63,10 +71,30 @@ export type Player = {
   state(): SceneState;
 };
 
-export const createPlayer = (physics: Scene | null): Player => {
-  const motion = physics && createMotion(physics);
+export const createPlayer = (physics: Scene | null, fine = 1): Player => {
+  const motion = physics && createMotion(physics, fine);
   const matrices = () => motion?.parts.map((part) => part.matrix()) ?? [];
   let steps = 0;
+  let gone = new Set<string>();
+  const loose = (physics?.bodies ?? []).flatMap(({ ids: [id] }, i) =>
+    physics!.links.some(({ from, to }) => from.body === i || to.body === i)
+      ? []
+      : id,
+  );
+  /** all that could hold or stop something lies between these, in metres */
+  const [left, top, right, bottom] = (() => {
+    const points = [
+      ...(physics?.bodies ?? []).map(({ middle }) => middle),
+      ...(physics?.grounds ?? []).flatMap((ground) => ground.points),
+    ];
+    const [xs, ys] = [0, 1].map((i) => points.map((point) => point[i] / 100));
+    return [
+      Math.min(...xs) - ABYSS,
+      Math.min(...ys) - 2 * ABYSS,
+      Math.max(...xs) + ABYSS,
+      Math.max(...ys) + ABYSS,
+    ];
+  })();
   let rest = 0;
   let last = matrices();
   let now = last;
@@ -74,6 +102,15 @@ export const createPlayer = (physics: Scene | null): Player => {
   const tick = () => {
     motion?.tick(TICK);
     steps++;
+    for (const id of loose) {
+      if (!gone.has(id)) {
+        const [x, y] = motion!.read(id)!.at;
+        if (x < left || x > right || y < top || y > bottom) {
+          motion!.stop(id);
+          gone.add(id);
+        }
+      }
+    }
   };
   /** where each began, which its potential energy is told from */
   const heights = new Map(
@@ -123,6 +160,7 @@ export const createPlayer = (physics: Scene | null): Player => {
     },
     reset: () => {
       motion?.reset();
+      gone = new Set();
       steps = 0;
       rest = 0;
       last = matrices();
@@ -153,6 +191,7 @@ export const createPlayer = (physics: Scene | null): Player => {
           normal: long(body.normal),
           friction: long(body.friction),
           touches: body.touches,
+          ...(gone.has(id) && { gone: true as const }),
         };
       }),
       links: (physics?.links ?? []).map(({ id, type }) => ({

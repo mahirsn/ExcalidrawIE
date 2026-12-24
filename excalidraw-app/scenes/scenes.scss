@@ -74,6 +74,40 @@
   }
 }
 
+.excalidraw .mms-scene-bar--testing {
+  span {
+    max-width: 14rem;
+    padding-inline-start: 0.5rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  progress {
+    position: absolute;
+    right: var(--border-radius-lg);
+    bottom: 0;
+    left: var(--border-radius-lg);
+    width: auto;
+    height: 2px;
+    appearance: none;
+    background: transparent;
+    border: 0;
+
+    &::-webkit-progress-bar {
+      background: transparent;
+    }
+
+    &::-webkit-progress-value {
+      background: var(--color-primary);
+    }
+
+    &::-moz-progress-bar {
+      background: var(--color-primary);
+    }
+  }
+}
+
 .excalidraw .mms-scene-bar__kinds {
   display: grid;
   grid-template-columns: repeat(3, auto);

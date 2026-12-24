@@ -280,6 +280,23 @@ test("an exercise: pieces, places and a button", async () => {
     frameId: lit,
   });
   assert.equal(mechanism.kind, "native_optics");
+  const pond = await agent("add_elements", {
+    elements: [
+      { id: "g", type: "frame", x: 0, y: 30_000, width: 600, height: 400 },
+      {
+        ...{ type: "rectangle", frameId: "g", x: 20, y: 30_020 },
+        ...{ width: 560, height: 360, wave: { is: "tank", speed: 2 } },
+      },
+      {
+        ...{ type: "ellipse", frameId: "g", x: 100, y: 30_200 },
+        ...{ width: 20, height: 20, wave: { is: "source", frequency: 4 } },
+      },
+    ],
+  });
+  const water = await agent("convert_to_scene", { frameId: pond.ids[0] });
+  assert.equal(water.mechanism.kind, "native_waves");
+  assert.equal(water.mechanism.waves.length, 2);
+  await agent("delete_elements", { ids: [pond.ids[0]], contents: true });
   await agent("update_elements", { updates: [{ id: lens, optics: null }] });
   assert.equal(
     (await stored()).find(({ id }) => id === lens).customData.optics,
@@ -653,7 +670,7 @@ test("scenes: made once, asked on a device, and a drawing again", async () => {
     "validated",
   );
   assert.equal(
-    mechanisms.find(({ id }) => id === "wave").validation,
+    mechanisms.find(({ id }) => id === "motor").validation,
     "not_implemented",
   );
   await assert.rejects(

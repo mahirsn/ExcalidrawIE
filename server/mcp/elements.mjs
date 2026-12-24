@@ -169,6 +169,37 @@ const behavior = z
   .describe(
     "what it does in the interaction mode; null takes it away. A group acts as one: give it to one of its elements",
   );
+/** the limits are the app's own: see waves/model.ts there */
+const wave = z
+  .object({
+    is: z
+      .enum(["tank", "source", "barrier", "medium", "probe"])
+      .describe(
+        "tank: a rectangle that is water seen from above, behind all others; the others go in it. source: a line sends straight waves, another shape round ones from its middle; barrier: throws waves back, leave gaps between lines as slits; medium: a closed shape where waves are slower or faster; probe measures them at its middle",
+      ),
+    speed: z
+      .number()
+      .min(0.05)
+      .max(5)
+      .optional()
+      .describe("m/s, of a tank (1 by default) or a medium; 100 units are 1 m"),
+    damping: z.number().min(0).max(5).optional().describe("of a tank, 1/s"),
+    frequency: z
+      .number()
+      .min(0)
+      .max(10)
+      .optional()
+      .describe(
+        "Hz, of a source, 2 by default; speed / frequency is the wavelength: keep it over a 25th of the tank",
+      ),
+    amplitude: z.number().min(0).max(10).optional().describe("of a source"),
+    phase: z.number().min(-360).max(360).optional().describe("degrees"),
+  })
+  .nullable()
+  .optional()
+  .describe(
+    "waves by the wave equation: interference, diffraction and refraction come of themselves. They run in a scene; null takes it away",
+  );
 /** the limits are the app's own: see optics/model.ts there */
 const optics = z
   .object({
@@ -349,6 +380,7 @@ export const addShape = {
   behavior,
   animation,
   optics,
+  wave,
   data,
   x: number().optional(),
   y: number().optional(),
@@ -368,6 +400,7 @@ export const updateShape = {
   behavior,
   animation,
   optics,
+  wave,
   data,
   locked: z
     .boolean()
@@ -500,7 +533,8 @@ export const createElements = (shape) => {
     shape.physics ||
     shape.behavior ||
     shape.animation ||
-    shape.optics
+    shape.optics ||
+    shape.wave
       ? {
           customData: defined({
             data: shape.data,
@@ -508,6 +542,7 @@ export const createElements = (shape) => {
             behavior: shape.behavior ?? undefined,
             animation: shape.animation ?? undefined,
             optics: shape.optics ?? undefined,
+            wave: shape.wave ?? undefined,
           }),
         }
       : {}),
@@ -614,7 +649,8 @@ export const changeElement = (note, { id, ...shape }) => {
     shape.physics ||
     shape.behavior !== undefined ||
     shape.animation !== undefined ||
-    shape.optics !== undefined
+    shape.optics !== undefined ||
+    shape.wave !== undefined
   ) {
     const { customData } = element;
     props.customData = defined({
@@ -635,6 +671,8 @@ export const changeElement = (note, { id, ...shape }) => {
         shape.optics === undefined
           ? customData?.optics
           : shape.optics ?? undefined,
+      wave:
+        shape.wave === undefined ? customData?.wave : shape.wave ?? undefined,
     });
   }
   if (shape.name !== undefined) {
@@ -836,6 +874,7 @@ export const describe = (element) => {
     behavior: element.customData?.behavior,
     animation: element.customData?.animation,
     optics: element.customData?.optics,
+    wave: element.customData?.wave,
     running: simulation ? !simulation.paused : undefined,
     strokeColor:
       element.strokeColor === "transparent" ? undefined : element.strokeColor,

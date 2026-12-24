@@ -6,7 +6,7 @@
 
 <p align="center">
   <a href="https://draw.mahirsn.net"><b>Open in the browser</b></a> ·
-  <a href="../../releases/latest"><b>Android app</b></a> ·
+  <a href="https://github.com/mahirsn/ExcalidrawIE/releases/latest"><b>Android app</b></a> ·
   <a href="../server/README.md#agents">MCP for AI agents</a>
 </p>
 

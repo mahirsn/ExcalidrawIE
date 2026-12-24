@@ -116,5 +116,18 @@ await run(
       "the document is as it was",
       JSON.stringify(await scene()) === document,
     );
+
+    const play = async () => {
+      await bar.getByRole("button", { name: "Oynat" }).tap();
+      await page.waitForTimeout(900);
+      const isLarge = !!(await panel.count());
+      await bar.getByRole("button", { name: "Duraklat" }).tap();
+      return isLarge;
+    };
+    check("made small by hand, it stays small", !(await play()));
+    await page.reload();
+    await bar.waitFor();
+    await page.waitForTimeout(1500);
+    check("too small to read, it is large as it plays", await play());
   },
 );

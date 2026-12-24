@@ -63,6 +63,8 @@ import type { Host, SceneInfo } from "./host";
 
 /** a frame narrower than this on the screen has no room for a bar */
 const NARROWEST = 90;
+/** smaller than this, what the controls of a scene say can't be read */
+const READABLE = 0.7;
 
 const place = (container: HTMLElement, slot: HTMLElement) => {
   if (slot.parentElement !== container) {
@@ -87,8 +89,10 @@ const SceneBar = ({
 }) => {
   const m = useSceneMessages();
   const [open, setOpen] = useState(false);
-  const [isLarge, setLarge] = useState(false);
+  // null: nobody has said yet how it is wanted
+  const [large, setLarge] = useState<boolean | null>(null);
   const isPhone = useEditorInterface().formFactor === "phone";
+  const isLarge = isPhone && !!large;
   const { id, status, definition } = info;
   const button = (
     label: string,
@@ -110,6 +114,20 @@ const SceneBar = ({
     if (!isInteractTool(api.getAppState().activeTool)) {
       // its things can be taken while it plays
       toggleInteractTool(api);
+    }
+    if (
+      isPhone &&
+      large === null &&
+      api.getAppState().zoom.value < READABLE &&
+      api
+        .getSceneElements()
+        .some(
+          (element) =>
+            element.frameId === id && readControl(element.customData),
+        )
+    ) {
+      setOpen(false);
+      setLarge(true);
     }
     void host.play(id);
   };
@@ -210,8 +228,7 @@ const SceneBar = ({
           {isLarge ? m.shrink : m.enlarge}
         </button>
       )}
-      {isPhone &&
-        isLarge &&
+      {isLarge &&
         createPortal(<PhoneView api={api} host={host} frame={id} />, slot)}
       {!api.getAppState().viewModeEnabled &&
         button(m.more, adjustmentsIcon, () => setOpen(!open), {
@@ -256,6 +273,7 @@ const SceneBar = ({
             type="button"
             onClick={() => {
               setOpen(false);
+              setLarge(null);
               host.defaults(id);
               host.reset(id);
               api.setActiveTool({ type: "selection" });

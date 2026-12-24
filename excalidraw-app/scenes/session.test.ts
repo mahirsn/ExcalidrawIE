@@ -12,12 +12,14 @@ import {
 } from "./controls";
 import { readFormula } from "./expression";
 import { handOf } from "./hands";
+import { narrowed } from "./fitPage";
 import { freePlace, placeWithin } from "./place";
 import { SCENE_SAMPLES } from "./samples";
 import { IN_ENGLISH } from "./samplesInEnglish";
 import { createSession } from "./session";
 import { placeOf } from "./tools";
 
+import type { SampleThing } from "./samples";
 import type { Session } from "./session";
 import type { XY } from "./shapes";
 
@@ -823,6 +825,33 @@ describe("the samples", () => {
     expect(placeWithin(frame, 200, 40, [[0, 0, 300, 90]])).toEqual([300, 20]);
     expect(placeWithin(frame, 200, 40, [[0, 0, 600, 90]])).toEqual([20, 100]);
     expect(placeWithin(frame, 200, 40, [[0, 0, 600, 300]])).toEqual([20, 20]);
+  });
+
+  it("a sample fits a page: its controls go below its things", () => {
+    type Box = Required<Pick<SampleThing, "x" | "y" | "width" | "height">>;
+    const meets = (a: Box, b: Box) =>
+      a.x < b.x + b.width &&
+      b.x < a.x + a.width &&
+      a.y < b.y + b.height &&
+      b.y < a.y + a.height;
+    for (const sample of SCENE_SAMPLES) {
+      const { width, height, things } = narrowed(sample, 746);
+      // the widest have a stage of 874 units
+      expect(width).toBeLessThanOrEqual(886);
+      const boxes = things.flatMap((thing, i) =>
+        thing.control ? [[thing, sample.things[i]] as [Box, Box]] : [],
+      );
+      boxes.forEach(([a, was], i) => {
+        expect(a.x + a.width).toBeLessThanOrEqual(width);
+        expect(a.y + a.height).toBeLessThanOrEqual(height);
+        for (const [b, before] of boxes.slice(i + 1)) {
+          expect(meets(a, b) && !meets(was, before)).toBe(false);
+        }
+      });
+    }
+    expect(
+      SCENE_SAMPLES.filter((one) => narrowed(one, 746).width > 746).length,
+    ).toBeLessThan(6);
   });
 
   it("a graph against time shows only the last of it, within its field", () => {

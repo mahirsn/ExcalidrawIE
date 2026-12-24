@@ -9,6 +9,8 @@ import {
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
+import { pageAt } from "../pages/pageAt";
+
 import {
   DISPLAYS,
   GRAPH_COLORS,
@@ -31,6 +33,8 @@ import type { Property } from "./properties";
 import type { Session } from "./session";
 
 const GAP = 12;
+/** px at the bottom of the screen that the editor's buttons take */
+const BUTTONS = 72;
 /** what lies this near a line turns with it */
 const NEAR = 6;
 
@@ -48,6 +52,26 @@ const put = (
     }),
     captureUpdate: CaptureUpdateAction.IMMEDIATELY,
   });
+
+/** Moves the view as little as it takes to see all of it. */
+const show = (
+  api: ExcalidrawImperativeAPI,
+  { x, y, width, height }: ExcalidrawElement,
+) => {
+  const { scrollX, scrollY, zoom, ...state } = api.getAppState();
+  const right = state.width / zoom.value - scrollX - GAP;
+  const bottom = (state.height - BUTTONS) / zoom.value - scrollY;
+  const [dx, dy] = [x + width - right, y + height - bottom];
+  if (dx > 0 || dy > 0) {
+    api.updateScene({
+      appState: {
+        scrollX: scrollX - Math.max(0, dx),
+        scrollY: scrollY - Math.max(0, dy),
+      },
+      captureUpdate: CaptureUpdateAction.NEVER,
+    });
+  }
+};
 
 /** A new one goes to the right of the frame's things, below other controls. */
 export const addControl = (
@@ -85,18 +109,47 @@ export const addControl = (
             x < x2 && x + width > x1 && y < y2 && y + height > y1,
         ),
     );
+  const beside = boxes.length
+    ? Math.max(...boxes.map((box) => box.x + box.width)) + GAP
+    : left;
+  const page = pageAt(api, own.x, own.y);
+  const end = page ? page.x + page.width - GAP : Infinity;
   const [x, y] = isTool(kind)
     ? placeWithin(
         [own.x, own.y, own.x + own.width, own.y + own.height],
         ...([width, height, taken] as const),
       )
-    : free ?? [
-        // or else a new column, for which the frame grows
-        boxes.length
-          ? Math.max(...boxes.map((box) => box.x + box.width)) + GAP
-          : left,
-        own.y + 2 * GAP,
-      ];
+    : free ??
+      (beside + width + 2 * GAP <= end
+        ? // or else a new column, for which the frame grows
+          [beside, own.y + 2 * GAP]
+        : // on a page it grows downwards: below the things, row by row
+          placeWithin(
+            [
+              own.x,
+              Math.max(
+                own.y,
+                ...things.map((one) => getCommonBounds([one])[3]),
+              ),
+              Math.max(end, own.x + width + 2 * GAP),
+              Math.max(own.y, ...taken.map((box) => box[3])) +
+                height +
+                40 * GAP,
+            ],
+            width,
+            height,
+            // with some room around each
+            taken.map(
+              ([x1, y1, x2, y2]) =>
+                [
+                  x1 - GAP + 1,
+                  y1 - GAP + 1,
+                  x2 + GAP - 1,
+                  y2 + GAP - 1,
+                ] as const,
+            ),
+            GAP,
+          ));
   const group = Math.random().toString(36).slice(2, 12);
   const numbers = new Set(
     boxes.map(({ customData }) => readControl(customData)!.name),
@@ -140,6 +193,7 @@ export const addControl = (
   // a frame lies above its children
   const at = roomy.findIndex(({ id }) => id === frame);
   put(api, [...roomy.slice(0, at), box, ...roomy.slice(at)], box);
+  show(api, box);
   return box.id;
 };
 

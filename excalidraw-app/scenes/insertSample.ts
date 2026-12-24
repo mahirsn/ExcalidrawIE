@@ -12,8 +12,9 @@ import { CaptureUpdateAction, FONT_FAMILY } from "@excalidraw/excalidraw";
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
-import { appJotaiStore } from "../app-jotai";
-import { pageSettingsAtom } from "../pages/state";
+import { PAGE_GAP } from "../pages/layout";
+import { pageAt } from "../pages/pageAt";
+import { readRecord } from "../pages/record";
 import {
   isInteractTool,
   toggleInteractTool,
@@ -22,9 +23,11 @@ import {
 import { renamedPlaces } from "./controls";
 import { CORNERS, drawControls } from "./look";
 import { newDefinition } from "./model";
-import { freePlace, HIGH, TOOLS } from "./place";
+import { MARGIN, narrowed } from "./fitPage";
+import { freePlace, HIGH, toolsHigh } from "./place";
 import { IN_ENGLISH } from "./samplesInEnglish";
 
+import type { Page } from "../pages/layout";
 import type { Sample, SampleThing } from "./samples";
 
 /** Smaller than this, the lines of a hatched fill can't be told apart. */
@@ -121,7 +124,7 @@ const besideButtons = (
   height: number,
   screen: { width: number; height: number },
 ) => {
-  const room = screen.height - TOOLS - HIGH - 4 - EDGE;
+  const room = screen.height - toolsHigh() - HIGH - 4 - EDGE;
   const zoom = Math.min(1, room / height);
   const [left, right] = BUTTONS;
   return zoom * width <= screen.width - left - right ? { left, right } : {};
@@ -145,12 +148,53 @@ const inEnglish = (sample: Sample): Sample => {
   };
 };
 
+/** Around the middle of the screen, or on the page there, on nothing else. */
+const placeFor = (
+  api: ExcalidrawImperativeAPI,
+  [middleX, middleY]: readonly [number, number],
+  width: number,
+  height: number,
+  page: Page | null,
+) => {
+  const taken = api
+    .getSceneElements()
+    // paper is there to be written on
+    .filter((element) => !readRecord(element))
+    .map((element) => getCommonBounds([element]));
+  const x = Math.round(middleX - width / 2);
+  const y = Math.round(middleY - height / 2);
+  if (!page) {
+    return freePlace([x, y], width, height, taken);
+  }
+  const first = page.y + MARGIN;
+  const last = page.y + page.height - MARGIN - height;
+  const left = Math.round(page.x + Math.max(MARGIN, (page.width - width) / 2));
+  const at = freePlace(
+    [left, Math.round(Math.max(first, Math.min(y, last)))],
+    ...([width, height, taken, true] as const),
+  );
+  // what doesn't fit below what is there goes to the next page
+  return at[1] <= last || last < first
+    ? at
+    : freePlace(
+        [left, Math.round(page.y + page.height + PAGE_GAP + MARGIN)],
+        ...([width, height, taken, true] as const),
+      );
+};
+
 /** Returns the id of the scene. */
 export const insertSample = (
   api: ExcalidrawImperativeAPI,
   sample: Sample,
   isTurkish = true,
 ) => {
+  const { scrollX, scrollY, zoom, ...state } = api.getAppState();
+  const middle = [
+    state.width / 2 / zoom.value - scrollX,
+    state.height / 2 / zoom.value - scrollY,
+  ] as const;
+  const page = pageAt(api, ...middle);
+  const own = isTurkish ? sample : inEnglish(sample);
   const {
     name,
     width,
@@ -158,18 +202,8 @@ export const insertSample = (
     things,
     stages = [],
     scene,
-  } = isTurkish ? sample : inEnglish(sample);
-  const { scrollX, scrollY, zoom, ...state } = api.getAppState();
-  const [x, y] = freePlace(
-    [
-      Math.round(state.width / 2 / zoom.value - scrollX - width / 2),
-      Math.round(state.height / 2 / zoom.value - scrollY - height / 2),
-    ],
-    width,
-    height,
-    api.getSceneElements().map((element) => getCommonBounds([element])),
-    appJotaiStore.get(pageSettingsAtom).enabled,
-  );
+  } = page ? narrowed(own, page.width - 2 * MARGIN) : own;
+  const [x, y] = placeFor(api, middle, width, height, page);
   const frame = newFrameElement({
     ...{ x, y, width, height },
     name: name[isTurkish ? "tr" : "en"],
@@ -222,7 +256,7 @@ export const insertSample = (
       },
     } as ExcalidrawElement;
   });
-  const own = {
+  const scened = {
     ...frame,
     customData: { scene: { ...newDefinition(frame.id), ...scene, stages } },
   } as ExcalidrawElement;
@@ -230,7 +264,7 @@ export const insertSample = (
     elements: [
       ...api.getSceneElementsIncludingDeleted(),
       ...(drawControls(elements) ?? elements),
-      own,
+      scened,
     ],
     appState: { selectedElementIds: {}, selectedGroupIds: {} },
     captureUpdate: CaptureUpdateAction.IMMEDIATELY,
@@ -240,7 +274,7 @@ export const insertSample = (
     fit: "scale-down",
     // the bar of the scene lies above its frame
     offsets: {
-      ...{ ui: true, top: TOOLS + HIGH + 4 },
+      ...{ ui: true, top: toolsHigh() + HIGH + 4 },
       ...besideButtons(width, height, state),
     },
   });

@@ -14,10 +14,8 @@ import type {
 } from "@excalidraw/element/types";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
-import { appJotaiStore } from "../app-jotai";
-import { layoutPages } from "../pages/layout";
+import { pageAt } from "../pages/pageAt";
 import { readRecord } from "../pages/record";
-import { pageSettingsAtom } from "../pages/state";
 import { inkWidth } from "../shapes/ink";
 
 import { givesWay } from "./room";
@@ -31,19 +29,6 @@ const HOLD = 600;
 const STILL = 5;
 const NEAR = 4;
 const DECIDE = 10;
-
-const pageOf = (api: ExcalidrawImperativeAPI, x: number, y: number) => {
-  const { enabled, origin } = appJotaiStore.get(pageSettingsAtom);
-  return enabled
-    ? layoutPages(api.getSceneElements(), origin).pages.find(
-        (page) =>
-          x >= page.x &&
-          x <= page.x + page.width &&
-          y >= page.y &&
-          y <= page.y + page.height,
-      ) ?? null
-    : null;
-};
 
 const watchHolds = (api: ExcalidrawImperativeAPI) => {
   let cancel = () => {};
@@ -96,7 +81,7 @@ const watchHolds = (api: ExcalidrawImperativeAPI) => {
       if (!under || !drawn) {
         return;
       }
-      const page = pageOf(api, x, y);
+      const page = pageAt(api, x, y);
       const boxOf = (element: ExcalidrawElement): Box => {
         const [left, top, right, bottom] = getElementBounds(element, map);
         return { id: element.id, left, top, right, bottom };
@@ -155,7 +140,7 @@ const watchHolds = (api: ExcalidrawImperativeAPI) => {
         moving.axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
         moving.ids = givesWay(moving.boxes, moving.held, moving.axis);
         // up to the edge of the page, not onto the next
-        const page = pageOf(api, x, y);
+        const page = pageAt(api, x, y);
         const { axis, ids } = moving;
         if (page) {
           const farthest = Math.max(

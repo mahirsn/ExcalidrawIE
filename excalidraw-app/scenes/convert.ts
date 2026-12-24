@@ -180,7 +180,7 @@ export const changeScene = (
 
 export type Edit = {
   frame: string;
-  /** what was in the frame, as it was */
+  /** the frame and what was in it, as it was */
   before: ReadonlyMap<string, ExcalidrawElement>;
 };
 
@@ -190,7 +190,11 @@ export const beginEdit = (
 ): Edit => ({
   frame,
   before: new Map(
-    childrenOf(api.getSceneElements(), frame).map((element) => [
+    [
+      // it grows for what is put into it
+      ...api.getSceneElements().filter(({ id }) => id === frame),
+      ...childrenOf(api.getSceneElements(), frame),
+    ].map((element) => [
       element.id,
       // the editor changes its own in place
       structuredClone(element),

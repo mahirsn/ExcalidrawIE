@@ -32,7 +32,10 @@ export type Matrix = readonly [
 type Color = readonly [red: number, green: number, blue: number];
 
 /** Places are seen from the page's corner at the top left, in scene units. */
-export type Layer =
+export type Layer = {
+  /** lets what is below it through, as the highlighter does */
+  lets?: boolean;
+} & (
   | {
       kind: "ink";
       /** the outline as an SVG path */
@@ -54,7 +57,8 @@ export type Layer =
       filter: "FlateDecode" | "DCTDecode";
       /** how opaque each pixel is, deflated */
       alpha: Uint8Array | null;
-    };
+    }
+);
 
 export type Base =
   | { kind: "pdf"; asset: string; number: number; rotation: number }
@@ -177,8 +181,8 @@ export const composePdf = async (
       if (!tint && !layers.length) {
         return;
       }
-      // As in the app, what is drawn is put together on its own and then lies
-      // on the page like ink on paper: a highlighter leaves the text dark.
+      // As in the app, ink covers the page, and a highlighter leaves the text
+      // dark.
       const { context } = pdf;
       const matrix = pageMatrix(box, turn, width);
       const height =
@@ -187,16 +191,25 @@ export const composePdf = async (
       const states: Record<string, PDFRef> = {};
       const pictures: Record<string, PDFRef> = {};
       const operators: PDFOperator[] = [];
+      const stateOf = (opacity: number, lets: boolean) => {
+        const state = `${lets ? "M" : "S"}${Math.round(opacity * 1000)}`;
+        states[state] ??= context.register(
+          context.obj({
+            Type: "ExtGState",
+            ca: opacity,
+            BM: lets ? BlendMode.Multiply : BlendMode.Normal,
+          }),
+        );
+        return state;
+      };
       const draw = (
         path: string,
         [a, b, c, d, e, f]: Matrix,
         color: Color,
         opacity: number,
+        lets: boolean,
       ) => {
-        const state = `S${Math.round(opacity * 1000)}`;
-        states[state] ??= context.register(
-          context.obj({ Type: "ExtGState", ca: opacity }),
-        );
+        const state = stateOf(opacity, lets);
         operators.push(
           pushGraphicsState(),
           // it draws paths upside down, as PDFs count upwards
@@ -214,11 +227,12 @@ export const composePdf = async (
         );
       };
       if (tint) {
-        draw(`M0 0H${width}V${height}H0Z`, [1, 0, 0, 1, 0, 0], tint, 1);
+        draw(`M0 0H${width}V${height}H0Z`, [1, 0, 0, 1, 0, 0], tint, 1, true);
       }
       for (const layer of layers) {
         if (layer.kind === "ink") {
-          draw(layer.path, layer.matrix, layer.color, layer.opacity);
+          const { path, matrix, color, opacity, lets = false } = layer;
+          draw(path, matrix, color, opacity, lets);
           continue;
         }
         const about = (space: string) => ({
@@ -247,6 +261,7 @@ export const composePdf = async (
         );
         operators.push(
           pushGraphicsState(),
+          setGraphicsState(stateOf(1, !!layer.lets)),
           concatTransformationMatrix(
             layer.width,
             0,
@@ -262,21 +277,12 @@ export const composePdf = async (
       const group = context.register(
         context.formXObject(operators, {
           BBox: context.obj([0, 0, width, height]),
-          Group: context.obj({
-            S: "Transparency",
-            CS: "DeviceRGB",
-            I: true,
-          }),
           Resources: context.obj({ ExtGState: states, XObject: pictures }),
         }),
-      );
-      const multiply = context.register(
-        context.obj({ Type: "ExtGState", BM: BlendMode.Multiply }),
       );
       page.pushOperators(
         pushGraphicsState(),
         concatTransformationMatrix(...matrix),
-        setGraphicsState(page.node.newExtGState("Multiply", multiply)),
         drawObject(page.node.newXObject("Ink", group)),
         popGraphicsState(),
       );

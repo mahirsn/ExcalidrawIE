@@ -149,6 +149,7 @@ jobs:
               test e2e/writingPad.mjs
               test e2e/writingPad.mjs phone
               test e2e/penRemote.mjs
+              test e2e/penBar.mjs
               test e2e/voice.mjs
               test e2e/update.mjs
               test e2e/big.mjs 300
@@ -157,6 +158,7 @@ jobs:
               test e2e/pages.mjs
               test e2e/pages.mjs tablet
               test e2e/pdfExport.mjs
+              test e2e/ink.mjs
               test e2e/links.mjs
               test e2e/links.mjs phone
               test e2e/big.mjs 1000

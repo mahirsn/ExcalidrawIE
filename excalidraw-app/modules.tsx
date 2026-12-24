@@ -18,6 +18,7 @@ import { BehaviorMenuItem, Behaviors } from "./behaviors";
 import { DocumentBar } from "./documents";
 import { Eraser } from "./eraser";
 import { FullScreen, FullScreenItem } from "./fullScreen";
+import { Ink } from "./ink";
 import { TextLinks } from "./links";
 import { later } from "./later";
 import { isNativeApp } from "./native";
@@ -71,6 +72,7 @@ export const Modules = ({
     <DocumentBar excalidrawAPI={excalidrawAPI} />
     <Simulations excalidrawAPI={excalidrawAPI} />
     <Pages excalidrawAPI={excalidrawAPI} />
+    <Ink excalidrawAPI={excalidrawAPI} />
     <Pens excalidrawAPI={excalidrawAPI} />
     <PenRemote excalidrawAPI={excalidrawAPI} />
     <Eraser excalidrawAPI={excalidrawAPI} />

@@ -5,6 +5,8 @@ import { createPortal } from "react-dom";
 
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
+import { useClearPaper } from "../ink/clearPaper";
+
 import { usePageMessages } from "./messages";
 import { holdPdfFiles } from "./pdfFiles";
 import { PdfMarks } from "./PdfMarks";
@@ -69,6 +71,7 @@ export const PageLayer = ({
   free?: boolean;
 }) => {
   const m = usePageMessages();
+  useClearPaper();
   const { container } = useExcalidrawContainer();
   const sheetsRef = useRef<HTMLDivElement>(null);
   const pagesRef = useRef(pages);

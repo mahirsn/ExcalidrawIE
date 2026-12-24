@@ -24,13 +24,16 @@ export const readDocument = (page) =>
   });
 
 /** A PDF with an A4 page and a landscape one, with text in a font it lacks. */
-export const samplePdf = (more = "") => {
+export const samplePdf = (
+  more = "",
+  first = "BT /F 48 Tf 60 700 Td (First page) Tj ET 1 0 0 rg 60 300 200 200 re f",
+) => {
   const objects = [
     "<< /Type /Catalog /Pages 2 0 R >>",
     "<< /Type /Pages /Count 2 /Kids [3 0 R 5 0 R] >>",
     "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F 7 0 R >> >> " +
       `${more} >>`,
-    "BT /F 48 Tf 60 700 Td (First page) Tj ET 1 0 0 rg 60 300 200 200 re f",
+    first,
     "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 842 595] /Contents 6 0 R /Resources << /Font << /F 7 0 R >> >> >>",
     "BT /F 48 Tf 60 400 Td (Second page) Tj ET",
     "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",

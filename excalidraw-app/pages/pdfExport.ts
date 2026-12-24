@@ -9,6 +9,7 @@ import type {
   ExcalidrawImperativeAPI,
 } from "@excalidraw/excalidraw/types";
 
+import { isHighlighter } from "../pens/pens";
 import { isSimulationElement } from "../simulations/model";
 
 import {
@@ -17,7 +18,7 @@ import {
   MissingPdfError,
   holdPdfFiles,
 } from "./pdfFiles";
-import { elementsOn, layersOf, readColor } from "./pdfLayers";
+import { elementsOn, inRuns, layersOf, readColor } from "./pdfLayers";
 import { PICTURE_GAP, pictureSize } from "./pictureScale";
 import { drawPaper, paperLines } from "./state";
 
@@ -158,17 +159,17 @@ export const drawPage = async (
     }
     sheet.width = sheet.height = 0;
   }
-  // what is drawn lies on the page like ink on paper, as it does in the app
-  ctx.globalCompositeOperation = "multiply";
-  const dye =
-    viewBackgroundColor && viewBackgroundColor !== "transparent"
-      ? viewBackgroundColor
-      : false;
-  const onPage = elementsOn(page, elements);
-  if (onPage.length) {
+  // as in the app: the colour of the canvas dyes the page, the highlighter
+  // lets it through, and all else covers it
+  if (viewBackgroundColor && viewBackgroundColor !== "transparent") {
+    ctx.globalCompositeOperation = "multiply";
+    ctx.fillStyle = viewBackgroundColor;
+    ctx.fillRect(0, 0, page.width, page.height);
+  }
+  for (const run of inRuns(elementsOn(page, elements), isHighlighter)) {
     const ink = await exportScene({
       type: "canvas",
-      data: { elements: onPage, files },
+      data: { elements: run.items, files },
       config: {
         x: page.x,
         y: page.y,
@@ -176,13 +177,12 @@ export const drawPage = async (
         height: page.height,
         padding: 0,
         scale,
-        canvasBackgroundColor: dye,
+        canvasBackgroundColor: false,
       },
     });
+    ctx.globalCompositeOperation = run.is ? "multiply" : "source-over";
     ctx.drawImage(ink, 0, 0, page.width, page.height);
-  } else if (dye) {
-    ctx.fillStyle = dye;
-    ctx.fillRect(0, 0, page.width, page.height);
+    ink.width = ink.height = 0;
   }
   ctx.globalCompositeOperation = "source-over";
   return canvas;

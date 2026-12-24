@@ -5,8 +5,8 @@
   color-scheme: light;
 }
 
-// Ink shows on top of simulations: they go below the canvas, whose paper
-// colour is blended away (white times anything is that thing).
+// Ink shows on top of simulations: they go below the canvas, which has no
+// paper of its own meanwhile (see ink/layers.ts).
 .excalidraw:has(.mms-simulation) {
   isolation: isolate;
 
@@ -14,20 +14,9 @@
     z-index: 0;
   }
 
-  .excalidraw__canvas.static {
-    mix-blend-mode: multiply;
-  }
-
-  // dark theme: simulations are inverted like the canvas is, and the dark
-  // paper is what has to blend away
-  &.theme--dark {
-    .excalidraw__canvas.static {
-      mix-blend-mode: screen;
-    }
-
-    .mms-simulation {
-      filter: invert(93%) hue-rotate(180deg);
-    }
+  // simulations are inverted like the canvas is
+  &.theme--dark .mms-simulation {
+    filter: invert(93%) hue-rotate(180deg);
   }
 }
 

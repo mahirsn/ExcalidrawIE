@@ -7,6 +7,8 @@ import { exportScene, getCommonBounds } from "@excalidraw/excalidraw";
 import type { NonDeletedExcalidrawElement } from "@excalidraw/element/types";
 import type { BinaryFiles } from "@excalidraw/excalidraw/types";
 
+import { isHighlighter } from "../pens/pens";
+
 import type { Page } from "./layout";
 import type { Layer, Matrix } from "./pdfCompose";
 
@@ -270,15 +272,16 @@ export const layersOf = async (
   files: BinaryFiles,
 ) => {
   const layers: Layer[] = [];
-  for (const run of inRuns(elementsOn(page, elements), isInk)) {
-    const ink = run.is ? await inkLayers(page, run.items) : null;
-    if (ink) {
-      layers.push(...ink);
-      continue;
-    }
-    const picture = await pictureLayer(page, run.items, files);
-    if (picture) {
-      layers.push(picture);
+  for (const { is: lets, items } of inRuns(
+    elementsOn(page, elements),
+    isHighlighter,
+  )) {
+    for (const run of inRuns(items, isInk)) {
+      const ink = run.is ? await inkLayers(page, run.items) : null;
+      const made = ink ?? [await pictureLayer(page, run.items, files)];
+      layers.push(
+        ...made.flatMap((layer) => (layer ? [{ ...layer, lets }] : [])),
+      );
     }
   }
   return layers;

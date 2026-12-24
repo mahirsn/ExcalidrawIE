@@ -1,5 +1,5 @@
-// The paper is below the canvas, whose own background is blended away: the
-// same way ink shows on top of simulations (see simulations.scss).
+// The paper is below the canvas, which has none of its own meanwhile: the same
+// way ink shows on top of simulations (see ink/layers.ts).
 .excalidraw .mms-pages {
   position: absolute;
   inset: 0;
@@ -67,16 +67,7 @@
 .excalidraw:has(.mms-pages) {
   isolation: isolate;
 
-  .excalidraw__canvas.static {
-    mix-blend-mode: multiply;
-  }
-
-  // dark theme: the dark paper of the canvas is what has to blend away
   &.theme--dark {
-    .excalidraw__canvas.static {
-      mix-blend-mode: screen;
-    }
-
     .mms-pages {
       background: #2c2c34;
 
@@ -635,6 +626,7 @@
 // one page at a time: what is on the others, and their paper, is hidden
 .excalidraw.mms-turning {
   .excalidraw__canvas.static,
+  .mms-ink-marks,
   .mms-pages__clip {
     clip-path: var(--mms-only);
   }

@@ -10,6 +10,8 @@ import { createPortal } from "react-dom";
 import type { NonDeleted } from "@excalidraw/element/types";
 import type { AppState, ExcalidrawProps } from "@excalidraw/excalidraw/types";
 
+import { useClearPaper } from "../ink/clearPaper";
+
 import { pauseIcon, playIcon } from "./icons";
 import { isInteractTool, toggleInteractTool } from "./interactTool";
 import { useSimMessages } from "./messages";
@@ -50,6 +52,7 @@ const SimulationFrame = ({
   const api = useExcalidrawAPI();
   const { container } = useExcalidrawContainer();
   const m = useSimMessages();
+  useClearPaper();
   const frameRef = useRef<HTMLIFrameElement>(null);
 
   const data = element.customData.simulation;

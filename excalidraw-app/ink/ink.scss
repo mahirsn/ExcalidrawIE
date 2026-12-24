@@ -1,0 +1,46 @@
+// Below the canvas, from the bottom: the pages (see pages.scss), the colour
+// of the paper, simulations, what the highlighter marked, the ink.
+.excalidraw .mms-ink-paper,
+.excalidraw .mms-ink-marks {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  mix-blend-mode: multiply;
+}
+
+.excalidraw .mms-ink-paper {
+  right: 0;
+  bottom: 0;
+  z-index: -1;
+}
+
+.excalidraw .mms-ink-marks {
+  z-index: var(--zIndex-canvas);
+}
+
+// colours are turned around there, and what mixes them is as well
+.excalidraw.theme--dark {
+  .mms-ink-paper,
+  .mms-ink-marks {
+    mix-blend-mode: screen;
+  }
+}
+
+.excalidraw:not(:has(.mms-pages, .mms-simulation)) {
+  .mms-ink-paper,
+  .mms-ink-marks {
+    display: none;
+  }
+}
+
+// the stroke that is being drawn has a canvas of its own
+.excalidraw.mms-marking:has(.mms-pages, .mms-simulation)
+  .excalidraw__canvas:not(.interactive):not(.static) {
+  mix-blend-mode: multiply;
+}
+
+.excalidraw.theme--dark.mms-marking:has(.mms-pages, .mms-simulation)
+  .excalidraw__canvas:not(.interactive):not(.static) {
+  mix-blend-mode: screen;
+}

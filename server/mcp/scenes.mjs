@@ -36,6 +36,10 @@ const settings = {
     .describe("how fast its time goes, 1 by default"),
   trails: z.boolean().optional().describe("shows where things went"),
   arrows: z.boolean().optional().describe("shows how fast things are"),
+  walls: z
+    .boolean()
+    .optional()
+    .describe("the edges of the frame stop bodies, so nothing gets lost"),
   seed: z.number().int().min(0).optional().describe("of what is random"),
   loop: z
     .boolean()
@@ -97,7 +101,14 @@ const inside = (note, id) =>
   note.elements().filter((element) => element.frameId === id);
 
 const summary = (note, frame) => {
-  const { autoplay, speed, trails, arrows, seed } = frame.customData.scene;
+  const {
+    autoplay,
+    speed,
+    trails,
+    arrows,
+    walls = false,
+    seed,
+  } = frame.customData.scene;
   const { x, y, width, height } = frame;
   return {
     sceneId: frame.id,
@@ -105,7 +116,7 @@ const summary = (note, frame) => {
     area: { x, y, width, height },
     parts: inside(note, frame.id).filter(isPart).length,
     kind: mechanismOf(inside(note, frame.id).filter(isPart)).kind,
-    ...{ autoplay, speed, trails, arrows, seed },
+    ...{ autoplay, speed, trails, arrows, walls, seed },
   };
 };
 
@@ -324,6 +335,7 @@ export const addSceneTools = ({
                   speed: 1,
                   trails: false,
                   arrows: false,
+                  walls: false,
                   seed: 1,
                   ...given,
                   frame: frame.id,

@@ -19,6 +19,11 @@ export type PageLimits = {
   pages: readonly Page[];
   bounds: Rect;
   offsets: { top: number; right: number; bottom: number; left: number };
+  /**
+   * How much further a page that is wider than the screen can be moved, so
+   * that its edges come out from below what lies at the sides.
+   */
+  sides: { left: number; right: number };
   minZoom: number;
   /** neither zooming nor scrolling with one finger, so that nothing slips */
   locked: boolean;
@@ -65,10 +70,15 @@ const clamp = (value: number, min: number, max: number) =>
 /** The nearest view that shows only pages; what is smaller goes in the middle. */
 export const limitView = (
   view: View,
-  { bounds, offsets, minZoom }: PageLimits,
+  { bounds, offsets, sides, minZoom }: PageLimits,
   { width, height }: { width: number; height: number },
 ): View => {
   const zoom = clamp(view.zoom, minZoom, MAX_ZOOM);
+  // by and by, as it grows beyond the screen: nothing jumps
+  const beyond = Math.max(
+    0,
+    bounds.width * zoom - (width - offsets.left - offsets.right),
+  );
   const axis = (
     scroll: number,
     start: number,
@@ -88,8 +98,8 @@ export const limitView = (
       bounds.x,
       bounds.width,
       width,
-      offsets.left,
-      offsets.right,
+      offsets.left + Math.min(beyond, sides.left),
+      offsets.right + Math.min(beyond, sides.right),
     ),
     scrollY: axis(
       view.scrollY,

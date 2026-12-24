@@ -29,6 +29,8 @@ import { useAtom, useAtomValue, useSetAtom } from "../app-jotai";
 import { documentMessages } from "../documents/messages";
 import { getActiveDocument, isFirstShow } from "../documents/session";
 import { documentStore } from "../documents/store";
+import { ergonomicsAtom } from "../ergonomics/state";
+import { toolsGiveWayAtom } from "../fullScreen/state";
 
 import { arrangePages } from "./arrange";
 import {
@@ -75,14 +77,31 @@ const OFFSETS = { top: 72, right: 8, bottom: 140, left: 8 };
 /** Off phones, the pens are at the top too. */
 const WIDE_OFFSETS = { ...OFFSETS, top: 128 };
 
+/** With the tools out of the way, a page can be as tall as the screen. */
+const CLEAR = { top: 24, bottom: 72 };
+
+/** What lies at the sides of a page that is zoomed in, with some room. */
+const SIDES = { left: 80, right: 64 };
+const LEFT_HANDED_SIDES = { left: SIDES.right, right: SIDES.left };
+const PHONE_SIDES = { left: 24, right: 24 };
+
+/** With the tools at the bottom, above the editor's other buttons there. */
+const LOW_OFFSETS = { ...OFFSETS, bottom: 196 };
+
 /** So far the end is pulled up for another page, in screen pixels. */
 const PULL = 120;
 
 /** What the panel takes, in screen pixels. */
 const PANEL_WIDTH = 294;
 
-const useOffsets = () =>
-  useEditorInterface().formFactor === "phone" ? OFFSETS : WIDE_OFFSETS;
+const useOffsets = () => {
+  const { low } = useAtomValue(ergonomicsAtom);
+  return useEditorInterface().formFactor === "phone"
+    ? OFFSETS
+    : low
+    ? LOW_OFFSETS
+    : WIDE_OFFSETS;
+};
 
 const sameLayout = (a: Layout | null, b: Layout) =>
   JSON.stringify(a) === JSON.stringify(b);
@@ -154,6 +173,14 @@ const PageView = ({
     () => (beside ? { ...base, right: base.right + PANEL_WIDTH } : base),
     [base, beside],
   );
+  const giveWay = useAtomValue(toolsGiveWayAtom) && !phone;
+  /** what a page is fitted into */
+  const fitted = useMemo(
+    () => (giveWay ? { ...offsets, ...CLEAR } : offsets),
+    [giveWay, offsets],
+  );
+  const isLeftHanded = useAtomValue(ergonomicsAtom).left;
+  const sides = phone ? PHONE_SIDES : isLeftHanded ? LEFT_HANDED_SIDES : SIDES;
   const [inView, setIndex] = useState(0);
   const { pages } = layout;
   // the page that is turned to, by where it is: others may go or come
@@ -201,7 +228,7 @@ const PageView = ({
     if (turning) {
       flushSync(() => setShown(typeof at === "number" ? at : at.y));
     }
-    showPage(api, at, now, offsets, fit);
+    showPage(api, at, now, fit ? fitted : offsets, fit);
   };
 
   const turnRef = useRef<(by: 1 | -1) => void>(null!);
@@ -319,12 +346,26 @@ const PageView = ({
     pages: only ? [only] : pages,
     bounds,
     offsets,
+    sides,
     minZoom,
     locked,
     onPull,
     onTurn: turning ? onTurn : null,
   };
   useEffect(() => handlePagePointers(api, () => limitsRef.current), [api]);
+
+  // the editor's own limits, which a wheel meets
+  const [isWide, setWide] = useState(false);
+  const boundsWidth = bounds.width;
+  useEffect(() => {
+    const measure = () => {
+      const { zoom, width } = api.getAppState();
+      const room = width - offsets.left - offsets.right;
+      setWide(boundsWidth * zoom.value > room + sides.left);
+    };
+    measure();
+    return api.onScrollChange(measure);
+  }, [api, boundsWidth, offsets, sides]);
 
   /** how wide the room for the pages was */
   const roomRef = useRef<number | null>(null);
@@ -359,7 +400,13 @@ const PageView = ({
             lockZoom: true,
             zoom: minZoom,
             overscroll: 0,
-            offsets,
+            offsets: isWide
+              ? {
+                  ...offsets,
+                  left: offsets.left + sides.left,
+                  right: offsets.right + sides.right,
+                }
+              : offsets,
           },
         },
       });
@@ -371,18 +418,18 @@ const PageView = ({
         lock();
       }
     });
-  }, [api, bounds, offsets, minZoom, width, height]);
+  }, [api, bounds, offsets, sides, isWide, minZoom, width, height]);
   // turning begins with the page in view, as a whole: after the view was
   // locked to it
   useEffect(() => {
     if (turning) {
       const { y } = layoutRef.current.pages[indexRef.current];
       setShown(y);
-      showPage(api, y, layoutRef.current, offsets, "page");
+      showPage(api, y, layoutRef.current, fitted, "page");
     } else {
       setShown(null);
     }
-  }, [api, turning, offsets]);
+  }, [api, turning, fitted]);
 
   useEffect(() => () => api.setViewport(null), [api]);
 

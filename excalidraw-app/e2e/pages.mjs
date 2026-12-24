@@ -186,6 +186,28 @@ await run(
       (await page.getByText(/^\d+%$/).count()) <= 1,
     );
     await shot(`${prefix}-zoom`);
+    for (let i = 0; i < 4; i++) {
+      await drag(300, 0, 2);
+      await page.waitForTimeout(300);
+    }
+    const [atLeft, sideBar] = [await sheet(0), phone ? 24 : 80];
+    check(
+      "zoomed in, the left edge comes out from below the bars",
+      Math.abs(atLeft.x - sideBar - 8) < 2,
+      atLeft.x,
+    );
+    for (let i = 0; i < 8; i++) {
+      await drag(-300, 0, 2);
+      await page.waitForTimeout(300);
+    }
+    const atRight = await sheet(0);
+    const free = width - atRight.x - atRight.width;
+    check(
+      "and so does the right one, but no further",
+      Math.abs(free - (phone ? 24 : 64) - 8) < 2,
+      free,
+    );
+    await shot(`${prefix}-edge`);
     await pinch(300, 20);
     await pinch(300, 20);
     await page.waitForTimeout(400);

@@ -258,6 +258,35 @@ const wave = z
   .describe(
     "waves by the wave equation: interference, diffraction and refraction come of themselves. They run in a scene; null takes it away",
   );
+/** the limits are the app's own: see gas/model.ts there */
+const gas = z
+  .object({
+    is: z
+      .enum(["box", "gas", "wall", "meter"])
+      .describe(
+        "box: a rectangle that holds it all. Drawn inside it: gas (a rectangle where its particles begin, in the color of its fill or stroke), wall (an upright line right across the box; a tap opens it), meter (a rectangle that tells temperature and number of what is in it)",
+      ),
+    count: between(1, 300, "of a gas: particles, 80 by default"),
+    temperature: between(1, 3000, "of a gas: K at the start, 300 by default"),
+    mass: between(1, 200, "of a gas: u, 28 by default (nitrogen); helium 4"),
+    radius: between(1, 20, "of a gas: units, 4 by default"),
+    room: between(
+      0.2,
+      1,
+      "of a box: the share of its width that is left, pushed in from the right",
+    ),
+    sides: between(
+      0,
+      3000,
+      "of a box: K its sides are kept at; 0, the default: they take no heat",
+    ),
+    open: z.boolean().optional().describe("of a wall, false by default"),
+  })
+  .nullable()
+  .optional()
+  .describe(
+    "a part of a gas of particles in a scene, 100 units are 10 nm; null takes it away",
+  );
 /** the limits are the app's own: see circuits/model.ts there */
 const circuit = z
   .object({
@@ -472,6 +501,7 @@ export const addShape = {
   optics,
   wave,
   circuit,
+  gas,
   data,
   x: number().optional(),
   y: number().optional(),
@@ -493,6 +523,7 @@ export const updateShape = {
   optics,
   wave,
   circuit,
+  gas,
   data,
   locked: z
     .boolean()
@@ -627,7 +658,8 @@ export const createElements = (shape) => {
     shape.animation ||
     shape.optics ||
     shape.wave ||
-    shape.circuit
+    shape.circuit ||
+    shape.gas
       ? {
           customData: defined({
             data: shape.data,
@@ -637,6 +669,7 @@ export const createElements = (shape) => {
             optics: shape.optics ?? undefined,
             wave: shape.wave ?? undefined,
             circuit: shape.circuit ?? undefined,
+            gas: shape.gas ?? undefined,
           }),
         }
       : {}),
@@ -745,7 +778,8 @@ export const changeElement = (note, { id, ...shape }) => {
     shape.animation !== undefined ||
     shape.optics !== undefined ||
     shape.wave !== undefined ||
-    shape.circuit !== undefined
+    shape.circuit !== undefined ||
+    shape.gas !== undefined
   ) {
     const { customData } = element;
     props.customData = defined({
@@ -772,6 +806,7 @@ export const changeElement = (note, { id, ...shape }) => {
         shape.circuit === undefined
           ? customData?.circuit
           : shape.circuit ?? undefined,
+      gas: shape.gas === undefined ? customData?.gas : shape.gas ?? undefined,
     });
   }
   if (shape.name !== undefined) {
@@ -975,6 +1010,7 @@ export const describe = (element) => {
     optics: element.customData?.optics,
     wave: element.customData?.wave,
     circuit: element.customData?.circuit,
+    gas: element.customData?.gas,
     running: simulation ? !simulation.paused : undefined,
     strokeColor:
       element.strokeColor === "transparent" ? undefined : element.strokeColor,

@@ -20,7 +20,7 @@ export const isScene = (element) =>
 const isPart = ({ id, customData }) => customData?.scenePart === id;
 
 const KINDS =
-  "`kind` says what makes it go: `native_physics` is reckoned by the laws of motion, `native_animation` goes by the steps it was given, `native_optics` traces light by Snell's law and Fresnel's equations, `native_waves` solves the wave equation on water and strings, `native_circuit` solves Kirchhoff's laws, `interactive_exercise` is dragged and tapped, `analytical_visualization` only follows formulas, `html_simulation` is a page nothing here can look into, `hybrid_simulation` is several of these, `drawing` none. A formula or a page is no proof that something is simulated.";
+  "`kind` says what makes it go: `native_physics` is reckoned by the laws of motion, `native_animation` goes by the steps it was given, `native_optics` traces light by Snell's law and Fresnel's equations, `native_waves` solves the wave equation on water and strings, `native_circuit` solves Kirchhoff's laws, `native_gas` flies particles about, `interactive_exercise` is dragged and tapped, `analytical_visualization` only follows formulas, `html_simulation` is a page nothing here can look into, `hybrid_simulation` is several of these, `drawing` none. A formula or a page is no proof that something is simulated.";
 
 /** the limits are the app's own: see scenes/model.ts there */
 const settings = {
@@ -266,6 +266,7 @@ export const addSceneTools = ({
             optics: rest.customData?.optics,
             wave: rest.customData?.wave,
             circuit: rest.customData?.circuit,
+            gas: rest.customData?.gas,
             control: rest.customData?.control,
           })),
         others: all.filter((element) => !isPart(element)).map(({ id }) => id),

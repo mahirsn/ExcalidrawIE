@@ -22,6 +22,8 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
 import { useHostSlot } from "../hostSlot";
 import { usePhysicsMessages } from "../physics/messages";
+import { useClosing, useMenu } from "../overlay";
+import { Inspector } from "../physics/Inspector";
 import { RulesPanel } from "../physics/RulesPanel";
 import { readRules } from "../physics/rules";
 import { withRules } from "../physics/setRules";
@@ -67,23 +69,6 @@ const NARROWEST = 90;
 /** smaller than this, what the controls of a scene say can't be read */
 const READABLE = 0.7;
 
-/** Within the screen, and above the tools of a phone. */
-const fit = (list: HTMLElement | null) => {
-  const editor = list?.closest(".excalidraw");
-  if (list && editor) {
-    const tools = editor.classList.contains("excalidraw--mobile") ? 104 : 16;
-    const free =
-      editor.getBoundingClientRect().bottom -
-      list.getBoundingClientRect().top -
-      tools;
-    list.style.maxHeight = `${Math.max(free, 128)}px`;
-    // the bar may be nearer to the left than it is wide
-    const over =
-      list.getBoundingClientRect().left - editor.getBoundingClientRect().left;
-    list.style.right = `${Math.min(0, over - 8)}px`;
-  }
-};
-
 const place = (container: HTMLElement, slot: HTMLElement) => {
   if (slot.parentElement !== container) {
     container.append(slot);
@@ -113,19 +98,8 @@ const SceneBar = ({
   const isLarge = isPhone && !!large;
   const { id, status, definition } = info;
   const bar = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) {
-      return;
-    }
-    // like the menus of the editor: whatever is touched beside it closes it
-    const onDown = ({ target }: PointerEvent) => {
-      if (!bar.current?.contains(target as Node)) {
-        setOpen(false);
-      }
-    };
-    document.addEventListener("pointerdown", onDown, true);
-    return () => document.removeEventListener("pointerdown", onDown, true);
-  }, [open]);
+  const menu = useRef<HTMLDivElement>(null);
+  useMenu(open, () => setOpen(false), menu, bar);
   const button = (
     label: string,
     icon: React.ReactNode,
@@ -200,7 +174,7 @@ const SceneBar = ({
         {open && (
           <div
             className="mms-scene-bar__more mms-scene-bar__kinds Island"
-            ref={fit}
+            ref={menu}
           >
             {KINDS.map((kind) => (
               <button
@@ -288,7 +262,7 @@ const SceneBar = ({
           "aria-expanded": open,
         })}
       {open && (
-        <div className="mms-scene-bar__more Island">
+        <div ref={menu} className="mms-scene-bar__more Island">
           <div role="group" aria-label={m.speed}>
             {SPEEDS.map((speed) => (
               <button
@@ -483,10 +457,23 @@ const PartRules = ({
     return null;
   }
   const change = (rules: Rules) => changeRules(api, [id], rules);
+  const panel = (
+    <RulesPanel scene={physics} id={id} messages={m} onChange={change} />
+  );
+  const editor = slot.closest(".excalidraw");
   return createPortal(
-    <div className="mms-physics Island">
-      <RulesPanel scene={physics} id={id} messages={m} onChange={change} />
-    </div>,
+    // a phone has no place beside the drawing
+    editor?.classList.contains("excalidraw--mobile") ? (
+      <div className="mms-physics Island">{panel}</div>
+    ) : (
+      <Inspector
+        api={api}
+        ids={physics.bodies.find((body) => body.ids.includes(id))?.ids ?? [id]}
+        taken={editor?.querySelector(".compact-shape-actions") ? 64 : 208}
+      >
+        {panel}
+      </Inspector>
+    ),
     slot,
   );
 };
@@ -524,6 +511,7 @@ const SelectedControl = ({
     !viewModeEnabled &&
     (!!picking || activeTool.type === "selection");
   useTies(api, slot, isShown ? box : null, picking, setPicking);
+  useClosing(!!picking, () => setPicking(null));
   return isShown
     ? createPortal(
         <ControlPanel
@@ -604,7 +592,8 @@ const ScenesOf = ({ api }: { api: ExcalidrawImperativeAPI }) => {
           bottom < tools + HIGH ||
           top > height;
         // at the right end of its frame, or as much of that as is seen
-        const x = Math.min(right, free - 8);
+        // and never cut off at its left
+        const x = Math.max(Math.min(right, free - 8), bar.offsetWidth + 8);
         const y = Math.max(tools, top - HIGH);
         bar.style.transform = `translate(${x}px, ${y}px) translateX(-100%)`;
       }

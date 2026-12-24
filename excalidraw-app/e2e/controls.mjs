@@ -162,7 +162,7 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
   // ---- a control made by hand ----
   await page.keyboard.press("v");
   await button("Simülasyon ayarları").tap();
-  await bar.getByRole("button", { name: "Başlangıcı düzenle" }).tap();
+  await bar.getByRole("button", { name: "Simülasyonu düzenle" }).tap();
   await bar.getByRole("button", { name: "Kontrol ekle" }).tap();
   await shot("controls-kinds");
   await bar.getByRole("button", { name: "Kaydırıcı", exact: true }).tap();

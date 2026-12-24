@@ -206,7 +206,7 @@ await run(
     });
     await attempt("editing a scene", async () => {
       const bar = page.locator("[data-scene]").first();
-      const edit = bar.getByRole("button", { name: "Başlangıcı düzenle" });
+      const edit = bar.getByRole("button", { name: "Simülasyonu düzenle" });
       if (!(await edit.isVisible())) {
         await bar.locator("button").last().click();
       }

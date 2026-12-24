@@ -320,13 +320,14 @@ export const bound = (
   const places = things.map((thing) => ({ of: thing, property: property.id }));
   const name = property.name[isTurkish ? "tr" : "en"];
   if (isRecorder(kind)) {
+    const inUnit = property.unit ? `${name} (${property.unit})` : name;
     return {
-      ...(!series.length && kind === "graph" && { label: name }),
+      ...(!series.length && kind === "graph" && { label: inUnit }),
       series: [
         ...series,
         ...places.map((place, i) => ({
           ...place,
-          label: places.length > 1 ? `${name} ${i + 1}` : name,
+          label: places.length > 1 ? `${inUnit} ${i + 1}` : inUnit,
           color: GRAPH_COLORS[(series.length + i) % GRAPH_COLORS.length],
         })),
       ].slice(0, GRAPH_COLORS.length),

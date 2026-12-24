@@ -23,7 +23,7 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
   await bar.waitFor();
   await page.waitForTimeout(800);
   await bar.locator("button").last().tap();
-  await bar.getByRole("button", { name: "Başlangıcı düzenle" }).tap();
+  await bar.getByRole("button", { name: "Simülasyonu düzenle" }).tap();
   const size = (await scene()).find((el) => el.type === "frame");
   for (const kind of ["Cetvel", "Açıölçer"]) {
     await bar.getByRole("button", { name: "Kontrol ekle" }).tap();

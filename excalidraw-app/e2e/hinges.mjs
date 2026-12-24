@@ -23,7 +23,7 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
   await page.waitForTimeout(800);
 
   await bar.locator("button").last().tap();
-  await bar.getByRole("button", { name: "Başlangıcı düzenle" }).tap();
+  await bar.getByRole("button", { name: "Simülasyonu düzenle" }).tap();
   await page.waitForTimeout(400);
   // the scene may have been brought into view: where the circle is now
   const place = async () => {

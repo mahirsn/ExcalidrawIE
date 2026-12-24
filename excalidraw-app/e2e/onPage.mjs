@@ -70,7 +70,7 @@ await run(TABLET, async ({ page, check, open, shot, scene, hold }) => {
   const bar = page.locator("[data-scene]").first();
   const named = (name) => bar.getByRole("button", { name, exact: true });
   await named("Simülasyon ayarları").tap();
-  await named("Başlangıcı düzenle").tap();
+  await named("Simülasyonu düzenle").tap();
   for (const kind of ["Grafik", "Tablo"]) {
     await named("Kontrol ekle").tap();
     await named(kind).tap();
@@ -115,6 +115,32 @@ await run(TABLET, async ({ page, check, open, shot, scene, hold }) => {
   await page.touchscreen.tap(x + 6, Math.min(y + height - 6, 700));
   await page.waitForTimeout(300);
   check("a tap beside them closes them", (await more.count()) === 0);
+  await named("Simülasyon ayarları").tap();
+  const [menu, own] = [
+    await more.boundingBox(),
+    await page.locator(".mms-scene-bar").boundingBox(),
+  ];
+  check(
+    "they are within the screen, and not over their button",
+    menu.x >= 0 &&
+      menu.y >= 0 &&
+      menu.x + menu.width <= 1200 &&
+      menu.y + menu.height <= 800 &&
+      (menu.y >= own.y + own.height || menu.y + menu.height <= own.y),
+    JSON.stringify([menu, own]),
+  );
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(200);
+  check("Escape closes them", (await more.count()) === 0);
+  await named("Simülasyon ayarları").tap();
+  const wentBack = await page.evaluate(() => window.mmsBack());
+  await page.waitForTimeout(200);
+  check(
+    "and so does Android's back button, which then has nothing left",
+    wentBack &&
+      (await more.count()) === 0 &&
+      !(await page.evaluate(() => window.mmsBack())),
+  );
   await page.locator(".App-toolbar__extra-tools-trigger").click();
   await shot("page-menu");
   check(
@@ -139,7 +165,7 @@ await run(TABLET, async ({ page, check, open, shot, scene, hold }) => {
   check("the button for pens is there", await penButton.isVisible());
   await page.keyboard.press("v");
   await named("Simülasyon ayarları").tap();
-  await named("Başlangıcı düzenle").tap();
+  await named("Simülasyonu düzenle").tap();
   await named("Kontrol ekle").tap();
   await named("Tablo").tap();
   const panel = page.locator(".mms-control");

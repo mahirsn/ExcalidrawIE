@@ -1127,13 +1127,23 @@ export const layOut = (control: Control, box: Box, now: Now): Shape[] => {
           short(y1 + (y2 - y1) * part),
           [field.x - 5, field.y + field.height * (1 - part)],
           "right",
-          11,
+          12,
         );
         text(
           short(x1 + (x2 - x1) * part),
           [field.x + field.width * part, field.y + field.height + 11],
           part === 1 ? "right" : part ? "center" : "left",
-          11,
+          12,
+        );
+      }
+      if (!control.across) {
+        // what it goes along with, in the corner that lines seldom reach
+        text(
+          "t (s)",
+          [field.x + field.width - 6, field.y + field.height - 9],
+          "right",
+          12,
+          FAINT,
         );
       }
       lines.forEach((points, i) => {

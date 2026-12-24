@@ -114,7 +114,9 @@
     display: flex;
     flex-direction: column;
     gap: 0.125rem;
-    width: max-content;
+    box-sizing: border-box;
+    width: 17.5rem;
+    max-width: calc(100vw - 1rem);
     padding: 0.25rem;
 
     > button {
@@ -207,6 +209,7 @@
 
 .excalidraw .mms-scene-bar__kinds {
   display: grid;
+  width: max-content;
   grid-template-columns: repeat(4, minmax(4.75rem, auto));
   overflow-y: auto;
 

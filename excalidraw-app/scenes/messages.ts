@@ -117,7 +117,7 @@ const tr: SceneMessages = {
   time: "Zaman",
   stageBefore: "Önceki bölüm",
   stageNext: "Sonraki bölüm",
-  edit: "Başlangıcı düzenle",
+  edit: "Simülasyonu düzenle",
   save: "Düzenlemeyi kaydet",
   cancel: "Vazgeç",
   detach: "Normal çizime dönüştür",

@@ -219,7 +219,7 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
   );
 
   // ---- another start ----
-  await named("Başlangıcı düzenle").tap();
+  await named("Simülasyonu düzenle").tap();
   const old = ballOf(await there());
   const spot = await page.evaluate(
     ({ x, y }) => ({ x, y }),
@@ -247,7 +247,7 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
     JSON.stringify([old.x, moved.x, spot]),
   );
   await button("Simülasyon ayarları").tap();
-  await named("Başlangıcı düzenle").tap();
+  await named("Simülasyonu düzenle").tap();
   await page.mouse.click(...start);
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("ArrowDown");

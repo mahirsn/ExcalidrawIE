@@ -36,6 +36,16 @@
     span {
       flex: 1;
     }
+
+    // what is there only for the row above it
+    [data-behavior="target"],
+    [data-behavior="step"],
+    [data-behavior="what"],
+    [data-rule="motorSpeed"],
+    [data-rule="hingeFriction"] {
+      margin-left: 0.5rem;
+      border-left: 2px solid var(--default-border-color);
+    }
   }
 
   span {

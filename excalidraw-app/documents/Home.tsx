@@ -687,7 +687,6 @@ export const Home = ({
                 ? m.notFound
                 : m.emptyHere}
             </strong>
-            {!documents.length && <p>{m.emptyHint}</p>}
           </div>
         )}
       </main>
@@ -803,15 +802,6 @@ export const Home = ({
               >
                 {TYPE_ICONS[kind]}
                 <strong>{m[kind]}</strong>
-                <small>
-                  {
-                    {
-                      canvas: m.canvasHint,
-                      paged: m.pagedHint,
-                      pdf: m.pdfHint,
-                    }[kind]
-                  }
-                </small>
               </button>
             ))}
           </div>

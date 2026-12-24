@@ -137,7 +137,6 @@ export const WavePanel = ({
       )}
       {onMake && (now?.is === "tank" || now?.is === "string") && (
         <div>
-          <span>{m.play}</span>
           <button type="button" onClick={() => onMake(chosen[0].id)}>
             {m.make}
           </button>

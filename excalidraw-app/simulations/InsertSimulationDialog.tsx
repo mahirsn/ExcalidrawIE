@@ -152,7 +152,6 @@ export const InsertSimulationDialog = ({
             <li key={sample.name.en}>
               <button type="button" onClick={() => onInsertScene(sample)}>
                 <span>{sample.name[m.isTurkish ? "tr" : "en"]}</span>
-                <small>{m.editable}</small>
               </button>
             </li>
           ))}

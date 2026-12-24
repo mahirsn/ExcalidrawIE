@@ -24,7 +24,6 @@ const en = {
   no: "No",
   slowly: "Slowly",
   quickly: "Quickly",
-  play: "Waves run in a scene",
   make: "Make a scene",
 };
 export type WaveMessages = typeof en;
@@ -52,7 +51,6 @@ const tr: WaveMessages = {
   no: "Hayır",
   slowly: "Yavaş",
   quickly: "Çabuk",
-  play: "Dalgalar sahnede ilerler",
   make: "Sahne yap",
 };
 

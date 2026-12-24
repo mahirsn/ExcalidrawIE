@@ -113,7 +113,6 @@ const AgentsDialog = ({ onClose }: { onClose: () => void }) => {
       {hasFailed && <p role="alert">{m.failed}</p>}
       {agent && (
         <>
-          <p>{m.once}</p>
           {row(m.address, addressOf(agent))}
           {row(
             "Claude Code",

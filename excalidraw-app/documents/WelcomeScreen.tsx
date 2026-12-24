@@ -1,34 +1,5 @@
-/**
- * What an empty note says, in place of Excalidraw's words about its own
- * service (`plugin.ts` puts it there): how to begin.
- */
-import { WelcomeScreen } from "@excalidraw/excalidraw/index";
-import React from "react";
-
-import { documentMessages } from "./messages";
-
+/** An empty note is empty: `plugin.ts` puts this in place of Excalidraw's words. */
 import type * as Original from "../components/AppWelcomeScreen";
 
-export const AppWelcomeScreen: typeof Original.AppWelcomeScreen = React.memo(
-  ({ isCollabEnabled, onCollabDialogOpen }) => {
-    const m = documentMessages();
-    return (
-      <WelcomeScreen>
-        <WelcomeScreen.Hints.ToolbarHint>
-          {m.startHere}
-        </WelcomeScreen.Hints.ToolbarHint>
-        <WelcomeScreen.Hints.HelpHint />
-        <WelcomeScreen.Center>
-          <WelcomeScreen.Center.Menu>
-            <WelcomeScreen.Center.MenuItemHelp />
-            {isCollabEnabled && (
-              <WelcomeScreen.Center.MenuItemLiveCollaborationTrigger
-                onSelect={() => onCollabDialogOpen()}
-              />
-            )}
-          </WelcomeScreen.Center.Menu>
-        </WelcomeScreen.Center>
-      </WelcomeScreen>
-    );
-  },
-);
+export const AppWelcomeScreen = (() =>
+  null) as unknown as typeof Original.AppWelcomeScreen;

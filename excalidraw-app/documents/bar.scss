@@ -1,8 +1,9 @@
 .excalidraw .mms-home-button {
+  position: relative;
   display: grid;
   place-items: center;
-  width: var(--default-button-size, 2.25rem);
-  height: var(--default-button-size, 2.25rem);
+  width: var(--lg-button-size, 2.25rem);
+  height: var(--lg-button-size, 2.25rem);
   padding: 0;
   color: var(--color-on-surface);
   background: var(--color-surface-low);
@@ -11,6 +12,13 @@
   box-shadow: 0 0 0 1px var(--color-surface-lowest);
   touch-action: manipulation;
   cursor: pointer;
+
+  // a finger is wider than what is seen of it
+  &::after {
+    position: absolute;
+    inset: -0.25rem;
+    content: "";
+  }
 
   &:hover {
     background: var(--button-hover-bg);

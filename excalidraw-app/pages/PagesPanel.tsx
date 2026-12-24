@@ -11,7 +11,7 @@ import {
   createIcon,
   downloadIcon,
   DuplicateIcon,
-  eraser,
+  EraserIcon,
   LockedIcon,
   PlusIcon,
   searchIcon,
@@ -779,7 +779,7 @@ const Panel = ({
             last === 0,
             moving,
           )}
-          {action("clear", m.clearPage, eraser, clear)}
+          {action("clear", m.clearPage, EraserIcon, clear)}
           {action("delete", m.deletePage, TrashIcon, () =>
             deletePages(new Set([selected]), selected),
           )}

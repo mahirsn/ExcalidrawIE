@@ -87,6 +87,13 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=6144
           VITE_APP_E2E: "1"
           VITE_APP_WS_SERVER_URL: ${{ env.ROOM_SERVER }}
+      # to be tried on a real device before it is released
+      - uses: actions/upload-artifact@v4
+        if: matrix.part == 'input'
+        with:
+          name: site
+          path: excalidraw-app/build
+          retention-days: 1
       - run: npm ci --prefix server/room --omit=dev --ignore-scripts
       - run: npm ci --prefix server/mcp --ignore-scripts
       - run: npm run build --prefix server/mcp

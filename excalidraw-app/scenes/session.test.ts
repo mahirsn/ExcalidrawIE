@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 
+import { fieldOf, layOut } from "./controls";
+import { readFormula } from "./expression";
+import { freePlace } from "./place";
 import { SCENE_SAMPLES } from "./samples";
 import { createSession } from "./session";
 
@@ -686,5 +689,72 @@ describe("the samples", () => {
       1,
     );
     expect(spot * 4).toBeCloseTo(Number(session.nowOf("up").value), 5);
+  });
+
+  it("a formula says the same for many places at once", () => {
+    const xs = Float64Array.from([-3, -0.5, 0, 0.5, 2, 7]);
+    for (const text of [
+      "a * sin(x / 2) - hypot(x, a) ^ 2 / 3",
+      "if(x > 1 && !(x == 7), clamp(x, 0, a), -x + mod(x, 3))",
+      "max(x, a, 1) * 2 - (3 - x) + (x - 3) * (x + x)",
+      "a + pi",
+      "if(a > 1, x * 2, x * 3) + if(a < 1, 1, sin(x))",
+      "x",
+    ]) {
+      const read = readFormula(text);
+      if ("wrong" in read) {
+        throw new Error(read.wrong);
+      }
+      const many = read.formula.values((name) => (name === "x" ? xs : 1.5), 6);
+      const each = [...xs].map((x) =>
+        read.formula.value((name) => (name === "x" ? x : 1.5)),
+      );
+      expect(
+        typeof many === "number" ? each.map(() => many) : [...many],
+      ).toEqual(each);
+    }
+  });
+
+  it("a sample is put where nothing is", () => {
+    const taken = [
+      [0, 0, 100, 100],
+      [150, 50, 300, 90],
+      [900, 0, 990, 99],
+    ] as const;
+    expect(freePlace([20, 10], 200, 80, taken)).toEqual([360, 10]);
+    expect(freePlace([20, 10], 200, 80, taken, true)).toEqual([20, 160]);
+    expect(freePlace([400, 10], 200, 80, taken)).toEqual([400, 10]);
+  });
+
+  it("a graph against time shows only the last of it, within its field", () => {
+    const { controls } = named("Eğik düzlem laboratuvarı");
+    const control = controls.get("graph")!;
+    const box = { x: 0, y: 0, width: 340, height: 220 };
+    const points = Array.from({ length: 200 }, (_, i): [number, number] => [
+      i / 20,
+      i < 60 ? 9 : 1,
+    ]);
+    const shapes = layOut(control, box, { value: null, points: [points] });
+    const line = shapes.findLast((shape) => shape.kind === "line")!;
+    const xs = "points" in line ? line.points.map(([x]) => x) : [];
+    const field = fieldOf(control, box);
+    expect(Math.min(...xs)).toBeCloseTo(field.x, 5);
+    expect(Math.max(...xs)).toBeCloseTo(field.x + field.width, 5);
+    const says = (all: [number, number][], what: string) =>
+      layOut(control, box, { value: null, points: [all] }).some(
+        (shape) => shape.kind === "text" && shape.text === what,
+      );
+    // the axis stays as it was when something comes to rest
+    expect(says(points, "9")).toBe(true);
+    // and what rounding leaves of nothing isn't made large
+    expect(
+      says(
+        [
+          [0, 0],
+          [1, 4e-19],
+        ],
+        "1",
+      ),
+    ).toBe(true);
   });
 });

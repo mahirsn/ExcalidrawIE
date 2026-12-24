@@ -43,6 +43,7 @@ import { stepIcon } from "./icons";
 import { drawControls } from "./look";
 import { useTies } from "./ties";
 import { useSceneMessages } from "./messages";
+import { HIGH, TOOLS } from "./place";
 import { adoptCopies, partsOf, physicsOf, SPEEDS } from "./model";
 
 import "./scenes.scss";
@@ -54,10 +55,6 @@ import type { Host, SceneInfo } from "./host";
 
 /** a frame narrower than this on the screen has no room for a bar */
 const NARROWEST = 90;
-/** how high the bar is, with the room below it */
-const HIGH = 46;
-/** the row of tools at the top */
-const TOOLS = 68;
 
 const place = (container: HTMLElement, slot: HTMLElement) => {
   if (slot.parentElement !== container) {

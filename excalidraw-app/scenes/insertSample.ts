@@ -1,5 +1,6 @@
-/** Puts a sample at the middle of what is seen, as one step to undo. */
+/** Puts a sample where there is room for it, as one step to undo. */
 import {
+  getCommonBounds,
   newArrowElement,
   newElement,
   newFrameElement,
@@ -15,6 +16,8 @@ import {
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
+import { appJotaiStore } from "../app-jotai";
+import { pageSettingsAtom } from "../pages/state";
 import {
   isInteractTool,
   toggleInteractTool,
@@ -23,6 +26,7 @@ import {
 import { renamedPlaces } from "./controls";
 import { drawControls } from "./look";
 import { newDefinition } from "./model";
+import { freePlace, HIGH, TOOLS } from "./place";
 
 import type { Sample, SampleThing } from "./samples";
 
@@ -85,8 +89,16 @@ export const insertSample = (
   isTurkish = true,
 ) => {
   const { scrollX, scrollY, zoom, ...state } = api.getAppState();
-  const x = Math.round(state.width / 2 / zoom.value - scrollX - width / 2);
-  const y = Math.round(state.height / 2 / zoom.value - scrollY - height / 2);
+  const [x, y] = freePlace(
+    [
+      Math.round(state.width / 2 / zoom.value - scrollX - width / 2),
+      Math.round(state.height / 2 / zoom.value - scrollY - height / 2),
+    ],
+    width,
+    height,
+    api.getSceneElements().map((element) => getCommonBounds([element])),
+    appJotaiStore.get(pageSettingsAtom).enabled,
+  );
   const frame = newFrameElement({
     ...{ x, y, width, height },
     name: name[isTurkish ? "tr" : "en"],
@@ -129,7 +141,8 @@ export const insertSample = (
   api.setViewport({
     target: [x, y, x + width, y + height],
     fit: "scale-down",
-    offsets: { ui: true },
+    // the bar of the scene lies above its frame
+    offsets: { ui: true, top: TOOLS + HIGH + 4 },
   });
   // it was asked for to be used: it is ready for hands
   if (!isInteractTool(api.getAppState().activeTool)) {

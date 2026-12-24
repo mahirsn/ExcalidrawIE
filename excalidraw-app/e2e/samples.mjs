@@ -12,13 +12,16 @@ const number = Number(process.argv[4] ?? 7) - 7;
 const name = SAMPLES[number];
 await run(TABLET, async ({ page, check, open, shot, scene }) => {
   await open();
-  await page.locator(".App-toolbar__extra-tools-trigger").click();
-  await page.getByRole("menuitem", { name: "Simülasyon ekle" }).click();
-  await page.locator(".mms-sim-dialog .RadioGroup__choice").nth(2).click();
-  await page
-    .locator(".mms-sim-dialog__samples button")
-    .filter({ hasText: name })
-    .click();
+  const insert = async () => {
+    await page.locator(".App-toolbar__extra-tools-trigger").click();
+    await page.getByRole("menuitem", { name: "Simülasyon ekle" }).click();
+    await page.locator(".mms-sim-dialog .RadioGroup__choice").nth(2).click();
+    await page
+      .locator(".mms-sim-dialog__samples button")
+      .filter({ hasText: name })
+      .click();
+  };
+  await insert();
   const bar = page.locator("[data-scene]").first();
   await bar.waitFor();
   await page.waitForTimeout(1000);
@@ -34,6 +37,12 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
     );
     return { scrollX, scrollY, zoom: zoom.value };
   });
+  const { y: barTop, height: barHigh } = await bar.boundingBox();
+  check(
+    "its bar covers nothing of it",
+    barTop + barHigh <= (frame.y + view.scrollY) * view.zoom + 1,
+    [barTop + barHigh, (frame.y + view.scrollY) * view.zoom],
+  );
   /** a place in the frame, on the screen */
   const at = (x, y) => [
     (frame.x + x + view.scrollX) * view.zoom,
@@ -226,4 +235,13 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
     "the document hears nothing of it",
     JSON.stringify(await there()) === before,
   );
+  await insert();
+  await page.waitForTimeout(1000);
+  const [one, two] = (await there()).filter((el) => el.type === "frame");
+  check(
+    "another one is put beside it, not on it",
+    two && Math.abs(two.x - one.x) >= one.width,
+    [one.x, two?.x],
+  );
+  await shotOf("second");
 });

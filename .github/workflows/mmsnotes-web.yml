@@ -123,6 +123,8 @@ jobs:
               test e2e/animationPanel.mjs
               test e2e/optics.mjs
               test e2e/waves.mjs
+              test e2e/phoneScene.mjs
+              test e2e/phoneScene.mjs wide
               test e2e/behaviors.mjs
               ;;
             drawing)

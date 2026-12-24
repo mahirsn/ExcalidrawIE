@@ -3,7 +3,10 @@
  * to play it, to stop it, to go back to its start. The rest is behind the
  * last button.
  */
-import { CaptureUpdateAction } from "@excalidraw/excalidraw";
+import {
+  CaptureUpdateAction,
+  useEditorInterface,
+} from "@excalidraw/excalidraw";
 import { useExcalidrawContainer } from "@excalidraw/excalidraw/components/App.context";
 import {
   adjustmentsIcon,
@@ -44,6 +47,7 @@ import { openHost } from "./host";
 import { stepIcon, stopIcon } from "./icons";
 import { KindIcon } from "./kindIcons";
 import { drawControls, isOfControl } from "./look";
+import { PART, PhoneView } from "./PhoneView";
 import { Scrubber } from "./Scrubber";
 import { useTies } from "./ties";
 import { useSceneMessages } from "./messages";
@@ -70,17 +74,21 @@ const SceneBar = ({
   api,
   host,
   info,
+  slot,
   editing,
   onEdit,
 }: {
   api: ExcalidrawImperativeAPI;
   host: Host;
   info: SceneInfo;
+  slot: HTMLElement;
   editing: Edit | null;
   onEdit: (edit: Edit | null) => void;
 }) => {
   const m = useSceneMessages();
   const [open, setOpen] = useState(false);
+  const [isLarge, setLarge] = useState(false);
+  const isPhone = useEditorInterface().formFactor === "phone";
   const { id, status, definition } = info;
   const button = (
     label: string,
@@ -188,6 +196,23 @@ const SceneBar = ({
         !info.length &&
         button(m.step, stepIcon, () => void host.step(id))}
       {status !== "ready" && button(m.reset, UndoIcon, () => host.reset(id))}
+      {isPhone && (
+        <button
+          type="button"
+          onClick={() => {
+            if (!isInteractTool(api.getAppState().activeTool)) {
+              toggleInteractTool(api);
+            }
+            setOpen(false);
+            setLarge(!isLarge);
+          }}
+        >
+          {isLarge ? m.shrink : m.enlarge}
+        </button>
+      )}
+      {isPhone &&
+        isLarge &&
+        createPortal(<PhoneView api={api} host={host} frame={id} />, slot)}
       {!api.getAppState().viewModeEnabled &&
         button(m.more, adjustmentsIcon, () => setOpen(!open), {
           "aria-expanded": open,
@@ -427,6 +452,11 @@ const ScenesOf = ({ api }: { api: ExcalidrawImperativeAPI }) => {
       const elements = new Map(
         api.getSceneElements().map((element) => [element.id, element]),
       );
+      // the controls lie at the side of a phone that is held across
+      const free =
+        width > height && slot.querySelector(".mms-phone-view")
+          ? width * (1 - PART)
+          : width;
       for (const bar of slot.querySelectorAll<HTMLElement>("[data-scene]")) {
         const own = elements.get(bar.dataset.scene!);
         if (!own) {
@@ -444,7 +474,7 @@ const ScenesOf = ({ api }: { api: ExcalidrawImperativeAPI }) => {
           bottom < TOOLS + HIGH ||
           top > height;
         // at the right end of its frame, or as much of that as is seen
-        const x = Math.min(right, width - 8);
+        const x = Math.min(right, free - 8);
         const y = Math.max(TOOLS, top - HIGH);
         bar.style.transform = `translate(${x}px, ${y}px) translateX(-100%)`;
       }
@@ -508,6 +538,7 @@ const ScenesOf = ({ api }: { api: ExcalidrawImperativeAPI }) => {
                 api={api}
                 host={host}
                 info={info}
+                slot={slot}
                 editing={edited?.frame === info.id ? edited : null}
                 onEdit={setEditing}
               />

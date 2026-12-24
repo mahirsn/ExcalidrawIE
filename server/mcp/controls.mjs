@@ -168,7 +168,7 @@ const drawn = (shape) => {
       type: "text",
       text: shape.text,
       fontSize: shape.size,
-      font: "normal",
+      font: "hand",
       textAlign: shape.align,
     });
     const left = { left: 0, center: 0.5, right: 1 }[shape.align];

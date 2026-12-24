@@ -696,15 +696,21 @@ export const openHost = (
       session.player().motion?.parts.filter(({ path }) => path) ?? [];
     // nothing to see before the first step
     const tanks = session.player().time() ? session.waves?.tanks() ?? [] : [];
+    const strings = new Map(
+      session.player().time()
+        ? session.waves?.strings().map(({ id, path }) => [id, path])
+        : [],
+    );
     order.forEach((ids, i) => {
       toView();
       const opacity = session.opacityOf(ids[0]);
       painter.globalAlpha = opacity;
       const rope = ropes.find((part) => part.ids[0] === ids[0]);
-      if (rope) {
+      const path = rope?.path?.() ?? strings.get(ids[0]);
+      if (path) {
         paintRope(
           painter,
-          rope.path!(),
+          path,
           session.context.elements.get(ids[0])!,
           (color) => (dark ? applyDarkModeFilter(color) : color),
         );

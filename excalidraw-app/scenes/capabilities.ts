@@ -346,6 +346,25 @@ export const CAPABILITIES: readonly Capability[] = [
     },
   ),
   there(
+    "wave_on_string",
+    { en: "Waves on a string", tr: "Telde dalga" },
+    {
+      solver: "wave_equation",
+      elements: [
+        "a line whose `wave` is a string: its first point is swung; bends in it are how it is plucked",
+      ],
+      properties: ["waveSpeed", "waveFrequency", "waveSwing", "waveDamping"],
+      measurements: ["waveNow", "waveHeight", "waterWavelength"],
+      interactions: ["drag a gauge along the string while waves run"],
+      limitations: [
+        "u_tt + 2·d·u_t = c²·u_xx at 241 places, for small swings: the string doesn't get longer or tighter.",
+        "Its speed is given, not reckoned from tension and mass: c = √(T/μ) is for a formula. One speed for all of a string.",
+        "A gauge measures the nearest string within 120 units, in cm. Up to 8 strings in a scene.",
+        "Sharp bends of a plucked string come with small ripples.",
+      ],
+    },
+  ),
+  there(
     "exercise",
     { en: "Exercises", tr: "Etkileşimli alıştırmalar" },
     {

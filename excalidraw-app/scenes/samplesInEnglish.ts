@@ -72,6 +72,12 @@ export const IN_ENGLISH: Readonly<Record<string, string>> = {
   "Sarı kaynakları ve yeşil probu sürükle.":
     "Drag the yellow sources and the green probe.",
   Frekans: "Frequency",
+  Genlik: "Amplitude",
+  "Elin salınımı": "Swing of the hand",
+  Sönüm: "Dying away",
+  "Telin hızı": "Speed on the string",
+  "Sağ uç sabit: dalga ters döner.\nFrekansı değiştir, durağan dalgayı bul.":
+    "The right end is fixed: waves come back\nupside down. Change the frequency to\nfind a standing wave.",
   "İkinci yarığı kapat": "Close the second slit",
   "Dalga boyu": "Wavelength",
   "Ölçerdeki genlik": "Amplitude there",

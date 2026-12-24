@@ -4,7 +4,18 @@
  */
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 
-export const ROLES = ["tank", "source", "barrier", "medium", "probe"] as const;
+import { ENDS } from "./string";
+
+import type { End } from "./string";
+
+export const ROLES = [
+  "tank",
+  "source",
+  "barrier",
+  "medium",
+  "probe",
+  "string",
+] as const;
 export type Role = typeof ROLES[number];
 
 /** the least, the most, and what it is when nobody says it */
@@ -18,6 +29,8 @@ export const LIMITS = {
   /** how high its waves are: of a line beside it, of a point a wavelength
    * away from it */
   amplitude: [0, 10, 1],
+  /** of a string: how far its first end goes to each side, in cm */
+  swing: [0, 100, 15],
   /** degrees that it is behind others */
   phase: [-360, 360, 0],
 } as const;
@@ -28,8 +41,14 @@ export const AMOUNTS: Record<Role, readonly Amount[]> = {
   barrier: [],
   medium: ["speed"],
   probe: [],
+  string: ["speed", "frequency", "swing", "damping"],
 };
-export type Wave = { is: Role } & Partial<Record<Amount, number>>;
+export type Wave = { is: Role } & Partial<Record<Amount, number>> & {
+    /** of a string: what its last point is tied to; a wall if not said */
+    end?: End;
+    /** of a string: a single bump is sent along it */
+    once?: boolean;
+  };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -49,6 +68,14 @@ export const readWave = ({
     if (typeof value === "number" && Number.isFinite(value)) {
       wave[key] = Math.min(most, Math.max(least, value));
     }
+  }
+  if (is === "string") {
+    const end = ENDS.find((one) => one === given.end);
+    return {
+      ...wave,
+      ...(end && { end }),
+      ...(given.once === true && { once: true }),
+    };
   }
   return wave;
 };

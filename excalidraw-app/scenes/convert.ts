@@ -13,7 +13,7 @@ import { readAnimation } from "../animation/model";
 import { readBehavior } from "../behaviors/model";
 import { readOptics } from "../optics/model";
 import { areStacked } from "../physics/scene";
-import { readWave } from "../waves/model";
+import { amountOf, readWave } from "../waves/model";
 
 import { readControl } from "./controls";
 import {
@@ -112,7 +112,17 @@ export const convertToScene = (
   const ids = new Set(chosen.parts.map(({ id }) => id));
   let { frame } = chosen;
   if (!frame) {
-    const [x1, y1, x2, y2] = getCommonBounds(chosen.parts);
+    const bounds = getCommonBounds(chosen.parts);
+    // a string swings farther than it was drawn
+    const swings = chosen.parts.map((part) => {
+      const wave = readWave(part);
+      return wave?.is === "string" ? 2.5 * amountOf(wave, "swing") : 0;
+    });
+    const [x1, x2] = [bounds[0], bounds[2]];
+    const [y1, y2] = [
+      bounds[1] - Math.max(...swings),
+      bounds[3] + Math.max(...swings),
+    ];
     const own = newFrameElement({
       x: x1 - ROOM,
       y: y1 - ROOM,

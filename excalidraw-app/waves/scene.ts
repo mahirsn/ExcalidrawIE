@@ -7,10 +7,12 @@ import type { ExcalidrawElement } from "@excalidraw/element/types";
 import { pointsOf, surfaceOf } from "../optics/surfaces";
 
 import { amountOf, readWave } from "./model";
+import { createString } from "./string";
 import { createTank, FASTEST } from "./tank";
 
 import type { Matrix } from "../physics/engine";
 import type { Amount, Wave } from "./model";
+import type { StringWave } from "./string";
 import type { Source, Tank, XY } from "./tank";
 
 /** 1 m of a drawing, in units */
@@ -20,6 +22,9 @@ const FEWEST = 40;
 /** steps of the grid in one of the scene, at most */
 const MOST_STEPS = 2;
 const MOST_TANKS = 2;
+const MOST_STRINGS = 8;
+/** a gauge measures a string that is so near, in units */
+const BESIDE = 120;
 /** a wave shorter than so many cells isn't shown as it should be */
 const SHORTEST = 7;
 const SAME: Matrix = [1, 0, 0, 1, 0, 0];
@@ -29,7 +34,8 @@ type Part = { element: ExcalidrawElement; wave: Wave };
 type Held = { id: string; box: Box; tank: Tank; most: number; cells: number };
 
 export type Told = {
-  tank: string;
+  tank?: string;
+  string?: string;
   /** cm between two places it is reckoned at */
   cell: number;
   sources: { id: string; wavelength: number; tooShort: boolean }[];
@@ -43,6 +49,7 @@ export type Waves = {
     box: Box;
     paint(columns: number, rows: number): Float32Array;
   }[];
+  strings(): readonly { id: string; path: XY[] }[];
   read(id: string): { now: number; height: number } | null;
   /** cm */
   wavelengthOf(id: string): number;
@@ -112,7 +119,10 @@ export const createWaves = (
   const basins = parts
     .filter(({ wave }) => wave.is === "tank")
     .slice(0, MOST_TANKS);
-  if (!basins.length) {
+  const strings = parts
+    .filter(({ element, wave }) => wave.is === "string" && "points" in element)
+    .slice(0, MOST_STRINGS);
+  if (!basins.length && !strings.length) {
     return null;
   }
   const waveOf = ({ element, wave }: Part): Wave => ({
@@ -141,6 +151,13 @@ export const createWaves = (
   };
 
   const held = new Map<string, Held>();
+  const strung = new Map<string, { place: string; string: StringWave }>();
+  /** the farthest each gauge was off lately, on a string */
+  const swings = new Map<
+    string,
+    { until: number; most: number; was: number }
+  >();
+  let time = 0;
   let known = "";
   let last = 0;
 
@@ -199,6 +216,63 @@ export const createWaves = (
     // what still runs after a source was silenced is seen as it was
     held.set(id, { id, box, tank, cells, most: most || was?.most || 1 });
   };
+  const tie = (part: Part) => {
+    const { id } = part.element;
+    const wave = waveOf(part);
+    const place = JSON.stringify(now.placeOf(id) ?? SAME);
+    const was = strung.get(id);
+    const string =
+      was?.place === place ? was.string : createString(outline(part), fine);
+    if (!string) {
+      return;
+    }
+    string.set({
+      speed: amountOf(wave, "speed") * METRE,
+      damping: amountOf(wave, "damping"),
+      frequency: amountOf(wave, "frequency"),
+      swing: amountOf(wave, "swing"),
+      once: !!wave.once,
+      end: wave.end ?? "fixed",
+    });
+    strung.set(id, { place, string });
+  };
+  /** the string beside a gauge, and how far that is off there */
+  const besideOf = (at: XY) => {
+    let nearest: { id: string; off: number; far: number } | null = null;
+    for (const part of strings) {
+      const { id } = part.element;
+      const off = strung.get(id)?.string.at(at) ?? null;
+      const points = outline(part);
+      const [[ax, ay], [bx, by]] = [points[0], points[points.length - 1]];
+      const far =
+        Math.abs((bx - ax) * (at[1] - ay) - (by - ay) * (at[0] - ax)) /
+        (Math.hypot(bx - ax, by - ay) || 1);
+      if (off !== null && far < (nearest?.far ?? BESIDE)) {
+        nearest = { id, off, far };
+      }
+    }
+    return nearest;
+  };
+  const measure = () => {
+    for (const part of strings.length ? all("probe") : []) {
+      const { id } = part.element;
+      const beside = besideOf(middleOf(outline(part)));
+      if (!beside) {
+        swings.delete(id);
+        continue;
+      }
+      const frequency = amountOf(waveOf(partOf(beside.id)!), "frequency");
+      const own = swings.get(id) ?? { until: 0, most: 0, was: 0 };
+      if (time >= own.until) {
+        // of this turn of the hand and the one before
+        own.was = own.most;
+        own.most = 0;
+        own.until = time + 1 / Math.max(0.2, frequency);
+      }
+      own.most = Math.max(own.most, Math.abs(beside.off));
+      swings.set(id, own);
+    }
+  };
   const settle = () => {
     const key = JSON.stringify(
       parts.map(({ element: { id } }) => [
@@ -208,6 +282,7 @@ export const createWaves = (
     if (key !== known) {
       known = key;
       basins.forEach(fill);
+      strings.forEach(tie);
     }
   };
   const read = (id: string) => {
@@ -218,12 +293,19 @@ export const createWaves = (
     }
     const at = middleOf(outline(part));
     const own = [...held.values()].find(({ box }) => isIn(box, at));
-    return own
-      ? { now: own.tank.at(at), height: own.tank.watch(id, at) }
-      : null;
+    if (own) {
+      return { now: own.tank.at(at), height: own.tank.watch(id, at) };
+    }
+    const beside = besideOf(at);
+    const { most = 0, was = 0 } = swings.get(id) ?? {};
+    return beside && { now: beside.off, height: Math.max(most, was) };
   };
   const wavelengthOf = (id: string) => {
     const part = partOf(id);
+    if (part?.wave.is === "string") {
+      const wave = waveOf(part);
+      return (amountOf(wave, "speed") * METRE) / amountOf(wave, "frequency");
+    }
     const points = part ? pointsOfSource(part) : [];
     const basin = basins.find(({ element }) => enters(points, element));
     const at = basin && enters(points, basin.element);
@@ -235,6 +317,9 @@ export const createWaves = (
     tick: (seconds, steps) => {
       if (steps !== last + 1) {
         held.forEach(({ tank }) => tank.reset());
+        strung.forEach(({ string }) => string.reset());
+        swings.clear();
+        time = 0;
       }
       last = steps;
       settle();
@@ -247,6 +332,16 @@ export const createWaves = (
         }
         tank.tick(seconds);
       });
+      strung.forEach(({ string }) => string.tick(seconds));
+      time += seconds;
+      measure();
+    },
+    strings: () => {
+      settle();
+      return [...strung].map(([id, { string }]) => ({
+        id,
+        path: string.path(),
+      }));
     },
     tanks: () => {
       settle();
@@ -259,21 +354,40 @@ export const createWaves = (
     wavelengthOf,
     tell: () => {
       settle();
-      return [...held.values()].map(({ id, box, tank }) => ({
-        ...{ tank: id, cell: tank.cell },
-        sources: all("source")
-          .filter((part) => enters(pointsOfSource(part), box))
-          .map(({ element }) => {
-            const wavelength = wavelengthOf(element.id);
-            return {
-              ...{ id: element.id, wavelength },
-              tooShort: wavelength < SHORTEST * tank.cell,
-            };
+      const tanks = [...held.values()].map(
+        ({ id, box, tank }): Told => ({
+          ...{ tank: id, cell: tank.cell },
+          sources: all("source")
+            .filter((part) => enters(pointsOfSource(part), box))
+            .map(({ element }) => {
+              const wavelength = wavelengthOf(element.id);
+              return {
+                ...{ id: element.id, wavelength },
+                tooShort: wavelength < SHORTEST * tank.cell,
+              };
+            }),
+          probes: all("probe")
+            .filter((part) => isIn(box, middleOf(outline(part))))
+            .map(({ element }) => ({ id: element.id, ...read(element.id)! })),
+        }),
+      );
+      const lines = [...strung].map(([id, { string }]): Told => {
+        const wavelength = wavelengthOf(id);
+        return {
+          ...{ string: id, cell: string.cell },
+          sources: [
+            { id, wavelength, tooShort: wavelength < SHORTEST * string.cell },
+          ],
+          probes: all("probe").flatMap(({ element }) => {
+            const at = middleOf(outline(partOf(element.id)!));
+            return besideOf(at)?.id === id &&
+              ![...held.values()].some(({ box }) => isIn(box, at))
+              ? [{ id: element.id, ...read(element.id)! }]
+              : [];
           }),
-        probes: all("probe")
-          .filter((part) => isIn(box, middleOf(outline(part))))
-          .map(({ element }) => ({ id: element.id, ...read(element.id)! })),
-      }));
+        };
+      });
+      return [...tanks, ...lines];
     },
   };
 };

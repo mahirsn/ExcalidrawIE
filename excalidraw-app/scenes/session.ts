@@ -173,7 +173,9 @@ export const createSession = (
   const optical = things.filter((element) => readOptics(element));
   const isLoose = (element: ExcalidrawElement) =>
     (optical.includes(element) ||
-      ![undefined, "tank", "medium"].includes(readWave(element)?.is)) &&
+      ![undefined, "tank", "medium", "string"].includes(
+        readWave(element)?.is,
+      )) &&
     !physical.has(element.id) &&
     !animated.has(element.id);
   const play = createPlay(things, (element) => {
@@ -423,6 +425,7 @@ export const createSession = (
   const waves: Waves | null = tanks && {
     tick: anew(tanks.tick),
     tanks: anew(tanks.tanks),
+    strings: anew(tanks.strings),
     read: anew(tanks.read),
     wavelengthOf: anew(tanks.wavelengthOf),
     tell: anew(tanks.tell),

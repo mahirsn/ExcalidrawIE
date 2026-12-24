@@ -292,6 +292,76 @@ const behindSlits = (
   };
 };
 
+/** Waves on a string of 4 m, 2 m/s fast. */
+const STRINGS = (() => {
+  const [long, speed, frequency, swing] = [400, 200, 1, 10];
+  const string = (wave: Record<string, unknown>, points: XY[] = []) =>
+    wet(line("string", [[0, 100], ...points, [long, 100]]), {
+      ...{ is: "string", speed: speed / 100, frequency, swing },
+      ...wave,
+    });
+  const sent = (way: number, t: number) =>
+    t * speed > way
+      ? swing * Math.sin(2 * Math.PI * frequency * (t - way / speed))
+      : 0;
+  const places = [70, 230, 350];
+  const swung = (
+    id: string,
+    title: Experiment["title"],
+    end: string,
+    /** what comes back, beside what was sent */
+    back: number,
+    t: number,
+    sign: string,
+  ): Experiment => ({
+    ...{ id, mechanism: "wave_on_string", title, seconds: t },
+    formula: `u = A·sin(ω·(t − x/c))${sign}`,
+    parts: [string({ end }), ...places.map((x) => gauge(`x${x}`, [x, 60]))],
+    expect: places.map((x) =>
+      says(
+        ...([`x${x}`, "waveNow", t] as const),
+        sent(x, t) + back * sent(2 * long - x, t),
+        ...([0, 0.03 * swing] as const),
+      ),
+    ),
+  });
+  return [
+    swung(
+      "string_fixed",
+      { en: "A string with a fixed end", tr: "Ucu sabit tel" },
+      ...(["fixed", -1, 3.4, " − A·sin(ω·(t − (2L − x)/c))"] as const),
+    ),
+    swung(
+      "string_loose",
+      { en: "A string with a loose end", tr: "Ucu serbest tel" },
+      ...(["loose", 1, 3.4, " + A·sin(ω·(t − (2L − x)/c))"] as const),
+    ),
+    swung(
+      "string_open",
+      { en: "A string without an end", tr: "Sonu olmayan tel" },
+      ...(["open", 0, 7.15, ""] as const),
+    ),
+    {
+      id: "string_plucked",
+      mechanism: "wave_on_string",
+      title: { en: "A plucked string", tr: "Çekilip bırakılan tel" },
+      formula: "u(L/2) = h·(1 − 4t/T) for t ≤ T/2, T = 2L/c",
+      parts: [
+        string({ swing: 0 }, [[long / 2, 60]]),
+        gauge("middle", [long / 2, 60]),
+      ],
+      seconds: 4,
+      expect: [
+        [0.5, 20],
+        [1, 0],
+        [2, -40],
+        [3.5, 20],
+        [4, 40],
+      ].map(([at, value]) => says("middle", "waveNow", at, value, 0, 1.2)),
+    } as Experiment,
+  ];
+})();
+
 export const EXPERIMENTS: readonly Experiment[] = [
   {
     id: "free_fall",
@@ -1011,6 +1081,7 @@ export const EXPERIMENTS: readonly Experiment[] = [
       says("still", "waveHeight", 6, 0, 0, 0.1),
     ],
   },
+  ...STRINGS,
   {
     id: "shallow_water",
     mechanism: "wave",

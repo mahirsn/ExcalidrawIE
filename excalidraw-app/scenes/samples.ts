@@ -4,6 +4,7 @@
  * very same ones that people get.
  */
 import { GEARS } from "./sampleOfGears";
+import { STRING } from "./sampleOfString";
 import { SLITS } from "./sampleOfWaves";
 import { LENS, PRISM, REFRACTION } from "./samplesOfLight";
 import { REPLICATION, TRANSCRIPTION, TRANSLATION } from "./samplesOfLife";
@@ -600,6 +601,7 @@ export const SCENE_SAMPLES: readonly Sample[] = [
   GEARS,
   WAVES,
   SLITS,
+  STRING,
   LENS,
   REFRACTION,
   PRISM,

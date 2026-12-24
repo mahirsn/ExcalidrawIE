@@ -9,6 +9,7 @@ import { surfaceOf } from "../optics/surfaces";
 
 import { useWaveMessages } from "./messages";
 import { amountOf, AMOUNTS, readWave, ROLES } from "./model";
+import { ENDS } from "./string";
 
 import type { Amount, Wave } from "./model";
 
@@ -17,6 +18,7 @@ const CHOICES: Partial<Record<Amount, readonly number[]>> = {
   speed: [0.5, 1, 2],
   frequency: [1, 2, 4],
   damping: [0, 0.2, 1],
+  swing: [0, 15, 30],
 };
 
 export const WavePanel = ({
@@ -41,6 +43,7 @@ export const WavePanel = ({
     (element) => surfaceOf(element, SAME).holds !== null,
   );
   const isBox = chosen.every(({ type }) => type === "rectangle");
+  const isLine = chosen.every(({ type }) => type === "line");
 
   const set = (wave: Wave | null) => {
     const wanted = new Set(chosen.map(({ id }) => id));
@@ -73,6 +76,10 @@ export const WavePanel = ({
       ? `${value} m/s`
       : key === "frequency"
       ? `${value} Hz`
+      : key === "swing"
+      ? value
+        ? `${value} cm`
+        : m.no
       : value
       ? value < 0.5
         ? m.slowly
@@ -84,7 +91,11 @@ export const WavePanel = ({
         <span>{m.is}</span>
         {choice(m.nothing, !now, () => set(null))}
         {ROLES.filter((is) =>
-          is === "tank" ? isBox : is !== "medium" || isWhole,
+          is === "tank"
+            ? isBox
+            : is === "string"
+            ? isLine
+            : is !== "medium" || isWhole,
         ).map((is) =>
           choice(m[is], now?.is === is, () =>
             set(is === "medium" ? { is, speed: 0.5 } : { is }),
@@ -107,7 +118,24 @@ export const WavePanel = ({
             )
           );
         })}
-      {onMake && now?.is === "tank" && (
+      {now?.is === "string" && (
+        <>
+          <div role="group" aria-label={m.once}>
+            <span>{m.once}</span>
+            {choice(m.always, !now.once, () => set({ ...now, once: false }))}
+            {choice(m.onlyOnce, !!now.once, () => set({ ...now, once: true }))}
+          </div>
+          <div role="group" aria-label={m.end}>
+            <span>{m.end}</span>
+            {ENDS.map((end) =>
+              choice(m[end], (now.end ?? "fixed") === end, () =>
+                set({ ...now, end }),
+              ),
+            )}
+          </div>
+        </>
+      )}
+      {onMake && (now?.is === "tank" || now?.is === "string") && (
         <div>
           <span>{m.play}</span>
           <button type="button" onClick={() => onMake(chosen[0].id)}>

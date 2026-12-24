@@ -23,6 +23,24 @@ export const makePlayable = (api: ExcalidrawImperativeAPI, id: string) => {
   // with what they follow and go along with
   // water, and all that is in it
   const isWater = !!own && readWave(own)?.is === "tank";
+  // a string, and what lies beside it to measure it
+  const isString = !!own && readWave(own)?.is === "string";
+  const [left, top, right, bottom] = own
+    ? getCommonBounds([own])
+    : [0, 0, 0, 0];
+  const onString = isString
+    ? beside.filter((element) => {
+        const [x1, y1, x2, y2] = getCommonBounds([element]);
+        return (
+          element === own ||
+          (readWave(element)?.is === "probe" &&
+            x2 >= left &&
+            x1 <= right &&
+            y2 >= top - 100 &&
+            y1 <= bottom + 100)
+        );
+      })
+    : [];
   const inWater = isWater
     ? beside.filter((element) => {
         const [x1, y1, x2, y2] = getCommonBounds([element]);
@@ -38,9 +56,11 @@ export const makePlayable = (api: ExcalidrawImperativeAPI, id: string) => {
     element.id,
     ...readAnimation(element).flatMap(namesIn),
   ]);
-  const ids = [...wanted, ...inWater.map((element) => element.id)].flatMap(
-    (one) =>
-      (members.get(keys.get(one) ?? "") ?? []).map((element) => element.id),
+  const ids = [
+    ...wanted,
+    ...[...inWater, ...onString].map((element) => element.id),
+  ].flatMap((one) =>
+    (members.get(keys.get(one) ?? "") ?? []).map((element) => element.id),
   );
   const made = convertToScene(
     api,

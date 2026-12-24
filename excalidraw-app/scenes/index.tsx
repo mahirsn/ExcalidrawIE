@@ -3,10 +3,12 @@
  * to play it, to stop it, to go back to its start. The rest is behind the
  * last button.
  */
-import { CaptureUpdateAction, newElementWith } from "@excalidraw/excalidraw";
+import { CaptureUpdateAction } from "@excalidraw/excalidraw";
 import { useExcalidrawContainer } from "@excalidraw/excalidraw/components/App.context";
 import {
   adjustmentsIcon,
+  checkIcon,
+  PlusIcon,
   UndoIcon,
 } from "@excalidraw/excalidraw/components/icons";
 import { useUIAppState } from "@excalidraw/excalidraw/context/ui-appState";
@@ -17,8 +19,8 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
 import { useHostSlot } from "../hostSlot";
 import { usePhysicsMessages } from "../physics/messages";
-import { readRules } from "../physics/rules";
 import { RulesPanel } from "../physics/RulesPanel";
+import { setRules } from "../physics/setRules";
 import { pauseIcon, playIcon } from "../simulations/icons";
 import {
   isInteractTool,
@@ -40,7 +42,8 @@ import {
 } from "./convert";
 import { openHost } from "./host";
 import { stepIcon, stopIcon } from "./icons";
-import { drawControls } from "./look";
+import { drawControls, isOfControl } from "./look";
+import { Scrubber } from "./Scrubber";
 import { useTies } from "./ties";
 import { useSceneMessages } from "./messages";
 import { HIGH, TOOLS } from "./place";
@@ -121,21 +124,17 @@ const SceneBar = ({
   }
   if (editing) {
     return (
-      <div className="mms-scene-bar Island" role="toolbar" aria-label={m.scene}>
-        <button
-          type="button"
-          onClick={() => {
-            saveEdit(api, editing);
-            onEdit(null);
-          }}
-        >
-          {m.save}
-        </button>
+      <div
+        className="mms-scene-bar mms-scene-bar--editing Island"
+        role="toolbar"
+        aria-label={m.scene}
+      >
         <button
           type="button"
           aria-expanded={open}
           onClick={() => setOpen(!open)}
         >
+          {PlusIcon}
           {m.addControl}
         </button>
         {open && (
@@ -163,6 +162,17 @@ const SceneBar = ({
         >
           {m.cancel}
         </button>
+        <button
+          type="button"
+          className="is-main"
+          onClick={() => {
+            saveEdit(api, editing);
+            onEdit(null);
+          }}
+        >
+          {checkIcon}
+          {m.save}
+        </button>
       </div>
     );
   }
@@ -171,7 +181,9 @@ const SceneBar = ({
       {status === "playing"
         ? button(m.pause, pauseIcon, () => host.pause(id))
         : button(m.play, playIcon, start)}
+      {info.length > 0 && <Scrubber host={host} info={info} />}
       {status === "paused" &&
+        !info.length &&
         button(m.step, stepIcon, () => void host.step(id))}
       {status !== "ready" && button(m.reset, UndoIcon, () => host.reset(id))}
       {!api.getAppState().viewModeEnabled &&
@@ -192,7 +204,10 @@ const SceneBar = ({
               </button>
             ))}
           </div>
-          {(["trails", "arrows", "autoplay"] as const).map((what) => (
+          {(info.length
+            ? (["loop", "autoplay"] as const)
+            : (["trails", "arrows", "autoplay"] as const)
+          ).map((what) => (
             <button
               key={what}
               type="button"
@@ -204,6 +219,7 @@ const SceneBar = ({
               {m[what]}
             </button>
           ))}
+          <Gravity api={api} frame={id} />
           {info.changed && (
             <button type="button" onClick={() => host.defaults(id)}>
               {m.defaults}
@@ -237,6 +253,52 @@ const SceneBar = ({
   );
 };
 
+const changeRules = (
+  api: ExcalidrawImperativeAPI,
+  ids: readonly string[],
+  rules: Rules,
+) =>
+  api.updateScene({
+    elements: api
+      .getSceneElementsIncludingDeleted()
+      .map((element) =>
+        ids.includes(element.id) ? setRules(element, rules) : element,
+      ),
+    captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+  });
+
+/** What pulls all bodies of a scene, unless a control of it says so. */
+const Gravity = ({
+  api,
+  frame,
+}: {
+  api: ExcalidrawImperativeAPI;
+  frame: string;
+}) => {
+  const m = usePhysicsMessages();
+  const parts = partsOf(api.getSceneElements(), frame);
+  const physics = physicsOf(parts);
+  const isBound = parts.some((part) =>
+    readControl(part.customData)?.bindings.some(({ to }) =>
+      to.some(({ property }) => property === "gravity"),
+    ),
+  );
+  return physics?.bodies.length && !isBound ? (
+    <RulesPanel
+      scene={physics}
+      id={null}
+      messages={m}
+      onChange={(rules) =>
+        changeRules(
+          api,
+          physics.bodies.map(({ ids: [own] }) => own),
+          rules,
+        )
+      }
+    />
+  ) : null;
+};
+
 /** How the one part that is selected behaves, while the start is edited. */
 const PartRules = ({
   api,
@@ -258,26 +320,13 @@ const PartRules = ({
     return null;
   }
   const [id = null] = ids;
-  if (id !== null && !parts.some((part) => part.id === id)) {
+  const own = parts.find((part) => part.id === id);
+  // what pulls all of them is set in the settings of the scene, and a
+  // control has a panel of its own
+  if (id === null || !own || isOfControl(own)) {
     return null;
   }
-  const change = (rules: Rules) => {
-    const wanted =
-      id === null ? physics.bodies.map(({ ids: [own] }) => own) : [id];
-    api.updateScene({
-      elements: api.getSceneElementsIncludingDeleted().map((element) =>
-        wanted.includes(element.id)
-          ? newElementWith(element, {
-              customData: {
-                ...element.customData,
-                physics: { ...readRules(element), ...rules },
-              },
-            })
-          : element,
-      ),
-      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
-    });
-  };
+  const change = (rules: Rules) => changeRules(api, [id], rules);
   return createPortal(
     <div className="mms-physics Island">
       <RulesPanel scene={physics} id={id} messages={m} onChange={change} />

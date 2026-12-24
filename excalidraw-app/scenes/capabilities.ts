@@ -15,7 +15,14 @@ export type Capability = {
   implemented: boolean;
   /** it works, but has no experiment with a known outcome yet */
   experimental: boolean;
-  solver: "rigid_body" | "formula" | "interaction" | "sandbox" | null;
+  solver:
+    | "rigid_body"
+    | "timeline"
+    | "ray_tracing"
+    | "formula"
+    | "interaction"
+    | "sandbox"
+    | null;
   /** what is drawn for it */
   elements: string[];
   /** of properties.ts; those of the mechanism alone */
@@ -61,16 +68,19 @@ export const CAPABILITIES: readonly Capability[] = [
       properties: [
         ...["gravity", "gravityAngle", "startSpeed", "startAngle"],
         ...["startSpeedX", "startSpeedY", "startSpin", "mass"],
+        ...["density", "depth"],
       ],
       measurements: [
         ...["speed", "vx", "vy", "acceleration", "awayX", "awayY"],
         ...["displacement", "distance", "spinNow", "angleNow", "momentum"],
         ...["kinetic", "potential", "energy", "weightForce", "netForce"],
+        "densityNow",
       ],
       limitations: [
         "Gravity is the same everywhere in a scene; bodies don't attract each other.",
         "What falls 500 m away from everything is stopped and told as `gone`.",
         "An ellipse that is no circle has eight corners.",
+        "Mass: `mass` in kg, or else `density` (kg/m³) × area × `depth` (0.1 m if not given), or else `weight` (kg/m² of the drawing).",
       ],
     },
   ),
@@ -134,7 +144,22 @@ export const CAPABILITIES: readonly Capability[] = [
       properties: ["length"],
       measurements: ["linkLength", "tension"],
       limitations: [
-        "A rope is straight from end to end: it goes over no pulley and around nothing.",
+        "A rope is straight from end to end: it goes around nothing; over a wheel it is a `pulley`.",
+      ],
+    },
+  ),
+  there(
+    "pulley",
+    { en: "Fixed pulleys", tr: "Sabit makara ve Atwood düzeneği" },
+    {
+      elements: [
+        "line of 3 or more points from one body to another that passes the edge of a circle",
+      ],
+      measurements: ["tension", "linkLength"],
+      limitations: [
+        "The wheel stays where it is, has no mass and no friction, and doesn't turn.",
+        "The rope never gets slack: it holds the sum of both sides as it was drawn. A body has to stay below its side of the wheel.",
+        "No movable pulleys, and one wheel for each rope.",
       ],
     },
   ),
@@ -158,7 +183,40 @@ export const CAPABILITIES: readonly Capability[] = [
       elements: BODIES,
       properties: ["drag"],
       measurements: ["speed"],
-      limitations: ["F = −c·v only; not v², and not from size or shape."],
+      limitations: [
+        "F = −c·v, not from size or shape. For v² put the bodies into a `fluid` of air.",
+      ],
+    },
+  ),
+  there(
+    "attraction",
+    {
+      en: "Masses and charges that act from afar",
+      tr: "Uzaktan etki: kütle çekimi ve yükler",
+    },
+    {
+      elements: BODIES,
+      properties: ["pulls", "charge"],
+      measurements: ["pullForce", "potential", "energy", "speed"],
+      limitations: [
+        "Point masses and point charges in their middles, by 1/r²; nearer than 5 cm it grows no more.",
+        "For orbits set gravity to 0. `pulls` is G·M: what has none doesn't move the others.",
+        "Charges don't move within a body, and no magnetic field is reckoned.",
+      ],
+    },
+  ),
+  there(
+    "fluid",
+    { en: "Liquids, gases and buoyancy", tr: "Sıvı, gaz ve kaldırma kuvveti" },
+    {
+      elements: ["rectangle, diamond or ellipse with behaves: fluid"],
+      properties: ["density", "depth", "resistance", "calming"],
+      measurements: ["buoyancy", "under", "densityNow"],
+      limitations: [
+        "The surface stays where it is drawn: it doesn't rise when something dips in, and nothing flows or mixes. Lay liquids on top of each other, not over each other: where two overlap, both push.",
+        "Drag is ½·ρ·C·A·v² with C = `resistance`; `calming` is a number for what waves take, no law. The water that moves along with a body (added mass) and pressure at a point are not reckoned.",
+        "A body without `density`, `mass` or `weight` is of oak (710 kg/m³) where there is a fluid.",
+      ],
     },
   ),
   there(
@@ -170,6 +228,49 @@ export const CAPABILITIES: readonly Capability[] = [
       measurements: ["netForce", "acceleration", "spinNow"],
       limitations: [
         "At the middle of the body, in the directions of the canvas.",
+      ],
+    },
+  ),
+  there(
+    "animation",
+    { en: "Animation", tr: "Canlandırma" },
+    {
+      solver: "timeline",
+      elements: ["any, and groups, with `animation`"],
+      measurements: ["x", "y", "opacity", "poseAngle", "poseScale"],
+      interactions: ["go to any moment", "stages", "speed", "loop"],
+      limitations: [
+        "It shows what somebody told it to; it reckons no biology, chemistry or physics.",
+        "What moves by steps isn't a body: nothing falls on it or bounces off it.",
+        "A shape doesn't become another shape; a group fades and changes color as a whole.",
+        "Up to 60 steps for a thing.",
+      ],
+    },
+  ),
+  there(
+    "optics",
+    {
+      en: "Light: mirrors, glass, prisms, lenses",
+      tr: "Işık: ayna, cam, prizma, mercek",
+    },
+    {
+      solver: "ray_tracing",
+      elements: ["any, with `optics`; glass has to be a closed shape"],
+      properties: [
+        ...["rays", "spread", "aim", "beam", "wavelength", "lightIntensity"],
+        ...["refractiveIndex", "abbe", "absorbs", "focal", "reflects"],
+      ],
+      measurements: [
+        ...["objectDistance", "imageDistance", "magnification", "imageBlur"],
+        ...["leavesAt", "turnedBy", "received"],
+      ],
+      interactions: ["drag a source, mirror, glass, lens or screen"],
+      limitations: [
+        "Rays only: no interference, diffraction or polarization.",
+        "`lens` is an ideal thin lens (paraxial); draw `glass` with curved edges for a real one, with its aberration.",
+        "Ellipses and arcs of circles are exact; of other curves the edge between two points is flat, with its direction blended.",
+        "White light is 9 wavelengths; dispersion is by Cauchy's formula from the index and Abbe number.",
+        "Up to 300 bounces of a ray and 6000 pieces in all; light below 0.4 % is let go. `incomplete` says when that was too few.",
       ],
     },
   ),
@@ -209,12 +310,6 @@ export const CAPABILITIES: readonly Capability[] = [
     },
   ),
   planned(
-    "pulley",
-    "Pulleys and Atwood's machine",
-    "Makara ve Atwood düzeneği",
-    "A rope can't go over anything yet.",
-  ),
-  planned(
     "motor",
     "Motors, gears, hinges with friction",
     "Motor, dişli, sürtünmeli menteşe",
@@ -222,27 +317,9 @@ export const CAPABILITIES: readonly Capability[] = [
   ),
   planned(
     "material",
-    "Materials with density",
-    "Yoğunluğu olan malzemeler",
-    "`weight` is kg per m² of the drawing, not a density.",
-  ),
-  planned(
-    "fluid",
-    "Buoyancy and fluids",
-    "Kaldırma kuvveti ve sıvılar",
-    "Nothing floats: a closed shape is empty.",
-  ),
-  planned(
-    "animation",
-    "Timeline and keyframes",
-    "Zaman çizelgesi ve ana kareler",
-    "Things move by physics, hands or formulas only.",
-  ),
-  planned(
-    "optics",
-    "Light rays, mirrors, lenses",
-    "Işın, ayna, mercek",
-    "Drawn rays are lines and don't bend.",
+    "Materials that know their optics and heat",
+    "Işık ve ısı özellikleri olan malzemeler",
+    "A material is only its density, friction and bounce so far.",
   ),
   planned(
     "wave",

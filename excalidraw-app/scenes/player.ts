@@ -5,6 +5,7 @@
  */
 import { createMotion } from "../physics/engine";
 
+import type { tellLight } from "../optics/measure";
 import type { Matrix, Motion } from "../physics/engine";
 import type { Scene, XY } from "../physics/scene";
 
@@ -52,6 +53,17 @@ export type SceneState = {
   step: number;
   bodies: BodyState[];
   links: { id: string; type: string; length: number; force: number }[];
+  /** images, angles, and what comes to screens */
+  light?: ReturnType<typeof tellLight>;
+  /** what moves by steps of its own: its middle, and how it looks */
+  animated?: {
+    id: string;
+    x: number;
+    y: number;
+    angle: number;
+    scale: number;
+    opacity: number;
+  }[];
 };
 
 export type Player = {
@@ -112,6 +124,12 @@ export const createPlayer = (physics: Scene | null, fine = 1): Player => {
       }
     }
   };
+  const stored = new Map(
+    (physics?.bodies ?? []).map(({ ids: [id] }) => [
+      id,
+      motion!.read(id)!.stored,
+    ]),
+  );
   /** where each began, which its potential energy is told from */
   const heights = new Map(
     (physics?.bodies ?? []).map(({ ids: [id] }) => [
@@ -187,7 +205,10 @@ export const createPlayer = (physics: Scene | null, fine = 1): Player => {
           ay: -body.acceleration[1],
           mass: body.mass,
           kinetic: (body.mass * speed ** 2 + body.inertia * body.spin ** 2) / 2,
-          potential: long(body.weight) * (heights.get(id)! - body.at[1]),
+          potential:
+            long(body.weight) * (heights.get(id)! - body.at[1]) +
+            body.stored -
+            stored.get(id)!,
           normal: long(body.normal),
           friction: long(body.friction),
           touches: body.touches,

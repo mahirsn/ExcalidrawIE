@@ -78,7 +78,47 @@ const block = (
   physics: Record<string, unknown>,
   angle = 0,
 ) => thing("rectangle", id, [x - 40, y - 20, 80, 40], physics, { angle });
+const animated = (id: string, [x, y]: XY, animation: unknown[]) => {
+  const own = block(id, [x, y], {});
+  return { ...own, customData: { ...own.customData, animation } };
+};
 const STAYS = { behaves: "stays" };
+/** Something for light, moved by `animation` if there is one. */
+const shone = <T extends ExcalidrawElement>(
+  element: T,
+  optics: Record<string, unknown>,
+  animation?: unknown[],
+): T => ({
+  ...element,
+  customData: { optics, ...(animation && { animation }) },
+});
+/** Light from a place, at so many degrees up from the right. */
+const ray = (
+  id: string,
+  [x, y]: XY,
+  angle: number,
+  more: Record<string, unknown> = {},
+) =>
+  shone(
+    line(id, [
+      [x - 50 * Math.cos(rad(angle)), y + 50 * Math.sin(rad(angle))],
+      [x, y],
+    ]),
+    { is: "source", ...more },
+  );
+const deg = (radians: number) => (radians * 180) / Math.PI;
+/** Along a circle, from and to degrees up from the right. */
+const arc = ([x, y]: XY, radius: number, from: number, to: number): XY[] =>
+  Array.from({ length: 41 }, (_, i) => {
+    const angle = rad(from + ((to - from) * i) / 40);
+    return [x + radius * Math.cos(angle), y - radius * Math.sin(angle)];
+  });
+const PRISM: readonly XY[] = [
+  [0, -173.205081],
+  [100, 0],
+  [-100, 0],
+  [0, -173.205081],
+];
 
 /** What `of` should show; `share` of it, and at least `least`, may be off. */
 const says = (
@@ -156,6 +196,18 @@ const slope = (degrees: number, away: number) => {
 };
 
 const at = (time: number) => step(time);
+
+const fluid = (
+  id: string,
+  [top, bottom]: XY,
+  physics: Record<string, unknown>,
+) =>
+  thing("rectangle", id, [-400, top, 800, bottom - top], {
+    behaves: "fluid",
+    ...physics,
+  });
+/** nothing but Archimedes */
+const STILL = { resistance: 0, calming: 0 };
 
 export const EXPERIMENTS: readonly Experiment[] = [
   {
@@ -431,6 +483,87 @@ export const EXPERIMENTS: readonly Experiment[] = [
     };
   })(),
   {
+    id: "orbit",
+    mechanism: "attraction",
+    title: {
+      en: "Planets around a sun, on a circle and an ellipse",
+      tr: "Güneşin çevresinde çember ve elips yörünge",
+    },
+    formula: "v² = μ·(2/r − 1/a), T = 2π·√(a³/μ)",
+    parts: [
+      ball("sun", [0, 0], { ...STAYS, pulls: 8 }, 30),
+      // round: v = √(8/2) = 2
+      ball(
+        "round",
+        [200, 0],
+        { gravity: 0, speedY: 2, mass: 1, collides: false },
+        10,
+      ),
+      // from 4 m, half as fast as round there: a = r/(2 − v²r/μ) = 16/7
+      ball(
+        "long",
+        [-400, 0],
+        { gravity: 0, speedY: -Math.SQRT1_2, mass: 1, collides: false },
+        10,
+      ),
+    ],
+    seconds: 8.4,
+    expect: [
+      says("round", "x", 1.5, 200 * Math.cos(1.5), 0, 0.5),
+      says("round", "x", Math.PI, -200, 0.005),
+      says("round", "speed", 2 * Math.PI, 2, 0.005),
+      // nearest after half of its time, at 2a − 4 m, as Kepler says
+      says(
+        "long",
+        "x",
+        Math.PI * Math.sqrt((16 / 7) ** 3 / 8),
+        (32 / 7 - 4) * 100,
+        0.01,
+      ),
+      says("long", "energy", 8, 0.25 - 2, 0.005),
+    ],
+  },
+  {
+    id: "two_stars",
+    mechanism: "attraction",
+    title: { en: "Two stars around each other", tr: "İkiz yıldız" },
+    formula: "T = 2π·√(d³/(μ₁ + μ₂))",
+    parts: [
+      // each 1 m from their middle
+      ball("one", [-100, 0], { gravity: 0, pulls: 4, speedY: 1, mass: 2 }),
+      ball("other", [100, 0], { gravity: 0, pulls: 4, speedY: -1, mass: 2 }),
+    ],
+    seconds: 6.3,
+    expect: [
+      says("one", "x", Math.PI, 100, 0.005),
+      says("one", "x", 2 * Math.PI, -100, 0.005),
+      says("other", "speed", 6, 1, 0.005),
+    ],
+  },
+  {
+    id: "coulomb",
+    mechanism: "attraction",
+    title: {
+      en: "Two charges push each other away",
+      tr: "İki yük birbirini iter",
+    },
+    formula: "F = k·q₁·q₂/r²; m·v² = k·q₁·q₂·(1/r₀ − 1/r)",
+    parts: [
+      ball("a", [0, 0], { gravity: 0, charge: 10, mass: 0.5 }),
+      ball("b", [100, 0], { gravity: 0, charge: 10, mass: 0.5 }),
+      ball("c", [0, 90_000], { gravity: 0, charge: 5, mass: 1 }),
+      ball("d", [200, 90_000], { ...STAYS, charge: -8 }),
+    ],
+    seconds: 2,
+    expect: [
+      says("a", "pullForce", 0, 0.89875517923, 1e-6),
+      says("c", "pullForce", 0, (0.0089875517923 * 40) / 4, 1e-6),
+      // all of k·q²/r₀ = 0.8988 J at the start is still there
+      says("a", "energy", 2, 0.89875517923 / 2, 0.005),
+      says("b", "energy", 2, 0.89875517923 / 2, 0.005),
+    ],
+  },
+  {
     id: "force_and_torque",
     mechanism: "force",
     title: {
@@ -447,6 +580,360 @@ export const EXPERIMENTS: readonly Experiment[] = [
       says("disc", "spinNow", 1, 0.4 / ((2 * 0.2 ** 2) / 2), 0.005),
     ],
   },
+  {
+    id: "carried",
+    mechanism: "animation",
+    title: {
+      en: "Carried along a line, turned and let go",
+      tr: "Çizgi boyunca taşınır, döner ve bırakılır",
+    },
+    formula: "x = L·t/T; smooth: s = 3u² − 2u³",
+    parts: [
+      line("way", [
+        [0, 0],
+        [300, 0],
+        [300, 100],
+      ]),
+      animated(
+        "ship",
+        [0, 0],
+        [{ at: 0, for: 4, along: "way", heads: true, ease: "linear" }],
+      ),
+      animated("load", [20, 0], [{ at: 1, for: 3, hold: "ship" }]),
+      animated(
+        "fades",
+        [500, 0],
+        [{ at: 1, for: 2, opacity: 0, by: [80, 0], turn: 60, scale: 3 }],
+      ),
+    ],
+    seconds: 5,
+    expect: [
+      says("ship", "x", 2, 200, 0, 0.01),
+      says("ship", "y", 4, 100, 0, 0.01),
+      // it was 80 before the ship at 1 s, and is so after a quarter turn
+      says("load", "x", 3, 220, 0, 0.01),
+      says("load", "x", 5, 300, 0, 0.01),
+      says("load", "y", 5, 20, 0, 0.01),
+      // a quarter of the way: 3/16 − 2/64
+      says("fades", "opacity", 1.5, 84.375, 0, 0.01),
+      says("fades", "x", 1.5, 512.5, 0, 0.01),
+      says("fades", "poseAngle", 2, 30, 0, 0.01),
+      says("fades", "poseScale", 3, 3, 0, 0.01),
+    ],
+  },
+  {
+    id: "mirrors",
+    mechanism: "optics",
+    title: {
+      en: "Between mirrors: at a right angle, and side by side",
+      tr: "Aynalar arasında: dik açıda ve karşılıklı",
+    },
+    formula: "each turns a ray by 180° − 2·i; two at 90° turn it by 180°",
+    parts: [
+      ray("corner", [0, 0], -20),
+      shone(
+        line("a", [
+          [300, -400],
+          [300, 200],
+        ]),
+        { is: "mirror" },
+      ),
+      shone(
+        line("b", [
+          [-400, 200],
+          [300, 200],
+        ]),
+        { is: "mirror", reflects: 0.9 },
+      ),
+      ray("channel", [0, 1000], 45, { intensity: 1 }),
+      shone(
+        line("top", [
+          [-10, 900],
+          [950, 900],
+        ]),
+        { is: "mirror", reflects: 0.9 },
+      ),
+      shone(
+        line("bottom", [
+          [-10, 1100],
+          [950, 1100],
+        ]),
+        { is: "mirror", reflects: 0.9 },
+      ),
+      // it meets a mirror at 100, 300, 500, 700 and 900
+      shone(
+        line("end", [
+          [1000, 800],
+          [1000, 1200],
+        ]),
+        { is: "screen" },
+      ),
+    ],
+    seconds: 0.1,
+    expect: [
+      says("corner", "turnedBy", 0, 180, 0, 1e-6),
+      says("end", "received", 0, 0.9 ** 5, 0, 1e-6),
+    ],
+  },
+  {
+    id: "snell",
+    mechanism: "optics",
+    title: {
+      en: "From air into glass, and out of it near the critical angle",
+      tr: "Havadan cama, ve sınır açısının iki yanında camdan havaya",
+    },
+    formula: "n₁·sin α = n₂·sin β; sin α_c = 1/n",
+    parts: [
+      ray("enters", [0, -10_100], -40),
+      shone(thing("rectangle", "deep", [-9000, -10_000, 18_000, 7000], {}), {
+        is: "glass",
+        index: 1.5,
+      }),
+      ray("kept", [0, 100], 47),
+      ray("let", [0, 100], 50),
+      shone(thing("rectangle", "glass", [-9000, 0, 18_000, 7000], {}), {
+        ...{ is: "glass", index: 1.5 },
+      }),
+    ],
+    seconds: 0.1,
+    expect: [
+      says(
+        ...(["enters", "leavesAt", 0] as const),
+        ...([deg(Math.asin(Math.sin(rad(50)) / 1.5)) - 90, 0, 1e-6] as const),
+      ),
+      // 43° is beyond asin(1/1.5) = 41.8°, 40° isn't
+      says("kept", "leavesAt", 0, -47, 0, 1e-6),
+      says(
+        ...(["let", "leavesAt", 0] as const),
+        ...([90 - deg(Math.asin(Math.sin(rad(40)) * 1.5)), 0, 1e-6] as const),
+      ),
+    ],
+  },
+  {
+    id: "prism",
+    mechanism: "optics",
+    title: {
+      en: "Red and blue light through a prism of 60°",
+      tr: "60°'lik prizmada kırmızı ve mavi ışık",
+    },
+    formula: "δ = i − 60° + asin(n·sin(60° − asin(sin i/n))), n = a + b/λ²",
+    parts: [
+      ...(["red", "blue"] as const).map((id) =>
+        // one behind the other: they don't disturb each other
+        ray(id, [-200, -20], 25, {
+          wavelength: id === "red" ? 656.3 : 486.1,
+        }),
+      ),
+      shone(line("prism", PRISM), { is: "glass", index: 1.62, abbe: 36 }),
+    ],
+    seconds: 0.1,
+    expect: (["red", "blue"] as const).map((id) => {
+      const lines = 486.1 ** -2 - 656.3 ** -2;
+      const b = 0.62 / 36 / lines;
+      const n = 1.62 + b * ((id === "red" ? 656.3 : 486.1) ** -2 - 587.6 ** -2);
+      const into = rad(30 + 25);
+      const within = rad(60) - Math.asin(Math.sin(into) / n);
+      return says(
+        ...([id, "turnedBy", 0] as const),
+        ...([
+          deg(into) - 60 + deg(Math.asin(n * Math.sin(within))),
+          0,
+          1e-6,
+        ] as const),
+      );
+    }),
+  },
+  {
+    id: "thin_lens",
+    mechanism: "optics",
+    title: {
+      en: "The image of a lens that moves",
+      tr: "Hareket eden merceğin görüntüsü",
+    },
+    formula: "1/f = 1/a + 1/b, m = −b/a",
+    parts: [
+      ray("object", [0, -40], 0, { rays: 9, spread: 20 }),
+      shone(
+        line("lens", [
+          [300, -200],
+          [300, 200],
+        ]),
+        { is: "lens", focal: 100 },
+        // from 300 to 50: past twice the focal length, and past the focus
+        [{ at: 0, for: 5, by: [-250, 0], ease: "linear" }],
+      ),
+    ],
+    seconds: 5,
+    expect: [
+      says("lens", "imageDistance", 0, 150, 0, 1e-6),
+      says("lens", "imageDistance", 2, 200, 0, 1e-6),
+      says("lens", "magnification", 2, -1, 0, 1e-6),
+      says("lens", "imageDistance", 5, -100, 0, 1e-6),
+      says("lens", "magnification", 5, 2, 0, 1e-6),
+      says("lens", "imageBlur", 5, 0, 0, 1e-6),
+    ],
+  },
+  {
+    id: "curved_mirror",
+    mechanism: "optics",
+    title: { en: "A mirror of 4 m radius", tr: "Yarıçapı 4 m olan ayna" },
+    formula: "1/a + 1/b = 2/R near the axis",
+    parts: [
+      // 6 m before it: b = 3 m
+      ray("object", [-200, 0], 0, { rays: 5, spread: 1 }),
+      shone(line("mirror", arc([0, 0], 400, -30, 30)), { is: "mirror" }),
+    ],
+    seconds: 0.1,
+    expect: [says("mirror", "imageDistance", 0, 300, 0.001)],
+  },
+  {
+    id: "atwood",
+    mechanism: "pulley",
+    title: { en: "3 kg and 2 kg over a wheel", tr: "Makarada 3 kg ve 2 kg" },
+    formula: "a = g·(m₁ − m₂)/(m₁ + m₂), T = 2·m₁·m₂·g/(m₁ + m₂)",
+    parts: [
+      ball("wheel", [0, 0], {}, 60),
+      block("heavy", [-60, 200], { mass: 3 }),
+      block("light", [60, 300], { mass: 2 }),
+      line("rope", [
+        [-60, 180],
+        [0, -60],
+        [60, 280],
+      ]),
+    ],
+    seconds: 1,
+    expect: [
+      says("light", "vy", 1, G / 5, 0.01),
+      says("heavy", "awayY", 1, -G / 10, 0.01),
+      says("rope", "tension", 1, (2 * 6 * G) / 5, 0.01),
+    ],
+  },
+  (() => {
+    const a = ((1 - 0.2 * 2) * G) / 3;
+    const both = { friction: 0.2, staticFriction: 0.2 };
+    return {
+      id: "table_and_pulley",
+      mechanism: "pulley",
+      title: {
+        en: "1 kg pulls 2 kg over a table, μ = 0.2",
+        tr: "1 kg, masadaki 2 kg'ı çeker, μ = 0,2",
+      },
+      formula: "a = g·(m₂ − μ·m₁)/(m₁ + m₂)",
+      parts: [
+        line(
+          "table",
+          [
+            [-500, 0],
+            [-30, 0],
+          ],
+          { ...STAYS, ...both },
+        ),
+        ball("wheel", [0, 0], {}, 20),
+        block("slides", [-250, -20], { ...both, mass: 2 }),
+        block("falls", [20, 120], { mass: 1 }),
+        line("rope", [
+          [-210, -20],
+          [0, -20],
+          [20, 0],
+          [20, 100],
+        ]),
+      ],
+      seconds: 1,
+      expect: [
+        says("slides", "vx", 1, a, 0.01),
+        says("falls", "awayY", 1, -a / 2, 0.01),
+        says("rope", "tension", 1, G - a, 0.01),
+      ],
+    };
+  })(),
+  {
+    id: "floating",
+    mechanism: "fluid",
+    title: { en: "Wood of 600 kg/m³ on water", tr: "Suda 600 kg/m³ tahta" },
+    formula: "under = ρ/ρ_fluid, F = m·g",
+    parts: [
+      fluid("water", [0, 400], { density: 1000 }),
+      block("wood", [0, 0], { density: 600 }),
+    ],
+    seconds: 12,
+    expect: [
+      says("wood", "under", 12, 0.6, 0.01),
+      // 0.24 m of 0.40 m are under: the middle is 0.04 m below the surface
+      says("wood", "awayY", 12, -0.04, 0, 0.004),
+      says("wood", "buoyancy", 12, 600 * 0.8 * 0.4 * 0.1 * G, 0.01),
+    ],
+  },
+  {
+    id: "two_liquids",
+    mechanism: "fluid",
+    title: {
+      en: "900 kg/m³ between oil of 800 and water of 1000",
+      tr: "800'lük yağ ile 1000'lik su arasında 900 kg/m³",
+    },
+    formula: "ρ·h = ρ₁·h₁ + ρ₂·h₂",
+    parts: [
+      fluid("oil", [0, 200], { density: 800 }),
+      fluid("water", [200, 500], { density: 1000 }),
+      block("block", [0, 150], { density: 900 }),
+    ],
+    seconds: 20,
+    // half of it in each: its middle is where they meet
+    expect: [
+      says("block", "awayY", 20, -0.5, 0, 0.008),
+      says("block", "under", 20, 1, 0.002),
+    ],
+  },
+  {
+    id: "sinking",
+    mechanism: "fluid",
+    title: {
+      en: "2700 kg/m³ sinks, no drag",
+      tr: "2700 kg/m³ batar, dirençsiz",
+    },
+    formula: "a = g·(1 − ρ_fluid/ρ)",
+    parts: [
+      fluid("water", [-100, 900], { density: 1000, ...STILL }),
+      ball("ball", [0, 0], { density: 2700 }),
+    ],
+    seconds: 1,
+    expect: [says("ball", "speed", 1, G * (1 - 1000 / 2700), 0.01)],
+  },
+  {
+    id: "terminal",
+    mechanism: "fluid",
+    title: { en: "2000 kg/m³ at its last speed", tr: "2000 kg/m³ limit hızda" },
+    formula: "½·ρ_fluid·C·2r·v² = (ρ − ρ_fluid)·π·r²·g",
+    parts: [
+      fluid("water", [-100, 1400], {
+        density: 1000,
+        resistance: 1,
+        calming: 0,
+      }),
+      ball("ball", [0, 0], { density: 2000 }),
+    ],
+    seconds: 4,
+    expect: [says("ball", "speed", 4, Math.sqrt(Math.PI * 0.2 * G), 0.01)],
+  },
+  (() => {
+    const w = Math.sqrt((1000 * G) / (500 * 0.4));
+    const away = (t: number) => -0.1 * (1 - Math.cos(w * t));
+    const [first, later] = [at(Math.PI / 2 / w), at((9 * Math.PI) / 2 / w)];
+    return {
+      id: "bobbing",
+      mechanism: "fluid",
+      title: { en: "Bobs on water, no drag", tr: "Suda salınma, dirençsiz" },
+      formula: "ω² = ρ_fluid·g/(ρ·h)",
+      parts: [
+        fluid("water", [0, 400], { density: 1000, ...STILL }),
+        block("block", [0, -10], { density: 500 }),
+      ],
+      seconds: later,
+      expect: [
+        says("block", "awayY", first, away(first), 0.01),
+        says("block", "awayY", later, away(later), 0.04),
+      ],
+    };
+  })(),
   {
     id: "two_rods",
     mechanism: "rod",

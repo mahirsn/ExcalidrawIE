@@ -12,9 +12,14 @@ import type {
 } from "@excalidraw/element/types";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
+import { createTimeline } from "../animation/timeline";
 import { say } from "../behaviors/mark";
 import { hearPointersFirst, keepEvent } from "../firstPointer";
+import { paintRope } from "../physics/pulley";
 import { takePicture } from "../physics/stage";
+import { setLit } from "../optics/lit";
+import { paintLight } from "../optics/paint";
+import { thingsOf as thingsOfLight, trace } from "../optics/trace";
 import { overrideRender } from "../renderOverrides";
 import { isInteractTool } from "../simulations/interactTool";
 
@@ -85,8 +90,17 @@ export type SceneInfo = {
   /** what is tested in it just now, and how much of that is done: 0 to 1 */
   trial: { title: string; share: number } | null;
   definition: Definition;
+  /** how long its animation takes, in seconds; 0 if it has none */
+  length: number;
 };
 
+type Taken = {
+  theme: string;
+  scale: number;
+  pictures: Picture[];
+  /** the other looks of what changes its color, by element */
+  looks: Map<string, Picture[]>;
+};
 type Running = {
   id: string;
   session: Session;
@@ -100,7 +114,7 @@ type Running = {
   /** the ids of what is painted instead of the editor, back to front */
   order: readonly (readonly string[])[];
   boxes: ReadonlyMap<string, ExcalidrawElement>;
-  taken: { theme: string; scale: number; pictures: Picture[] };
+  taken: Taken;
   taking: boolean;
   /** its frame was moved by so much since the pictures were taken */
   offset: XY;
@@ -139,6 +153,10 @@ export type Host = {
   /** by so many steps of its clock; it is paused then */
   step(id: string, count?: number): Promise<boolean>;
   reset(id: string): void;
+  /** Goes to a moment of it and waits there, or plays on from it. */
+  seek(id: string, time: number, plays?: boolean): Promise<void>;
+  /** seconds since its start */
+  timeOf(id: string): number;
   /** where everything is, or null when it is at the start */
   state(id: string): SceneState | null;
   /** what is known of it in use, opened if need be */
@@ -278,6 +296,7 @@ export const openHost = (
       }
     }
     overrideRender(api, "scenes", hidden.size ? hidden : null);
+    setLit(running.keys());
   };
 
   const wantedScale = () =>
@@ -285,7 +304,8 @@ export const openHost = (
   const takePictures = async (
     elements: readonly ExcalidrawElement[],
     order: Running["order"],
-  ) => {
+    session: Session,
+  ): Promise<Taken> => {
     const { theme } = api.getAppState();
     const scale = wantedScale();
     const pictures = await Promise.all(
@@ -300,7 +320,36 @@ export const openHost = (
         ),
       ),
     );
-    return { theme, scale, pictures };
+    const looks = new Map<string, Picture[]>();
+    for (const { ids, looks: all } of session.timeline?.moving ?? []) {
+      for (const id of all.length > 1 ? ids : []) {
+        const own = elements.find((element) => element.id === id)!;
+        looks.set(
+          id,
+          await Promise.all(
+            all.map(({ stroke, fill }) =>
+              takePicture(
+                api,
+                [
+                  {
+                    ...own,
+                    strokeColor: stroke ?? own.strokeColor,
+                    backgroundColor:
+                      // a text and a line have nothing to fill
+                      fill && !["text", "arrow"].includes(own.type)
+                        ? fill
+                        : own.backgroundColor,
+                  },
+                ] as NonDeletedExcalidrawElement[],
+                theme,
+                scale,
+              ),
+            ),
+          ),
+        );
+      }
+    }
+    return { theme, scale, pictures, looks };
   };
 
   const build = async (id: string): Promise<Running | null> => {
@@ -330,7 +379,7 @@ export const openHost = (
         .filter((part) => !moving.has(part))
         .map((part) => [part]),
     ].sort((a, b) => place.get(a[0])! - place.get(b[0])!);
-    const taken = await takePictures(elements, order);
+    const taken = await takePictures(elements, order, session);
     return {
       id,
       session,
@@ -604,7 +653,6 @@ export const openHost = (
   ) => {
     const { session, order, taken } = scene;
     const places = session.places();
-    const { opacity } = session.context;
     toView();
     for (const [id, box] of scene.boxes) {
       const control = session.controls.get(id)!;
@@ -621,15 +669,48 @@ export const openHost = (
         );
       }
     }
+    const ropes =
+      session.player().motion?.parts.filter(({ path }) => path) ?? [];
     order.forEach((ids, i) => {
-      const { canvas: picture, x, y, width, height } = taken.pictures[i];
       toView();
-      painter.globalAlpha = opacity.get(ids[0]) ?? 1;
+      const opacity = session.opacityOf(ids[0]);
+      painter.globalAlpha = opacity;
+      const rope = ropes.find((part) => part.ids[0] === ids[0]);
+      if (rope) {
+        paintRope(
+          painter,
+          rope.path!(),
+          session.context.elements.get(ids[0])!,
+          (color) => (dark ? applyDarkModeFilter(color) : color),
+        );
+        return;
+      }
       painter.transform(...(places.get(ids[0]) ?? [1, 0, 0, 1, 0, 0]));
-      painter.drawImage(picture, x, y, width, height);
+      const put = (picture: Picture) => {
+        const { x, y, width, height } = picture;
+        painter.drawImage(picture.canvas, x, y, width, height);
+      };
+      const looks = taken.looks.get(ids[0]);
+      const look = looks && session.lookOf(ids[0]);
+      if (!looks || !look) {
+        put(taken.pictures[i]);
+        return;
+      }
+      // from one color to another: the second is laid over the first
+      if (look.share < 1) {
+        put(looks[look.from]);
+      }
+      if (look.share > 0) {
+        painter.globalAlpha = opacity * look.share;
+        put(looks[look.to]);
+      }
     });
     painter.globalAlpha = 1;
     toView();
+    const shines = session.light();
+    if (shines) {
+      paintLight(painter, shines.things, shines.light, unit, dark);
+    }
     // what a hand drew lies above, as it does when nothing is played
     paintShapes(painter, vectorsOf(scene, unit), dark);
     // an open list lies above the others
@@ -726,7 +807,22 @@ export const openHost = (
         if (scene.trial) {
           goOnWith(scene, scene.trial, seconds);
         } else {
+          const was = session.player().time();
           session.advance(seconds * scene.definition.speed);
+          const time = session.player().time();
+          const { stages, loop } = scene.definition;
+          if (time >= session.end) {
+            if (loop) {
+              session.reset();
+            } else {
+              setPlaying(scene, false);
+            }
+          } else if (
+            session.timeline &&
+            stages.some(({ at, waits }) => waits && at > was && at <= time)
+          ) {
+            setPlaying(scene, false);
+          }
         }
         const { trails: leaving } = session.context;
         for (const {
@@ -751,7 +847,7 @@ export const openHost = (
         (theme !== taken.theme || wantedScale() > taken.scale * BLURRED)
       ) {
         scene.taking = true;
-        takePictures(scene.elements, scene.order)
+        takePictures(scene.elements, scene.order, session)
           .then((next) => {
             scene.taken = next;
           })
@@ -1109,6 +1205,23 @@ export const openHost = (
     }
   };
 
+  const lengths = new Map<string, { version: string; length: number }>();
+  /** Known also before it is opened: its bar shows it. */
+  const lengthOf = (id: string) => {
+    const parts = partsOf(api.getSceneElements(), id);
+    if (!parts.some(({ customData }) => customData?.animation)) {
+      return 0;
+    }
+    const version = versionOf(parts);
+    const known = lengths.get(id);
+    if (known?.version === version) {
+      return known.length;
+    }
+    const length = createTimeline(parts)?.end ?? 0;
+    lengths.set(id, { version, length });
+    return length;
+  };
+
   const infoOf = (element: ExcalidrawElement): SceneInfo => {
     const scene = running.get(element.id);
     return {
@@ -1123,12 +1236,17 @@ export const openHost = (
         : null,
       parts: partsOf(api.getSceneElements(), element.id).length,
       definition: readDefinition(element)!,
+      length: lengthOf(element.id),
     };
   };
 
   const play = async (id: string) => {
     const scene = await openToPlay(id);
     if (scene) {
+      if (scene.session.player().time() >= scene.session.end) {
+        // it is over: once more
+        scene.session.reset();
+      }
       setPlaying(scene, true);
     }
     return !!scene;
@@ -1199,6 +1317,16 @@ export const openHost = (
       follow();
       tell();
     },
+    seek: async (id, time, plays = false) => {
+      const scene = await openToPlay(id);
+      if (scene && !scene.trial) {
+        scene.session.seek(time);
+        scene.trails.clear();
+        scene.begun = true;
+        setPlaying(scene, plays);
+      }
+    },
+    timeOf: (id) => running.get(id)?.session.player().time() ?? 0,
     state: (id) => running.get(id)?.session.state() ?? null,
     open: async (id) => (await openToPlay(id))?.session ?? null,
     setControl: async (id, control, value, axis) => {
@@ -1276,6 +1404,10 @@ export const openHost = (
         put(picture);
       }
       toFrame();
+      if (!scene) {
+        const things = thingsOfLight(children);
+        paintLight(painter, things, trace(things), scale, theme === "dark");
+      }
       paintShapes(
         painter,
         pages.flatMap((page): Shape[] => [

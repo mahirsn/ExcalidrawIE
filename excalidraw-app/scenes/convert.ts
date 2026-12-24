@@ -9,7 +9,9 @@ import {
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
+import { readAnimation } from "../animation/model";
 import { readBehavior } from "../behaviors/model";
+import { readOptics } from "../optics/model";
 
 import { readControl } from "./controls";
 import {
@@ -75,10 +77,17 @@ export const canConvert = (elements: Elements, selected: Selection) => {
     chosen && chosen.parts.length > 1 ? physicsOf(chosen.parts) : null;
   return (
     (!!physics?.bodies.length &&
-      physics.links.length + physics.grounds.length > 0) ||
+      physics.links.length +
+        physics.grounds.length +
+        (physics.fluids?.length ?? 0) >
+        0) ||
     // nothing has to fall: things to put in their places are one, too
     !!chosen?.parts.some(
-      (part) => readBehavior(part) || readControl(part.customData),
+      (part) =>
+        readBehavior(part) ||
+        readControl(part.customData) ||
+        readOptics(part) ||
+        readAnimation(part).length > 0,
     )
   );
 };

@@ -1,7 +1,10 @@
 /** Which parts of a scene are controls, and which are what moves and stays. */
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 
+import { readAnimation } from "../animation/model";
 import { readBehavior } from "../behaviors/model";
+import { readOptics } from "../optics/model";
+import { unitsOf } from "../behaviors/play";
 import { readRules } from "../physics/rules";
 import { findScene } from "../physics/scene";
 
@@ -42,15 +45,34 @@ export const thingsOf = (elements: readonly ExcalidrawElement[]) =>
         )
       ),
   );
+/** Those that move by steps of their own, with all that goes along. */
+export const animatedOf = (things: readonly ExcalidrawElement[]) => {
+  if (!things.some(({ customData }) => customData?.animation)) {
+    return new Set<string>();
+  }
+  return new Set(
+    [...unitsOf(things).members.values()]
+      .filter((unit) => unit.some((element) => readAnimation(element).length))
+      .flatMap((unit) => unit.map(({ id }) => id)),
+  );
+};
 export const physicsOfThings = (things: readonly ExcalidrawElement[]) => {
+  const animated = animatedOf(things);
   if (
-    things.some((element) => readBehavior(element)) &&
+    (animated.size ||
+      things.some((element) => readBehavior(element) || readOptics(element))) &&
     !things.some(({ customData }) => customData?.physics)
   ) {
-    // an exercise: its circles are things to be dragged, and don't fall
+    // an exercise, an animation, light: its circles are drawn, and don't fall
     return null;
   }
-  const falling = things.filter((element) => !isOnlyDrawn(element));
+  const falling = things.filter(
+    (element) =>
+      !isOnlyDrawn(element) &&
+      !animated.has(element.id) &&
+      // a lens is a body only if somebody says so
+      (!!element.customData?.physics || !readOptics(element)),
+  );
   return findScene(
     falling,
     Object.fromEntries(falling.map(({ id }) => [id, true])),

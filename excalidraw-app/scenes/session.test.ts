@@ -469,7 +469,15 @@ describe("what is only drawn moves by formulas", () => {
 describe("the samples", () => {
   const partsOf = (sample: typeof SCENE_SAMPLES[number]) =>
     sample.things.map(
-      ({ physics, behavior, group, control: own, angle = 0, ...thing }) =>
+      ({
+        physics,
+        behavior,
+        optics,
+        group,
+        control: own,
+        angle = 0,
+        ...thing
+      }) =>
         drawn({
           ...thing,
           angle: rad(angle),
@@ -477,6 +485,7 @@ describe("the samples", () => {
           customData: {
             ...(physics && { physics }),
             behavior,
+            ...(optics && { optics }),
             control: own,
           },
         }),

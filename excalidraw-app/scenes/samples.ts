@@ -3,6 +3,9 @@
  * which can be changed like any other. Told as data, so that tests play the
  * very same ones that people get.
  */
+import { LENS, PRISM, REFRACTION } from "./samplesOfLight";
+import { REPLICATION, TRANSCRIPTION, TRANSLATION } from "./samplesOfLife";
+
 import type { Control } from "./controls";
 
 export type SampleThing = {
@@ -26,6 +29,10 @@ export type SampleThing = {
   /** see behaviors/model.ts */
   behavior?: Record<string, unknown>;
   physics?: Record<string, unknown>;
+  /** see optics/model.ts */
+  optics?: Record<string, unknown>;
+  /** see animation/model.ts */
+  animation?: readonly Record<string, unknown>[];
   control?: Partial<Omit<Control, "bindings">> & {
     bindings?: readonly Record<string, unknown>[];
   };
@@ -34,6 +41,8 @@ export type Sample = {
   name: { en: string; tr: string };
   width: number;
   height: number;
+  /** the parts of its animation */
+  stages?: readonly { at: number; name: string }[];
   things: readonly SampleThing[];
 };
 
@@ -175,18 +184,6 @@ export const INCLINE: Sample = {
     button("trail", 0, {
       ...{ kind: "toggle", label: "İz bırak", value: false },
       ...to("block", "trail"),
-    }),
-    button("go", 1, {
-      ...{ kind: "button", label: "Oynat / duraklat", color: "#2f9e44" },
-      ...to("scene", "toggle"),
-    }),
-    button("again", 2, {
-      ...{ kind: "button", label: "Başa dön" },
-      ...to("scene", "reset"),
-    }),
-    button("usual", 3, {
-      ...{ kind: "button", label: "Varsayılanlar", color: "#868e96" },
-      ...to("scene", "defaults"),
     }),
     ...(
       [
@@ -597,4 +594,10 @@ export const SCENE_SAMPLES: readonly Sample[] = [
   ORBITS,
   CIRCLE,
   WAVES,
+  LENS,
+  REFRACTION,
+  PRISM,
+  REPLICATION,
+  TRANSCRIPTION,
+  TRANSLATION,
 ];

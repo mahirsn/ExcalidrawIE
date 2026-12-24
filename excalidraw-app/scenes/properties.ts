@@ -5,10 +5,21 @@
  */
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 
+import { imagesIn, leavesAt, receivedBy, turnedBy } from "../optics/measure";
+import {
+  AMOUNTS,
+  amountOf,
+  LIMITS as LIGHT_LIMITS,
+  readOptics,
+} from "../optics/model";
 import { LIMITS, readRules } from "../physics/rules";
 
 import { endsOf, placeOf, tiltOf } from "./start";
 
+import type { Pose } from "../animation/timeline";
+import type { Formed } from "../optics/measure";
+import type { Amount, Role } from "../optics/model";
+import type { Light, Thing } from "../optics/trace";
 import type { LiveRule, Motion, Reading } from "../physics/engine";
 import type { Rules } from "../physics/rules";
 import type { Scene } from "../physics/scene";
@@ -50,6 +61,8 @@ export type Context = {
   readonly origin: readonly [number, number];
   /** where it is now, seen from that corner */
   placeOf(id: string): readonly [number, number];
+  /** of what moves by steps of its own */
+  poseOf(id: string): Pose | null;
   /** m from where it began: to the right and up */
   awayOf(id: string): readonly [number, number];
   /** false: it is only drawn, so it may be moved at any time */
@@ -63,6 +76,9 @@ export type Context = {
   readonly trails: Set<string>;
   readonly opacity: Map<string, number>;
   readonly settings: { speed: number; lean: number };
+  /** what is set of a source, a glass or a lens, by element */
+  readonly bent: Map<string, Partial<Record<Amount, number>>>;
+  light(): { things: Thing[]; light: Light } | null;
   act(action: Action): void;
   controlValue(id: string, axis?: "x" | "y"): Value;
   setControl(id: string, value: Value): void;
@@ -113,6 +129,8 @@ const isLine = ({ elements }: Context, id: string) => {
   const element = elements.get(id);
   return !!element && !!endsOf(element);
 };
+const isFluid = ({ physics }: Context, id: string) =>
+  !!physics?.fluids?.some((one) => one.id === id);
 const isScene = (_: Context, id: string) => id === "scene";
 const isControl = ({ controls }: Context, id: string) => controls.has(id);
 const isKind =
@@ -192,6 +210,78 @@ const measured = (
     return reading ? read(reading, context, own) : 0;
   },
 });
+
+const roleOf = ({ elements }: Context, id: string): Role | null => {
+  const element = elements.get(id);
+  return (element && readOptics(element)?.is) ?? null;
+};
+/** What a source, a glass, a lens or a mirror is like. */
+const optical = (
+  id: string,
+  name: Name,
+  unit: string,
+  key: Amount,
+  step: number,
+  [min, max]: readonly [number, number] = [
+    LIGHT_LIMITS[key][0],
+    LIGHT_LIMITS[key][1],
+  ],
+): Property => ({
+  ...named({
+    ...{ id, name, group: "physics", unit },
+    isOf: (context, own) => {
+      const role = roleOf(context, own);
+      return !!role && AMOUNTS[role].includes(key);
+    },
+  }),
+  type: "number",
+  ...{ min, max, step, live: true, controls: DIALS },
+  usual: ({ elements }, own) => amountOf(readOptics(elements.get(own)!)!, key),
+  write: ({ bent }, own, value) => {
+    const [least, most] = LIGHT_LIMITS[key];
+    bent.set(own, {
+      ...bent.get(own),
+      [key]: Math.min(most, Math.max(least, numberOf(value))),
+    });
+  },
+});
+/** What is measured of light: at `roles`. */
+const lightAt = (
+  id: string,
+  name: Name,
+  unit: string,
+  roles: readonly Role[],
+  read: (
+    shone: { things: Thing[]; light: Light },
+    id: string,
+  ) => number | undefined,
+  [min, max]: readonly [number, number],
+): Property => ({
+  ...named({
+    ...{ id, name, group: "measure", unit },
+    isOf: (context, own) => {
+      const role = roleOf(context, own);
+      return !!role && roles.includes(role);
+    },
+  }),
+  type: "number",
+  ...{ min, max, step: 0, live: true, controls: SHOWS },
+  usual: () => 0,
+  // a lens may have no image: that is no number
+  read: ({ light }, own) => {
+    const shone = light();
+    return (shone && read(shone, own)) ?? NaN;
+  },
+});
+const imageBy =
+  (read: (formed: Formed) => number) =>
+  (shone: { things: Thing[]; light: Light }, own: string) => {
+    const formed = imagesIn(shone.things, shone.light).find(
+      ({ through }) => through === own,
+    );
+    return formed && read(formed);
+  };
+const FORMING = ["lens", "mirror"] as const;
 
 const vector = (id: Vector, name: Name): Property => ({
   ...named({
@@ -422,6 +512,26 @@ export const PROPERTIES: Property[] = [
     100,
   ),
   rule(
+    "density",
+    ["Yoğunluk", "Density"],
+    "kg/m³",
+    (context, id) =>
+      isFluid(context, id) ? 1000 : context.motion?.read(id)?.density ?? 10,
+    (context, id) => isBody(context, id) || isFluid(context, id),
+    1,
+    20_000,
+  ),
+  rule("depth", ["Kalınlık", "Depth into the page"], "m", 0.1, isBody, 0.01, 1),
+  rule(
+    "resistance",
+    ["Direnç katsayısı", "Drag coefficient"],
+    "",
+    1,
+    isFluid,
+    0.05,
+  ),
+  rule("calming", ["Dalga sönümü", "Loss to waves"], "1/s", 1, isFluid, 0.1),
+  rule(
     "friction",
     ["Sürtünme (kinetik)", "Friction (kinetic)"],
     "",
@@ -474,6 +584,16 @@ export const PROPERTIES: Property[] = [
   ),
   rule("forceX", ["Kuvvet, yatay", "Force across"], "N", 0, isBody, 0.1, 200),
   rule("forceY", ["Kuvvet, yukarı", "Force up"], "N", 0, isBody, 0.1, 200),
+  rule(
+    "pulls",
+    ["Kütle çekimi G·M", "Pull of its mass G·M"],
+    "m³/s²",
+    0,
+    isSurface,
+    0.1,
+    50,
+  ),
+  rule("charge", ["Yük", "Charge"], "µC", 0, isSurface, 0.1, 50),
   rule("torque", ["Tork", "Torque"], "N·m", 0, isBody, 0.1, 100),
   rule(
     "stiffness",
@@ -569,12 +689,31 @@ export const PROPERTIES: Property[] = [
     live: true,
     controls: DIALS,
     usual: () => 100,
-    read: ({ opacity }, id) => (opacity.get(id) ?? 1) * 100,
+    read: ({ opacity, poseOf }, id) =>
+      (opacity.get(id) ?? 1) * (poseOf(id)?.opacity ?? 1) * 100,
     write: ({ opacity }, id, value) =>
       void opacity.set(id, Math.min(1, Math.max(0, numberOf(value) / 100))),
   },
 
   // ---- what it does ----
+  ...(
+    [
+      ["poseAngle", ["Dönüş", "Turned to"], "°", "angle", 0],
+      ["poseScale", ["Büyüklük", "Size"], "×", "scale", 1],
+    ] as [string, Name, string, "angle" | "scale", number][]
+  ).map(
+    ([id, name, unit, what, usual]): Property => ({
+      ...named({
+        ...{ id, name, unit, group: "measure" as const },
+        isOf: ({ poseOf }, own) => poseOf(own) !== null,
+      }),
+      type: "number",
+      ...{ min: what === "angle" ? -180 : 0, max: what === "angle" ? 180 : 4 },
+      ...{ step: 0.01, live: true, controls: SHOWS },
+      usual: () => usual,
+      read: ({ poseOf }, own) => poseOf(own)?.[what] ?? usual,
+    }),
+  ),
   measured("speed", ["Hız", "Speed"], "m/s", ({ speed }) => long(speed)),
   measured(
     "vx",
@@ -667,6 +806,34 @@ export const PROPERTIES: Property[] = [
     ({ friction }) => long(friction),
     [0, 100],
   ),
+  measured(
+    "buoyancy",
+    ["Kaldırma kuvveti", "Buoyancy"],
+    "N",
+    ({ buoyancy }) => long(buoyancy),
+    [0, 100],
+  ),
+  measured(
+    "under",
+    ["Batan oran", "Share under the surface"],
+    "",
+    ({ under }) => under,
+    [0, 1],
+  ),
+  measured(
+    "densityNow",
+    ["Yoğunluğu", "Density it has"],
+    "kg/m³",
+    ({ density }) => density,
+    [0, 2000],
+  ),
+  measured(
+    "pullForce",
+    ["Uzaktan etkiyen kuvvet", "Force from afar"],
+    "N",
+    ({ pulled }) => long(pulled),
+    [0, 100],
+  ),
   measured("distance", ["Alınan yol", "Distance gone"], "m", (_, context, id) =>
     context.distanceOf(id),
   ),
@@ -714,6 +881,139 @@ export const PROPERTIES: Property[] = [
         return !link ? 0 : id === "tension" ? link.force : link.length;
       },
     }),
+  ),
+
+  // ---- light: a unit of the canvas is a centimetre ----
+  optical("rays", ["Işın sayısı", "Rays"], "", "rays", 1, [1, 60]),
+  optical(
+    "spread",
+    ["Işınların açılması", "Spread of the rays"],
+    "°",
+    "spread",
+    1,
+  ),
+  optical(
+    "aim",
+    ["Işığın yönü, çizgisine göre", "Turned from its line"],
+    "°",
+    "aim",
+    1,
+  ),
+  optical(
+    "beam",
+    ["Demet genişliği", "Width of the beam"],
+    "cm",
+    "beam",
+    1,
+    [0, 500],
+  ),
+  optical(
+    "wavelength",
+    ["Dalga boyu (0: beyaz)", "Wavelength (0: white)"],
+    "nm",
+    "wavelength",
+    1,
+    [400, 700],
+  ),
+  optical(
+    "lightIntensity",
+    ["Işık şiddeti", "Intensity"],
+    "",
+    "intensity",
+    0.01,
+  ),
+  optical(
+    "refractiveIndex",
+    ["Kırılma indisi", "Refractive index"],
+    "",
+    "index",
+    0.01,
+    [1, 2.5],
+  ),
+  optical(
+    "abbe",
+    ["Abbe sayısı (0: ayrılmaz)", "Abbe number (0: none)"],
+    "",
+    "abbe",
+    1,
+  ),
+  optical(
+    "absorbs",
+    ["Soğurma, 1 m başına", "Lost in each metre"],
+    "",
+    "absorbs",
+    0.01,
+  ),
+  optical(
+    "focal",
+    ["Odak uzaklığı", "Focal length"],
+    "cm",
+    "focal",
+    1,
+    [-400, 400],
+  ),
+  optical(
+    "reflects",
+    ["Yansıtma oranı", "Share given back"],
+    "",
+    "reflects",
+    0.01,
+  ),
+  lightAt(
+    "objectDistance",
+    ["Cismin uzaklığı", "Distance of the object"],
+    "cm",
+    FORMING,
+    imageBy(({ object }) => object),
+    [0, 500],
+  ),
+  lightAt(
+    "imageDistance",
+    ["Görüntünün uzaklığı", "Distance of the image"],
+    "cm",
+    FORMING,
+    imageBy(({ image }) => image),
+    [-500, 500],
+  ),
+  lightAt(
+    "magnification",
+    ["Büyütme", "Magnification"],
+    "×",
+    FORMING,
+    imageBy(({ times }) => times),
+    [-5, 5],
+  ),
+  lightAt(
+    "imageBlur",
+    ["Görüntünün bulanıklığı", "Blur of the image"],
+    "cm",
+    FORMING,
+    imageBy(({ blur }) => blur),
+    [0, 10],
+  ),
+  lightAt(
+    "leavesAt",
+    ["Çıkan ışının açısı", "Angle it leaves at"],
+    "°",
+    ["source"],
+    ({ light }, id) => leavesAt(light, id),
+    [-180, 180],
+  ),
+  lightAt(
+    "turnedBy",
+    ["Sapma açısı", "Turned by"],
+    "°",
+    ["source"],
+    ({ light }, id) => turnedBy(light, id),
+    [0, 180],
+  ),
+  lightAt(
+    "received",
+    ["Gelen ışık", "Light that arrives"],
+    "",
+    ["screen"],
+    ({ light }, id) => receivedBy(light, id),
+    [0, 1],
   ),
 
   // ---- the whole scene ----

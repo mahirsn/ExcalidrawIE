@@ -112,7 +112,7 @@ export const createMeter = (
   const mostSpin: Record<string, number> = {};
   const energyOf = ({ bodies }: SceneState) =>
     bodies.reduce((sum, body) => sum + body.kinetic + body.potential, 0);
-  const samples = [player.state()];
+  const samples = [session.state()];
   const start = energyOf(samples[0]);
   let [most, end, worstGap, sound] = [start, start, 0, true];
   const costs: number[] = [];
@@ -156,7 +156,7 @@ export const createMeter = (
       costs.push(cost);
     }
     const player = session.player();
-    const state = player.state();
+    const state = session.state();
     look();
     for (const body of state.bodies) {
       const { id, touches, spin } = body;

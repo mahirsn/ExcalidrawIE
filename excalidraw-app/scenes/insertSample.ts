@@ -85,7 +85,7 @@ const elementOf = (
 /** Returns the id of the scene. */
 export const insertSample = (
   api: ExcalidrawImperativeAPI,
-  { name, width, height, things }: Sample,
+  { name, width, height, things, stages = [] }: Sample,
   isTurkish = true,
 ) => {
   const { scrollX, scrollY, zoom, ...state } = api.getAppState();
@@ -106,13 +106,24 @@ export const insertSample = (
   const made = things.map((thing) => elementOf(thing, [x, y], frame.id));
   const names = new Map(things.map(({ id }, i) => [id, made[i].id]));
   const elements = made.map((element, i) => {
-    const { physics, control, behavior, group } = things[i];
+    const { physics, control, behavior, animation, optics, group } = things[i];
     return {
       ...element,
       ...(group && { groupIds: [`${frame.id}-${group}`] }),
       customData: {
         scenePart: element.id,
         ...(physics && { physics }),
+        ...(optics && { optics }),
+        ...(animation?.length && {
+          animation: animation.map((step) => ({
+            ...step,
+            ...Object.fromEntries(
+              ["to", "along", "hold"]
+                .filter((key) => typeof step[key] === "string")
+                .map((key) => [key, names.get(step[key] as string)]),
+            ),
+          })),
+        }),
         ...(behavior && {
           behavior: {
             ...behavior,
@@ -127,7 +138,7 @@ export const insertSample = (
   });
   const own = {
     ...frame,
-    customData: { scene: newDefinition(frame.id) },
+    customData: { scene: { ...newDefinition(frame.id), stages } },
   } as ExcalidrawElement;
   api.updateScene({
     elements: [

@@ -102,6 +102,8 @@ export const ControlPanel = ({
   const control = readControl(box.customData)!;
   const { kind, bindings, series } = control;
   const [session, setSession] = useState<Session | null>(null);
+  /** what is seldom needed is asked for */
+  const [more, setMore] = useState(false);
   const key = JSON.stringify(box.customData);
   useEffect(() => {
     let isWanted = true;
@@ -224,16 +226,17 @@ export const ControlPanel = ({
         />
         {isRow && numberField("min")}
         {isRow && numberField("max")}
-        {NUMERIC.includes(kind) && numberField("step")}
-        {NUMERIC.includes(kind) && numberField("value")}
-        {(isRow || kind === "value") && (
+        {more && NUMERIC.includes(kind) && numberField("step")}
+        {more && NUMERIC.includes(kind) && numberField("value")}
+        {more && (isRow || kind === "value") && (
           <Field
             label={m.control_unit}
             value={control.unit}
             onChange={(unit) => change({ unit })}
           />
         )}
-        {DISPLAYS.includes(kind) &&
+        {more &&
+          DISPLAYS.includes(kind) &&
           kind !== "graph" &&
           kind !== "stopwatch" &&
           numberField("digits")}
@@ -250,37 +253,39 @@ export const ControlPanel = ({
           />
         )}
       </div>
-      <div>
-        {COLORS.map((color) => (
-          <button
-            key={color}
-            type="button"
-            className="mms-control__color"
-            aria-label={color}
-            aria-pressed={control.color === color}
-            style={{ color }}
-            onClick={() => change({ color })}
-          />
-        ))}
-        {(kind === "toggle" || kind === "checkbox") && (
-          <button
-            type="button"
-            aria-pressed={control.value === true}
-            onClick={() => change({ value: control.value !== true })}
-          >
-            {m.onAtStart}
-          </button>
-        )}
-        {kind === "slider" && (
-          <button
-            type="button"
-            aria-pressed={control.vertical}
-            onClick={() => change({ vertical: !control.vertical })}
-          >
-            {m.vertical}
-          </button>
-        )}
-      </div>
+      {more && (
+        <div>
+          {COLORS.map((color) => (
+            <button
+              key={color}
+              type="button"
+              className="mms-control__color"
+              aria-label={color}
+              aria-pressed={control.color === color}
+              style={{ color }}
+              onClick={() => change({ color })}
+            />
+          ))}
+          {(kind === "toggle" || kind === "checkbox") && (
+            <button
+              type="button"
+              aria-pressed={control.value === true}
+              onClick={() => change({ value: control.value !== true })}
+            >
+              {m.onAtStart}
+            </button>
+          )}
+          {kind === "slider" && (
+            <button
+              type="button"
+              aria-pressed={control.vertical}
+              onClick={() => change({ vertical: !control.vertical })}
+            >
+              {m.vertical}
+            </button>
+          )}
+        </div>
+      )}
       {bindings.map((binding) => (
         <div key={binding.id} className="mms-control__bound">
           <span className={isWrong(binding.id) && "is-wrong"}>
@@ -341,6 +346,13 @@ export const ControlPanel = ({
         >
           {LinkIcon}
           {m.pick}
+        </button>
+        <button
+          type="button"
+          aria-expanded={more}
+          onClick={() => setMore(!more)}
+        >
+          {more ? m.less : m.moreOf}
         </button>
         <button type="button" onClick={() => removeControl(api, box.id)}>
           {m.remove}

@@ -1,18 +1,21 @@
 /**
- * What makes a scene go: laws of motion that are reckoned, an exercise for
- * hands, formulas that only move or draw something, or a page of HTML that
+ * What makes a scene go: laws of motion that are reckoned, steps of an
+ * animation, an exercise for hands, formulas that only move or draw something, or a page of HTML that
  * nothing here knows the inside of. Whoever tests a scene has to know that:
  * a formula that draws a wave is no proof that waves are simulated.
  */
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 
 import { readBehavior } from "../behaviors/model";
+import { readOptics } from "../optics/model";
 import { readRules } from "../physics/rules";
 
-import { controlsOf, physicsOfThings, thingsOf } from "./things";
+import { animatedOf, controlsOf, physicsOfThings, thingsOf } from "./things";
 
 export const MECHANISMS = [
   "native_physics",
+  "native_animation",
+  "native_optics",
   "interactive_exercise",
   "analytical_visualization",
   "html_simulation",
@@ -28,6 +31,10 @@ export type Mechanism = {
   automatic: string[];
   /** pages of HTML, which only a person sees run */
   html: string[];
+  /** what moves by the steps somebody gave it */
+  animated: string[];
+  /** what light comes from, and what it meets */
+  optics: string[];
   /** what can be dragged or tapped */
   exercise: string[];
   controls: number;
@@ -43,6 +50,10 @@ export const mechanismOf = (parts: readonly ExcalidrawElement[]): Mechanism => {
   const bodies = (physicsOfThings(things)?.bodies ?? []).map(
     ({ ids: [id] }) => id,
   );
+  const animated = [...animatedOf(things)];
+  const optics = things
+    .filter((element) => readOptics(element))
+    .map(({ id }) => id);
   const html = parts.filter(isHtml).map(({ id }) => id);
   const exercise = things
     .filter((element) => readBehavior(element))
@@ -50,6 +61,8 @@ export const mechanismOf = (parts: readonly ExcalidrawElement[]): Mechanism => {
   const controls = [...controlsOf(parts).values()];
   const found = [
     bodies.length && "native_physics",
+    animated.length && "native_animation",
+    optics.length && "native_optics",
     exercise.length && "interactive_exercise",
     html.length && "html_simulation",
   ].filter((kind): kind is Mechanism["kind"] => !!kind);
@@ -69,6 +82,8 @@ export const mechanismOf = (parts: readonly ExcalidrawElement[]): Mechanism => {
       (id) => !Object.keys(readRules(byId.get(id)!)).length,
     ),
     html,
+    animated,
+    optics,
     exercise,
     controls: controls.length,
   };

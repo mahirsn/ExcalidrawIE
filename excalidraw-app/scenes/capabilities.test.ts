@@ -20,7 +20,8 @@ describe("what the engine says it can do", () => {
   it("has an experiment for every law of motion it claims", () => {
     expect(
       CAPABILITIES.filter(
-        ({ solver, experimental }) => solver === "rigid_body" && experimental,
+        ({ solver, experimental }) =>
+          ["rigid_body", "ray_tracing"].includes(solver!) && experimental,
       ).map(({ id }) => id),
     ).toEqual([]);
     const ids = CAPABILITIES.map(({ id }) => id);
@@ -30,7 +31,7 @@ describe("what the engine says it can do", () => {
   });
   it("says what isn't there", () => {
     const { mechanisms } = tellCapabilities() as any;
-    expect(mechanisms.find(({ id }: any) => id === "optics").validation).toBe(
+    expect(mechanisms.find(({ id }: any) => id === "wave").validation).toBe(
       "not_implemented",
     );
     expect((tellCapabilities("spring") as any).properties[0].unit).toBe("N/m");

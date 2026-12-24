@@ -19,6 +19,16 @@ export const SPEEDS = [0.1, 0.25, 0.5, 1, 2] as const;
 /** a scene may have as many parts */
 export const MOST_PARTS = 1000;
 
+/** A part of an animation with a name. */
+export type Stage = {
+  /** seconds since the start */
+  at: number;
+  name: string;
+  /** it stops there until somebody goes on */
+  waits: boolean;
+};
+const MOST_STAGES = 40;
+
 export type Definition = {
   v: 1;
   /** the frame it was written for: a copy of that has another id */
@@ -31,6 +41,9 @@ export type Definition = {
   arrows: boolean;
   /** of all that is left to chance */
   seed: number;
+  /** an animation begins again when it is over */
+  loop: boolean;
+  stages: Stage[];
 };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -48,7 +61,20 @@ export const newDefinition = (frame: string): Definition => ({
   trails: false,
   arrows: false,
   seed: 1,
+  loop: false,
+  stages: [],
 });
+
+const readStages = (value: unknown): Stage[] =>
+  (Array.isArray(value) ? value : [])
+    .filter(isRecord)
+    .slice(0, MOST_STAGES)
+    .map(({ at, name, waits }) => ({
+      at: within(at, 0, 3600, 0),
+      name: typeof name === "string" ? name.slice(0, 80) : "",
+      waits: waits === true,
+    }))
+    .sort((a, b) => a.at - b.at);
 
 /** A document may come from anywhere: only what is known here counts. */
 export const readDefinition = ({
@@ -71,6 +97,8 @@ export const readDefinition = ({
     trails: given.trails === true,
     arrows: given.arrows === true,
     seed: Math.round(within(given.seed, 0, 2 ** 31, 1)),
+    loop: given.loop === true,
+    stages: readStages(given.stages),
   };
 };
 
@@ -167,7 +195,7 @@ const renamed = (value: unknown, names: ReadonlyMap<string, string>): unknown =>
       )
     : value;
 
-const REFERRING = ["scene", "behavior", "control"] as const;
+const REFERRING = ["scene", "behavior", "control", "animation"] as const;
 
 /**
  * A copy of a scene is a scene of its own: what its parts say of each other

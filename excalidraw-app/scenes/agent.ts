@@ -322,9 +322,10 @@ export const serveAgents = (api: ExcalidrawImperativeAPI, host: Host) => {
     const { values } = command;
     await catchUp(values.needs);
     if (
-      ["play", "pause", "reset", "step", "set", "press", "defaults"].includes(
-        command.do,
-      ) &&
+      [
+        ...["play", "pause", "reset", "step", "seek"],
+        ...["set", "press", "defaults"],
+      ].includes(command.do) &&
       host.info(sceneOf(values).id)?.trial
     ) {
       throw new Error(
@@ -354,6 +355,16 @@ export const serveAgents = (api: ExcalidrawImperativeAPI, host: Host) => {
       case "step": {
         const { id } = sceneOf(values);
         await host.step(id, numberOf(values.count, 1, 1200, 1));
+        return { ...infoOf(id), state: short(await stateOf(id)) };
+      }
+      case "seek": {
+        const { id } = sceneOf(values);
+        // a moment lies between whole seconds, too
+        const time = Number(values.time);
+        await host.seek(
+          id,
+          Number.isFinite(time) ? Math.min(600, Math.max(0, time)) : 0,
+        );
         return { ...infoOf(id), state: short(await stateOf(id)) };
       }
       case "state": {

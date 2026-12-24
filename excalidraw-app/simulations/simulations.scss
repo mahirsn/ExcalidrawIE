@@ -127,7 +127,14 @@
 
 .excalidraw .mms-sim-dialog {
   .RadioGroup {
+    height: auto;
     margin-bottom: 1rem;
+
+    // for fingers
+    .RadioGroup__choice {
+      min-width: 5rem;
+      height: 2.25rem;
+    }
   }
 
   &__section {

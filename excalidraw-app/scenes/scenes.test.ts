@@ -96,7 +96,12 @@ describe("the definition of a scene", () => {
   it("counts only what it knows", () => {
     const of = (value: unknown) =>
       readDefinition({ type: "frame", id: "f", customData: { scene: value } });
-    expect(of({ v: 1, speed: 1e9, autoplay: "yes", run: "alert(1)" })).toEqual({
+    expect(
+      of({
+        ...{ v: 1, speed: 1e9, autoplay: "yes", run: "alert(1)" },
+        stages: [{ at: 9, name: "b", waits: 1 }, "x", { at: -4, name: 3 }],
+      }),
+    ).toEqual({
       v: 1,
       frame: "f",
       autoplay: false,
@@ -104,6 +109,11 @@ describe("the definition of a scene", () => {
       trails: false,
       arrows: false,
       seed: 1,
+      loop: false,
+      stages: [
+        { at: 0, name: "", waits: false },
+        { at: 9, name: "b", waits: false },
+      ],
     });
     expect(of({ v: 2 })).toBe(null);
     expect(of("no")).toBe(null);

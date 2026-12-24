@@ -7,7 +7,12 @@
  */
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 
+import { createTimeline } from "../animation/timeline";
+import { readBehavior } from "../behaviors/model";
 import { createPlay } from "../behaviors/play";
+import { tellLight } from "../optics/measure";
+import { readOptics } from "../optics/model";
+import { thingsOf as thingsOfLight, trace } from "../optics/trace";
 import { readRules } from "../physics/rules";
 
 import { DISPLAYS, NUMERIC, onStep, shareOf } from "./controls";
@@ -17,7 +22,10 @@ import { findProperty, isKnownProperty } from "./properties";
 import { changed, joined, placeOf as drawnAt } from "./start";
 import { controlsOf, physicsOfThings, thingsOf } from "./things";
 
+import type { Look, Timeline } from "../animation/timeline";
 import type { Play } from "../behaviors/play";
+import type { Amount } from "../optics/model";
+import type { Light, Thing } from "../optics/trace";
 import type { LiveRule, Matrix } from "../physics/engine";
 import type { XY } from "../physics/scene";
 import type { Binding, Control, Now, Place, Value } from "./controls";
@@ -69,6 +77,16 @@ export type Session = {
   set(id: string, value: Value, axis?: "x" | "y"): void;
   /** what is dragged to its place, tapped, or comes step by step */
   readonly play: Play;
+  /** what moves by steps of its own, if anything does */
+  readonly timeline: Timeline | null;
+  /** when all of it is over; never, if more than the animation goes on */
+  readonly end: number;
+  /** its light as it is now; null where nothing has to do with light */
+  light(): { things: Thing[]; light: Light } | null;
+  opacityOf(id: string): number;
+  lookOf(id: string): Look | null;
+  /** Goes to a moment, forward or back. */
+  seek(time: number): void;
   /** Something of that was moved or tapped. */
   played(): void;
   /**
@@ -127,8 +145,25 @@ export const createSession = (
     ...(drawn?.bodies ?? []).flatMap(({ ids }) => ids),
     ...(drawn?.links ?? []).map(({ id }) => id),
     ...(drawn?.grounds ?? []).map(({ id }) => id),
+    ...(drawn?.fluids ?? []).map(({ id }) => id),
   ]);
-  const play = createPlay(things);
+  const timeline = createTimeline(things);
+  const animated = new Set(timeline?.moving.flatMap(({ ids }) => ids));
+  const optical = things.filter((element) => readOptics(element));
+  const isLoose = (element: ExcalidrawElement) =>
+    optical.includes(element) &&
+    !physical.has(element.id) &&
+    !animated.has(element.id);
+  const play = createPlay(things, (element) => {
+    const own = readBehavior(element);
+    // on a bench for light, all can be moved by hand
+    return own || !isLoose(element)
+      ? own
+      : {
+          ...{ drag: true, target: null, step: 1, click: [] },
+          ...{ hidden: false, after: null },
+        };
+  });
   const units = play.units.filter(
     ({ behavior, id }) =>
       behavior ||
@@ -209,6 +244,7 @@ export const createSession = (
   const trailing = new Set<string>();
   const opacity = new Map<string, number>();
   const settings = { speed, lean: 0 };
+  const bent = new Map<string, Partial<Record<Amount, number>>>();
   let isDirty = true;
   let isRestarted = false;
 
@@ -238,7 +274,9 @@ export const createSession = (
     time: () => player.time(),
     potentialOf: (id) => {
       const body = player.motion?.read(id);
-      return body ? Math.hypot(...body.weight) * (lowest - body.at[1]) : 0;
+      return body
+        ? Math.hypot(...body.weight) * (lowest - body.at[1]) + body.stored
+        : 0;
     },
     distanceOf: (id) => ways.get(bodyOf(id)) ?? 0,
     displacementOf: (id) => Math.hypot(...awayOf(id)),
@@ -248,6 +286,10 @@ export const createSession = (
       const body = player.motion?.read(id);
       if (body) {
         return [body.at[0] * 100 - origin[0], body.at[1] * 100 - origin[1]];
+      }
+      const pose = timeline?.pose(id, player.time());
+      if (pose) {
+        return [pose.middle[0] - origin[0], pose.middle[1] - origin[1]];
       }
       const element = byId.get(id);
       const [x, y] = element ? drawnAt(element) : [0, 0];
@@ -261,6 +303,7 @@ export const createSession = (
         (set("y") ?? y + (unit?.dy ?? 0)) - origin[1],
       ];
     },
+    poseOf: (id) => timeline?.pose(id, player.time()) ?? null,
     massOf: (id) => masses.get(bodyOf(id)) ?? 1,
     inPhysics: (id) => physical.has(id),
     begin: (change) => void changes.push(change),
@@ -270,10 +313,66 @@ export const createSession = (
     trails: trailing,
     opacity,
     settings,
+    bent,
+    light: () => lightNow(),
     act: () => {},
     controlValue: (id) => valueOf(id) ?? 0,
     // what is bound to another control is asked for by that one
     setControl: () => {},
+  };
+
+  // ---- where things are, and light ----
+
+  const opacityOf = (id: string) =>
+    (opacity.get(id) ?? 1) * (timeline?.pose(id, player.time())?.opacity ?? 1);
+  const placesNow = () => {
+    settle();
+    const places = new Map<string, Matrix>(begun.matrices);
+    const now = player.places();
+    player.parts.forEach(({ ids }, i) =>
+      ids.forEach((id) =>
+        places.set(id, joined(now[i], begun.matrices.get(id) ?? SAME)),
+      ),
+    );
+    for (const { ids, dx, dy } of units) {
+      if (dx || dy) {
+        ids.forEach((id) =>
+          places.set(id, joined([1, 0, 0, 1, dx, dy], places.get(id) ?? SAME)),
+        );
+      }
+    }
+    for (const { id: own, ids } of timeline?.moving ?? []) {
+      const { matrix } = timeline!.pose(own, player.time())!;
+      ids.forEach((id) =>
+        places.set(id, joined(matrix, places.get(id) ?? SAME)),
+      );
+    }
+    free.forEach((matrix, id) =>
+      places.set(id, joined(matrix, places.get(id) ?? SAME)),
+    );
+    return places;
+  };
+
+  let shone: { key: string; things: Thing[]; light: Light } | null = null;
+  /** Reckoned anew only when something it meets isn't where it was. */
+  const lightNow = () => {
+    if (!optical.length) {
+      return null;
+    }
+    const places = placesNow();
+    const seen = optical.filter(({ id }) => opacityOf(id) > 0);
+    const key = JSON.stringify(
+      seen.map(({ id }) => [id, places.get(id), bent.get(id)]),
+    );
+    if (shone?.key !== key) {
+      const all = thingsOfLight(
+        seen,
+        (id) => places.get(id),
+        (element) => ({ ...readOptics(element)!, ...bent.get(element.id) }),
+      );
+      shone = { key, things: all, light: trace(all) };
+    }
+    return shone;
   };
 
   // ---- formulas ----
@@ -618,8 +717,17 @@ export const createSession = (
             staticFriction: null,
             bounce: 0.4,
             gravity: 9.81,
+            ...{ pulls: 0, charge: 0 },
             stiffness: 20,
             weight: 1,
+            depth: 0.1,
+            resistance: 1,
+            calming: 1,
+            density: begun.elements.find(
+              (one) => one.id === id && readRules(one).behaves === "fluid",
+            )
+              ? 1000
+              : player.motion?.read(id)?.density ?? 10,
           }[rule as "weight"] ??
           (rule === "friction" || rule === "staticFriction" ? null : 0))
     );
@@ -636,6 +744,7 @@ export const createSession = (
     vectors.clear();
     trailing.clear();
     opacity.clear();
+    bent.clear();
     Object.assign(settings, { speed, lean: 0 });
     if (trails) {
       drawn?.bodies.forEach(({ ids: [id] }) => trailing.add(id));
@@ -833,7 +942,42 @@ export const createSession = (
         : [...binding.to.map(({ of }) => of), ...(binding.with ?? [])],
     ),
   );
+  const step = () => {
+    settle();
+    player.tick();
+    after();
+  };
+  const backToStart = () => {
+    settle();
+    player.reset();
+    play.reset();
+    remember();
+    graphs.clear();
+    isDirty = true;
+    settle();
+    takePoints();
+  };
   const session: Session = {
+    light: () => {
+      settle();
+      return lightNow();
+    },
+    timeline,
+    end:
+      timeline && !timeline.endless && !drawn?.bodies.length && !controls.size
+        ? timeline.end
+        : Infinity,
+    opacityOf,
+    lookOf: (id) => timeline?.pose(id, player.time())?.look ?? null,
+    seek: (time) => {
+      const wanted = Math.max(0, Math.round(time / TICK));
+      if (wanted < player.steps()) {
+        backToStart();
+      }
+      while (player.steps() < wanted) {
+        step();
+      }
+    },
     controls,
     context,
     problems,
@@ -842,6 +986,7 @@ export const createSession = (
         .filter(
           (element) =>
             bound.has(element.id) ||
+            animated.has(element.id) ||
             unitOf.has(element.id) ||
             (element.type === "text" &&
               !!element.containerId &&
@@ -901,30 +1046,7 @@ export const createSession = (
       settle();
       return player;
     },
-    places: () => {
-      settle();
-      const places = new Map<string, Matrix>(begun.matrices);
-      const now = player.places();
-      player.parts.forEach(({ ids }, i) =>
-        ids.forEach((id) =>
-          places.set(id, joined(now[i], begun.matrices.get(id) ?? SAME)),
-        ),
-      );
-      for (const { ids, dx, dy } of units) {
-        if (dx || dy) {
-          ids.forEach((id) =>
-            places.set(
-              id,
-              joined([1, 0, 0, 1, dx, dy], places.get(id) ?? SAME),
-            ),
-          );
-        }
-      }
-      free.forEach((matrix, id) =>
-        places.set(id, joined(matrix, places.get(id) ?? SAME)),
-      );
-      return places;
-    },
+    places: placesNow,
     nowOf: (id) => {
       settle();
       const control = controls.get(id)!;
@@ -980,11 +1102,7 @@ export const createSession = (
             }),
       );
     },
-    tick: () => {
-      settle();
-      player.tick();
-      after();
-    },
+    tick: step,
     advance: (seconds) => {
       settle();
       player.advance(seconds * settings.speed, after);
@@ -995,16 +1113,7 @@ export const createSession = (
       isRestarted = false;
       return was;
     },
-    reset: () => {
-      settle();
-      player.reset();
-      play.reset();
-      remember();
-      graphs.clear();
-      isDirty = true;
-      settle();
-      takePoints();
-    },
+    reset: backToStart,
     defaults: () => {
       toUsual();
       grown.clear();
@@ -1023,7 +1132,19 @@ export const createSession = (
       ),
     state: () => {
       settle();
-      return player.state();
+      const shines = lightNow();
+      return {
+        ...player.state(),
+        ...(shines && { light: tellLight(shines.things, shines.light) }),
+        ...(timeline && {
+          animated: timeline.moving.map(({ id }) => {
+            const pose = timeline.pose(id, player.time())!;
+            const { middle, angle, scale } = pose;
+            const [x, y] = middle;
+            return { id, x, y, angle, scale, opacity: pose.opacity };
+          }),
+        }),
+      };
     },
   };
   return session;

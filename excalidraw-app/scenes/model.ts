@@ -45,6 +45,9 @@ export type Definition = {
   loop: boolean;
   /** nothing gets out of the frame: its edges stop things */
   walls: boolean;
+  /** of its charges: the lines of their field, and of equal potential */
+  fieldLines: boolean;
+  potentials: boolean;
   stages: Stage[];
 };
 
@@ -65,6 +68,8 @@ export const newDefinition = (frame: string): Definition => ({
   seed: 1,
   loop: false,
   walls: false,
+  fieldLines: false,
+  potentials: false,
   stages: [],
 });
 
@@ -102,6 +107,8 @@ export const readDefinition = ({
     seed: Math.round(within(given.seed, 0, 2 ** 31, 1)),
     loop: given.loop === true,
     walls: given.walls === true,
+    fieldLines: given.fieldLines === true,
+    potentials: given.potentials === true,
     stages: readStages(given.stages),
   };
 };

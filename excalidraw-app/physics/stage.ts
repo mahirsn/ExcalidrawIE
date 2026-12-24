@@ -201,7 +201,9 @@ export const openStage = async (
     unit: number,
     toView: () => void,
   ) => {
-    const fluid = scene.fluids?.find(({ id }) => id === picked);
+    const fluid = [...(scene.fluids ?? []), ...(scene.fields ?? [])].find(
+      ({ id }) => id === picked,
+    );
     const line =
       fluid?.points ??
       scene.links.find(({ id }) => id === picked)?.path ??
@@ -350,6 +352,7 @@ export const openStage = async (
       lineAt({ ...scene, links: [] }, point, miss) ??
       // a liquid is there all over
       scene.fluids?.find(({ points }) => isWithin(point, points))?.id ??
+      scene.fields?.find(({ points }) => isWithin(point, points))?.id ??
       null
     );
   };

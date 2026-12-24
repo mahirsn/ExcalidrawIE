@@ -19,6 +19,7 @@ import { paintRope } from "../physics/pulley";
 import { takePicture } from "../physics/stage";
 import { setLit } from "../optics/lit";
 import { drawCircuit } from "../circuits/draw";
+import { createFieldDrawer } from "../fields/draw";
 import { paintLight } from "../optics/paint";
 import { thingsOf as thingsOfLight, trace } from "../optics/trace";
 import { overrideRender } from "../renderOverrides";
@@ -128,6 +129,7 @@ type Running = {
   area: Area;
   reaches: ReadonlyMap<string, number>;
   lost: number;
+  drawField: ReturnType<typeof createFieldDrawer>;
   /** a control is held that made it begin anew: it waits for that */
   waits: boolean;
   /** it is measured while it plays */
@@ -424,6 +426,7 @@ export const openHost = (
         ]),
       ),
       lost: 0,
+      drawField: createFieldDrawer(),
       trial: null,
     };
   };
@@ -772,6 +775,17 @@ export const openHost = (
     const shines = session.light();
     if (shines) {
       paintLight(painter, shines.things, shines.light, unit, dark);
+    }
+    if (session.context.motion) {
+      paintShapes(
+        painter,
+        scene.drawField(
+          session.context.motion.fields(),
+          scene.area,
+          scene.definition,
+        ),
+        dark,
+      );
     }
     if (session.circuit) {
       paintShapes(painter, drawCircuit(session.circuit.view()), dark);

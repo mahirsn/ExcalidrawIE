@@ -8,6 +8,8 @@ import { readRules } from "./rules";
 
 import type { Rules } from "./rules";
 
+/** T, that turns what a tap charges on a sheet of a few metres */
+export const STRONG = 100_000;
 const OIL = "#ffec99";
 const WATER = "#a5d8ff";
 const MERCURY = "#ced4da";
@@ -20,6 +22,15 @@ export const setRules = <T extends ExcalidrawElement>(
   given: Rules,
 ): T => {
   const rules = { ...readRules(element), ...given };
+  if (
+    given.behaves === "field" &&
+    !rules.magnetic &&
+    !rules.electricX &&
+    !rules.electricY
+  ) {
+    // one that is nothing would seem to be broken
+    rules.magnetic = STRONG;
+  }
   const { backgroundColor } = element;
   // a liquid is seen to be one, unless somebody gave it a color of their own
   const isPlain =

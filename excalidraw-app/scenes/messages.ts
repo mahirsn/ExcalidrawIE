@@ -15,6 +15,8 @@ const en = {
   trails: "Trails",
   arrows: "Speeds of things",
   walls: "Walls at the edges",
+  fieldLines: "Field lines",
+  potentials: "Equal potential",
   lost: "Something left: add walls",
   lostHint: "The edges of the simulation stop things, and it starts again.",
   autoplay: "Play when it is opened",
@@ -95,6 +97,8 @@ const tr: SceneMessages = {
   trails: "İzler",
   arrows: "Hız okları",
   walls: "Kenarlarda duvar",
+  fieldLines: "Alan çizgileri",
+  potentials: "Eş potansiyel",
   lost: "Dışarı çıkan var: duvar koy",
   lostHint:
     "Simülasyonun kenarları cisimleri durdurur, simülasyon baştan başlar.",

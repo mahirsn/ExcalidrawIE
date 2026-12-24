@@ -1,9 +1,14 @@
 /** How one thing of a scene behaves: what it is, how heavy, how bouncy. */
 import { DENSITY } from "./materials";
+import { STRONG } from "./setRules";
 
 import type { Messages } from "./messages";
 import type { Rules } from "./rules";
 import type { Scene } from "./scene";
+
+/** µC and V/m, that do about as much as weight does */
+const CHARGED = 50;
+const PUSHING = 400_000;
 
 /** what can be set by a tap; the rest is told by numbers */
 type Rule =
@@ -16,7 +21,10 @@ type Rule =
   | "gravity"
   | "motorSpeed"
   | "hingeFriction"
-  | "teeth";
+  | "teeth"
+  | "charge"
+  | "magnetic"
+  | "electricY";
 type Row = {
   rule: Rule;
   now: Rules[keyof Rules];
@@ -48,6 +56,7 @@ const rowsOf = (scene: Scene, id: string, m: Messages): Row[] => {
     [m.stays, "stays"],
     [m.fluid, "fluid"],
     [m.hinge, "hinge"],
+    [m.field, "field"],
   ];
   const pin = scene.pins?.find((one) => one.id === id);
   if (pin) {
@@ -94,6 +103,37 @@ const rowsOf = (scene: Scene, id: string, m: Messages): Row[] => {
       },
     ];
   }
+  const zone = scene.fields?.find((one) => one.id === id);
+  if (zone) {
+    const { magnetic = 0, electricY = 0 } = zone.rules;
+    return [
+      { rule: "behaves", now: "field", choices: asShape },
+      {
+        ...{ rule: "magnetic", now: magnetic },
+        choices: [
+          [m.none, 0],
+          [m.out, STRONG],
+          [m.into, -STRONG],
+        ],
+      },
+      {
+        ...{ rule: "electricY", now: electricY },
+        choices: [
+          [m.none, 0],
+          [m.up, PUSHING],
+          [m.down, -PUSHING],
+        ],
+      },
+    ];
+  }
+  const charge = (rules: Rules): Row => ({
+    ...{ rule: "charge", now: rules.charge ?? 0 },
+    choices: [
+      [m.negative, -CHARGED],
+      [m.none, 0],
+      [m.positive, CHARGED],
+    ],
+  });
   const body = scene.bodies.find(({ ids }) => ids[0] === id);
   if (body) {
     const { rules } = body;
@@ -135,6 +175,7 @@ const rowsOf = (scene: Scene, id: string, m: Messages): Row[] => {
           },
       bounce(rules, hangs ? 1 : 0.4),
       friction(rules),
+      charge(rules),
       // two that touch turn each other: as many teeth as fit around it
       ...(body.radius !== null &&
       scene.pins?.some((one) => one.body === index && one.on === null)
@@ -207,6 +248,7 @@ const rowsOf = (scene: Scene, id: string, m: Messages): Row[] => {
       : []),
     bounce(ground.rules, 0),
     friction(ground.rules),
+    ...(ground.shape ? [charge(ground.rules)] : []),
   ];
 };
 

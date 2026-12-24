@@ -155,6 +155,13 @@ const isLine = ({ elements }: Context, id: string) => {
 };
 const isFluid = ({ physics }: Context, id: string) =>
   !!physics?.fluids?.some((one) => one.id === id);
+const isZone = ({ physics }: Context, id: string) =>
+  !!physics?.fields?.some((one) => one.id === id);
+/** What can feel a field, where there is one. */
+const isInField = (context: Context, id: string) =>
+  isSurface(context, id) &&
+  (!!context.physics?.fields?.length ||
+    [...context.elements.values()].some((one) => readRules(one).charge));
 const isHinge = ({ physics }: Context, id: string) =>
   !!physics?.pins?.some((one) => one.id === id);
 const isScene = (_: Context, id: string) => id === "scene";
@@ -356,6 +363,35 @@ const waveAt = (
   ...{ min, max, step: 0, live: true, controls: SHOWS },
   usual: () => 0,
   read: ({ waves }, own) => (waves && read(waves, own)) ?? NaN,
+});
+
+/** What is where a thing is, by all others: its own charge doesn't count. */
+const felt = (
+  id: string,
+  name: Name,
+  unit: string,
+  of: (there: ReturnType<Motion["fieldOver"]>) => number,
+  [min, max]: readonly [number, number],
+): Property => ({
+  ...named({ ...{ id, name, group: "measure", unit }, isOf: isInField }),
+  type: "number",
+  ...{ min, max, step: 0, live: true, controls: SHOWS },
+  usual: () => 0,
+  read: ({ motion, physics }, own) => {
+    const body = motion?.read(own);
+    const ground = physics?.grounds.find((one) => one.id === own);
+    if (!motion || (!body && !ground)) {
+      return NaN;
+    }
+    const [xs, ys] = [0, 1].map((i) =>
+      (ground?.points ?? []).map((point) => point[i]),
+    );
+    const at = body?.at ?? [
+      (Math.min(...xs) + Math.max(...xs)) / 200,
+      (Math.min(...ys) + Math.max(...ys)) / 200,
+    ];
+    return of(motion.fieldOver(at as [number, number], own));
+  },
 });
 
 const partOf = ({ elements }: Context, id: string) => {
@@ -728,6 +764,33 @@ export const PROPERTIES: Property[] = [
     50,
   ),
   rule("charge", ["Yük", "Charge"], "µC", 0, isSurface, 0.1, 50),
+  rule(
+    "magnetic",
+    ["Manyetik alan (sayfadan dışarı)", "Magnetic field (out of the page)"],
+    "T",
+    0,
+    isZone,
+    1,
+    100,
+  ),
+  rule(
+    "electricX",
+    ["Elektrik alan, yatay", "Electric field across"],
+    "V/m",
+    0,
+    isZone,
+    1,
+    100,
+  ),
+  rule(
+    "electricY",
+    ["Elektrik alan, yukarı", "Electric field up"],
+    "V/m",
+    0,
+    isZone,
+    1,
+    100,
+  ),
   rule("torque", ["Tork", "Torque"], "N·m", 0, isBody, 0.1, 100),
   rule(
     "motorSpeed",
@@ -994,6 +1057,27 @@ export const PROPERTIES: Property[] = [
     "N",
     ({ pulled }) => long(pulled),
     [0, 100],
+  ),
+  felt(
+    "fieldNow",
+    ["Bulunduğu yerdeki E", "Electric field where it is"],
+    "V/m",
+    ({ electric }) => long(electric),
+    [0, 100_000],
+  ),
+  felt(
+    "voltNow",
+    ["Bulunduğu yerin potansiyeli", "Potential where it is"],
+    "V",
+    ({ potential }) => potential,
+    [-100_000, 100_000],
+  ),
+  felt(
+    "magneticNow",
+    ["Bulunduğu yerdeki B", "Magnetic field where it is"],
+    "T",
+    ({ magnetic }) => magnetic,
+    [-100, 100],
   ),
   measured("distance", ["Alınan yol", "Distance gone"], "m", (_, context, id) =>
     context.distanceOf(id),

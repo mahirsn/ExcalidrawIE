@@ -113,6 +113,8 @@ describe("the definition of a scene", () => {
       seed: 1,
       loop: false,
       walls: false,
+      fieldLines: false,
+      potentials: false,
       stages: [
         { at: 0, name: "", waits: false },
         { at: 9, name: "b", waits: false },

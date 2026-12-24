@@ -7,10 +7,12 @@ import { GEARS } from "./sampleOfGears";
 import { CIRCUIT } from "./sampleOfCircuit";
 import { STRING } from "./sampleOfString";
 import { SLITS } from "./sampleOfWaves";
+import { CHARGES, LORENTZ } from "./samplesOfFields";
 import { LENS, PRISM, REFRACTION } from "./samplesOfLight";
 import { REPLICATION, TRANSCRIPTION, TRANSLATION } from "./samplesOfLife";
 
 import type { Control } from "./controls";
+import type { Definition } from "./model";
 
 export type SampleThing = {
   id: string;
@@ -49,6 +51,10 @@ export type Sample = {
   name: { en: string; tr: string };
   width: number;
   height: number;
+  /** what is set of the scene, see model.ts */
+  scene?: Partial<
+    Pick<Definition, "trails" | "arrows" | "fieldLines" | "potentials">
+  >;
   /** the parts of its animation */
   stages?: readonly { at: number; name: string }[];
   things: readonly SampleThing[];
@@ -606,6 +612,8 @@ export const SCENE_SAMPLES: readonly Sample[] = [
   SLITS,
   STRING,
   CIRCUIT,
+  LORENTZ,
+  CHARGES,
   LENS,
   REFRACTION,
   PRISM,

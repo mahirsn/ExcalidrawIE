@@ -49,6 +49,8 @@ export type Validation = {
 };
 
 const G = 9.81;
+/** N·m²/C², for charges in µC */
+const COULOMB = 8987.5517923;
 const rad = (degrees: number) => (degrees * Math.PI) / 180;
 
 const thing = (
@@ -586,6 +588,94 @@ const CIRCUITS = (() => {
         ],
       };
     })(),
+  ] as Experiment[];
+})();
+
+/** a charge of 0.1 C/kg, in a zone that is wide enough */
+const FIELDS = (() => {
+  const [magnetic, w] = [20, 2];
+  const zone = (rules: Record<string, unknown>) =>
+    block("zone", [0, 0], { behaves: "field", ...rules });
+  const wide = (rules: Record<string, unknown>) => ({
+    ...zone(rules),
+    ...{ x: -5000, y: -5000, width: 10_000, height: 10_000 },
+  });
+  const grain = { gravity: 0, mass: 0.01, charge: 1000 };
+  const near = COULOMB * 5;
+  return [
+    {
+      ...{ id: "circle_in_field", mechanism: "field" },
+      title: {
+        en: "A charge goes round in a magnetic field",
+        tr: "Manyetik alanda çember çizen yük",
+      },
+      formula: "r = m·v/(q·B), ω = q·B/m",
+      parts: [
+        wide({ magnetic }),
+        ball("grain", [0, 0], { ...grain, speedX: 1 }),
+      ],
+      seconds: 3,
+      expect: [
+        says("grain", "x", Math.PI / 4, 50, 0.005),
+        says("grain", "y", Math.PI / 4, 50, 0.005),
+        says("grain", "y", Math.PI / 2, 100, 0.005),
+        says("grain", "speed", 3, 1, 1e-6),
+      ],
+    },
+    {
+      ...{ id: "crossed_fields", mechanism: "field" },
+      title: {
+        en: "From rest in crossed fields",
+        tr: "Dik elektrik ve manyetik alanda durgun yük",
+      },
+      formula: "x = (E/B)·(t − sin(ωt)/ω), y = (E/(B·ω))·(1 − cos(ωt))",
+      parts: [wide({ magnetic, electricY: 20 }), ball("grain", [0, 0], grain)],
+      seconds: 3,
+      expect: [
+        says("grain", "x", 1.5, 100 * (1.5 - Math.sin(1.5 * w) / w), 0.01),
+        says("grain", "y", 1.5, (-100 / w) * (1 - Math.cos(1.5 * w)), 0.01),
+        says("grain", "x", 3, 100 * (3 - Math.sin(3 * w) / w), 0.01),
+      ],
+    },
+    {
+      ...{ id: "deflected", mechanism: "field" },
+      title: {
+        en: "Bent between two plates",
+        tr: "Levhalar arasında sapan yük",
+      },
+      formula: "x = v·t, y = q·E·t²/(2·m)",
+      parts: [
+        wide({ electricY: 10 }),
+        ball("grain", [0, 0], { ...grain, speedX: 2 }),
+      ],
+      seconds: 1,
+      expect: [
+        says("grain", "x", 1, 200, 0.005),
+        says("grain", "vy", 1, 1, 0.001),
+        says("grain", "y", 1, -50, 0.01),
+      ],
+    },
+    {
+      ...{ id: "field_of_dipole", mechanism: "field" },
+      title: {
+        en: "Field and potential of two charges",
+        tr: "İki yükün alanı ve potansiyeli",
+      },
+      formula: "E = Σ k·q/r², V = Σ k·q/r",
+      parts: [
+        ball("plus", [-100, 0], { ...STAYS, charge: 5 }),
+        ball("minus", [100, 0], { ...STAYS, charge: -5 }),
+        ball("middle", [0, 0], { gravity: 0 }, 5),
+        ball("beside", [50, 0], { gravity: 0 }, 5),
+      ],
+      seconds: 0.1,
+      expect: [
+        says("middle", "fieldNow", 0, 2 * near, 1e-6),
+        says("middle", "voltNow", 0, 0, 1e-6),
+        says("beside", "fieldNow", 0, near * (1 / 1.5 ** 2 + 4), 1e-6),
+        says("beside", "voltNow", 0, near * (1 / 1.5 - 2), 1e-6),
+      ],
+    },
   ] as Experiment[];
 })();
 
@@ -1310,6 +1400,7 @@ export const EXPERIMENTS: readonly Experiment[] = [
   },
   ...STRINGS,
   ...CIRCUITS,
+  ...FIELDS,
   {
     id: "shallow_water",
     mechanism: "wave",

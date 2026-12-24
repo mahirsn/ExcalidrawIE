@@ -83,6 +83,7 @@ export const canConvert = (elements: Elements, selected: Selection) => {
       physics.links.length +
         physics.grounds.length +
         (physics.fluids?.length ?? 0) +
+        (physics.fields?.length ?? 0) +
         (physics.pins?.length ?? 0) >
         0) ||
     // which of them holds the other can be said once it is a scene

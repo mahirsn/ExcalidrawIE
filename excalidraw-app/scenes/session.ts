@@ -170,6 +170,7 @@ export const createSession = (
     ...(drawn?.links ?? []).map(({ id }) => id),
     ...(drawn?.grounds ?? []).map(({ id }) => id),
     ...(drawn?.fluids ?? []).map(({ id }) => id),
+    ...(drawn?.fields ?? []).map(({ id }) => id),
     ...(drawn?.pins ?? []).map(({ id }) => id),
   ]);
   const timeline = createTimeline(things);
@@ -802,6 +803,7 @@ export const createSession = (
             bounce: 0.4,
             gravity: 9.81,
             ...{ pulls: 0, charge: 0 },
+            ...{ magnetic: 0, electricX: 0, electricY: 0 },
             stiffness: 20,
             weight: 1,
             depth: 0.1,

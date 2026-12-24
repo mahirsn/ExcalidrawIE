@@ -23,6 +23,7 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { useHostSlot } from "../hostSlot";
 import { usePhysicsMessages } from "../physics/messages";
 import { RulesPanel } from "../physics/RulesPanel";
+import { readRules } from "../physics/rules";
 import { setRules } from "../physics/setRules";
 import { pauseIcon, playIcon } from "../simulations/icons";
 import {
@@ -262,7 +263,16 @@ const SceneBar = ({
           </div>
           {(info.length
             ? (["loop", "autoplay"] as const)
-            : (["trails", "arrows", "walls", "autoplay"] as const)
+            : ([
+                ...(["trails", "arrows", "walls"] as const),
+                // only where there is something to see
+                ...(partsOf(api.getSceneElements(), id).some(
+                  (part) => readRules(part).charge,
+                )
+                  ? (["fieldLines", "potentials"] as const)
+                  : []),
+                "autoplay",
+              ] as const)
           ).map((what) => (
             <button
               key={what}

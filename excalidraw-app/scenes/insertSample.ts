@@ -125,6 +125,7 @@ export const insertSample = (
     height,
     things,
     stages = [],
+    scene,
   } = isTurkish ? sample : inEnglish(sample);
   const { scrollX, scrollY, zoom, ...state } = api.getAppState();
   const [x, y] = freePlace(
@@ -187,7 +188,7 @@ export const insertSample = (
   });
   const own = {
     ...frame,
-    customData: { scene: { ...newDefinition(frame.id), stages } },
+    customData: { scene: { ...newDefinition(frame.id), ...scene, stages } },
   } as ExcalidrawElement;
   api.updateScene({
     elements: [

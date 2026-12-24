@@ -62,6 +62,16 @@ export const IN_ENGLISH: Readonly<Record<string, string>> = {
   "Anahtarlara dokun:\naçılıp kapanırlar.":
     "Tap the switches\nto open or close them.",
 
+  // charges
+  "Manyetik alan": "Magnetic field",
+  "Elektrik alan, yukarı": "Electric field up",
+  Hızı: "Its speed",
+  "Kinetik enerji": "Kinetic energy",
+  "1. yük": "Charge 1",
+  "2. yük": "Charge 2",
+  "2. yükün yerindeki E": "E at charge 2",
+  "2. yükün yerindeki V": "V at charge 2",
+
   // waves
   "Dalga alanı": "Wave field",
   "Genlik A": "Amplitude A",

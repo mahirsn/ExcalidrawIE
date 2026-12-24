@@ -17,7 +17,10 @@ import {
   World,
 } from "../pages/planck";
 
-import { across, cutOut, middleOf, roundOutline } from "./fluid";
+import { fieldAt, potentialAt } from "../fields/electric";
+import { throughField } from "../fields/magnetic";
+
+import { across, cutOut, isWithin, middleOf, roundOutline } from "./fluid";
 import { between } from "./mutual";
 import { DENSITY } from "./materials";
 import { DEPTH } from "./rules";
@@ -94,6 +97,18 @@ export type Reading = {
   pulled: XY;
   stored: number;
 };
+/** A zone as it is set just now: m, T out of the page, V/m with y down. */
+export type ZoneNow = {
+  id: string;
+  outline: readonly Point[];
+  magnetic: number;
+  electric: XY;
+};
+/** Charges in µC where they are now, in m. */
+export type FieldsNow = {
+  charges: { ids: readonly string[]; at: XY; charge: number }[];
+  zones: ZoneNow[];
+};
 /** What may change while it moves; anything else needs a new start. */
 export type LiveRule =
   | "mass"
@@ -115,6 +130,9 @@ export type LiveRule =
   | "torque"
   | "pulls"
   | "charge"
+  | "magnetic"
+  | "electricX"
+  | "electricY"
   | "speedX"
   | "speedY"
   | "spin"
@@ -146,6 +164,12 @@ export type Motion = {
   read(id: string): Reading | null;
   /** How long a rod, rope or spring is, in metres, and what pulls in it. */
   readLink(id: string): { length: number; force: number } | null;
+  fields(): FieldsNow;
+  /** At a place in m: V/m with y down, V and T; without the charge of `id`. */
+  fieldOver(
+    at: XY,
+    id?: string,
+  ): { electric: XY; potential: number; magnetic: number };
   /** Of a hinge: how far it turned, how fast it turns, and its torque. */
   readPin(id: string): Pinned | null;
   /** The worst of all links: how far apart what should hold is, in metres. */
@@ -677,6 +701,32 @@ export const createMotion = (scene: Scene, fine = 1): Motion => {
     });
   };
 
+  // ---- zones with a field ----
+
+  const zones = (scene.fields ?? []).map(({ id, points, rules }) => ({
+    ...{ id, rules },
+    outline: points.map(([x, y]): Point => [x / METRE, y / METRE]),
+  }));
+  /** as they were set last */
+  let set = zones.map(({ rules }) => ({ ...rules }));
+  const zonesNow = () =>
+    zones.map(({ id, outline }, i): ZoneNow => {
+      const { magnetic = 0, electricX = 0, electricY = 0 } = set[i];
+      return { id, outline, magnetic, electric: [electricX, -electricY] };
+    });
+  /** Where zones lie on each other, their fields add up. */
+  const zoneAt = (at: XY) => {
+    const found = { magnetic: 0, electric: [0, 0] as [number, number] };
+    for (const { outline, magnetic, electric } of zonesNow()) {
+      if (isWithin([at[0], at[1]], outline as Point[])) {
+        found.magnetic += magnetic;
+        found.electric[0] += electric[0];
+        found.electric[1] += electric[1];
+      }
+    }
+    return found;
+  };
+
   // ---- from afar ----
 
   const grounds = scene.grounds.map(({ id, points }) => {
@@ -686,20 +736,21 @@ export const createMotion = (scene: Scene, fine = 1): Motion => {
     );
     return { id, at: [middle[0], middle[1]] as XY };
   });
+  const farActing = () => [
+    ...now.made.map((body, i) => {
+      const { x, y } = body.getPosition();
+      const { pulls = 0, charge = 0 } = now.rulesAt(i);
+      const at: XY = [x, y];
+      return { at, mass: body.getMass(), pulls, charge, moves: true };
+    }),
+    ...grounds.map(({ id, at }) => {
+      const { pulls = 0, charge = 0 } =
+        now.rulesOf.get(now.groundOf.get(id)!) ?? {};
+      return { at, mass: 0, pulls, charge, moves: false };
+    }),
+  ];
   const mutual = () => {
-    const all = [
-      ...now.made.map((body, i) => {
-        const { x, y } = body.getPosition();
-        const { pulls = 0, charge = 0 } = now.rulesAt(i);
-        const at: XY = [x, y];
-        return { at, mass: body.getMass(), pulls, charge, moves: true };
-      }),
-      ...grounds.map(({ id, at }) => {
-        const { pulls = 0, charge = 0 } =
-          now.rulesOf.get(now.groundOf.get(id)!) ?? {};
-        return { at, mass: 0, pulls, charge, moves: false };
-      }),
-    ];
+    const all = farActing();
     return all.some(({ pulls, charge }) => pulls || charge)
       ? between(all)
       : null;
@@ -711,6 +762,28 @@ export const createMotion = (scene: Scene, fine = 1): Motion => {
         now.made[i].applyForceToCenter(new Vec2(...force));
       }
     });
+    if (zones.length) {
+      now.made.forEach((body, i) => {
+        const { charge } = now.rulesAt(i);
+        if (!charge || !body.isActive()) {
+          return;
+        }
+        const { x, y } = body.getPosition();
+        const { magnetic, electric } = zoneAt([x, y]);
+        if (magnetic || electric[0] || electric[1]) {
+          const speed = body.getLinearVelocity();
+          body.setLinearVelocity(
+            new Vec2(
+              ...throughField(
+                [speed.x, speed.y],
+                charge / body.getMass(),
+                ...([electric, magnetic, step] as const),
+              ),
+            ),
+          );
+        }
+      });
+    }
     if (fluids.length) {
       now.made.forEach((body, i) => body.isActive() && float(body, i));
     }
@@ -842,6 +915,18 @@ export const createMotion = (scene: Scene, fine = 1): Motion => {
         liquid[fluid][rule] = value === null ? undefined : Number(value);
         return true;
       }
+      const zone = zones.findIndex((one) => one.id === id);
+      if (zone >= 0) {
+        if (
+          rule !== "magnetic" &&
+          rule !== "electricX" &&
+          rule !== "electricY"
+        ) {
+          return false;
+        }
+        set[zone][rule] = value === null ? undefined : Number(value);
+        return true;
+      }
       const index = indexOf(id);
       const fixture =
         index < 0
@@ -969,6 +1054,33 @@ export const createMotion = (scene: Scene, fine = 1): Motion => {
           .length(),
       };
     },
+    fields: () => {
+      const ids = [
+        ...scene.bodies.map((body) => body.ids),
+        ...grounds.map(({ id }) => [id]),
+      ];
+      return {
+        charges: farActing().flatMap(({ at, charge }, i) =>
+          charge ? [{ ids: ids[i], at, charge }] : [],
+        ),
+        zones: zonesNow(),
+      };
+    },
+    fieldOver: (at, id) => {
+      const own = id === undefined ? -1 : indexOf(id);
+      const ground = grounds.findIndex((one) => one.id === id);
+      const mine = own >= 0 ? own : ground >= 0 ? now.made.length + ground : -1;
+      const others = farActing().filter(
+        ({ charge }, i) => charge && i !== mine,
+      );
+      const zone = zoneAt(at);
+      const [x, y] = fieldAt(others, at);
+      return {
+        electric: [x + zone.electric[0], y + zone.electric[1]],
+        potential: potentialAt(others, at),
+        magnetic: zone.magnetic,
+      };
+    },
     readPin: (id) => {
       const joint = now.pinned[pinOf(id)]?.joint;
       return joint
@@ -1069,6 +1181,7 @@ export const createMotion = (scene: Scene, fine = 1): Motion => {
       ticked = 0;
       gained = scene.bodies.map(() => new Vec2());
       liquid = fluids.map(({ rules }) => ({ ...rules }));
+      set = zones.map(({ rules }) => ({ ...rules }));
       lifted = scene.bodies.map(() => ({ up: new Vec2(), under: 0 }));
     },
   };

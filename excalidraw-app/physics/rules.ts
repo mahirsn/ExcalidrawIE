@@ -12,6 +12,7 @@ const BEHAVIOURS = [
   "rope",
   "fluid",
   "hinge",
+  "field",
 ] as const;
 /** how far what is drawn goes into the page, in metres, when nobody says it */
 export const DEPTH = 0.1;
@@ -61,6 +62,14 @@ export const LIMITS = {
   pulls: [0, 100_000],
   /** in µC: like ones push each other, others pull */
   charge: [-1000, 1000],
+  /**
+   * of a zone that is a field, for the charges in it: T out of the page, or
+   * into it if negative, and V/m to the right and up. Charges the size of a
+   * drawing need far more than a real magnet has
+   */
+  magnetic: [-1_000_000, 1_000_000],
+  electricX: [-10_000_000, 10_000_000],
+  electricY: [-10_000_000, 10_000_000],
   /** at the start: to the right and up in m/s, and turning in rad/s */
   speedX: [-100, 100],
   speedY: [-100, 100],

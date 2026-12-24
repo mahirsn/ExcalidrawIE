@@ -64,6 +64,8 @@ export type Scene = {
   links: Link[];
   grounds: Ground[];
   fluids?: Fluid[];
+  /** zones with a field for the charges in them */
+  fields?: Fluid[];
 };
 
 /** shorter, in units of the drawing, it is no rod */
@@ -434,6 +436,7 @@ export const findScene = (
   const bodies: Body[] = [];
   const grounds: Ground[] = [];
   const fluids: Fluid[] = [];
+  const fields: Fluid[] = [];
   const hinges: { id: string; at: XY; rules: Rules }[] = [];
   const paths: { id: string; path: XY[]; stays: boolean; rules: Rules }[] = [];
   const arms = armsOf(chosen);
@@ -447,6 +450,8 @@ export const findScene = (
       hinges.push({ id: element.id, at: body.middle, rules });
     } else if (body && behaves === "fluid") {
       fluids.push({ id: element.id, points: edgeOf(body), rules });
+    } else if (body && behaves === "field") {
+      fields.push({ id: element.id, points: edgeOf(body), rules });
     } else if (
       body &&
       (stays || (behaves !== "moves" && isFlat(element) && !arms.has(element)))
@@ -517,11 +522,13 @@ export const findScene = (
       links.length ||
       grounds.length ||
       fluids.length ||
+      fields.length ||
       pins.length ||
       areStacked(bodies))
     ? {
         ...{ bodies, links, grounds },
         ...(fluids.length && { fluids }),
+        ...(fields.length && { fields }),
         ...(pins.length && { pins }),
         ...(gears.length && { gears }),
       }
@@ -564,7 +571,7 @@ const gearsOf = (pins: readonly Pin[], bodies: readonly Body[]) => {
 
 /** What is at a place, or within `miss` of it, as it was drawn. */
 export const lineAt = (
-  { links, grounds, fluids = [] }: Scene,
+  { links, grounds, fluids = [], fields = [] }: Scene,
   point: XY,
   miss: number,
 ): string | null => {
@@ -573,7 +580,7 @@ export const lineAt = (
       id,
       path: closed ? [...points, points[0]] : points,
     })),
-    ...fluids.map(({ id, points }) => ({
+    ...[...fluids, ...fields].map(({ id, points }) => ({
       id,
       path: [...points, points[0]],
     })),

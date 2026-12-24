@@ -247,7 +247,7 @@ export const CAPABILITIES: readonly Capability[] = [
       limitations: [
         "Point masses and point charges in their middles, by 1/r²; nearer than 5 cm it grows no more.",
         "For orbits set gravity to 0. `pulls` is G·M: what has none doesn't move the others.",
-        "Charges don't move within a body, and no magnetic field is reckoned.",
+        "Charges don't move within a body, and moving ones make no magnetic field: see `field` for one that is given.",
       ],
     },
   ),
@@ -366,6 +366,30 @@ export const CAPABILITIES: readonly Capability[] = [
     },
   ),
   there(
+    "field",
+    {
+      en: "Electric and magnetic fields",
+      tr: "Elektrik ve manyetik alanlar",
+    },
+    {
+      elements: [
+        "rectangle, diamond or ellipse with behaves: field, for a field that is the same all over it",
+        "things with `charge`, for the field they make",
+      ],
+      properties: ["magnetic", "electricX", "electricY", "charge"],
+      measurements: ["fieldNow", "voltNow", "magneticNow"],
+      interactions: ["`fieldLines` and `potentials` of a scene draw them"],
+      limitations: [
+        "F = q·(E + v×B) on the middle of a body, turned exactly in each step, so a magnetic field never gives energy. A zone ends at once at its edge.",
+        "`magnetic` is positive out of the page: a positive charge then goes round clockwise. r = m·v/(q·B), so what is as large as a drawing needs far more tesla than any real magnet, or little mass and much charge.",
+        "`potential` and `energy` of a body leave out what a zone would add; `voltNow` is that of charges alone.",
+        "Lines are those of point charges in space, cut by the page; how many there are goes with the charge, how dense they lie is no measure.",
+        "At least one thing of the scene has to be a body that moves. To keep a charge where a hand puts it, give it gravity 0, mass 10 and drag 1000.",
+        "No waves, no radiation, no relativity, and no field of currents or magnets.",
+      ],
+    },
+  ),
+  there(
     "circuit",
     { en: "Electric circuits", tr: "Elektrik devreleri" },
     {
@@ -458,16 +482,10 @@ export const CAPABILITIES: readonly Capability[] = [
     "A material is only its density, friction and bounce so far.",
   ),
   planned(
-    "electric_field",
-    "Field lines of charges",
-    "Yüklerin alan çizgileri",
-    "Only the forces between charges, see `attraction`.",
-  ),
-  planned(
     "magnetism",
-    "Magnets and induction",
-    "Mıknatıs ve indüksiyon",
-    "No solver.",
+    "Magnets, coils and induction",
+    "Mıknatıs, bobin ve indüksiyon",
+    "Only a given field that charges go through, see `field`.",
   ),
   planned("thermodynamics", "Heat and gases", "Isı ve gazlar", "No solver."),
 ];

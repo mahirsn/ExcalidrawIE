@@ -21,6 +21,8 @@ import { setLit } from "../optics/lit";
 import { drawCircuit } from "../circuits/draw";
 import { createFieldDrawer } from "../fields/draw";
 import { drawGas } from "../gas/draw";
+import { drawHeat } from "../heat/draw";
+import { AIR } from "../heat/scene";
 import { paintLight } from "../optics/paint";
 import { thingsOf as thingsOfLight, trace } from "../optics/trace";
 import { overrideRender } from "../renderOverrides";
@@ -723,6 +725,7 @@ export const openHost = (
           path,
           session.context.elements.get(ids[0])!,
           (color) => (dark ? applyDarkModeFilter(color) : color),
+          rope?.nails,
         );
         return;
       }
@@ -792,6 +795,9 @@ export const openHost = (
         ),
         dark,
       );
+    }
+    if (session.warmth) {
+      paintShapes(painter, drawHeat(session.warmth.view(), AIR), dark);
     }
     if (session.gases) {
       paintShapes(painter, drawGas(session.gases.view()), dark);

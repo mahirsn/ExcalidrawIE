@@ -80,6 +80,8 @@ export const paintRope = (
   points: readonly XY[],
   { type, strokeColor, strokeWidth, opacity }: ExcalidrawElement,
   inTheme: (color: string) => string,
+  /** where it is fixed to the page */
+  nails: readonly XY[] = [],
 ) => {
   const before = painter.globalAlpha;
   painter.globalAlpha = (before * opacity) / 100;
@@ -89,5 +91,11 @@ export const paintRope = (
   painter.beginPath();
   points.forEach(([x, y]) => painter.lineTo(x, y));
   painter.stroke();
+  painter.fillStyle = painter.strokeStyle;
+  for (const [x, y] of nails) {
+    painter.beginPath();
+    painter.arc(x, y, 3 + 1.5 * strokeWidth, 0, 2 * Math.PI);
+    painter.fill();
+  }
   painter.globalAlpha = before;
 };

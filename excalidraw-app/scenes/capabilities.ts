@@ -22,6 +22,7 @@ export type Capability = {
     | "wave_equation"
     | "circuit"
     | "molecular_dynamics"
+    | "enthalpy"
     | "formula"
     | "interaction"
     | "sandbox"
@@ -130,7 +131,7 @@ export const CAPABILITIES: readonly Capability[] = [
     "rod",
     { en: "Rods that turn freely", tr: "Serbest dönen çubuklar" },
     {
-      elements: ["line whose end points at a body"],
+      elements: ["line from one body to another, or to what stays"],
       properties: ["length", "tilt", "direction"],
       measurements: ["linkLength", "tension"],
       limitations: [
@@ -143,10 +144,11 @@ export const CAPABILITIES: readonly Capability[] = [
     "rope",
     { en: "Ropes", tr: "İpler" },
     {
-      elements: ["line with behaves: rope"],
+      elements: ["line with behaves: rope, and fixed: where it is fixed"],
       properties: ["length"],
       measurements: ["linkLength", "tension"],
       limitations: [
+        "It has no mass: it lies on things without pressing on them, and what hangs on it isn't turned aside by an edge.",
         "A rope is straight from end to end: it goes around nothing; over a wheel it is a `pulley`.",
       ],
     },
@@ -415,6 +417,32 @@ export const CAPABILITIES: readonly Capability[] = [
     },
   ),
   there(
+    "phase_change",
+    {
+      en: "Heat, melting and boiling",
+      tr: "Isı, erime ve kaynama",
+    },
+    {
+      solver: "enthalpy",
+      elements: [
+        "shapes with `heat` body (of a `substance`), heater (it heats what it touches), thermometer (tells of what its lower end is on), and a line with `heat` rod between two bodies",
+      ],
+      properties: [
+        ...["weight", "startCelsius", "loses"],
+        ...["heatPower", "conducts"],
+      ],
+      measurements: ["celsius", "molten", "steam", "heatEnergy"],
+      limitations: [
+        "A body is as warm in its middle as at its edge: no warmth spreads within it. A chain of bodies that touch shows that.",
+        "Bodies that touch, by the boxes around them, exchange 100 W/K for each metre along which they do; 100 units are 1 m.",
+        "What melts or boils keeps its size and its place, and steam stays with its body: it goes on being warmed and can turn back. All at the pressure of the sea's air.",
+        "Heat capacities don't change with warmth. Water, aluminium, iron and copper are known.",
+        "The air is at 20 °C and stays so. Nothing glows heat away, and nothing flows.",
+        "Colors, bubbles and floating ice are drawn for the eye: only the numbers are reckoned. The column of a thermometer goes from −20 to 120 °C.",
+      ],
+    },
+  ),
+  there(
     "gas",
     { en: "Gases of particles", tr: "Tanecikli gazlar" },
     {
@@ -433,7 +461,7 @@ export const CAPABILITIES: readonly Capability[] = [
         "Pressure is what hits the sides, over the last second: with few particles it jumps by a tenth or more. For kPa the box is taken to be 10 nm deep; 100 units are 10 nm, and a second shows 50 ps.",
         "Particles have a size, so the pressure lies above N·k·T/V where they are crowded.",
         "`room` moves the right side, at most 40 units a second. Boxes are upright rectangles; walls go right across. Up to 300 particles a gas and 600 in all.",
-        "No gravity on them, nothing holds them together: no liquid, no melting, no boiling. Bodies don't feel them.",
+        "No gravity on them, nothing holds them together: for melting and boiling see `phase_change`. Bodies don't feel them.",
       ],
     },
   ),
@@ -556,13 +584,7 @@ export const CAPABILITIES: readonly Capability[] = [
     "material",
     "Materials that know their optics and heat",
     "Işık ve ısı özellikleri olan malzemeler",
-    "A material is only its density, friction and bounce so far.",
-  ),
-  planned(
-    "phase_change",
-    "Melting and boiling, heat in solids",
-    "Erime, kaynama ve katılarda ısı",
-    "Only gases, see `gas`: their particles don't hold on to each other.",
+    "A material is its density, friction and bounce; what heat does to it is told by `heat`.",
   ),
 ];
 

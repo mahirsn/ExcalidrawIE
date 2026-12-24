@@ -17,13 +17,14 @@ import { useUIAppState } from "@excalidraw/excalidraw/context/ui-appState";
 import { useEffect, useReducer, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
+import type { ExcalidrawElement } from "@excalidraw/element/types";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
 import { useHostSlot } from "../hostSlot";
 import { usePhysicsMessages } from "../physics/messages";
 import { RulesPanel } from "../physics/RulesPanel";
 import { readRules } from "../physics/rules";
-import { setRules } from "../physics/setRules";
+import { alsoOf, setRules } from "../physics/setRules";
 import { pauseIcon, playIcon } from "../simulations/icons";
 import {
   isInteractTool,
@@ -348,15 +349,16 @@ const changeRules = (
   api: ExcalidrawImperativeAPI,
   ids: readonly string[],
   rules: Rules,
-) =>
+) => {
+  const all = api.getSceneElementsIncludingDeleted();
+  const meant = alsoOf(all, ids, rules);
   api.updateScene({
-    elements: api
-      .getSceneElementsIncludingDeleted()
-      .map((element) =>
-        ids.includes(element.id) ? setRules(element, rules) : element,
-      ),
+    elements: all.map((element) =>
+      meant.includes(element.id) ? setRules(element, rules) : element,
+    ),
     captureUpdate: CaptureUpdateAction.IMMEDIATELY,
   });
+};
 
 /** What pulls all bodies of a scene, unless a control of it says so. */
 const Gravity = ({
@@ -390,6 +392,16 @@ const Gravity = ({
   ) : null;
 };
 
+const isOneGroup = (
+  parts: readonly ExcalidrawElement[],
+  ids: readonly string[],
+) =>
+  new Set(
+    parts
+      .filter(({ id }) => ids.includes(id))
+      .map(({ id, groupIds }) => groupIds[groupIds.length - 1] ?? id),
+  ).size === 1;
+
 /** How the one part that is selected behaves, while the start is edited. */
 const PartRules = ({
   api,
@@ -407,10 +419,17 @@ const PartRules = ({
   );
   const parts = partsOf(api.getSceneElements(), frame);
   const physics = physicsOf(parts);
-  if (!physics || ids.length > 1) {
+  if (!physics) {
     return null;
   }
-  const [id = null] = ids;
+  // a group is one thing
+  const whole =
+    physics.bodies.find((body) => ids.every((id) => body.ids.includes(id)))
+      ?.ids[0] ??
+    physics.grounds.find(
+      ({ id, shape }) => shape && ids.includes(id) && isOneGroup(parts, ids),
+    )?.id;
+  const id = ids.length > 1 ? whole ?? null : ids[0] ?? null;
   const own = parts.find((part) => part.id === id);
   // what pulls all of them is set in the settings of the scene, and a
   // control has a panel of its own

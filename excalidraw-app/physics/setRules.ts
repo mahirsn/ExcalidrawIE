@@ -17,11 +17,45 @@ const FLUIDS: readonly string[] = [OIL, WATER, MERCURY];
 const colorOf = (density: number) =>
   density < DENSITY.water ? OIL : density < 5000 ? WATER : MERCURY;
 
+/**
+ * Those that a rule is for: a group is one thing, so all of it moves or stays.
+ */
+export const alsoOf = (
+  elements: readonly ExcalidrawElement[],
+  ids: readonly string[],
+  { behaves }: Rules,
+): readonly string[] => {
+  if (behaves !== "moves" && behaves !== "stays") {
+    return ids;
+  }
+  const isShape = ({ type }: ExcalidrawElement) =>
+    type === "rectangle" || type === "ellipse" || type === "diamond";
+  const groups = new Set(
+    elements.flatMap((one) =>
+      ids.includes(one.id) && isShape(one) ? one.groupIds.slice(-1) : [],
+    ),
+  );
+  return elements.flatMap((one) =>
+    ids.includes(one.id) ||
+    (isShape(one) && one.groupIds.slice(-1).some((id) => groups.has(id)))
+      ? [one.id]
+      : [],
+  );
+};
+
 export const setRules = <T extends ExcalidrawElement>(
   element: T,
   given: Rules,
 ): T => {
   const rules = { ...readRules(element), ...given };
+  const was = readRules(element).behaves;
+  if (
+    (given.behaves === "rod" || given.behaves === "rope") &&
+    (was === undefined || was === "stays")
+  ) {
+    // it holds on to what it touches; where else it is fixed, people say
+    rules.fixed ??= [];
+  }
   if (
     given.behaves === "field" &&
     !rules.magnetic &&

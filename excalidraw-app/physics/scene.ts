@@ -1,35 +1,51 @@
 /**
- * What drawn things are when they move. Circles and boxes fall; a line that
- * points at one is a rod, a zigzag a spring; any other line stays where it is
- * and they roll on it, like closed shapes of lines, flat boxes and what is
- * locked. The rules of an element say it, where that isn't what is meant.
+ * What drawn things are when they move. Circles and boxes fall, and what is in
+ * one group with them goes along as if it were glued on. A line from one to
+ * another, or to what stays, is a rod, a zigzag a spring; any other line stays
+ * where it is and they roll on it, like closed shapes of lines, flat boxes and
+ * what is locked. The rules of an element say it, where that isn't what is
+ * meant.
  */
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 
+import { isWithin } from "./fluid";
 import { around, passes } from "./pulley";
+import { lengthOf } from "./rope";
 import { readRules } from "./rules";
 
 import type { Rules } from "./rules";
 
 export type XY = readonly [x: number, y: number];
 
-export type Body = {
-  /** the shape, and the text in it */
-  ids: string[];
+export type Shape = {
   middle: XY;
   /** of a circle; the corners of anything else, around the middle */
   radius: number | null;
   corners: XY[];
+};
+export type Body = Shape & {
+  /** the shape, and the text in it, or all of its group */
+  ids: string[];
+  /** of a group, what it is made of; then the corners are those around all */
+  parts?: Shape[];
   rules: Rules;
 };
-/** An end of a rod or spring: on a body, or fixed where it is. */
-export type End = { at: XY; body: number | null };
+/** An end of a line: on a body, or fixed where it is, or free. */
+export type End = {
+  at: XY;
+  body: number | null;
+  free?: boolean;
+  /** on something that stays */
+  hung?: boolean;
+};
 export type Link = {
   id: string;
   type: "rod" | "spring" | "rope";
   from: End;
   to: End;
   path: XY[];
+  /** of a rope: where it is fixed between its ends, as shares of its length */
+  pins?: number[];
   /** of a rope over a wheel: its way there, which stays where it is */
   over?: XY[];
   rules: Rules;
@@ -40,6 +56,8 @@ export type Ground = {
   closed: boolean;
   /** a circle or a box, which could move */
   shape: boolean;
+  /** a line that ends at a body, with nothing at its other end */
+  loose?: boolean;
   /** a full circle; one with something in it is a ring */
   round?: { middle: XY; radius: number };
   rules: Rules;
@@ -133,9 +151,7 @@ const isClosed = (path: readonly XY[]) => {
   );
 };
 
-const bodyOf = (
-  element: ExcalidrawElement,
-): Omit<Body, "ids" | "rules"> | null => {
+const bodyOf = (element: ExcalidrawElement): Shape | null => {
   const { type, x, y, width, height, angle } = element;
   const middle: XY = [x + width / 2, y + height / 2];
   const [a, b] = [width / 2, height / 2];
@@ -187,8 +203,6 @@ const bodyOf = (
   return null;
 };
 
-type Shape = Pick<Body, "middle" | "radius" | "corners">;
-
 /** Its outline where it was drawn. */
 const edgeOf = ({ middle, radius, corners }: Shape): XY[] =>
   (radius === null
@@ -202,8 +216,16 @@ const edgeOf = ({ middle, radius, corners }: Shape): XY[] =>
 const isFlat = ({ width, height }: ExcalidrawElement) =>
   Math.max(width, height) > FLAT * Math.min(width, height);
 
+/** What a body is made of. */
+export const partsOf = (body: Shape & Pick<Body, "parts">): readonly Shape[] =>
+  body.parts ?? [body];
+
 /** How far a point is from the edge of a body; 0 inside. */
-const outside = (point: XY, { middle, radius, corners }: Shape) => {
+const outside = (point: XY, body: Shape & Pick<Body, "parts">): number => {
+  if (body.parts) {
+    return Math.min(...body.parts.map((part) => outside(point, part)));
+  }
+  const { middle, radius, corners } = body;
   if (radius !== null) {
     return Math.max(0, between(point, middle) - radius);
   }
@@ -227,7 +249,7 @@ const outside = (point: XY, { middle, radius, corners }: Shape) => {
 };
 
 /** From the middle to the nearest edge. */
-const reach = ({ radius, corners }: Body) =>
+export const reach = ({ radius, corners }: Shape) =>
   radius ??
   Math.min(
     ...corners.map((corner, i) => {
@@ -243,9 +265,12 @@ const reach = ({ radius, corners }: Body) =>
 const holds = (end: XY, other: XY, bodies: readonly Body[]) => {
   let found = null as number | null;
   let least = NEAR;
-  bodies.forEach((body, i) => {
-    const away = outside(end, body);
-    const { middle } = body;
+  const all = bodies.flatMap((body, i) =>
+    partsOf(body).map((part) => ({ part, body, i })),
+  );
+  for (const { part, body, i } of all) {
+    const away = outside(end, part);
+    const { middle } = part;
     // a ball that lies on a line touches it too, but beside its middle
     const beside =
       Math.abs(
@@ -255,14 +280,45 @@ const holds = (end: XY, other: XY, bodies: readonly Body[]) => {
     if (
       away <= least &&
       // what ends within a box is tied to it there, as a weight to a beam
-      (beside < 0.6 * reach(body) || (body.radius === null && !away)) &&
+      (beside < 0.6 * reach(part) || (part.radius === null && !away)) &&
       outside(other, body) > 0
     ) {
       [found, least] = [i, away];
     }
-  });
+  }
   return found;
 };
+
+/** The body that an end of a rope touches. */
+const touched = (end: XY, bodies: readonly Body[]) => {
+  const away = bodies.map((body) => outside(end, body));
+  const least = Math.min(...away);
+  // of two that lie on each other, the one in front
+  return least <= NEAR ? away.lastIndexOf(least) : null;
+};
+
+const ropeOf = (
+  id: string,
+  path: XY[],
+  rules: Rules,
+  bodies: readonly Body[],
+): Link | null => {
+  const [from, to] = [path[0], path[path.length - 1]];
+  const [a, b] = [touched(from, bodies), touched(to, bodies)];
+  const pins = rules.fixed?.filter(
+    (share) => !isEnd(share, 0) && !isEnd(share, 1),
+  );
+  return lengthOf(path) < SHORTEST || (a !== null && a === b)
+    ? null
+    : {
+        ...{ id, type: "rope", path, rules },
+        ...(pins?.length && { pins }),
+        from: { at: from, body: a },
+        to: { at: to, body: b },
+      };
+};
+/** Whether something is fixed there: at the start of a line, or at its end. */
+const isEnd = (share: number, end: 0 | 1) => Math.abs(share - end) < 0.02;
 
 const linkOf = (
   id: string,
@@ -270,6 +326,9 @@ const linkOf = (
   rules: Rules,
   bodies: readonly Body[],
 ): Link | null => {
+  if (rules.behaves === "rope") {
+    return ropeOf(id, path, rules, bodies);
+  }
   const [from, to] = [path[0], path[path.length - 1]];
   const straight = between(from, to);
   const { width, height } = boxOf(path);
@@ -290,7 +349,7 @@ const linkOf = (
   }
   const { behaves } = rules;
   const type =
-    behaves === "rod" || behaves === "spring" || behaves === "rope"
+    behaves === "rod" || behaves === "spring"
       ? behaves
       : way > ZIGZAG * straight
       ? "spring"
@@ -386,6 +445,175 @@ const labelsOf = (
           ).length === 1)),
   );
 
+// ---- groups ----
+
+/** the thinnest that a line of a group is, in units of the drawing */
+const THIN = 4;
+
+/** The strokes of a line, as thin boxes. */
+const strokesOf = (path: readonly XY[], thick: number): Shape[] => {
+  const points = path.filter((_, i) => i === 0);
+  path.forEach((point, i) => {
+    const far = between(point, points[points.length - 1]);
+    if (far >= SHORTEST || (i === path.length - 1 && far > THIN)) {
+      points.push(point);
+    }
+  });
+  const half = Math.max(THIN, thick) / 2;
+  return points.slice(1).map((to, i) => {
+    const from = points[i];
+    const angle = Math.atan2(to[1] - from[1], to[0] - from[0]);
+    const long = between(from, to) / 2;
+    return {
+      middle: [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2],
+      radius: null,
+      corners: (
+        [
+          [-long, -half],
+          [long, -half],
+          [long, half],
+          [-long, half],
+        ] as XY[]
+      ).map((corner) => turn(corner, [0, 0], angle)),
+    };
+  });
+};
+
+const areaOf = ({ radius, corners }: Shape) =>
+  radius !== null
+    ? Math.PI * radius ** 2
+    : Math.abs(
+        corners.reduce((sum, [x, y], i) => {
+          const next = corners[(i + 1) % corners.length];
+          return sum + x * next[1] - y * next[0];
+        }, 0),
+      ) / 2;
+
+/** One body of many shapes; what lies in another one adds nothing to it. */
+const joined = (shapes: readonly Shape[]): Shape & Pick<Body, "parts"> => {
+  const parts = shapes.filter(
+    (one, i) =>
+      !shapes.some(
+        (other, k) =>
+          other !== one &&
+          edgeOf(one).every((point) => outside(point, other) < THIN) &&
+          // of two that are the same, one stays
+          (areaOf(other) > areaOf(one) ||
+            (areaOf(other) === areaOf(one) && k < i)),
+      ),
+  );
+  if (parts.length === 1) {
+    return parts[0];
+  }
+  const all = parts.reduce((sum, part) => sum + areaOf(part), 0);
+  const middle = [0, 1].map(
+    (i) =>
+      parts.reduce((sum, part) => sum + part.middle[i] * areaOf(part), 0) / all,
+  ) as [number, number];
+  const box = boxOf(parts.flatMap(edgeOf));
+  const [x, y] = [box.middle[0] - middle[0], box.middle[1] - middle[1]];
+  const [a, b] = [box.width / 2, box.height / 2];
+  return {
+    middle,
+    radius: null,
+    corners: [
+      [x - a, y - b],
+      [x + a, y - b],
+      [x + a, y + b],
+      [x - a, y + b],
+    ],
+    parts,
+  };
+};
+
+/** What isn't glued to its group, as it has a part of its own. */
+const isApart = ({ behaves }: Rules) =>
+  behaves !== undefined && behaves !== "moves" && behaves !== "stays";
+
+/**
+ * The groups that move, each as one body: those with something in them that
+ * would fall, and nothing that has to stay.
+ */
+const gluedOf = (
+  chosen: readonly ExcalidrawElement[],
+  elements: readonly ExcalidrawElement[],
+) => {
+  const groups = new Map<string, ExcalidrawElement[]>();
+  for (const element of chosen) {
+    const group = element.groupIds?.[element.groupIds.length - 1];
+    if (group && !isApart(readRules(element))) {
+      groups.set(group, [...(groups.get(group) ?? []), element]);
+    }
+  }
+  const found = new Map<ExcalidrawElement, Body>();
+  const members = new Set<ExcalidrawElement>();
+  /** glued to something that is fixed */
+  const fixed = new Set<ExcalidrawElement>();
+  for (const [group, all] of groups) {
+    const told = all.map((element) => ({
+      ...{ element, rules: readRules(element), shape: bodyOf(element) },
+    }));
+    const falls = told.filter(
+      ({ element, rules, shape }) =>
+        shape && (rules.behaves === "moves" || !isFlat(element)),
+    );
+    const isLine = ({ type }: ExcalidrawElement) =>
+      type === "line" || type === "freedraw";
+    if (
+      told.some(
+        ({ element, rules, shape }) =>
+          shape &&
+          (rules.behaves === "stays" ||
+            (rules.behaves === undefined && element.locked)),
+      )
+    ) {
+      all.forEach((element) => fixed.add(element));
+      continue;
+    }
+    if (
+      !falls.length ||
+      told.filter(({ element, shape }) => shape || isLine(element)).length < 2
+    ) {
+      continue;
+    }
+    const shapes = told.flatMap(({ element, rules, shape }) => {
+      const path = pathOf(element);
+      return shape
+        ? [shape]
+        : path && path.length > 1 && rules.collides !== false
+        ? strokesOf(path, element.strokeWidth ?? 0)
+        : [];
+    });
+    const ids = new Set(all.map(({ id }) => id));
+    const first = falls[0].element;
+    found.set(first, {
+      ids: [
+        first.id,
+        ...elements
+          .filter(
+            (one) =>
+              one !== first &&
+              !one.isDeleted &&
+              (ids.has(one.id) ||
+                (one.type === "text" &&
+                  (one.groupIds?.includes(group) ||
+                    (!!one.containerId && ids.has(one.containerId))))),
+          )
+          .map(({ id }) => id),
+      ],
+      // one thing is of one kind: what was said of its first counts first
+      rules: Object.assign(
+        {},
+        ...told.map(({ rules }) => rules).reverse(),
+        readRules(first),
+      ),
+      ...joined(shapes),
+    });
+    all.forEach((element) => members.add(element));
+  }
+  return { found, members, fixed };
+};
+
 /** Flat boxes on a hinge: arms, unless it holds something else there. */
 const armsOf = (chosen: readonly ExcalidrawElement[]) => {
   const all = chosen.flatMap((element) => {
@@ -441,12 +669,22 @@ export const findScene = (
   const hinges: { id: string; at: XY; rules: Rules }[] = [];
   const paths: { id: string; path: XY[]; stays: boolean; rules: Rules }[] = [];
   const arms = armsOf(chosen);
+  const glued = gluedOf(chosen, elements);
   for (const element of chosen) {
+    if (glued.members.has(element)) {
+      const whole = glued.found.get(element);
+      if (whole) {
+        bodies.push(whole);
+      }
+      continue;
+    }
     const body = bodyOf(element);
     const rules = readRules(element);
     const { behaves } = rules;
     const stays =
-      behaves === "stays" || (behaves === undefined && element.locked);
+      glued.fixed.has(element) ||
+      behaves === "stays" ||
+      (behaves === undefined && element.locked);
     if (body && behaves === "hinge") {
       hinges.push({ id: element.id, at: body.middle, rules });
     } else if (body && behaves === "fluid") {
@@ -497,6 +735,19 @@ export const findScene = (
     }
   }
   const links: Link[] = [];
+  /** those with an end at no body, until it is known what stays */
+  const open: Link[] = [];
+  const asGround = ({
+    id,
+    path,
+    rules,
+  }: Pick<Link, "id" | "path" | "rules">) => ({
+    id,
+    points: path,
+    closed: isClosed(path),
+    shape: false,
+    rules,
+  });
   for (const { id, path, stays, rules } of paths) {
     const wheel = wheels.get(id);
     const link = stays
@@ -504,21 +755,51 @@ export const findScene = (
       : wheel
       ? overWheel(id, path, rules, bodies, wheel)
       : linkOf(id, path, rules, bodies);
-    if (link) {
+    if (
+      link &&
+      !link.over &&
+      (link.from.body === null || link.to.body === null)
+    ) {
+      open.push(link);
+    } else if (link) {
       links.push(link);
     } else {
-      grounds.push({
-        id,
-        points: path,
-        closed: isClosed(path),
-        shape: false,
-        rules,
-      });
+      grounds.push(asGround({ id, path, rules }));
+    }
+  }
+  const still = [...grounds];
+  /** whether there is something at a place that stays */
+  const isHeld = (at: XY) =>
+    lineAt({ bodies: [], links: [], grounds: still }, at, NEAR) !== null ||
+    still.some(({ points, closed }) => closed && isWithin(at, points)) ||
+    hinges.some((hinge) => between(hinge.at, at) <= 2 * NEAR);
+  for (const link of open) {
+    const { behaves, fixed } = link.rules;
+    const [from, to] = ([0, 1] as const).map((i): End => {
+      const end = i ? link.to : link.from;
+      if (end.body !== null) {
+        return end;
+      }
+      const hung = isHeld(end.at);
+      // where nobody said what is fixed, only a plain line is loose
+      const isFixed = fixed
+        ? fixed.some((share) => isEnd(share, i))
+        : behaves !== undefined || link.type === "spring";
+      return {
+        ...end,
+        ...(hung && { hung }),
+        ...(!hung && !isFixed && { free: true }),
+      };
+    });
+    if (behaves === undefined && (from.free || to.free)) {
+      grounds.push({ ...asGround(link), loose: true });
+    } else {
+      links.push({ ...link, from, to });
     }
   }
   const pins = pinsOf(hinges, bodies);
   const gears = gearsOf(pins, bodies);
-  return bodies.length &&
+  return (bodies.length || links.length) &&
     (most !== undefined ||
       links.length ||
       grounds.length ||

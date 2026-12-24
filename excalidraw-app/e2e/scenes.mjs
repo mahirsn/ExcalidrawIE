@@ -31,6 +31,7 @@ const DRAWN = [
     ...base,
     id: "rod",
     type: "line",
+    customData: { physics: { behaves: "rod" } },
     x: 0,
     y: 0,
     width: 141,

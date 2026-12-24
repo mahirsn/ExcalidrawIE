@@ -17,12 +17,23 @@ await run(TABLET, async ({ page, check, open, shot, scene, hold, fingers }) => {
   await page.waitForTimeout(300);
   await hold([PIVOT, [600, 300], [600, 200 + LONG]]);
   await hold(ball);
-  const drawn = await scene();
+  let drawn = await scene();
   check(
     "a line and a ball are drawn",
     drawn.map(({ type }) => type).join() === "line,ellipse",
     drawn.map(({ type }) => type).join(),
   );
+  /** The line becomes a rod that is fixed at its upper end. */
+  const hang = async () => {
+    const rows = page.locator(".mms-physics__rules");
+    await page.locator('.mms-physics button[title="Duraklat"]').tap();
+    await page.locator('.mms-physics button[title="Başa dön"]').tap();
+    await page.mouse.click(600, 300);
+    await rows.getByText("Çubuk", { exact: true }).tap();
+    await rows.getByText("Üst", { exact: true }).tap();
+    await page.waitForTimeout(400);
+    await page.mouse.click(300, 600);
+  };
 
   await page.keyboard.press("v");
   await page.keyboard.press("Control+a");
@@ -31,6 +42,14 @@ await run(TABLET, async ({ page, check, open, shot, scene, hold, fingers }) => {
   await page.locator(".mms-physics button").first().tap();
   const stage = page.locator("canvas.mms-physics-stage");
   await stage.waitFor();
+  await hang();
+  drawn = await scene();
+  check(
+    "a line that is made a rod is fixed where one says",
+    drawn[0].customData?.physics?.behaves === "rod" &&
+      drawn[0].customData.physics.fixed.join() === "0",
+    JSON.stringify(drawn[0].customData),
+  );
   await page.waitForTimeout(500);
 
   /** The middle of what is painted from the ball's height down. */
@@ -129,7 +148,7 @@ await run(TABLET, async ({ page, check, open, shot, scene, hold, fingers }) => {
     Math.abs((await painted(STAGE)).x1 - still.x1) < 1,
   );
   check(
-    "nothing of it is in the document",
+    "nothing of its motion is in the document",
     JSON.stringify(await scene()) === JSON.stringify(drawn),
   );
 
@@ -139,28 +158,44 @@ await run(TABLET, async ({ page, check, open, shot, scene, hold, fingers }) => {
     "closed, the drawing is the editor's again",
     (await stage.count()) === 0 && (await painted("canvas.static")).count > 0,
   );
-  await page.keyboard.press("Control+z");
+  // the rules are steps of their own, and what was selected may be one too
+  const hasBall = async () =>
+    (await scene()).some(({ type }) => type === "ellipse");
+  let undone = 0;
+  while (undone < 6 && (await hasBall())) {
+    await page.keyboard.press("Control+z");
+    undone++;
+  }
   check(
     "undo takes back the drawing, not the swinging",
     (await scene()).filter(({ type }) => type === "ellipse").length === 0,
   );
-  await page.keyboard.press("Control+Shift+z");
+  for (let i = 0; i < undone; i++) {
+    await page.keyboard.press("Control+Shift+z");
+  }
 
   // deleted while it swings
   await page.keyboard.press("v");
   await page.keyboard.press("Control+a");
   await page.locator(".mms-physics button").first().tap();
   await stage.waitFor();
-  await page.keyboard.press("Control+z");
-  await page.waitForTimeout(300);
+  for (let i = 0; i < 4 && (await stage.count()); i++) {
+    await page.keyboard.press("Control+z");
+    await page.waitForTimeout(300);
+  }
   check(
     "it ends when its drawing changes",
+    // what was selected is again, so that it can be started anew
     (await stage.count()) === 0 &&
-      (await page.locator(".mms-physics").count()) === 0,
+      (await page.locator('.mms-physics button[title="Kapat"]').count()) === 0,
+    await page
+      .locator(".mms-physics button")
+      .evaluateAll((all) => all.map(({ title }) => title).join()),
   );
 
   // ---- a ball on a slope, with its trail and speed ----
-  await page.keyboard.press("Control+z");
+  await page.keyboard.press("Control+a");
+  await page.keyboard.press("Delete");
   await page.keyboard.press("p");
   await page.waitForTimeout(300);
   await hold([
@@ -356,11 +391,12 @@ await run(TABLET, async ({ page, check, open, shot, scene, hold, fingers }) => {
   await page.waitForTimeout(300);
   await hold([PIVOT, [600, 300], [600, 200 + LONG]]);
   await hold(ball);
-  const onPage = await scene();
   await page.keyboard.press("v");
   await page.keyboard.press("Control+a");
   await page.locator(".mms-physics button").first().tap();
   await stage.waitFor();
+  await hang();
+  const onPage = await scene();
   await page.mouse.move(600, 450);
   await page.mouse.down();
   await page.mouse.move(777, 377, { steps: 10 });

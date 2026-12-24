@@ -34,6 +34,8 @@ const line = (id: string, points: number[][], physics = {}) => {
 const ball = (id: string, x: number, y: number, r: number, physics = {}) =>
   make("ellipse", id, [x - r, y - r, 2 * r, 2 * r], physics);
 const stays = { behaves: "stays" };
+/** a rod whose other end is fixed in the air */
+const hangs = { behaves: "rod" };
 
 describe("things one after the other", () => {
   it("01: a ball gives its energy to one that hangs, and that rises as high", () => {
@@ -52,10 +54,14 @@ describe("things one after the other", () => {
         ),
         ball("a", 10, -10, 12, { ...still, bounce: 0 }),
         ball("b", 340, 68, 12, still),
-        line("rod", [
-          [340, -332],
-          [340, 68],
-        ]),
+        line(
+          "rod",
+          [
+            [340, -332],
+            [340, 68],
+          ],
+          hangs,
+        ),
       ],
       { steps: seconds(3), every: 1 },
     )!;
@@ -278,10 +284,14 @@ describe("things one after the other", () => {
           length * Math.cos(lean),
         ];
         return [
-          line(`r${i}`, [
-            [i * 200, 0],
-            [x, y],
-          ]),
+          line(
+            `r${i}`,
+            [
+              [i * 200, 0],
+              [x, y],
+            ],
+            hangs,
+          ),
           ball(`b${i}`, x, y, 10, { mass: 1 }),
         ];
       }),

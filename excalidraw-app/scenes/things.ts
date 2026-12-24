@@ -5,6 +5,7 @@ import { readAnimation } from "../animation/model";
 import { readBehavior } from "../behaviors/model";
 import { readCircuit } from "../circuits/model";
 import { readGas } from "../gas/model";
+import { readHeat } from "../heat/model";
 import { readOptics } from "../optics/model";
 import { readWave } from "../waves/model";
 import { unitsOf } from "../behaviors/play";
@@ -44,7 +45,8 @@ const isForWaves = (element: ExcalidrawElement) =>
     readOptics(element) ||
     readWave(element) ||
     readCircuit(element) ||
-    readGas(element)
+    readGas(element) ||
+    readHeat(element)
   );
 
 /** The parts of a scene that aren't controls. */

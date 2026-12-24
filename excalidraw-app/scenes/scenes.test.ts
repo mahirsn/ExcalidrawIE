@@ -349,10 +349,14 @@ describe("the physics of a scene", () => {
     const [x, y] = [300 * Math.sin(Math.PI / 6), 300 * Math.cos(Math.PI / 6)];
     const { samples, worstGap, energy } = measure(
       [
-        line("rod", [
-          [0, 0],
-          [x, y],
-        ]),
+        line(
+          "rod",
+          [
+            [0, 0],
+            [x, y],
+          ],
+          { behaves: "rod" },
+        ),
         make("ellipse", "b", [x - 10, y - 10, 20, 20], { mass: 1 }),
       ],
       { steps: seconds(18), every: 1 },

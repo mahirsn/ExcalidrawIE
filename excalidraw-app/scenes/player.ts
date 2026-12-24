@@ -10,6 +10,7 @@ import type { Matrix, Motion, Pinned } from "../physics/engine";
 import type { Scene, XY } from "../physics/scene";
 import type { Told as ToldCircuit } from "../circuits/scene";
 import type { GasPlay } from "../gas/scene";
+import type { HeatPlay } from "../heat/scene";
 import type { Told } from "../waves/scene";
 
 /** the length of a step, in seconds */
@@ -66,6 +67,8 @@ export type SceneState = {
   circuit?: ToldCircuit;
   /** how warm each gas is, and how hard it pushes */
   gas?: ReturnType<GasPlay["tell"]>;
+  /** how warm each body is, and how much of it is molten or steam */
+  heat?: ReturnType<HeatPlay["tell"]>;
   /** what moves by steps of its own: its middle, and how it looks */
   animated?: {
     id: string;

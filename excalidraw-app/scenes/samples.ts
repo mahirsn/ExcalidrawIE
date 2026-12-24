@@ -9,6 +9,7 @@ import { STRING } from "./sampleOfString";
 import { THROW } from "./sampleOfThrow";
 import { SLITS } from "./sampleOfWaves";
 import { DIFFUSION, PISTON } from "./samplesOfGas";
+import { BOILING, MIXING } from "./samplesOfHeat";
 import { CHARGES, LORENTZ } from "./samplesOfFields";
 import { CRADLE, DENSITY, TORQUE } from "./samplesOfForces";
 import { FALLING, GENERATOR } from "./samplesOfCoils";
@@ -48,6 +49,8 @@ export type SampleThing = {
   circuit?: Record<string, unknown>;
   /** see gas/model.ts */
   gas?: Record<string, unknown>;
+  /** see heat/model.ts */
+  heat?: Record<string, unknown>;
   /** see animation/model.ts */
   animation?: readonly Record<string, unknown>[];
   control?: Partial<Omit<Control, "bindings">> & {
@@ -631,6 +634,8 @@ export const SCENE_SAMPLES: readonly Sample[] = [
   CHARGES,
   PISTON,
   DIFFUSION,
+  BOILING,
+  MIXING,
   LENS,
   REFRACTION,
   PRISM,

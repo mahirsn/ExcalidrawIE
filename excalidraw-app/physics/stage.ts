@@ -17,7 +17,7 @@ import { overrideRender } from "../renderOverrides";
 
 import { isWithin } from "./fluid";
 import { paintRope } from "./pulley";
-import { lineAt } from "./scene";
+import { lineAt, partsOf } from "./scene";
 
 import type { Motion } from "./engine";
 import type { Scene, XY } from "./scene";
@@ -212,26 +212,27 @@ export const openStage = async (
     toView();
     painter.beginPath();
     const part = parts.find(({ ids: [id] }) => id === picked);
-    if (part) {
+    const way = part?.path?.();
+    if (part && !way) {
       painter.transform(...part.matrix());
     }
-    for (const [x, y] of line ?? []) {
+    for (const [x, y] of way ?? line ?? []) {
       painter.lineTo(x, y);
     }
     if (body) {
-      const [x, y] = body.middle;
-      if (body.radius !== null) {
-        painter.arc(x, y, body.radius, 0, 2 * Math.PI);
-      }
-      for (const corner of body.corners) {
-        painter.lineTo(x + corner[0], y + corner[1]);
+      for (const { middle, radius, corners } of partsOf(body)) {
+        const [x, y] = middle;
+        if (radius !== null) {
+          painter.moveTo(x + radius, y);
+          painter.arc(x, y, radius, 0, 2 * Math.PI);
+        }
+        corners.forEach((corner, i) =>
+          painter[i ? "lineTo" : "moveTo"](x + corner[0], y + corner[1]),
+        );
+        painter.closePath();
       }
     }
-    if (
-      body ||
-      fluid ||
-      scene.grounds.find(({ id }) => id === picked)?.closed
-    ) {
+    if (fluid || scene.grounds.find(({ id }) => id === picked)?.closed) {
       painter.closePath();
     }
     painter.lineWidth = (10 * window.devicePixelRatio) / unit;
@@ -303,6 +304,7 @@ export const openStage = async (
           part.path(),
           elements.find(({ id }) => id === part.ids[0])!,
           (color) => (theme === "dark" ? applyDarkModeFilter(color) : color),
+          part.nails,
         );
         return;
       }
@@ -340,6 +342,19 @@ export const openStage = async (
   const tapped = (point: XY, miss: number) => {
     for (const link of scene.links) {
       const part = parts.find(({ ids: [id] }) => id === link.id)!;
+      if (part.path) {
+        const path = [...part.path()];
+        if (
+          lineAt(
+            { bodies: [], links: [{ ...link, path }], grounds: [] },
+            point,
+            miss,
+          )
+        ) {
+          return link.id;
+        }
+        continue;
+      }
       const drawn = new DOMMatrix([...part.matrix()])
         .inverse()
         .transformPoint(new DOMPoint(...point));

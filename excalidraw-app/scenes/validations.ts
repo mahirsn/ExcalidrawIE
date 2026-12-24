@@ -929,6 +929,96 @@ const GASES = (() => {
   ] as Experiment[];
 })();
 
+/** Heat: what a heater gives, and what goes from warm to cold. */
+const WARM = (() => {
+  const hot = (
+    id: string,
+    [x, y, width, height]: readonly number[],
+    heat: Record<string, unknown>,
+  ): ExcalidrawElement => ({
+    ...thing("rectangle", id, [x, y, width, height], {}),
+    customData: { heat },
+  });
+  // 10 g of ice at −20 °C, 1000 W
+  const [grams, watts] = [0.01, 1000];
+  const [ice, melt, water, boil] = [2100 * 20, 334000, 418600, 2256000].map(
+    (joules) => (joules * grams) / watts,
+  );
+  // 1.2 m along which they touch, 100 W/K for each
+  const [copper, bath] = [0.5 * 385, 0.3 * 4186];
+  const even = (copper * 200 + bath * 20) / (copper + bath);
+  const fades = 120 * (1 / copper + 1 / bath);
+  const apart = (t: number) => Math.exp(-fades * t);
+  // 0.5 kg of iron that gives 50 W/K to the air at 20 °C
+  const cools = (t: number) => 20 + 80 * Math.exp((-50 * t) / (0.5 * 449));
+  return [
+    {
+      ...{ id: "ice_to_steam", mechanism: "phase_change" },
+      title: { en: "From ice to steam", tr: "Buzdan buhara" },
+      formula: "Q = m·c·ΔT, Q = m·L",
+      parts: [
+        hot("water", [0, 0, 200, 150], {
+          ...{ is: "body", weight: grams, warmth: 253.15 },
+        }),
+        hot("heater", [0, 152, 200, 30], { is: "heater", watts }),
+        hot("gauge", [90, 0, 10, 100], { is: "thermometer" }),
+      ],
+      seconds: 15,
+      expect: [
+        says("water", "celsius", 0.25, -20 + (20 * 0.25) / ice, 0.002, 0.05),
+        says("water", "molten", 2, (100 * (2 - ice)) / melt, 0.002),
+        says("gauge", "celsius", 2, 0, 0, 1e-6),
+        says("water", "celsius", 6, (100 * (6 - ice - melt)) / water, 0.002),
+        says(
+          ...(["water", "steam", 15] as const),
+          (100 * (15 - ice - melt - water)) / boil,
+          0.002,
+        ),
+        says("gauge", "celsius", 15, 100, 1e-6),
+      ],
+    },
+    {
+      ...{ id: "metal_in_water", mechanism: "phase_change" },
+      title: { en: "Hot metal in water", tr: "Suda soğuyan metal" },
+      formula: "T = (m₁c₁T₁ + m₂c₂T₂)/(m₁c₁ + m₂c₂)",
+      parts: [
+        hot("water", [0, 0, 380, 220], {
+          ...{ is: "body", weight: 0.3, warmth: 293.15 },
+        }),
+        hot("copper", [130, 110, 120, 90], {
+          ...{ is: "body", substance: "copper", weight: 0.5, warmth: 473.15 },
+        }),
+      ],
+      seconds: 15,
+      expect: [
+        ...[1, 3].map((t) =>
+          says(
+            ...(["copper", "celsius", t] as const),
+            even + (200 - even) * apart(t),
+            0.003,
+          ),
+        ),
+        says("water", "celsius", 1, even + (20 - even) * apart(1), 0.003),
+        says("copper", "celsius", 15, even, 0.002),
+        says("water", "celsius", 15, even, 0.002),
+      ],
+    },
+    {
+      ...{ id: "cools_in_air", mechanism: "phase_change" },
+      title: { en: "Iron cools in the air", tr: "Havada soğuyan demir" },
+      formula: "T = Tₐ + ΔT·e^(−k·t/(m·c))",
+      parts: [
+        hot("iron", [0, 0, 100, 100], {
+          ...{ is: "body", substance: "iron", weight: 0.5 },
+          ...{ warmth: 373.15, loses: 50 },
+        }),
+      ],
+      seconds: 8,
+      expect: [2, 8].map((t) => says("iron", "celsius", t, cools(t), 0.002)),
+    },
+  ] as Experiment[];
+})();
+
 export const EXPERIMENTS: readonly Experiment[] = [
   {
     id: "free_fall",
@@ -1654,6 +1744,7 @@ export const EXPERIMENTS: readonly Experiment[] = [
   ...MAGNETS,
   ...COILS,
   ...GASES,
+  ...WARM,
   {
     id: "shallow_water",
     mechanism: "wave",

@@ -186,6 +186,7 @@ export const insertSample = (
       wave,
       circuit,
       gas,
+      heat,
       group,
     } = things[i];
     return {
@@ -198,6 +199,7 @@ export const insertSample = (
         ...(wave && { wave }),
         ...(circuit && { circuit }),
         ...(gas && { gas }),
+        ...(heat && { heat }),
         ...(animation?.length && {
           animation: animation.map((step) => ({
             ...step,

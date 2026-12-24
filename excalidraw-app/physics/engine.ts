@@ -32,10 +32,13 @@ import { across, cutOut, isWithin, middleOf, roundOutline } from "./fluid";
 import { between } from "./mutual";
 import { DENSITY } from "./materials";
 import { DEPTH } from "./rules";
+import { createRope, lengthOf, spotAt } from "./rope";
+import { partsOf, reach as reachIn } from "./scene";
 
 import type { LiveCoil } from "../fields/coil";
 import type { Magnets, Pole, Wire } from "../fields/magnets";
 import type { Point } from "./fluid";
+import type { Rope, Spot, Stops } from "./rope";
 import type { Rules } from "./rules";
 import type { Link, Scene, XY } from "./scene";
 
@@ -174,6 +177,8 @@ export type Motion = {
     matrix(): Matrix;
     /** of a rope that bends: where it is now, instead of the matrix */
     path?(): XY[];
+    /** of a rope: where it is fixed to the page */
+    nails?: readonly XY[];
   }[];
   readonly bodies: readonly { ids: readonly string[]; at(): XY; speed(): XY }[];
   advance(seconds: number): void;
@@ -212,6 +217,14 @@ export type Motion = {
 
 type PlanckBody = ReturnType<World["createBody"]>;
 type Fixture = NonNullable<ReturnType<PlanckBody["getFixtureList"]>>;
+/** All parts of a body: one, unless it is a group. */
+const fixturesOf = (body: PlanckBody) => {
+  const all: Fixture[] = [];
+  for (let one = body.getFixtureList(); one; one = one.getNext()) {
+    all.push(one);
+  }
+  return all;
+};
 
 const toWorld = ([x, y]: XY) => new Vec2(x / METRE, y / METRE);
 const toDrawing = ({ x, y }: { x: number; y: number }): XY => [
@@ -228,6 +241,8 @@ const mixed = (a: number | undefined, b: number | undefined) =>
 /** kg for each square metre of the drawing */
 const weightNow = (density: number | undefined, depth: number, weight = 1) =>
   density === undefined ? weight : density * depth;
+
+const loose = ({ from, to }: Link) => !!(from.free || to.free);
 
 const build = (
   { bodies, links, grounds, fluids, pins = [], gears = [] }: Scene,
@@ -275,44 +290,54 @@ const build = (
       .flatMap(({ from, to }) => [from.body, to.body]),
   );
   const areas: number[] = [];
-  const made = bodies.map(({ middle, radius, corners, rules }, i) => {
+  /** balls side by side hang a little apart, to hit one after another */
+  const isGapped = (i: number) => hanging.has(i) && bodies[i].radius !== null;
+  const made = bodies.map((one, i) => {
+    const { middle, rules } = one;
     const body = world.createDynamicBody({
       position: toWorld(middle),
       gravityScale: (rules.gravity ?? GRAVITY) / GRAVITY,
       linearVelocity: new Vec2(rules.speedX ?? 0, -(rules.speedY ?? 0)),
       angularVelocity: rules.spin ?? 0,
     });
-    const fixture = body.createFixture(
-      radius === null
-        ? new Polygon(corners.map(toWorld))
-        : new Circle((radius * (hanging.has(i) ? GAP : 1)) / METRE),
-      {
-        density: 1,
-        friction: FRICTION,
-        restitution: rules.bounce ?? (hanging.has(i) ? HANGING : LOOSE),
-      },
-    );
-    fixture.setSensor(rules.collides === false);
-    rulesOf.set(fixture, { ...rules });
+    // all parts of a group go by the same rules
+    const own = { ...rules };
+    for (const part of partsOf(one)) {
+      const [x, y] = [part.middle[0] - middle[0], part.middle[1] - middle[1]];
+      const fixture = body.createFixture(
+        part.radius === null
+          ? new Polygon(part.corners.map(([a, b]) => toWorld([x + a, y + b])))
+          : new Circle(
+              toWorld([x, y]),
+              (part.radius * (isGapped(i) ? GAP : 1)) / METRE,
+            ),
+        {
+          density: 1,
+          friction: FRICTION,
+          restitution: rules.bounce ?? (hanging.has(i) ? HANGING : LOOSE),
+        },
+      );
+      fixture.setSensor(rules.collides === false);
+      rulesOf.set(fixture, own);
+    }
     areas.push(body.getMass());
     return body;
   });
   const rulesAt = (index: number) =>
     rulesOf.get(made[index].getFixtureList()!)!;
   const weigh = (index: number) => {
-    const { radius } = bodies[index];
     const { mass, weight, depth = DEPTH, ...rules } = rulesAt(index);
     // where there is a fluid, what nobody said more about is of wood
     const density =
       rules.density ??
       (fluids?.length && weight === undefined ? DENSITY.oak : undefined);
-    made[index].getFixtureList()!.setDensity(
+    const each =
       mass !== undefined
         ? mass / areas[index]
         : // as heavy as it was drawn
           weightNow(density, depth, weight) *
-            (radius !== null && hanging.has(index) ? 1 / GAP ** 2 : 1),
-    );
+          (isGapped(index) ? 1 / GAP ** 2 : 1);
+    fixturesOf(made[index]).forEach((fixture) => fixture.setDensity(each));
     made[index].resetMassData();
   };
   made.forEach((_, i) => weigh(i));
@@ -338,6 +363,14 @@ const build = (
     hinges.push(hinge);
     world.createJoint(hinge);
   };
+  // with nothing at its other end, it goes along with what is on it
+  for (const link of links) {
+    const body = link.from.body ?? link.to.body;
+    if (link.type !== "rope" && loose(link) && body !== null) {
+      rods.delete(link);
+      carriers.set(link, made[body]);
+    }
+  }
   while (rods.size) {
     let found = false;
     for (const link of rods) {
@@ -347,6 +380,7 @@ const build = (
       ]) {
         if (
           end.body !== null &&
+          !top.free &&
           !held.has(end.body) &&
           (top.body === null || held.has(top.body))
         ) {
@@ -357,16 +391,16 @@ const build = (
       }
     }
     if (!found) {
-      const loose = [...rods].find(
+      const free = [...rods].find(
         ({ from, to }) =>
           (from.body !== null && !held.has(from.body)) ||
           (to.body !== null && !held.has(to.body)),
       );
-      if (!loose) {
+      if (!free) {
         break;
       }
       // nothing holds these: one of them holds the others
-      held.add((loose.from.body ?? loose.to.body)!);
+      held.add((free.from.body ?? free.to.body)!);
     }
   }
 
@@ -402,6 +436,8 @@ const build = (
   /** The two ends of what isn't carried, where they are now. */
   const ends = new Map<Link, () => [XY, XY]>();
   const joints = new Map<Link, DistanceJoint | RopeJoint | PulleyJoint>();
+  /** of ropes that are fixed somewhere between two bodies: the other side */
+  const moreJoints: RopeJoint[] = [];
   const springRules = new Map<Link, Rules>();
   /** a spring is told by how fast it swings, which depends on the masses */
   const tune = (link: Link) => {
@@ -421,8 +457,93 @@ const build = (
         (step * omega < 0.5 ? (LOST * step * omega) / 2 : 0),
     );
   };
+  const ropes = new Map<Link, Rope>();
+  /** the first thing in the way of a rope, but for what is on it */
+  const stopsFor =
+    (own: readonly PlanckBody[]): Stops =>
+    ([ax, ay], [bx, by]) => {
+      let found = null as ReturnType<Stops>;
+      if (Math.hypot(bx - ax, by - ay) > 1e-6) {
+        world.rayCast(
+          new Vec2(ax, ay),
+          new Vec2(bx, by),
+          (fixture, point, normal, part) => {
+            if (fixture.isSensor() || own.includes(fixture.getBody())) {
+              return -1;
+            }
+            found = { at: [point.x, point.y], side: [normal.x, normal.y] };
+            return part;
+          },
+        );
+      }
+      return found;
+    };
+  const tie = (link: Link) => {
+    const path = link.path.map(([x, y]): Spot => [x / METRE, y / METRE]);
+    const long = lengthOf(path);
+    const holds = [
+      { share: 0, body: link.from.body, free: link.from.free },
+      ...(link.pins ?? []).map((share) => ({ share, body: null, free: false })),
+      { share: 1, body: link.to.body, free: link.to.free },
+    ]
+      .filter(({ free }) => !free)
+      .map(({ share, body }) => {
+        const spot = new Vec2(...spotAt(path, share));
+        const on = bodyAt(body);
+        const local = on.getLocalPoint(spot);
+        const at = (): Spot => {
+          const { x, y } = on.getWorldPoint(local);
+          return [x, y];
+        };
+        return { share, on, local, body, at };
+      });
+    // each part between two that hold it is never longer than it was
+    holds.slice(1).forEach((to, i) => {
+      const from = holds[i];
+      if (from.body === null && to.body === null) {
+        return;
+      }
+      const joint = new RopeJoint({
+        // what is not wound on a wheel can't be shorter than from end to end
+        maxLength: Math.max(
+          (to.share - from.share) * long,
+          Vec2.distance(
+            from.on.getWorldPoint(from.local),
+            to.on.getWorldPoint(to.local),
+          ),
+        ),
+        bodyA: from.on,
+        bodyB: to.on,
+        localAnchorA: from.local,
+        localAnchorB: to.local,
+        collideConnected: true,
+      });
+      world.createJoint(joint);
+      if (joints.has(link)) {
+        moreJoints.push(joint);
+      } else {
+        joints.set(link, joint);
+      }
+    });
+    const rope = createRope(
+      path,
+      holds,
+      stopsFor(holds.flatMap(({ body, on }) => (body === null ? [] : [on]))),
+    );
+    ropes.set(link, rope);
+    ends.set(link, () => {
+      const all = rope.path();
+      return [all[0], all[all.length - 1]].map(
+        ([x, y]): XY => [x * METRE, y * METRE],
+      ) as [XY, XY];
+    });
+  };
   for (const link of links) {
     if (carriers.has(link)) {
+      continue;
+    }
+    if (link.type === "rope" && !link.over) {
+      tie(link);
       continue;
     }
     const spring = link.type === "spring";
@@ -443,15 +564,6 @@ const build = (
           to,
           1,
         )
-      : link.type === "rope"
-      ? new RopeJoint({
-          maxLength: Vec2.distance(from, to),
-          bodyA: a,
-          bodyB: b,
-          localAnchorA: a.getLocalPoint(from),
-          localAnchorB: b.getLocalPoint(to),
-          collideConnected: true,
-        })
       : new DistanceJoint(
           spring ? { frequencyHz: 1, collideConnected: true } : {},
           a,
@@ -543,6 +655,8 @@ const build = (
     ends,
     hinges,
     joints,
+    moreJoints,
+    ropes,
     springRules,
     pushed,
     rulesOf,
@@ -618,16 +732,8 @@ export const createMotion = (scene: Scene, fine = 1): Motion => {
     (scene.pins ?? []).findIndex((one) => one.id === id);
 
   /** m from the middle of each to the nearest of its edges */
-  const inside = scene.bodies.map(({ radius, corners }) =>
-    radius !== null
-      ? radius / METRE
-      : Math.min(
-          ...corners.map((a, i) => {
-            const b = corners[(i + 1) % corners.length];
-            const long = Math.hypot(b[0] - a[0], b[1] - a[1]);
-            return Math.abs(a[0] * b[1] - a[1] * b[0]) / long / METRE;
-          }),
-        ),
+  const inside = scene.bodies.map(
+    (body) => Math.min(...partsOf(body).map(reachIn)) / METRE,
   );
 
   // ---- fluids ----
@@ -642,14 +748,22 @@ export const createMotion = (scene: Scene, fine = 1): Motion => {
   });
   /** as they were set last */
   let liquid = fluids.map(({ rules }) => ({ ...rules }));
-  const outlines = scene.bodies.map(({ radius, corners }) =>
-    radius !== null
-      ? roundOutline(radius / METRE)
-      : corners.map(([x, y]): Point => [x / METRE, y / METRE]),
+  /** of each part of each body, around the middle of the body */
+  const outlines = scene.bodies.map((body) =>
+    partsOf(body).map(({ middle, radius, corners }) => {
+      const [x, y] = [0, 1].map((i) => (middle[i] - body.middle[i]) / METRE);
+      return (
+        radius !== null
+          ? roundOutline(radius / METRE)
+          : corners.map(([a, b]): Point => [a / METRE, b / METRE])
+      ).map(([a, b]): Point => [x + a, y + b]);
+    }),
   );
-  const areas = outlines.map((outline) => middleOf(outline).area);
-  const reach = outlines.map((outline) =>
-    Math.max(...outline.map(([x, y]) => Math.hypot(x, y))),
+  const areas = outlines.map((all) =>
+    all.reduce((sum, outline) => sum + middleOf(outline).area, 0),
+  );
+  const reach = outlines.map((all) =>
+    Math.max(...all.flat().map(([x, y]) => Math.hypot(x, y))),
   );
   /** by the fluids, over the last tick, and what is under just now */
   let lifted = scene.bodies.map(() => ({ up: new Vec2(), under: 0 }));
@@ -657,29 +771,8 @@ export const createMotion = (scene: Scene, fine = 1): Motion => {
   const float = (body: PlanckBody, i: number) => {
     const { x, y } = body.getPosition();
     lifted[i].under = 0;
-    let outline: Point[] | null = null;
-    fluids.forEach(({ outline: area, box }, k) => {
-      if (
-        x + reach[i] < box[0] ||
-        y + reach[i] < box[1] ||
-        x - reach[i] > box[2] ||
-        y - reach[i] > box[3]
-      ) {
-        return;
-      }
-      if (!outline) {
-        const [cos, sin] = [
-          Math.cos(body.getAngle()),
-          Math.sin(body.getAngle()),
-        ];
-        outline = outlines[i].map(
-          ([px, py]): Point => [
-            x + cos * px - sin * py,
-            y + sin * px + cos * py,
-          ],
-        );
-      }
-      const wet = cutOut(outline, area);
+    let outline: Point[][] | null = null;
+    const floatPart = (wet: readonly Point[], k: number) => {
       const part = middleOf(wet);
       if (!part.area) {
         return;
@@ -723,6 +816,31 @@ export const createMotion = (scene: Scene, fine = 1): Motion => {
           (-turns / (1 + (turns * step) / inertia)) * body.getAngularVelocity(),
         );
       }
+    };
+    fluids.forEach(({ outline: area, box }, k) => {
+      if (
+        x + reach[i] < box[0] ||
+        y + reach[i] < box[1] ||
+        x - reach[i] > box[2] ||
+        y - reach[i] > box[3]
+      ) {
+        return;
+      }
+      if (!outline) {
+        const [cos, sin] = [
+          Math.cos(body.getAngle()),
+          Math.sin(body.getAngle()),
+        ];
+        outline = outlines[i].map((points) =>
+          points.map(
+            ([px, py]): Point => [
+              x + cos * px - sin * py,
+              y + sin * px + cos * py,
+            ],
+          ),
+        );
+      }
+      outline.forEach((points) => floatPart(cutOut(points, area), k));
     });
   };
 
@@ -850,6 +968,8 @@ export const createMotion = (scene: Scene, fine = 1): Motion => {
     });
   };
 
+  /** what is set for the bodies goes for the ropes too */
+  const pull = () => (now.made[0]?.getGravityScale() ?? 1) * GRAVITY;
   const one = () => {
     const magnets = magnetsNow();
     if (magnets) {
@@ -935,6 +1055,9 @@ export const createMotion = (scene: Scene, fine = 1): Motion => {
     });
     now.world.setContinuousPhysics(isFast);
     now.world.step(step, 4, 1);
+    now.ropes.forEach((rope, link) =>
+      rope.step(step, link.rules.gravity ?? pull()),
+    );
   };
 
   const release = () => {
@@ -951,8 +1074,24 @@ export const createMotion = (scene: Scene, fine = 1): Motion => {
       })),
       ...scene.links.map((link) => ({
         ids: [link.id],
-        ...(link.over && {
+        ...(link.type === "rope" &&
+          !link.over && {
+            nails: [
+              ...[link.from, link.to].flatMap(({ at, body, free, hung }) =>
+                body !== null || free || hung ? [] : [at],
+              ),
+              ...(link.pins ?? []).map((share): XY => {
+                const [x, y] = spotAt(link.path, share);
+                return [x, y];
+              }),
+            ],
+          }),
+        ...((link.over || link.type === "rope") && {
           path: () => {
+            const rope = now.ropes.get(link);
+            if (rope) {
+              return rope.path().map(([x, y]): XY => [x * METRE, y * METRE]);
+            }
             const [from, to] = now.ends.get(link)!();
             return [from, ...link.over!, to];
           },
@@ -1050,10 +1189,10 @@ export const createMotion = (scene: Scene, fine = 1): Motion => {
         return true;
       }
       const index = indexOf(id);
-      const fixture =
-        index < 0
-          ? now.groundOf.get(id)
-          : now.made[index].getFixtureList() ?? undefined;
+      const standing = now.groundOf.get(id);
+      const fixtures =
+        index >= 0 ? fixturesOf(now.made[index]) : standing ? [standing] : [];
+      const [fixture] = fixtures;
       const rules = fixture && now.rulesOf.get(fixture);
       if (!fixture || !rules) {
         return false;
@@ -1065,13 +1204,13 @@ export const createMotion = (scene: Scene, fine = 1): Motion => {
       }
       if (rule === "collides") {
         rules.collides = !!value;
-        fixture.setSensor(!value);
+        fixtures.forEach((one) => one.setSensor(!value));
         return true;
       }
       const number = Number(value);
       rules[rule] = number;
       if (rule === "bounce") {
-        fixture.setRestitution(number);
+        fixtures.forEach((one) => one.setRestitution(number));
         for (
           let contact = now.world.getContactList();
           contact;
@@ -1183,12 +1322,22 @@ export const createMotion = (scene: Scene, fine = 1): Motion => {
           force: ticked ? joint.getReactionForce(1 / step).length() : 0,
         };
       }
+      const rope = now.ropes.get(link);
+      if (rope) {
+        return { length: lengthOf(rope.path()), force: 0 };
+      }
       const [a, b] = [link.from.at, link.to.at];
       return {
         length: Math.hypot(b[0] - a[0], b[1] - a[1]) / METRE,
-        force: now.hinges[[...now.carriers.keys()].indexOf(link)]
-          .getReactionForce(1 / step)
-          .length(),
+        force: loose(link)
+          ? 0
+          : now.hinges[
+              [...now.carriers.keys()]
+                .filter((one) => !loose(one))
+                .indexOf(link)
+            ]
+              .getReactionForce(1 / step)
+              .length(),
       };
     },
     setCoils: (now) => {
@@ -1252,7 +1401,7 @@ export const createMotion = (scene: Scene, fine = 1): Motion => {
           Vec2.distance(hinge.getAnchorA(), hinge.getAnchorB()),
         );
       }
-      for (const joint of now.joints.values()) {
+      for (const joint of [...now.joints.values(), ...now.moreJoints]) {
         const long = Vec2.distance(joint.getAnchorA(), joint.getAnchorB());
         if (joint instanceof PulleyJoint) {
           worst = Math.max(
@@ -1302,7 +1451,7 @@ export const createMotion = (scene: Scene, fine = 1): Motion => {
       );
       for (const spot of near) {
         const index = now.made.findIndex((candidate) =>
-          candidate.getFixtureList()!.testPoint(spot),
+          fixturesOf(candidate).some((fixture) => fixture.testPoint(spot)),
         );
         if (index >= 0) {
           const body = now.made[index];

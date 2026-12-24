@@ -6,7 +6,7 @@ import { STRONG } from "./setRules";
 
 import type { Messages } from "./messages";
 import type { Rules } from "./rules";
-import type { Scene, XY } from "./scene";
+import type { Link, Scene, XY } from "./scene";
 
 /** µC and V/m, that do about as much as weight does */
 const CHARGED = 50;
@@ -18,6 +18,7 @@ const CURRENT = 20_000;
 /** what can be set by a tap; the rest is told by numbers */
 type Rule =
   | "behaves"
+  | "fixed"
   | "weight"
   | "density"
   | "bounce"
@@ -35,7 +36,8 @@ type Rule =
 type Row = {
   rule: Rule;
   now: Rules[keyof Rules];
-  choices: [label: string, value: Rules[keyof Rules]][];
+  /** `isOn`: of more than one at a time */
+  choices: [label: string, value: Rules[keyof Rules], isOn?: boolean][];
 };
 
 const aroundMiddle = (points: readonly XY[]) => {
@@ -45,6 +47,42 @@ const aroundMiddle = (points: readonly XY[]) => {
   );
   return points.map((point): XY => [point[0] - x, point[1] - y]);
 };
+
+/** The places where a line can be fixed: where nothing else holds it. */
+const fixedRow = (link: Link, m: Messages): Row[] => {
+  const { from, to, path } = link;
+  const [[ax, ay], [bx, by]] = [from.at, to.at];
+  // as it is seen, not as it was drawn
+  const names =
+    Math.abs(ax - bx) > Math.abs(ay - by)
+      ? [m.left, m.right]
+      : [m.top, m.bottom];
+  const [first, last] = (
+    Math.abs(ax - bx) > Math.abs(ay - by) ? ax < bx : ay < by
+  )
+    ? names
+    : [names[1], names[0]];
+  const now = [
+    ...(from.body === null && !from.free && !from.hung ? [0] : []),
+    ...(link.pins ?? []),
+    ...(to.body === null && !to.free && !to.hung ? [1] : []),
+  ];
+  const at = (label: string, share: number): Row["choices"][number] => [
+    label,
+    now.includes(share)
+      ? now.filter((one) => one !== share)
+      : [...now, share].sort((a, b) => a - b),
+    now.includes(share),
+  ];
+  const choices = [
+    ...(from.body === null && !from.hung ? [at(first, 0)] : []),
+    ...(link.type === "rope" && path.length ? [at(m.middle, 0.5)] : []),
+    ...(to.body === null && !to.hung ? [at(last, 1)] : []),
+  ].sort(([a], [b]) => order(a, m) - order(b, m));
+  return choices.length ? [{ rule: "fixed", now, choices }] : [];
+};
+const order = (label: string, m: Messages) =>
+  label === m.middle ? 1 : label === m.left || label === m.top ? 0 : 2;
 
 const rowsOf = (scene: Scene, id: string, m: Messages): Row[] => {
   const friction = (rules: Rules): Row => ({
@@ -177,7 +215,7 @@ const rowsOf = (scene: Scene, id: string, m: Messages): Row[] => {
       ],
     };
   };
-  const body = scene.bodies.find(({ ids }) => ids[0] === id);
+  const body = scene.bodies.find(({ ids }) => ids.includes(id));
   if (body) {
     const { rules } = body;
     const index = scene.bodies.indexOf(body);
@@ -241,6 +279,7 @@ const rowsOf = (scene: Scene, id: string, m: Messages): Row[] => {
   }
   const asLine: Row["choices"] = [
     [m.rod, "rod"],
+    [m.rope, "rope"],
     [m.spring, "spring"],
     [m.ground, "stays"],
   ];
@@ -252,6 +291,7 @@ const rowsOf = (scene: Scene, id: string, m: Messages): Row[] => {
   if (link) {
     return [
       { rule: "behaves", now: link.type, choices: asLine },
+      ...fixedRow(link, m),
       ...(link.type === "spring"
         ? [
             {
@@ -280,8 +320,8 @@ const rowsOf = (scene: Scene, id: string, m: Messages): Row[] => {
             choices: asShape,
           },
         ]
-      : ground.rules.behaves === "stays"
-      ? // it was a rod or a spring, and may be again
+      : !ground.closed
+      ? // any line can be a rod, a rope or a spring
         [
           {
             rule: "behaves" as const,
@@ -302,9 +342,9 @@ const rowsOf = (scene: Scene, id: string, m: Messages): Row[] => {
 };
 
 /** What pulls everything down. */
-const gravityRow = ({ bodies }: Scene, m: Messages): Row => ({
+const gravityRow = ({ bodies, links }: Scene, m: Messages): Row => ({
   rule: "gravity",
-  now: bodies[0].rules.gravity ?? 9.81,
+  now: (bodies[0] ?? links[0]).rules.gravity ?? 9.81,
   choices: [
     [m.none, 0],
     [m.moon, 1.62],
@@ -330,11 +370,11 @@ export const RulesPanel = ({
       ({ rule, now, choices }) => (
         <div key={rule} role="group" aria-label={m[rule]} data-rule={rule}>
           <span>{m[rule]}</span>
-          {choices.map(([label, value]) => (
+          {choices.map(([label, value, isOn = value === now]) => (
             <button
               key={label}
               type="button"
-              aria-pressed={value === now}
+              aria-pressed={isOn}
               onClick={() => value !== now && onChange({ [rule]: value })}
             >
               {label}

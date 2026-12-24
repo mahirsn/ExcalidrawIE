@@ -521,6 +521,7 @@ describe("the samples", () => {
         wave,
         circuit,
         gas,
+        heat,
         group,
         control: own,
         angle = 0,
@@ -537,10 +538,25 @@ describe("the samples", () => {
             ...(wave && { wave }),
             ...(circuit && { circuit }),
             ...(gas && { gas }),
+            ...(heat && { heat }),
             control: own,
           },
         }),
     );
+
+  it("are as before when they go back to the start", () => {
+    for (const sample of SCENE_SAMPLES) {
+      const session = createSession(partsOf(sample));
+      const told = () => {
+        const { gas, heat } = session.state();
+        return JSON.stringify({ gas, heat });
+      };
+      const first = told();
+      session.seek(0.5);
+      session.reset();
+      expect(told()).toBe(first);
+    }
+  });
 
   it("have room for what is written on their controls, in both languages", () => {
     const cut = SCENE_SAMPLES.flatMap((sample) => {

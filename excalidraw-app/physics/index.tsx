@@ -25,7 +25,7 @@ import { arrowIcon, gravityIcon, trailIcon } from "./icons";
 import { usePhysicsMessages } from "./messages";
 import { RulesPanel } from "./RulesPanel";
 import { findScene } from "./scene";
-import { setRules } from "./setRules";
+import { alsoOf, setRules } from "./setRules";
 import { openStage } from "./stage";
 
 import "./physics.scss";
@@ -121,13 +121,20 @@ const PhysicsBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
     if (!open || loading.current) {
       return;
     }
-    const ids =
-      id === null ? open.scene.bodies.map(({ ids: [own] }) => own) : [id];
-    const elements = api
-      .getSceneElementsIncludingDeleted()
-      .map((element) =>
-        ids.includes(element.id) ? setRules(element, rules) : element,
-      );
+    const all = api.getSceneElementsIncludingDeleted();
+    const ids = alsoOf(
+      all,
+      id === null
+        ? [
+            ...open.scene.bodies.map(({ ids: [own] }) => own),
+            ...open.scene.links.map((link) => link.id),
+          ]
+        : [id],
+      rules,
+    );
+    const elements = all.map((element) =>
+      ids.includes(element.id) ? setRules(element, rules) : element,
+    );
     const scene = findScene(elements, open.from);
     if (!scene) {
       api.setToast({ message: m.nothingMoves, duration: 3000 });

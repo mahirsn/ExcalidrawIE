@@ -1,5 +1,15 @@
 /** What the samples say, for those who don't read Turkish. */
 export const IN_ENGLISH: Readonly<Record<string, string>> = {
+  // heat
+  "Isıtıcı gücü": "Heater power",
+  "Suyun kütlesi": "Mass of the water",
+  Eriyen: "Molten",
+  Buharlaşan: "Steam",
+  "Sıcaklık (°C) – zaman (s)": "Temperature (°C) – time (s)",
+  "Bakırın sıcaklığı": "Copper at the start",
+  "Bakırın kütlesi": "Mass of the copper",
+  Bakır: "Copper",
+  Su: "Water",
   // forces
   Tahta: "Wood",
   Buz: "Ice",

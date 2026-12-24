@@ -28,8 +28,9 @@ const shape = (
   } as unknown as ExcalidrawElement);
 const ball = (id: string, middle: XY, r: number) =>
   shape("ellipse", id, middle, 2 * r, 2 * r);
-const line = (id: string, points: XY[], type = "line") =>
+const line = (id: string, points: XY[], type = "line", more = {}) =>
   ({
+    ...more,
     id,
     type,
     x: points[0][0],
@@ -50,7 +51,10 @@ const pendulum = (name: string, x: number, angle: number) => {
     far * Math.cos(angle),
   ];
   return [
-    line(`${name}-rod`, [[x, 0], at(180)]),
+    // it hangs in the air, as somebody said so
+    line(`${name}-rod`, [[x, 0], at(180)], "line", {
+      customData: { physics: { behaves: "rod" } },
+    }),
     ball(`${name}-ball`, at(200), 20),
   ];
 };
@@ -86,6 +90,7 @@ describe("what a drawing is made of", () => {
         ],
         "freedraw",
       ),
+      shape("rectangle", "beam", [100, -10], 200, 20),
     )!;
     expect(scene.bodies).toHaveLength(1);
     expect(scene.links).toMatchObject([{ type: "rod", to: { body: 0 } }]);
@@ -353,10 +358,15 @@ describe("how it moves", () => {
 
   it("holds a double pendulum together, and makes no energy", () => {
     const motion = play(
-      line("a", [
-        [0, 0],
-        [90, 0],
-      ]),
+      line(
+        "a",
+        [
+          [0, 0],
+          [90, 0],
+        ],
+        "line",
+        { customData: { physics: { behaves: "rod" } } },
+      ),
       ball("A", [100, 0], 10),
       line("b", [
         [110, 0],

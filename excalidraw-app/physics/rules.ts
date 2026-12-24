@@ -99,10 +99,17 @@ export const LIMITS = {
   teeth: [3, 500],
 } as const;
 
+const MOST_FIXED = 8;
+
 export type Rules = {
   behaves?: typeof BEHAVIOURS[number];
   /** false goes through everything */
   collides?: boolean;
+  /**
+   * Where a line is fixed to the page, as shares of its length: 0 is where it
+   * was begun, 1 its end. Empty: nowhere.
+   */
+  fixed?: number[];
 } & { -readonly [Rule in keyof typeof LIMITS]?: number };
 
 export const readRules = ({
@@ -118,6 +125,13 @@ export const readRules = ({
   }
   if (typeof given.collides === "boolean") {
     rules.collides = given.collides;
+  }
+  if (Array.isArray(given.fixed)) {
+    rules.fixed = given.fixed
+      .slice(0, MOST_FIXED)
+      .filter((share: unknown) => Number.isFinite(share))
+      .map((share: number) => Math.min(1, Math.max(0, share)))
+      .sort((a: number, b: number) => a - b);
   }
   for (const rule of Object.keys(LIMITS) as (keyof typeof LIMITS)[]) {
     const value = given[rule];

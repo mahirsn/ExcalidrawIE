@@ -15,6 +15,7 @@ import { readOptics } from "../optics/model";
 import { thingsOf as thingsOfLight, trace } from "../optics/trace";
 import { createCircuit } from "../circuits/scene";
 import { createGases } from "../gas/scene";
+import { createWarmth } from "../heat/scene";
 import { readWave } from "../waves/model";
 import { createWaves } from "../waves/scene";
 import { readRules } from "../physics/rules";
@@ -24,7 +25,7 @@ import { WALLS, withWalls } from "./bounds";
 import { readFormula } from "./expression";
 import { createPlayer, TICK } from "./player";
 import { findProperty, isKnownProperty } from "./properties";
-import { changed, joined, placeOf as drawnAt } from "./start";
+import { changed, joined, moved, placeOf as drawnAt } from "./start";
 import { controlsOf, physicsOfThings, thingsOf } from "./things";
 import { endsOfTool, isTool, isToolValue, measureOf } from "./tools";
 
@@ -35,6 +36,8 @@ import type { Amount as CircuitAmount } from "../circuits/model";
 import type { CircuitPlay } from "../circuits/scene";
 import type { Amount as GasAmount } from "../gas/model";
 import type { GasPlay } from "../gas/scene";
+import type { Amount as HeatAmount } from "../heat/model";
+import type { HeatPlay } from "../heat/scene";
 import type { Amount as WaveAmount } from "../waves/model";
 import type { Waves } from "../waves/scene";
 import type { Light, Thing } from "../optics/trace";
@@ -103,6 +106,7 @@ export type Session = {
   readonly waves: Waves | null;
   readonly circuit: CircuitPlay | null;
   readonly gases: GasPlay | null;
+  readonly warmth: HeatPlay | null;
   opacityOf(id: string): number;
   lookOf(id: string): Look | null;
   /** Goes to a moment, forward or back. */
@@ -282,7 +286,12 @@ export const createSession = (
   const settings = { speed, lean: 0 };
   const bent = new Map<
     string,
-    Partial<Record<Amount | WaveAmount | CircuitAmount | GasAmount, number>>
+    Partial<
+      Record<
+        Amount | WaveAmount | CircuitAmount | GasAmount | HeatAmount,
+        number
+      >
+    >
   >();
   const circuit = createCircuit(
     things,
@@ -293,6 +302,28 @@ export const createSession = (
     },
   );
   const gases = createGases(things, (id) => bent.get(id));
+  /** where things are, for heat: found once in a step */
+  let stand: { at: number; places: Map<string, Matrix> } | null = null;
+  const warmth = createWarmth(
+    things,
+    (id) => bent.get(id),
+    (id) => {
+      if (!player) {
+        return [0, 0];
+      }
+      if (stand?.at !== player.steps()) {
+        stand = { at: player.steps(), places: placesNow() };
+      }
+      const place = stand.places.get(id);
+      const own = context.elements.get(id);
+      if (!place || !own) {
+        return [0, 0];
+      }
+      const [x, y] = [own.x + own.width / 2, own.y + own.height / 2];
+      const [toX, toY] = moved(place, [x, y]);
+      return [toX - x, toY - y];
+    },
+  );
   let isDirty = true;
   let isRestarted = false;
 
@@ -365,6 +396,7 @@ export const createSession = (
     light: () => lightNow(),
     circuit,
     gases,
+    warmth,
     get waves() {
       return waves;
     },
@@ -979,6 +1011,7 @@ export const createSession = (
       player.motion?.setCoils(circuit.coils());
     }
     gases?.tick(TICK, player.steps());
+    warmth?.tick(TICK, player.steps());
     if (player.steps() % EVERY === 0) {
       takePoints();
     }
@@ -1065,6 +1098,9 @@ export const createSession = (
     settle();
     player.reset();
     player.motion?.setCoils([]);
+    stand = null;
+    gases?.reset();
+    warmth?.reset();
     play.reset();
     remember();
     graphs.clear();
@@ -1080,6 +1116,7 @@ export const createSession = (
     waves,
     circuit,
     gases,
+    warmth,
     timeline,
     end:
       timeline && !timeline.endless && !drawn?.bodies.length && !controls.size
@@ -1273,6 +1310,7 @@ export const createSession = (
         ...(waves && { waves: waves.tell() }),
         ...(circuit && { circuit: circuit.tell() }),
         ...(gases && { gas: gases.tell() }),
+        ...(warmth && { heat: warmth.tell() }),
         ...(timeline && {
           animated: timeline.moving.map(({ id }) => {
             const pose = timeline.pose(id, player.time())!;

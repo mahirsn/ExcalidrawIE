@@ -26,6 +26,12 @@ import {
   readGas,
 } from "../gas/model";
 import {
+  amountOf as heatAmountOf,
+  AMOUNTS as HEAT_AMOUNTS,
+  LIMITS as HEAT_LIMITS,
+  readHeat,
+} from "../heat/model";
+import {
   AMOUNTS as WAVE_AMOUNTS,
   LIMITS as WAVE_LIMITS,
   amountOf as waveAmountOf,
@@ -45,6 +51,9 @@ import type {
 import type { CircuitPlay, Reading as Flow } from "../circuits/scene";
 import type { Amount as GasAmount, Role as GasRole } from "../gas/model";
 import type { GasPlay, Reading as Warm } from "../gas/scene";
+import type { State as Heated } from "../heat/heat";
+import type { Amount as HeatAmount } from "../heat/model";
+import type { HeatPlay } from "../heat/scene";
 import type { Amount as WaveAmount, Role as WaveRole } from "../waves/model";
 import type { Waves } from "../waves/scene";
 import type { LiveRule, Motion, Pinned, Reading } from "../physics/engine";
@@ -106,12 +115,18 @@ export type Context = {
   /** what is set of a source, a glass or a lens, by element */
   readonly bent: Map<
     string,
-    Partial<Record<Amount | WaveAmount | CircuitAmount | GasAmount, number>>
+    Partial<
+      Record<
+        Amount | WaveAmount | CircuitAmount | GasAmount | HeatAmount,
+        number
+      >
+    >
   >;
   light(): { things: Thing[]; light: Light } | null;
   readonly waves: Waves | null;
   readonly circuit: CircuitPlay | null;
   readonly gases: GasPlay | null;
+  readonly warmth: HeatPlay | null;
   act(action: Action): void;
   controlValue(id: string, axis?: "x" | "y"): Value;
   setControl(id: string, value: Value): void;
@@ -486,6 +501,61 @@ const warm = (
   ...{ min: 0, max, step: 0, live: true, controls: SHOWS },
   usual: () => 0,
   read: ({ gases }, own) => gases?.read(own)?.[key] ?? NaN,
+});
+
+const heatOf = ({ elements }: Context, id: string) => {
+  const element = elements.get(id);
+  return element ? readHeat(element) : null;
+};
+/** People say it in °C, and it is reckoned in K. */
+const ZERO = 273.15;
+/** What a warm thing is like. */
+const heated = (
+  id: string,
+  name: Name,
+  unit: string,
+  key: HeatAmount,
+  step: number,
+  [min, max]: readonly [number, number],
+  from = 0,
+): Property => ({
+  ...named({
+    ...{ id, name, group: "physics", unit },
+    isOf: (context, own) => {
+      const part = heatOf(context, own);
+      return !!part && HEAT_AMOUNTS[part.is].includes(key);
+    },
+  }),
+  type: "number",
+  ...{ min, max, step, live: true, controls: DIALS },
+  usual: (context, own) => heatAmountOf(heatOf(context, own)!, key) - from,
+  write: ({ bent }, own, value) => {
+    const [least, most] = HEAT_LIMITS[key];
+    bent.set(own, {
+      ...bent.get(own),
+      [key]: Math.min(most, Math.max(least, numberOf(value) + from)),
+    });
+  },
+});
+const warmthOf = (
+  id: string,
+  name: Name,
+  unit: string,
+  [min, max]: readonly [number, number],
+  of: (state: Heated) => number,
+): Property => ({
+  ...named({
+    ...{ id, name, group: "measure", unit },
+    isOf: (context, own) =>
+      ["body", "thermometer"].includes(heatOf(context, own)?.is ?? ""),
+  }),
+  type: "number",
+  ...{ min, max, step: 0, live: true, controls: SHOWS },
+  usual: () => 0,
+  read: ({ warmth }, own) => {
+    const state = warmth?.read(own);
+    return state ? of(state) : NaN;
+  },
 });
 
 const flowing = (
@@ -1571,6 +1641,45 @@ export const PROPERTIES: Property[] = [
     "",
     ["box", "meter"],
     300,
+  ),
+
+  // ---- heat ----
+  heated("weight", ["Kütlesi", "Its mass"], "kg", "weight", 0.01, [0.01, 10]),
+  heated(
+    ...(["startCelsius", ["Baştaki sıcaklığı", "At the start"]] as const),
+    ...(["°C", "warmth", 1, [-100, 1000], ZERO] as const),
+  ),
+  heated(
+    ...(["loses", ["Havaya verdiği", "Gives to the air"]] as const),
+    ...(["W/K", "loses", 0.1, [0, 100]] as const),
+  ),
+  heated(
+    ...(["heatPower", ["Isıtıcı gücü", "Power of the heater"]] as const),
+    ...(["W", "watts", 10, [-2000, 5000]] as const),
+  ),
+  heated(
+    ...(["conducts", ["Isı iletimi", "Conducts"]] as const),
+    ...(["W/K", "conducts", 1, [0, 1000]] as const),
+  ),
+  warmthOf(
+    ...(["celsius", ["Sıcaklığı", "Temperature"], "°C"] as const),
+    [-100, 200],
+    ({ temperature }) => temperature - ZERO,
+  ),
+  warmthOf(
+    ...(["molten", ["Eriyen", "Molten"], "%"] as const),
+    [0, 100],
+    ({ molten, steam }) => 100 * (molten + steam),
+  ),
+  warmthOf(
+    ...(["steam", ["Buharlaşan", "Steam"], "%"] as const),
+    [0, 100],
+    ({ steam }) => 100 * steam,
+  ),
+  warmthOf(
+    ...(["heatEnergy", ["Isı enerjisi", "Heat it holds"], "kJ"] as const),
+    [0, 1000],
+    ({ energy }) => energy / 1000,
   ),
 
   // ---- the whole scene ----

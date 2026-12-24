@@ -1,6 +1,6 @@
 # Bilimsel doğrulama
 
-Sonucu kâğıt üzerinde bilinen 37 deney, öbür sahnelerle aynı motorda oynar. Hata sınırları ölçümden önce `scenes/validations.ts` içine yazıldı; yalnız yarıklarınki kesin çözüm bulununca yeniden kondu. Tablo Galaxy Tab S9'da, Node 22'de ölçüldü (24 Aralık 2026); uygulamanın kendisinde değil. Tarayıcıda `get_validation_results` (`where: "device"`) aynı deneyleri çalıştırır.
+Sonucu kâğıt üzerinde bilinen 42 deney, öbür sahnelerle aynı motorda oynar. Hata sınırları ölçümden önce `scenes/validations.ts` içine yazıldı; yalnız yarıklarınki kesin çözüm bulununca yeniden kondu. Tablo Galaxy Tab S9'da, Node 22'de ölçüldü (24 Aralık 2026); uygulamanın kendisinde değil. Tarayıcıda `get_validation_results` (`where: "device"`) aynı deneyleri çalıştırır.
 
 Son sütun, motorun adımı iki kat kaba / olağan / iki kat ince iken göreli hatadır. Birimler SI'dır; dalgalar cm ve kaynağın genliğiyle ölçülür. Dalga ızgarasının kendi adımı vardır: 0,5× onu kabalaştırmaz, 2× inceltir. Yarıkların analitik değeri Huygens'in yaklaşık toplamı değil, yarıktaki suyun hareketi de çözülerek bulunan kesin kırınımdır (`waves/slits.ts`).
 
@@ -93,6 +93,19 @@ Son sütun, motorun adımı iki kat kaba / olağan / iki kat ince iken göreli h
 | 1 kg, masadaki 2 kg'ı çeker, μ = 0,2 | `a = g·(m₂ − μ·m₁)/(m₁ + m₂)` | slides.vx, 1.00 s | 1.9620 | 1.9611 | 0.0009 | 0.0196 | %0.05 / %0.05 / %0.05 |
 |  |  | falls.awayY, 1.00 s | -0.9810 | -0.9816 | 0.0006 | 0.0098 | %0.17 / %0.06 / %0.01 |
 |  |  | rope.tension, 1.00 s | 7.8480 | 7.8494 | 0.0014 | 0.0785 | %0.02 / %0.02 / %0.02 |
+| Sürtünmeli menteşede duran çark | `I = m·r²/2, ω = ω₀ − M·t/I` | pin.hingeSpeed, 2.00 s | 6.0000 | 6.0000 | 0.0000 | 0.0600 | %0.00 / %0.00 / %0.00 |
+|  |  | wheel.angleNow, 2.00 s | 916.7325 | 916.6131 | 0.1194 | 9.1673 | %0.03 / %0.01 / %0.01 |
+|  |  | wheel.spinNow, 6.00 s | 0.0000 | 0.0000 | 0.0000 | 0.0020 | 0.0000 / 0.0000 / 0.0000 |
+| Ucundan menteşeli tahta salınır | `T = 2π·√(I/(m·g·d)), I = m·(a² + b²)/12 + m·d²` | pin.hingeAngle, 0.37 s | 5.0882 | 5.0995 | 0.0113 | 0.0509 | %0.44 / %0.22 / %0.11 |
+|  |  | pin.hingeAngle, 0.72 s | 10.0000 | 9.9999 | 0.0001 | 0.1000 | %0.00 / %0.00 / %0.00 |
+|  |  | pin.hingeAngle, 1.45 s | 0.0000 | 0.0001 | 0.0001 | 0.1000 | 0.0002 / 0.0001 / 0.0001 |
+| Motor bir çarkı hızına çıkarır | `ω = M·t/I, until ω is that of the motor` | wheel.spinNow, 2.00 s | 2.0000 | 2.0000 | 0.0000 | 0.0200 | %0.00 / %0.00 / %0.00 |
+|  |  | pin.hingeTorque, 2.00 s | 0.2500 | 0.2500 | 0.0000 | 0.0025 | %0.00 / %0.00 / %0.00 |
+|  |  | wheel.spinNow, 7.00 s | 5.0000 | 5.0000 | 0.0000 | 0.0500 | %0.00 / %0.00 / %0.00 |
+| Motorun torku kolu bu açıda tutar | `M = m·g·d·cos α` | arm.angleNow, 1.00 s | 0.0000 | 0.0002 | 0.0002 | 0.1000 | 0.0010 / 0.0002 / 0.0001 |
+|  |  | pin.hingeTorque, 1.00 s | -5.8860 | -5.8860 | 0.0000 | 0.0589 | %0.00 / %0.00 / %0.00 |
+| 20 ve 40 dişli çarklar | `α₁ = M/(I₁ + I₂·(z₁/z₂)²), ω₂ = −ω₁·z₁/z₂` | small.spinNow, 1.00 s | 10.0000 | 10.0000 | 0.0000 | 0.1000 | %0.00 / %0.00 / %0.00 |
+|  |  | large.spinNow, 1.00 s | -5.0000 | -5.0000 | 0.0000 | 0.0500 | %0.00 / %0.00 / %0.00 |
 | Suda 600 kg/m³ tahta | `under = ρ/ρ_fluid, F = m·g` | wood.under, 12.00 s | 0.6000 | 0.5999 | 0.0001 | 0.0060 | %0.02 / %0.02 / %0.02 |
 |  |  | wood.awayY, 12.00 s | -0.0400 | -0.0400 | 0.0000 | 0.0040 | %0.09 / %0.09 / %0.09 |
 |  |  | wood.buoyancy, 12.00 s | 188.3520 | 188.3213 | 0.0307 | 1.8835 | %0.02 / %0.02 / %0.02 |

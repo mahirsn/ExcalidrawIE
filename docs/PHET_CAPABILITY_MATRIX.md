@@ -16,7 +16,7 @@ Başlıklar PhET'in resmî [meta veri servisinden](https://phet.colorado.edu/ser
 | Hooke's Law | Kurulabilir | Seri ve paralel yaylar ayrıca sınanmadı | P1 |
 | Masses and Springs, Basics | Kurulabilir |  |  |
 | Vector Addition | Kısmen | Serbest vektör nesnesi yok | P3 |
-| Balancing Act | Kısmen | Sürtünmeli menteşe yok, tork dengesi sınanmadı | P2 |
+| Balancing Act | Kısmen | Menteşe var, tork dengesi ayrıca sınanmadı | P2 |
 | Energy Skate Park, Basics | Kısmen | Parkur köşelerinde enerji kaybı var | P2 |
 | Projectile Data Lab, Projectile Sampling Distributions | Yok | İstatistik ve çoklu atış | P4 |
 | Gravity and Orbits, My Solar System, Kepler's Laws | Kurulabilir | Birim ölçeği gerçek gök cisimleri değildir |  |

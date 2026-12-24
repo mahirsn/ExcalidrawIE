@@ -12,7 +12,7 @@ Her adım küçük, tek başına sınanabilir ve geri alınabilir. Biten adım `
 | P2 | Işın izleme: ayna, kırılma, tam yansıma, prizma, mercek | Bitti, v0.48.0; girişim ve kırınım yok |
 | P2 | Makara ve Atwood | Bitti, v0.48.0; makara dönmez, sürtünmesizdir |
 | P2 | Cisimler arası çekim ve yük kuvveti | Bitti, v0.48.0 |
-| P2 | Menteşe, dişli, motor | Bekliyor |
+| P2 | Menteşe, dişli, motor | Bitti, v0.51.0; planet dişli, kayış ve kremayer yok |
 | P3 | Dalga denklemi, tek ve çift yarık | Bitti, v0.49.0; su dalgası, ışık dalgası değil |
 | P3 | Ölçüm aletleri: cetvel, açıölçer | Bekliyor |
 | P4 | Elektrik, manyetizma, tanecik, ısı | Bekliyor |

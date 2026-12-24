@@ -12,6 +12,9 @@ Asıl liste koddadır (`scenes/capabilities.ts`) ve ajanlar onu `get_engine_capa
 | İpler | `rope` | Doğrulandı | A rope is straight from end to end: it goes around nothing; over a wheel it is a `pulley`. |
 | Sabit makara ve Atwood düzeneği | `pulley` | Doğrulandı | The wheel stays where it is, has no mass and no friction, and doesn't turn. The rope never gets slack: it holds the sum of both sides as it was drawn. A body has to stay below its side of the wheel. No movable pulleys, and one wheel for each rope. |
 | Yaylar | `spring` | Doğrulandı | Hooke's law at every length; it pulls at the middle of a body. Its length at rest is that of the drawing. |
+| Menteşeler, serbest ya da sürtünmeli | `hinge` | Doğrulandı | It holds the upper two bodies it lies on to each other, or the only one to the page. Two bodies it holds don't collide. Its friction is a constant torque, the same at rest and in motion; it has no stops. |
+| Motorlar | `motor` | Doğrulandı | It gives all its torque until it has its speed, and then what it takes to keep it: no curve of speed and torque, no electricity. `motorSpeed` 0 is a brake; without the property there is no motor. With a motor `hingeFriction` isn't asked for. |
+| Dişliler | `gear` | Doğrulandı | ω₁·z₁ = −ω₂·z₂ by the numbers of teeth, whatever the sizes are. The teeth aren't drawn, don't break and lose nothing. Outer gears with fixed axes: no racks, no inner gears, no planets, no belts. |
 | Hızla artan direnç | `drag` | Doğrulandı | F = −c·v, not from size or shape. For v² put the bodies into a `fluid` of air. |
 | Uzaktan etki: kütle çekimi ve yükler | `attraction` | Doğrulandı | Point masses and point charges in their middles, by 1/r²; nearer than 5 cm it grows no more. For orbits set gravity to 0. `pulls` is G·M: what has none doesn't move the others. Charges don't move within a body, and no magnetic field is reckoned. |
 | Sıvı, gaz ve kaldırma kuvveti | `fluid` | Doğrulandı | The surface stays where it is drawn: it doesn't rise when something dips in, and nothing flows or mixes. Lay liquids on top of each other, not over each other: where two overlap, both push. Drag is ½·ρ·C·A·v² with C = `resistance`; `calming` is a number for what waves take, no law. The water that moves along with a body (added mass) and pressure at a point are not reckoned. A body without `density`, `mass` or `weight` is of oak (710 kg/m³) where there is a fluid. |
@@ -22,7 +25,6 @@ Asıl liste koddadır (`scenes/capabilities.ts`) ve ajanlar onu `get_engine_capa
 | Etkileşimli alıştırmalar | `exercise` | Fizik değil | No physics in it. `script` of run_scene_test uses it. |
 | Formüller ve alanlar | `formula` | Fizik değil | It shows what a formula says and simulates nothing: `analytical_visualization`. |
 | HTML sayfaları | `html` | Fizik değil | Kept apart: it can't be measured, stepped or seen by tools. |
-| Motor, dişli, sürtünmeli menteşe | `motor` | Yok | Only rods that turn freely. |
 | Işık ve ısı özellikleri olan malzemeler | `material` | Yok | A material is only its density, friction and bounce so far. |
 | Devreler ve alan çizgileri | `electricity` | Yok | Only the forces between charges, see `attraction`. |
 | Mıknatıs ve indüksiyon | `magnetism` | Yok | No solver. |

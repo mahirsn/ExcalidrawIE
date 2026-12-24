@@ -7,7 +7,7 @@ ours='https://github\.com/mahirsn/(mmsnotes|ExcalidrawIE)/releases'
 cd "${STATE_DIRECTORY:?}"
 
 # .../releases/latest/download/x redirects to .../releases/download/<tag>/x
-url=https://github.com/mahirsn/mmsnotes/releases/latest/download/$file
+url=https://github.com/mahirsn/ExcalidrawIE/releases/latest/download/$file
 # a renamed repository first sends to its new name
 for _ in 1 2 3; do
   [[ $url =~ ^$ours/latest/download/"$file"$ ]] || break

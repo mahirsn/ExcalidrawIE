@@ -1,0 +1,6 @@
+# Görsel değişim kaydı
+
+| Sürüm | Değişen | Değerlendiren | Eski → yeni puan | Kontrol | Kalan |
+| --- | --- | --- | --- | --- | --- |
+| v0.47.0 | Taban | Sonnet, bağımsız | yok → 51/83 | `gallery`, 147 görüntü | `UX_AUDIT.md` |
+| v0.48.0 | Kontrol paneli, düzenleme çubuğu, yerçekimi satırı, düğme boyları, animasyon paneli, zaman çubuğu | Henüz yeniden puanlanmadı | 51/83 → ölçülmedi | `gallery`, `controls`, `animation`, `animationPanel` | Bulgu 7, 8, 10 |

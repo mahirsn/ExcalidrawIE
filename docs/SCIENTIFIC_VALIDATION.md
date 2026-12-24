@@ -1,6 +1,6 @@
 # Bilimsel doğrulama
 
-Sonucu kâğıt üzerinde bilinen 16 deney, öbür sahnelerle aynı motorda oynar. Hata sınırları ölçümden önce `scenes/validations.ts` içine yazıldı. Tablo Galaxy Tab S9'da, Node 22'de ölçüldü (24 Aralık 2026); uygulamanın kendisinde değil. Tarayıcıda `get_validation_results` (`where: "device"`) aynı deneyleri çalıştırır.
+Sonucu kâğıt üzerinde bilinen 32 deney, öbür sahnelerle aynı motorda oynar. Hata sınırları ölçümden önce `scenes/validations.ts` içine yazıldı. Tablo Galaxy Tab S9'da, Node 22'de ölçüldü (24 Aralık 2026); uygulamanın kendisinde değil. Tarayıcıda `get_validation_results` (`where: "device"`) aynı deneyleri çalıştırır.
 
 Son sütun, motorun adımı iki kat kaba / olağan / iki kat ince iken göreli hatadır. Birimler SI'dır.
 
@@ -37,8 +37,58 @@ Son sütun, motorun adımı iki kat kaba / olağan / iki kat ince iken göreli h
 | 1 m'den düşme, e = 0,8 | `h′ = e²·h` | ball.awayY, 0.82 s | -0.3600 | -0.3568 | 0.0032 | 0.0108 | %1.02 / %0.89 / %0.54 |
 | Dirençli ortamda düşüş | `v = (m·g/c)·(1 − e^(−c·t/m))` | ball.speed, 0.50 s | 3.1006 | 3.1038 | 0.0032 | 0.0310 | %0.21 / %0.10 / %0.05 |
 |  |  | ball.speed, 3.00 s | 4.8928 | 4.8979 | 0.0051 | 0.0489 | %0.21 / %0.10 / %0.05 |
+| Güneşin çevresinde çember ve elips yörünge | `v² = μ·(2/r − 1/a), T = 2π·√(a³/μ)` | round.x, 1.50 s | 14.1474 | 13.9470 | 0.2004 | 0.5000 | %2.83 / %1.42 / %0.71 |
+|  |  | round.x, 3.14 s | -200.0000 | -199.9999 | 0.0001 | 1.0000 | %0.00 / %0.00 / %0.00 |
+|  |  | round.speed, 6.28 s | 2.0000 | 2.0000 | 0.0000 | 0.0100 | %0.00 / %0.00 / %0.00 |
+|  |  | long.x, 3.84 s | 57.1429 | 57.1232 | 0.0197 | 0.5714 | %0.04 / %0.03 / %0.03 |
+|  |  | long.energy, 8.00 s | -1.7500 | -1.7500 | 0.0000 | 0.0088 | %0.00 / %0.00 / %0.00 |
+| İkiz yıldız | `T = 2π·√(d³/(μ₁ + μ₂))` | one.x, 3.14 s | 100.0000 | 99.9999 | 0.0001 | 0.5000 | %0.00 / %0.00 / %0.00 |
+|  |  | one.x, 6.28 s | -100.0000 | -100.0000 | 0.0000 | 0.5000 | %0.00 / %0.00 / %0.00 |
+|  |  | other.speed, 6.00 s | 1.0000 | 0.9999 | 0.0001 | 0.0050 | %0.03 / %0.01 / %0.01 |
+| İki yük birbirini iter | `F = k·q₁·q₂/r²; m·v² = k·q₁·q₂·(1/r₀ − 1/r)` | a.pullForce, 0.00 s | 0.8988 | 0.8988 | 0.0000 | 0.0020 | %0.00 / %0.00 / %0.00 |
+|  |  | c.pullForce, 0.00 s | 0.0899 | 0.0899 | 0.0000 | 0.0020 | %0.00 / %0.00 / %0.00 |
+|  |  | a.energy, 2.00 s | 0.4494 | 0.4488 | 0.0006 | 0.0022 | %0.13 / %0.13 / %0.13 |
+|  |  | b.energy, 2.00 s | 0.4494 | 0.4488 | 0.0006 | 0.0022 | %0.13 / %0.13 / %0.13 |
 | 6 N itme, 0,4 N·m döndürme | `a = F/m, α = τ/(m·r²/2)` | disc.vx, 1.00 s | 3.0000 | 3.0000 | 0.0000 | 0.0150 | %0.00 / %0.00 / %0.00 |
 |  |  | disc.spinNow, 1.00 s | 10.0000 | 10.0000 | 0.0000 | 0.0500 | %0.00 / %0.00 / %0.00 |
+| Çizgi boyunca taşınır, döner ve bırakılır | `x = L·t/T; smooth: s = 3u² − 2u³` | ship.x, 2.00 s | 200.0000 | 200.0000 | 0.0000 | 0.0100 | %0.00 / %0.00 / %0.00 |
+|  |  | ship.y, 4.00 s | 100.0000 | 100.0000 | 0.0000 | 0.0100 | %0.00 / %0.00 / %0.00 |
+|  |  | load.x, 3.00 s | 220.0000 | 220.0000 | 0.0000 | 0.0100 | %0.00 / %0.00 / %0.00 |
+|  |  | load.x, 5.00 s | 300.0000 | 300.0000 | 0.0000 | 0.0100 | %0.00 / %0.00 / %0.00 |
+|  |  | load.y, 5.00 s | 20.0000 | 20.0000 | 0.0000 | 0.0100 | %0.00 / %0.00 / %0.00 |
+|  |  | fades.opacity, 1.50 s | 84.3750 | 84.3750 | 0.0000 | 0.0100 | %0.00 / %0.00 / %0.00 |
+|  |  | fades.x, 1.50 s | 512.5000 | 512.5000 | 0.0000 | 0.0100 | %0.00 / %0.00 / %0.00 |
+|  |  | fades.poseAngle, 2.00 s | 30.0000 | 30.0000 | 0.0000 | 0.0100 | %0.00 / %0.00 / %0.00 |
+|  |  | fades.poseScale, 3.00 s | 3.0000 | 3.0000 | 0.0000 | 0.0100 | %0.00 / %0.00 / %0.00 |
+| Aynalar arasında: dik açıda ve karşılıklı | `each turns a ray by 180° − 2·i; two at 90° turn it by 180°` | corner.turnedBy, 0.00 s | 180.0000 | 180.0000 | 0.0000 | 0.0000 | %0.00 / %0.00 / %0.00 |
+|  |  | end.received, 0.00 s | 0.5905 | 0.5905 | 0.0000 | 0.0000 | %0.00 / %0.00 / %0.00 |
+| Havadan cama, ve sınır açısının iki yanında camdan havaya | `n₁·sin α = n₂·sin β; sin α_c = 1/n` | enters.leavesAt, 0.00 s | -59.2898 | -59.2898 | 0.0000 | 0.0000 | %0.00 / %0.00 / %0.00 |
+|  |  | kept.leavesAt, 0.00 s | -47.0000 | -47.0000 | 0.0000 | 0.0000 | %0.00 / %0.00 / %0.00 |
+|  |  | let.leavesAt, 0.00 s | 15.3814 | 15.3814 | 0.0000 | 0.0000 | %0.00 / %0.00 / %0.00 |
+| 60°'lik prizmada kırmızı ve mavi ışık | `δ = i − 60° + asin(n·sin(60° − asin(sin i/n))), n = a + b/λ²` | red.turnedBy, 0.00 s | 47.7130 | 47.7130 | 0.0000 | 0.0000 | %0.00 / %0.00 / %0.00 |
+|  |  | blue.turnedBy, 0.00 s | 49.3789 | 49.3789 | 0.0000 | 0.0000 | %0.00 / %0.00 / %0.00 |
+| Hareket eden merceğin görüntüsü | `1/f = 1/a + 1/b, m = −b/a` | lens.imageDistance, 0.00 s | 150.0000 | 150.0000 | 0.0000 | 0.0000 | %0.00 / %0.00 / %0.00 |
+|  |  | lens.imageDistance, 2.00 s | 200.0000 | 200.0000 | 0.0000 | 0.0000 | %0.00 / %0.00 / %0.00 |
+|  |  | lens.magnification, 2.00 s | -1.0000 | -1.0000 | 0.0000 | 0.0000 | %0.00 / %0.00 / %0.00 |
+|  |  | lens.imageDistance, 5.00 s | -100.0000 | -100.0000 | 0.0000 | 0.0000 | %0.00 / %0.00 / %0.00 |
+|  |  | lens.magnification, 5.00 s | 2.0000 | 2.0000 | 0.0000 | 0.0000 | %0.00 / %0.00 / %0.00 |
+|  |  | lens.imageBlur, 5.00 s | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0000 / 0.0000 / 0.0000 |
+| Yarıçapı 4 m olan ayna | `1/a + 1/b = 2/R near the axis` | mirror.imageDistance, 0.00 s | 300.0000 | 299.9964 | 0.0036 | 0.3000 | %0.00 / %0.00 / %0.00 |
+| Makarada 3 kg ve 2 kg | `a = g·(m₁ − m₂)/(m₁ + m₂), T = 2·m₁·m₂·g/(m₁ + m₂)` | light.vy, 1.00 s | 1.9620 | 1.9620 | 0.0000 | 0.0196 | %0.00 / %0.00 / %0.00 |
+|  |  | heavy.awayY, 1.00 s | -0.9810 | -0.9820 | 0.0010 | 0.0098 | %0.21 / %0.10 / %0.05 |
+|  |  | rope.tension, 1.00 s | 23.5440 | 23.5440 | 0.0000 | 0.2354 | %0.00 / %0.00 / %0.00 |
+| 1 kg, masadaki 2 kg'ı çeker, μ = 0,2 | `a = g·(m₂ − μ·m₁)/(m₁ + m₂)` | slides.vx, 1.00 s | 1.9620 | 1.9611 | 0.0009 | 0.0196 | %0.05 / %0.05 / %0.05 |
+|  |  | falls.awayY, 1.00 s | -0.9810 | -0.9816 | 0.0006 | 0.0098 | %0.17 / %0.06 / %0.01 |
+|  |  | rope.tension, 1.00 s | 7.8480 | 7.8494 | 0.0014 | 0.0785 | %0.02 / %0.02 / %0.02 |
+| Suda 600 kg/m³ tahta | `under = ρ/ρ_fluid, F = m·g` | wood.under, 12.00 s | 0.6000 | 0.5999 | 0.0001 | 0.0060 | %0.02 / %0.02 / %0.02 |
+|  |  | wood.awayY, 12.00 s | -0.0400 | -0.0400 | 0.0000 | 0.0040 | %0.09 / %0.09 / %0.09 |
+|  |  | wood.buoyancy, 12.00 s | 188.3520 | 188.3213 | 0.0307 | 1.8835 | %0.02 / %0.02 / %0.02 |
+| 800'lük yağ ile 1000'lik su arasında 900 kg/m³ | `ρ·h = ρ₁·h₁ + ρ₂·h₂` | block.awayY, 20.00 s | -0.5000 | -0.5000 | 0.0000 | 0.0080 | %0.00 / %0.00 / %0.00 |
+|  |  | block.under, 20.00 s | 1.0000 | 1.0000 | 0.0000 | 0.0020 | %0.00 / %0.00 / %0.00 |
+| 2700 kg/m³ batar, dirençsiz | `a = g·(1 − ρ_fluid/ρ)` | ball.speed, 1.00 s | 6.1767 | 6.1767 | 0.0000 | 0.0618 | %0.00 / %0.00 / %0.00 |
+| 2000 kg/m³ limit hızda | `½·ρ_fluid·C·2r·v² = (ρ − ρ_fluid)·π·r²·g` | ball.speed, 4.00 s | 2.4827 | 2.4835 | 0.0008 | 0.0248 | %0.13 / %0.03 / %0.02 |
+| Suda salınma, dirençsiz | `ω² = ρ_fluid·g/(ρ·h)` | block.awayY, 0.23 s | -0.1005 | -0.1009 | 0.0004 | 0.0020 | %0.73 / %0.36 / %0.18 |
+|  |  | block.awayY, 2.02 s | -0.0987 | -0.0990 | 0.0004 | 0.0039 | %0.75 / %0.37 / %0.19 |
 | Çift sarkaç enerjisini korur | `E stays: 2·m·g·h at the start` | scene.energy, 5.00 s | 78.4800 | 77.3852 | 1.0948 | 4.4145 | %2.71 / %1.40 / %0.71 |
 
 ## Kanıtlamadıkları

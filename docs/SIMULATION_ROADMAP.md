@@ -4,12 +4,15 @@ Her adım küçük, tek başına sınanabilir ve geri alınabilir. Biten adım `
 
 | Öncelik | İçerik | Durum |
 | --- | --- | --- |
-| P0 | Test sonuçlarının dürüstlüğü, yetenek listesi, doğrulama deneyleri, canlı test | Bu dalda; sürüm durumu için yayınlara bakın |
-| P1 | Malzeme (kg/m³, kalınlık), ortam, v² direnci | Sırada |
-| P1 | Zaman çizelgeli animasyon: DNA eşlenmesi, transkripsiyon, translasyon | Sırada |
-| P2 | Kaldırma kuvveti ve katmanlı sıvılar | Bekliyor |
-| P2 | Işın izleme: ayna, kırılma, tam yansıma, prizma, mercek | Bekliyor |
-| P2 | Makara ve Atwood, menteşe, motor; cisimler arası çekim | Bekliyor |
+| P0 | Test sonuçlarının dürüstlüğü, yetenek listesi, doğrulama deneyleri, canlı test | Bitti, v0.47.0 |
+| P1 | Malzeme: yoğunluk (kg/m³) ve kalınlık | Bitti, v0.48.0 |
+| P1 | v² ile artan hava direnci, sıcaklık | Bekliyor |
+| P1 | Zaman çizelgeli animasyon: DNA eşlenmesi, transkripsiyon, translasyon | Bitti, v0.48.0; şekil değiştirme ve animasyonla itme yok |
+| P2 | Kaldırma kuvveti ve katmanlı sıvılar | Bitti, v0.48.0; sıvı akmaz |
+| P2 | Işın izleme: ayna, kırılma, tam yansıma, prizma, mercek | Bitti, v0.48.0; girişim ve kırınım yok |
+| P2 | Makara ve Atwood | Bitti, v0.48.0; makara dönmez, sürtünmesizdir |
+| P2 | Cisimler arası çekim ve yük kuvveti | Bitti, v0.48.0 |
+| P2 | Menteşe, dişli, motor | Bekliyor |
 | P3 | Dalga denklemi, tek ve çift yarık; ölçüm aletleri | Bekliyor |
 | P4 | Elektrik, manyetizma, tanecik, ısı | Bekliyor |
 
@@ -18,9 +21,9 @@ Her adım küçük, tek başına sınanabilir ve geri alınabilir. Biten adım `
 | Deney | Durum |
 | --- | --- |
 | Çift sarkaç | Enerji korunumu sınandı; yörünge karşılaştırması yok |
-| Yüzen tahta, sıvı yoğunluğu, su ve yağ katmanları | Çözücü yok |
-| Çoklu ayna, havadan cama ışın, tam yansıma, prizma, mercekte görüntü | Çözücü yok |
+| Yüzen tahta, sıvı yoğunluğu, su ve yağ katmanları | Sınandı, `SCIENTIFIC_VALIDATION.md` |
+| Çoklu ayna, havadan cama ışın, tam yansıma, prizma, mercekte görüntü | Sınandı, `SCIENTIFIC_VALIDATION.md` |
 | Tek ve çift yarık | Çözücü yok |
-| Atwood | Çözücü yok |
-| Gezegen yörüngesi | Çözücü yok |
-| DNA eşlenmesi, transkripsiyon, translasyon | Animasyon motoru yok |
+| Atwood | Sınandı, `SCIENTIFIC_VALIDATION.md` |
+| Gezegen yörüngesi | Sınandı, `SCIENTIFIC_VALIDATION.md` |
+| DNA eşlenmesi, transkripsiyon, translasyon | Sıra ve baz eşleşmesi `scenes/life.test.ts` ile sınandı |

@@ -1,0 +1,21 @@
+# Bağımsız tasarım değerlendirmesi
+
+Değerlendiren ayrı bir ajandır: kendi bağlamında, önce gereksinimleri ve gerçek ekran görüntülerini gördü, geliştirenin savunmasını görmedi, hiçbir şeyi değiştirmedi. İlk iki deneme (Fable) sonuç vermeden takıldı ve durduruldu; aşağıdaki sonuç Sonnet'indir.
+
+## Tur 1: v0.47.0, 24 Aralık 2026
+
+| Ölçüt                            | Ağırlık | Doğrulanabilen | Puan          |
+| -------------------------------- | ------- | -------------- | ------------- |
+| Excalidraw diline uyum           | 20      | 20             | 13            |
+| Kullanılabilirlik ve sezgisellik | 20      | 20             | 12            |
+| Görsel hiyerarşi                 | 10      | 10             | 7             |
+| Bileşen tutarlılığı              | 10      | 10             | 6             |
+| Tablet ve S Pen ergonomisi       | 15      | 10             | 6             |
+| Farklı ekranlar                  | 10      | 10             | 5             |
+| Erişilebilirlik                  | 5       | 3              | 2             |
+| Animasyon ve geri bildirim       | 5       | 0              | doğrulanamadı |
+| Algılanan hız                    | 5       | 0              | doğrulanamadı |
+
+**51 / 83, hedef olan 90'ın altında.** İşi engelleyen kritik sorun bulunmadı. Bulgular ve yapılanlar: `UX_AUDIT.md`.
+
+Doğrulanamayan: elde gerçek S Pen, avuç reddi, geçişler, hız, klavye odağı, ekran okuyucu.

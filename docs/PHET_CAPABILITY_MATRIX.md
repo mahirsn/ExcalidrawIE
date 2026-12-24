@@ -19,13 +19,13 @@ Başlıklar PhET'in resmî [meta veri servisinden](https://phet.colorado.edu/ser
 | Balancing Act | Kısmen | Sürtünmeli menteşe yok, tork dengesi sınanmadı | P2 |
 | Energy Skate Park, Basics | Kısmen | Parkur köşelerinde enerji kaybı var | P2 |
 | Projectile Data Lab, Projectile Sampling Distributions | Yok | İstatistik ve çoklu atış | P4 |
-| Gravity and Orbits, My Solar System, Kepler's Laws | Yok | Cisimler arası çekim | P2 |
-| Gravity Force Lab, Basics | Yok | Cisimler arası çekim | P2 |
-| Density | Yok | Yoğunluk, hacim | P1 |
-| Buoyancy, Basics | Yok | Akışkan, kaldırma kuvveti | P2 |
-| Under Pressure | Yok | Akışkan basıncı | P2 |
-| Bending Light | Yok | Işın izleme, Snell | P2 |
-| Geometric Optics, Basics | Yok | Mercek, ayna | P2 |
+| Gravity and Orbits, My Solar System, Kepler's Laws | Kurulabilir | Birim ölçeği gerçek gök cisimleri değildir |  |
+| Gravity Force Lab, Basics | Kurulabilir | Kuvvet okunur; cetvel nesnesi yok |  |
+| Density | Kurulabilir | Terazi nesnesi yok; kütle okunur |  |
+| Buoyancy, Basics | Kurulabilir | Sıvı yüzeyi yükselmez, dalgalanmaz |  |
+| Under Pressure | Yok | Basınç okunmaz; yalnızca kaldırma kuvveti hesaplanır | P3 |
+| Bending Light | Kurulabilir | Dalga görünümü yok |  |
+| Geometric Optics, Basics | Kurulabilir | İkinci cisim noktası için ikinci kaynak gerekir |  |
 | Color Vision | Yok | Işık ve algı | P4 |
 | Molecules and Light, Blackbody Spectrum | Yok | Işıma | P4 |
 | Wave on a String, Waves Intro, Wave Interference | Yok | Dalga denklemi; alan kontrolü yalnızca formül gösterir | P3 |
@@ -33,7 +33,7 @@ Başlıklar PhET'in resmî [meta veri servisinden](https://phet.colorado.edu/ser
 | Ohm's Law, Resistance in a Wire | Kısmen | Yalnızca formül; devre çözücüsü yok | P4 |
 | Circuit Construction Kit: DC, AC ve Virtual Lab'leri | Yok | Devre çözücüsü | P4 |
 | Capacitor Lab: Basics | Yok | Devre ve alan | P4 |
-| Coulomb's Law, Charges and Fields | Yok | Yükler arası kuvvet | P4 |
+| Coulomb's Law, Charges and Fields | Kısmen | Kuvvet hesaplanır; alan çizgisi ve potansiyel görünümü yok | P4 |
 | Balloons and Static Electricity, John Travoltage | Yok | Yük | P4 |
 | Magnet and Compass, Magnets and Electromagnets | Yok | Manyetik alan | P4 |
 | Faraday's Law, Faraday's Electromagnetic Lab, Generator | Yok | İndüksiyon | P4 |
@@ -43,8 +43,8 @@ Başlıklar PhET'in resmî [meta veri servisinden](https://phet.colorado.edu/ser
 | Photoelectric Effect, Models of the Hydrogen Atom, Rutherford Scattering | Yok | Modern fizik | sonra |
 | Alpha Decay, Beta Decay, Build a Nucleus | Yok | Rastgele bozunma | sonra |
 | Quantum Bound States, Bound State Superposition, Particle in a Box, Band Structure, Quantum Wave Interference, Quantum Coin Toss, Quantum Measurement, Double Wells and Covalent Bonds | Yok | Lise düzeyinin dışında | sonra |
-| Gene Expression Essentials | Yok | Zaman çizelgeli animasyon | P1 |
+| Gene Expression Essentials | Kısmen | Aşamalar animasyondur, moleküler hesap değildir; şekil değiştirme yok | P3 |
 | Membrane Transport, Neuron | Yok | Animasyon ve tanecik | P4 |
 | Natural Selection | Yok | Topluluk modeli | sonra |
 
-Adında DNA geçen bir PhET simülasyonu listede yok; DNA eşlenmesi, transkripsiyon ve translasyon bizim kabul deneylerimizdir.
+Adında DNA geçen bir PhET simülasyonu listede yok; DNA eşlenmesi, transkripsiyon ve translasyon bizim kabul deneylerimizdir; üçü de Örnekler'de hazırdır.

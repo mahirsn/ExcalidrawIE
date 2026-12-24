@@ -8,6 +8,11 @@ Bir simülasyon, çizimdeki sıradan Excalidraw nesneleridir. Çerçevenin `cust
 | --- | --- | --- |
 | Nesneden sahneye | `physics/scene.ts`, `scenes/things.ts` | Daire, kutu ve çizgiyi gövde, zemin, çubuk, ip, yay olarak okur |
 | Çözücü | `physics/engine.ts` | Planck; 1/960 s adım, 12'den çok gövdede 1/480 s |
+| Sıvı | `physics/fluid.ts`, `physics/materials.ts` | Batan alan ve ağırlık merkezi, yoğunluk tablosu |
+| Makara | `physics/pulley.ts` | Çizilen ipin tekerleğe değdiği yerler; çözücüde `PulleyJoint` |
+| Animasyon | `animation/timeline.ts` | Zamanın saf fonksiyonu: ileri, geri ve her cihazda aynı yer |
+| Uzaktan etki | `physics/mutual.ts` | Kütle çekimi ve yükler, 1/r² |
+| Işık | `optics/trace.ts`, `optics/layer.ts` | Işın izleme; sahnede oturumun, sahne dışında çizimin anlık yerlerinden |
 | Oynatıcı | `scenes/player.ts` | 1/120 s'lik saat, durum, 500 m uzaklaşanı durdurma |
 | Oturum | `scenes/session.ts` | Kontroller, bağlar, formüller, alıştırmalar |
 | Ölçer | `scenes/measure.ts` | Her adımı ölçer; ekransız kopyada ve ekrandaki sahnede aynı kod |
@@ -16,6 +21,8 @@ Bir simülasyon, çizimdeki sıradan Excalidraw nesneleridir. Çerçevenin `cust
 | Yetenek listesi | `scenes/capabilities.ts` | Neyin gerçekten hesaplandığını söyler |
 | Bilinen sonuçlar | `scenes/validations.ts` | Formülü belli deneyler |
 | Ajan | `scenes/agent.ts`, `server/mcp/scenes.mjs` | MCP araçları |
+
+`later.tsx`, fizik ve sahneleri editörden sonra ayrı paketle yükler; ana paket 2,3 MiB sınırının altında kalır.
 
 ## Ekransız ve canlı test
 
@@ -33,4 +40,4 @@ Bir simülasyon, çizimdeki sıradan Excalidraw nesneleridir. Çerçevenin `cust
 3. `capabilities.ts` kaydı, `properties.ts` özellikleri ve `validations.ts` deneyi olmadan bitmiş sayılmaz. Deneyi olmayan çözücü listede kendiliğinden `experimental` görünür ve test kırılır.
 4. Hata sınırı ölçümden önce yazılır.
 
-Malzeme (yoğunluk, kırılma indisi, iletkenlik) ve ortam (yerçekimi, akışkan, sıcaklık) çözücülerin ortak girdisi olacak. Şimdiki `weight` kg/m²'dir; kg/m³ olan yoğunluk ayrı bir alan ve bir kalınlıkla gelecek, eski belgeler aynı kalacak.
+Yoğunluk kg/m³'tür ve `depth` kalınlığıyla çarpılır (`customData.physics`). Eski `weight` alanı kg/m² olarak kalır; eski belgeler aynı davranır. Kırılma indisi `customData.optics` alanındadır. İletkenlik kendi çözücüsüyle gelir.

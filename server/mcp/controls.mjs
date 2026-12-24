@@ -86,14 +86,19 @@ const controlShape = () => ({
   value: value()
     .optional()
     .describe(
-      'at the start. Of a ruler: its two ends, and of a protractor: its corner and the ends of both arms, each as "x,y" from the left top corner of its box or as "@id" of a body, on which it stays: "14,34 @ball"',
+      'at the start. Of a ruler: its two ends, of axes: their origin and the point whose x and y they tell, and of a protractor: its corner and the ends of both arms, each as "x,y" from the left top corner of its box or as "@id" of a body, on which it stays: "14,34 @ball"',
     ),
   valueY: number().optional(),
   min: number().optional(),
   max: number().optional(),
   minY: number().optional(),
   maxY: number().optional(),
-  step: z.number().min(0).max(1e9).optional(),
+  step: z
+    .number()
+    .min(0)
+    .max(1e9)
+    .optional()
+    .describe("of a table: seconds from row to row, 0.5 by default"),
   unit: z.string().max(20).optional(),
   digits: z.number().int().min(0).max(8).optional().describe("decimals shown"),
   log: z.boolean().optional().describe("a logarithmic scale; min above 0"),
@@ -133,7 +138,7 @@ const controlShape = () => ({
     )
     .max(4)
     .optional()
-    .describe("of a graph: what it shows"),
+    .describe("of a graph or a table: what it shows, a line or a column each"),
   span: z.number().min(0.5).max(600).optional().describe("seconds of a graph"),
 });
 

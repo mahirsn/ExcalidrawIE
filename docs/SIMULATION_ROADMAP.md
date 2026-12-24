@@ -7,7 +7,7 @@ Her adım küçük, tek başına sınanabilir ve geri alınabilir. Biten adım `
 | P0 | Test sonuçlarının dürüstlüğü, yetenek listesi, doğrulama deneyleri, canlı test | Bitti, v0.47.0 |
 | P1 | Malzeme: yoğunluk (kg/m³) ve kalınlık | Bitti, v0.48.0 |
 | P1 | v² ile artan hava direnci | Bitti, v0.52.0; rüzgâr yok |
-| P1 | Sıcaklık | Bekliyor: ısı çözücüsüyle birlikte (P4) |
+| P1 | Sıcaklık | Gazlarda bitti, v0.58.0; katı ve sıvıda yok |
 | P1 | Zaman çizelgeli animasyon: DNA eşlenmesi, transkripsiyon, translasyon | Bitti, v0.48.0; şekil değiştirme ve animasyonla itme yok |
 | P2 | Kaldırma kuvveti ve katmanlı sıvılar | Bitti, v0.48.0; sıvı akmaz |
 | P2 | Işın izleme: ayna, kırılma, tam yansıma, prizma, mercek | Bitti, v0.48.0; girişim ve kırınım yok |
@@ -19,7 +19,8 @@ Her adım küçük, tek başına sınanabilir ve geri alınabilir. Biten adım `
 | P3 | Ölçüm aletleri: cetvel, açıölçer | Bitti, v0.53.0; terazi, dinamometre ve termometre yok |
 | P4 | Elektrik devreleri: pil, direnç, lamba, anahtar, kondansatör, ölçü aletleri | Bitti, v0.56.0; bobin ve alternatif akım yok |
 | P4 | Elektrik ve manyetik alan, alan ve eş potansiyel çizgileri, Lorentz kuvveti | Bitti, v0.57.0 |
-| P4 | Mıknatıs, bobin, indüksiyon, tanecik, ısı | Bekliyor |
+| P4 | Tanecikli gaz: basınç, sıcaklık, piston, karışma | Bitti, v0.58.0 |
+| P4 | Mıknatıs, bobin, indüksiyon, hal değişimi | Bekliyor |
 
 ## Kabul deneyleri
 

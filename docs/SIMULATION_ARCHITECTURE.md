@@ -14,6 +14,9 @@ Bir simülasyon, çizimdeki sıradan Excalidraw nesneleridir. Çerçevenin `cust
 | Uzaktan etki | `physics/mutual.ts` | Kütle çekimi ve yükler, 1/r² |
 | Işık | `optics/trace.ts`, `optics/layer.ts` | Işın izleme; sahnede oturumun, sahne dışında çizimin anlık yerlerinden |
 | Dalga | `waves/tank.ts`, `waves/scene.ts` | Dalga denklemi, 200 hücrelik ızgara; duvarlar hücrelerin arasında |
+| Devre | `circuits/solve.ts`, `circuits/scene.ts` | Düğüm gerilimleri; kablolar çizimden çıkar, sığa yamuk kuralıyla |
+| Alan | `fields/electric.ts`, `fields/magnetic.ts` | Nokta yüklerin alanı ve çizgileri; bölgede Lorentz kuvveti, Boris dönüşüyle |
+| Gaz | `gas/gas.ts`, `gas/scene.ts` | Esnek çarpışan diskler; basınç ile sıcaklık onlardan okunur |
 | Oynatıcı | `scenes/player.ts` | 1/120 s'lik saat, durum, 500 m uzaklaşanı durdurma |
 | Oturum | `scenes/session.ts` | Kontroller, bağlar, formüller, alıştırmalar |
 | Ölçer | `scenes/measure.ts` | Her adımı ölçer; ekransız kopyada ve ekrandaki sahnede aynı kod |

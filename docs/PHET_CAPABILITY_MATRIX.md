@@ -38,7 +38,7 @@ Başlıklar PhET'in resmî [meta veri servisinden](https://phet.colorado.edu/ser
 | Balloons and Static Electricity, John Travoltage | Yok | Yük | P4 |
 | Magnet and Compass, Magnets and Electromagnets | Yok | Manyetik alan | P4 |
 | Faraday's Law, Faraday's Electromagnetic Lab, Generator | Yok | İndüksiyon | P4 |
-| Gas Properties, Gases Intro, Diffusion | Yok | Tanecik çözücüsü | P4 |
+| Gas Properties, Gases Intro, Diffusion | Kısmen | Basınç, sıcaklık, piston ve bölme var, v0.58.0; tek tek tanecik ekleme pompası yok | P4 |
 | States of Matter, Basics | Yok | Moleküller arası kuvvet | P4 |
 | Energy Forms and Changes, Greenhouse Effect | Yok | Isı | P4 |
 | Photoelectric Effect, Models of the Hydrogen Atom, Rutherford Scattering | Yok | Modern fizik | sonra |

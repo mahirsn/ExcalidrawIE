@@ -1,6 +1,6 @@
 # Bilimsel doğrulama
 
-Sonucu kâğıt üzerinde bilinen 57 deney, öbür sahnelerle aynı motorda oynar. Hata sınırları ölçümden önce `scenes/validations.ts` içine yazıldı; yalnız yarıklarınki kesin çözüm bulununca yeniden kondu. Tablo Galaxy Tab S9'da, Node 22'de ölçüldü (24 Aralık 2026); uygulamanın kendisinde değil. Tarayıcıda `get_validation_results` (`where: "device"`) aynı deneyleri çalıştırır.
+Sonucu kâğıt üzerinde bilinen 59 deney, öbür sahnelerle aynı motorda oynar. Hata sınırları ölçümden önce `scenes/validations.ts` içine yazıldı; yalnız yarıklarınki kesin çözüm bulununca yeniden kondu. Tablo Galaxy Tab S9'da, Node 22'de ölçüldü (24 Aralık 2026); uygulamanın kendisinde değil. Tarayıcıda `get_validation_results` (`where: "device"`) aynı deneyleri çalıştırır.
 
 Son sütun, motorun adımı iki kat kaba / olağan / iki kat ince iken göreli hatadır. Birimler SI'dır; dalgalar cm ve kaynağın genliğiyle ölçülür. Dalga ızgarasının kendi adımı vardır: 0,5× onu kabalaştırmaz, 2× inceltir. Yarıkların analitik değeri Huygens'in yaklaşık toplamı değil, yarıktaki suyun hareketi de çözülerek bulunan kesin kırınımdır (`waves/slits.ts`).
 
@@ -129,6 +129,14 @@ Son sütun, motorun adımı iki kat kaba / olağan / iki kat ince iken göreli h
 |  |  | middle.voltNow, 0.00 s | 0.0000 | 0.0000 | 0.0000 | 0.0020 | 0.0000 / 0.0000 / 0.0000 |
 |  |  | beside.fieldNow, 0.00 s | 199723.3732 | 199723.3732 | 0.0000 | 0.1997 | %0.00 / %0.00 / %0.00 |
 |  |  | beside.voltNow, 0.00 s | -59917.0119 | -59917.0119 | 0.0000 | 0.0599 | %0.00 / %0.00 / %0.00 |
+| Seyrek gazın basıncı | `P = N·k·T/V, E = N·k·T` | box.pressure, 2.00 s | 51.7743 | 56.4449 | 4.6706 | 7.7662 | %9.02 / %9.02 / %9.02 |
+|  |  | box.pressure, 4.00 s | 51.7743 | 55.4248 | 3.6504 | 7.7662 | %7.05 / %7.05 / %7.05 |
+|  |  | box.warmth, 4.00 s | 300.0000 | 300.0000 | 0.0000 | 0.0020 | %0.00 / %0.00 / %0.00 |
+|  |  | box.idealPressure, 4.00 s | 51.7743 | 51.7743 | 0.0000 | 0.0020 | %0.00 / %0.00 / %0.00 |
+| İki gaz karışır | `T = (N₁·T₁ + N₂·T₂)/(N₁ + N₂)` | box.warmth, 0.00 s | 400.0000 | 400.0000 | 0.0000 | 0.0020 | %0.00 / %0.00 / %0.00 |
+|  |  | box.warmth, 6.00 s | 400.0000 | 400.0000 | 0.0000 | 0.0020 | %0.00 / %0.00 / %0.00 |
+|  |  | hot.warmth, 6.00 s | 400.0000 | 412.3645 | 12.3645 | 100.0000 | %3.09 / %3.09 / %3.09 |
+|  |  | cold.warmth, 6.00 s | 400.0000 | 381.4532 | 18.5468 | 100.0000 | %4.64 / %4.64 / %4.64 |
 | Sığ suya geçen dalga | `\|u₂\| = 2·c₂/(c₁ + c₂)` | there.waveHeight, 7.00 s | 0.6667 | 0.6634 | 0.0033 | 0.0500 | %0.50 / %0.50 / %0.14 |
 | Çift yarıkta girişim | `u = (k/2)·\|∫ w·H₀(k·r) ds\|, with w from (k/2)·∫ w·H₀ ds = 1 in the slits` | y250.waveHeight, 3.50 s | 0.4961 | 0.4936 | 0.0024 | 0.0300 | %0.49 / %0.49 / %1.64 |
 |  |  | y335.waveHeight, 3.50 s | 0.0409 | 0.0347 | 0.0062 | 0.0300 | %15.14 / %15.14 / %3.46 |

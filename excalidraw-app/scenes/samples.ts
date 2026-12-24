@@ -3,6 +3,7 @@
  * which can be changed like any other. Told as data, so that tests play the
  * very same ones that people get.
  */
+import { GEARS } from "./sampleOfGears";
 import { SLITS } from "./sampleOfWaves";
 import { LENS, PRISM, REFRACTION } from "./samplesOfLight";
 import { REPLICATION, TRANSCRIPTION, TRANSLATION } from "./samplesOfLife";
@@ -596,6 +597,7 @@ export const SCENE_SAMPLES: readonly Sample[] = [
   INCLINE,
   ORBITS,
   CIRCLE,
+  GEARS,
   WAVES,
   SLITS,
   LENS,

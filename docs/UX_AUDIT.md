@@ -26,7 +26,8 @@ Dayanak: v0.47.0'ın gerçek tarayıcıda çekilmiş 147 ekran görüntüsü (`e
 | 5 | Eğik düzlemde 17 kontrol birden | büyük | Bırakıldı: hepsi örneğin istenen içeriği |
 | 6 | "Kontrol ekle" listesi yalnızca yazı | küçük | Değiştirildi: her kontrolün küçük resmi var |
 | 7 | Telefonda "Çöp kutusu" kesik | küçük | Değiştirildi: sekmeler daha dar |
-| 8 | Grafik başlığı çerçeveye yapışık, alttaki düğmeler çerçeveyi örtüyor | küçük | Açık |
-| 9 | Karşılama yazıları ve fare ipuçları dokunmatikte de var | küçük | Açık |
+| 8 | Grafik başlığı çerçeveye yapışık, alttaki düğmeler çerçeveyi örtüyor | küçük | Değiştirildi: büyük kutunun köşesi küçüğünkiyle aynı; örnek, küçülmeyecekse alttaki düğmelerin arasına yerleşir |
+| 9 | Karşılama yazıları ve fare ipuçları dokunmatikte de var | küçük | Fare ve tuş ipuçları dokunmatikte yok. Karşılama yazısı bırakıldı: notun nereye kaydedildiğini söyler |
+| 10 | İngilizce arayüzde örneklerin yazıları Türkçe (tablette görüldü) | küçük | Değiştirildi: örnek, arayüzün dilinde eklenir |
 
 "Değiştirildi" denenler henüz bağımsız olarak yeniden puanlanmadı.

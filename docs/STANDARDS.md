@@ -22,6 +22,15 @@ Yeni bir arayüz parçası yazılmadan önce şunlar yanıtlanır:
 6. Parmak ve S Pen için yeterince büyük mü? Üstüne yazmayı engelliyor mu?
 7. Alışılmış bir davranışı bozuyor mu?
 
+Her yeni ve değişen parça için:
+
+- **İkon önce gelir.** Excalidraw'ın ikon seti kullanılır, emoji kullanılmaz. Yalnız ikonlu her düğmenin `title` ve `aria-label`'ı vardır. İkon tek başına anlaşılmıyorsa yazı kalır. Silme gibi geri dönüşü zor işler ayrı durur ve `--color-danger` rengindedir.
+- **Panel nesnenin yanında açılır,** çizimin ortasında değil: `behaviors/beside.ts` ve `physics/Inspector.tsx`. Kendi düğmesini ya da o sırada gereken başka bir kontrolü kapatamaz. Dışarı dokunma ve Escape kapatır; ekran kenarı ve klavye hesaba katılır.
+- **Sayılar** birimiyle gösterilir, elle tam yazılabilir; kaydırıcı ve hazır değerler yanında durur. Belge yalnızca kaydırıcı bırakılınca değişir. Motorun desteklemediği ayar gösterilmez.
+- **Seçim ve mod ayrı görünür.** Dolu renk eldeki araçtır; açık yardımcı mod çerçeveyle belirtilir. Bir düğme eklenince ötekilerin yeri değişmez.
+- **PDF ve mürekkep** değişince beyaz, siyah ve renkli zeminde piksel testi geçer (`e2e/ink.mjs`): ekranda, PDF'te, resimde ve koyu temada aynı sonuç.
+- **Denenir:** dikey, yatay ve bölünmüş ekran, telefon, açık ve koyu tema, yakınlaştırılmış sayfa, geri alma. ADB ile taklit edilemeyen (gerçek S Pen basıncı, avuç içi) elle denenecek diye yazılır.
+
 Ana dil Excalidraw'dır. Samsung Notes kalem ve PDF, Goodnotes belge yönetimi, PhET deney kontrolleri için yalnızca davranış örneğidir; görünümleri karıştırılmaz.
 
 ## Simülasyonlar

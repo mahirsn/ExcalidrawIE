@@ -25,6 +25,7 @@ This fork adds modules to Excalidraw. Before any change read `docs/STANDARDS.md`
 
 - Never change `packages/`; everything of ours lives in `excalidraw-app/` and is registered in `modules.tsx`.
 - Design first: reuse what Excalidraw has, no second control for the same thing, values from `docs/DESIGN_SYSTEM.md`.
+- Icons first with a label for screen readers; panels open beside what they are about and never cover a control that is needed; numbers have units and can be typed.
 - Mechanics are reckoned by the engine, not drawn by formulas, and compared with an analytic result before they count as done.
 - Say only what was measured, and on what. Reproduce a reported bug in a test before fixing it.
 - Important UI changes are scored by an independent reviewer with real screenshots (`docs/DESIGN_REVIEW.md`).

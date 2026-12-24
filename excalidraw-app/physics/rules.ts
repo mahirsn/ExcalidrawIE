@@ -4,7 +4,16 @@
  */
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 
-const BEHAVIOURS = ["moves", "stays", "rod", "spring", "rope"] as const;
+const BEHAVIOURS = [
+  "moves",
+  "stays",
+  "rod",
+  "spring",
+  "rope",
+  "fluid",
+] as const;
+/** how far what is drawn goes into the page, in metres, when nobody says it */
+export const DEPTH = 0.1;
 /** the least and the most of each */
 export const LIMITS = {
   /**
@@ -14,6 +23,21 @@ export const LIMITS = {
   weight: [0.05, 50],
   /** in kilograms, whatever its size: counts instead of `weight` */
   mass: [0.001, 10_000],
+  /**
+   * What it is made of, in kg/m³: then its mass is that of area, `depth` and
+   * density. `mass` counts before it, and it before `weight`. Also of a fluid.
+   */
+  density: [0.01, 25_000],
+  /** in metres, straight into the page */
+  depth: [0.001, 10],
+  /** of a fluid: how it holds up what goes through, 1 for a plain body */
+  resistance: [0, 5],
+  /**
+   * of a fluid: what waves take of the speed of a body that bobs, as a share
+   * in a second when as much is under as it weighs. No law, but a number that
+   * makes things come to rest as they do; 0 to leave it out
+   */
+  calming: [0, 20],
   /** 0 stays where it falls, 1 comes back as high */
   bounce: [0, 1],
   friction: [0, 2],
@@ -27,6 +51,13 @@ export const LIMITS = {
   damping: [0, 1000],
   /** of the air, in newtons for each m/s */
   drag: [0, 1000],
+  /**
+   * how it pulls all others from afar: they fall towards it with this over
+   * the square of their distance; G·M in m³/s²
+   */
+  pulls: [0, 100_000],
+  /** in µC: like ones push each other, others pull */
+  charge: [-1000, 1000],
   /** at the start: to the right and up in m/s, and turning in rad/s */
   speedX: [-100, 100],
   speedY: [-100, 100],

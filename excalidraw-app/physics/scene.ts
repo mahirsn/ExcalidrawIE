@@ -6,6 +6,7 @@
  */
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 
+import { around, passes } from "./pulley";
 import { readRules } from "./rules";
 
 import type { Rules } from "./rules";
@@ -29,6 +30,8 @@ export type Link = {
   from: End;
   to: End;
   path: XY[];
+  /** of a rope over a wheel: its way there, which stays where it is */
+  over?: XY[];
   rules: Rules;
 };
 export type Ground = {
@@ -41,7 +44,14 @@ export type Ground = {
   round?: { middle: XY; radius: number };
   rules: Rules;
 };
-export type Scene = { bodies: Body[]; links: Link[]; grounds: Ground[] };
+/** A liquid or a gas: it fills a shape without dents. */
+export type Fluid = { id: string; points: XY[]; rules: Rules };
+export type Scene = {
+  bodies: Body[];
+  links: Link[];
+  grounds: Ground[];
+  fluids?: Fluid[];
+};
 
 /** shorter, in units of the drawing, it is no rod */
 const SHORTEST = 20;
@@ -162,10 +172,20 @@ const bodyOf = (
   return null;
 };
 
+type Shape = Pick<Body, "middle" | "radius" | "corners">;
+
+/** Its outline where it was drawn. */
+const edgeOf = ({ middle, radius, corners }: Shape): XY[] =>
+  (radius === null
+    ? corners
+    : Array.from({ length: 24 }, (_, i): XY => {
+        const at = (i / 24) * 2 * Math.PI;
+        return [radius * Math.cos(at), radius * Math.sin(at)];
+      })
+  ).map(([x, y]) => [middle[0] + x, middle[1] + y]);
+
 const isFlat = ({ width, height }: ExcalidrawElement) =>
   Math.max(width, height) > FLAT * Math.min(width, height);
-
-type Shape = Pick<Body, "middle" | "radius" | "corners">;
 
 /** How far a point is from the edge of a body; 0 inside. */
 const outside = (point: XY, { middle, radius, corners }: Shape) => {
@@ -206,7 +226,7 @@ const reach = ({ radius, corners }: Body) =>
 
 /** The body that a line from `other` to `end` points at and reaches. */
 const holds = (end: XY, other: XY, bodies: readonly Body[]) => {
-  let found: number | null = null;
+  let found = null as number | null;
   let least = NEAR;
   bodies.forEach((body, i) => {
     const away = outside(end, body);
@@ -262,6 +282,73 @@ const linkOf = (
   return { id, type, path, rules, ...link };
 };
 
+type Drawn = { id: string; path: XY[]; rules: Rules };
+/** The things at both ends, if there are two. */
+const pairOf = (path: XY[], bodies: readonly Body[]) => {
+  const last = path.length - 1;
+  // by hand, points lie too close to tell a direction
+  const along = (from: number, by: 1 | -1) => {
+    let i = from;
+    while (path[i + by] && between(path[i], path[from]) < SHORTEST) {
+      i += by;
+    }
+    return path[i];
+  };
+  const [a, b] = [
+    holds(path[0], along(0, 1), bodies),
+    holds(path[last], along(last, -1), bodies),
+  ];
+  return a === null || b === null || a === b ? null : ([a, b] as const);
+};
+/** For each line that is a rope over one, the wheel. */
+const wheelsOf = (
+  lines: readonly Drawn[],
+  bodies: readonly Body[],
+  grounds: readonly Ground[],
+) => {
+  const found = new Map<string, { id: string; middle: XY; radius: number }>();
+  for (const { id, path, rules } of lines) {
+    if (path.length < 3 || (rules.behaves ?? "rope") !== "rope") {
+      continue;
+    }
+    const pair = pairOf(path, bodies);
+    const wheel =
+      pair &&
+      [
+        ...grounds.flatMap(({ id: own, round }) =>
+          round ? [{ id: own, ...round }] : [],
+        ),
+        ...bodies.flatMap(({ ids: [own], middle, radius }, i) =>
+          radius !== null && !pair.includes(i)
+            ? [{ id: own, middle, radius }]
+            : [],
+        ),
+      ].find((one) => passes(path, one));
+    if (wheel) {
+      found.set(id, wheel);
+    }
+  }
+  return found;
+};
+const overWheel = (
+  id: string,
+  path: XY[],
+  rules: Rules,
+  bodies: readonly Body[],
+  wheel: { middle: XY; radius: number },
+): Link | null => {
+  const pair = pairOf(path, bodies);
+  const over = around(path, wheel);
+  return (
+    pair &&
+    over && {
+      ...{ id, type: "rope", path, over, rules },
+      from: { at: path[0], body: pair[0] },
+      to: { at: path[path.length - 1], body: pair[1] },
+    }
+  );
+};
+
 /** Texts that are in a group with a single body are its label. */
 const labelsOf = (
   body: ExcalidrawElement,
@@ -304,6 +391,7 @@ export const findScene = (
   }
   const bodies: Body[] = [];
   const grounds: Ground[] = [];
+  const fluids: Fluid[] = [];
   const paths: { id: string; path: XY[]; stays: boolean; rules: Rules }[] = [];
   for (const element of chosen) {
     const body = bodyOf(element);
@@ -311,20 +399,15 @@ export const findScene = (
     const { behaves } = rules;
     const stays =
       behaves === "stays" || (behaves === undefined && element.locked);
-    if (body && (stays || (behaves !== "moves" && isFlat(element)))) {
-      const { middle, radius, corners } = body;
-      const edge =
-        radius === null
-          ? corners
-          : Array.from({ length: 24 }, (_, i): XY => {
-              const at = (i / 24) * 2 * Math.PI;
-              return [radius * Math.cos(at), radius * Math.sin(at)];
-            });
+    if (body && behaves === "fluid") {
+      fluids.push({ id: element.id, points: edgeOf(body), rules });
+    } else if (body && (stays || (behaves !== "moves" && isFlat(element)))) {
+      const { middle, radius } = body;
       grounds.push({
         id: element.id,
         rules,
         shape: true,
-        points: edge.map(([x, y]) => [middle[0] + x, middle[1] + y]),
+        points: edgeOf(body),
         closed: true,
         ...(radius !== null && { round: { middle, radius } }),
       });
@@ -341,9 +424,31 @@ export const findScene = (
       }
     }
   }
+  const wheels = wheelsOf(
+    paths.filter(({ stays }) => !stays),
+    bodies,
+    grounds,
+  );
+  for (const wheel of wheels.values()) {
+    // a rope lies on it: it hangs there, and doesn't fall
+    const index = bodies.findIndex(({ ids }) => ids[0] === wheel.id);
+    if (index >= 0) {
+      const [{ ids, rules, ...shape }] = bodies.splice(index, 1);
+      grounds.push({
+        ...{ id: ids[0], rules, shape: true, closed: true },
+        points: edgeOf(shape),
+        round: wheel,
+      });
+    }
+  }
   const links: Link[] = [];
   for (const { id, path, stays, rules } of paths) {
-    const link = stays ? null : linkOf(id, path, rules, bodies);
+    const wheel = wheels.get(id);
+    const link = stays
+      ? null
+      : wheel
+      ? overWheel(id, path, rules, bodies, wheel)
+      : linkOf(id, path, rules, bodies);
     if (link) {
       links.push(link);
     } else {
@@ -356,14 +461,15 @@ export const findScene = (
       });
     }
   }
-  return bodies.length && (most !== undefined || links.length || grounds.length)
-    ? { bodies, links, grounds }
+  return bodies.length &&
+    (most !== undefined || links.length || grounds.length || fluids.length)
+    ? { bodies, links, grounds, ...(fluids.length && { fluids }) }
     : null;
 };
 
 /** What is at a place, or within `miss` of it, as it was drawn. */
 export const lineAt = (
-  { links, grounds }: Scene,
+  { links, grounds, fluids = [] }: Scene,
   point: XY,
   miss: number,
 ): string | null => {
@@ -371,6 +477,10 @@ export const lineAt = (
     ...grounds.map(({ id, points, closed }) => ({
       id,
       path: closed ? [...points, points[0]] : points,
+    })),
+    ...fluids.map(({ id, points }) => ({
+      id,
+      path: [...points, points[0]],
     })),
     ...links,
   ];

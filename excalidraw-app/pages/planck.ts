@@ -5,6 +5,7 @@ export {
   DistanceJoint,
   MouseJoint,
   Polygon,
+  PulleyJoint,
   RevoluteJoint,
   RopeJoint,
   Settings,

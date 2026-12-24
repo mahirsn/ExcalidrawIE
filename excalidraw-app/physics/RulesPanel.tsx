@@ -1,4 +1,6 @@
 /** How one thing of a scene behaves: what it is, how heavy, how bouncy. */
+import { DENSITY } from "./materials";
+
 import type { Messages } from "./messages";
 import type { Rules } from "./rules";
 import type { Scene } from "./scene";
@@ -7,6 +9,7 @@ import type { Scene } from "./scene";
 type Rule =
   | "behaves"
   | "weight"
+  | "density"
   | "bounce"
   | "friction"
   | "stiffness"
@@ -36,6 +39,27 @@ const rowsOf = (scene: Scene, id: string, m: Messages): Row[] => {
       [m.much, 1],
     ],
   });
+  /** what a shape may be */
+  const asShape: Row["choices"] = [
+    [m.moves, "moves"],
+    [m.stays, "stays"],
+    [m.fluid, "fluid"],
+  ];
+  const fluid = scene.fluids?.find((one) => one.id === id);
+  if (fluid) {
+    return [
+      { rule: "behaves", now: "fluid", choices: asShape },
+      {
+        rule: "density",
+        now: fluid.rules.density ?? DENSITY.water,
+        choices: [
+          [m.oil, DENSITY.oliveOil],
+          [m.water, DENSITY.water],
+          [m.mercury, DENSITY.mercury],
+        ],
+      },
+    ];
+  }
   const body = scene.bodies.find(({ ids }) => ids[0] === id);
   if (body) {
     const { rules } = body;
@@ -48,20 +72,33 @@ const rowsOf = (scene: Scene, id: string, m: Messages): Row[] => {
       {
         rule: "behaves",
         now: "moves",
-        choices: [
-          [m.moves, "moves"],
-          [m.stays, "stays"],
-        ],
+        choices: asShape,
       },
-      {
-        rule: "weight",
-        now: rules.weight ?? 1,
-        choices: [
-          [m.light, 0.2],
-          [m.normal, 1],
-          [m.heavy, 5],
-        ],
-      },
+      // whether it floats is up to what it is made of
+      scene.fluids
+        ? {
+            rule: "density",
+            now:
+              rules.density ??
+              (rules.weight === undefined && rules.mass === undefined
+                ? DENSITY.oak
+                : undefined),
+            choices: [
+              [m.pine, DENSITY.pine],
+              [m.oak, DENSITY.oak],
+              [m.ice, DENSITY.ice],
+              [m.iron, DENSITY.iron],
+            ],
+          }
+        : {
+            rule: "weight",
+            now: rules.weight ?? 1,
+            choices: [
+              [m.light, 0.2],
+              [m.normal, 1],
+              [m.heavy, 5],
+            ],
+          },
       bounce(rules, hangs ? 1 : 0.4),
       friction(rules),
     ];
@@ -72,6 +109,10 @@ const rowsOf = (scene: Scene, id: string, m: Messages): Row[] => {
     [m.ground, "stays"],
   ];
   const link = scene.links.find((one) => one.id === id);
+  if (link?.over) {
+    // over a wheel it can only be a rope
+    return [];
+  }
   if (link) {
     return [
       { rule: "behaves", now: link.type, choices: asLine },
@@ -100,10 +141,7 @@ const rowsOf = (scene: Scene, id: string, m: Messages): Row[] => {
           {
             rule: "behaves" as const,
             now: "stays" as const,
-            choices: [
-              [m.moves, "moves"],
-              [m.stays, "stays"],
-            ] as Row["choices"],
+            choices: asShape,
           },
         ]
       : ground.rules.behaves === "stays"

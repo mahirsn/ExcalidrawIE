@@ -15,6 +15,8 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { hearPointersFirst, keepEvent as stop } from "../firstPointer";
 import { overrideRender } from "../renderOverrides";
 
+import { isWithin } from "./fluid";
+import { paintRope } from "./pulley";
 import { lineAt } from "./scene";
 
 import type { Motion } from "./engine";
@@ -199,7 +201,9 @@ export const openStage = async (
     unit: number,
     toView: () => void,
   ) => {
+    const fluid = scene.fluids?.find(({ id }) => id === picked);
     const line =
+      fluid?.points ??
       scene.links.find(({ id }) => id === picked)?.path ??
       scene.grounds.find(({ id }) => id === picked)?.points;
     const body = scene.bodies.find(({ ids: [id] }) => id === picked);
@@ -221,7 +225,11 @@ export const openStage = async (
         painter.lineTo(x + corner[0], y + corner[1]);
       }
     }
-    if (body || scene.grounds.find(({ id }) => id === picked)?.closed) {
+    if (
+      body ||
+      fluid ||
+      scene.grounds.find(({ id }) => id === picked)?.closed
+    ) {
       painter.closePath();
     }
     painter.lineWidth = (10 * window.devicePixelRatio) / unit;
@@ -287,6 +295,15 @@ export const openStage = async (
     parts.forEach((part, i) => {
       const picture = taken.pictures[i];
       toView();
+      if (part.path) {
+        paintRope(
+          context,
+          part.path(),
+          elements.find(({ id }) => id === part.ids[0])!,
+          (color) => (theme === "dark" ? applyDarkModeFilter(color) : color),
+        );
+        return;
+      }
       context.transform(...part.matrix());
       context.drawImage(
         picture.canvas,
@@ -324,12 +341,17 @@ export const openStage = async (
       const drawn = new DOMMatrix([...part.matrix()])
         .inverse()
         .transformPoint(new DOMPoint(...point));
-      const only = { ...scene, links: [link], grounds: [] };
+      const only = { bodies: [], links: [link], grounds: [] };
       if (lineAt(only, [drawn.x, drawn.y], miss)) {
         return link.id;
       }
     }
-    return lineAt({ ...scene, links: [] }, point, miss);
+    return (
+      lineAt({ ...scene, links: [] }, point, miss) ??
+      // a liquid is there all over
+      scene.fluids?.find(({ points }) => isWithin(point, points))?.id ??
+      null
+    );
   };
   const onDown = (event: PointerEvent) => {
     if (

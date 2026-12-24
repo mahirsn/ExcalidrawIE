@@ -2,7 +2,7 @@
  * Physics in the drawing: things that are selected together can fall, roll,
  * swing and hit each other. The engine is loaded when it is first played.
  */
-import { CaptureUpdateAction, newElementWith } from "@excalidraw/excalidraw";
+import { CaptureUpdateAction } from "@excalidraw/excalidraw";
 import { useExcalidrawContainer } from "@excalidraw/excalidraw/components/App.context";
 import {
   CloseIcon,
@@ -23,9 +23,9 @@ import { pauseIcon, playIcon } from "../simulations/icons";
 
 import { arrowIcon, gravityIcon, trailIcon } from "./icons";
 import { usePhysicsMessages } from "./messages";
-import { readRules } from "./rules";
 import { RulesPanel } from "./RulesPanel";
 import { findScene } from "./scene";
+import { setRules } from "./setRules";
 import { openStage } from "./stage";
 
 import "./physics.scss";
@@ -123,16 +123,11 @@ const PhysicsBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
     }
     const ids =
       id === null ? open.scene.bodies.map(({ ids: [own] }) => own) : [id];
-    const elements = api.getSceneElementsIncludingDeleted().map((element) =>
-      ids.includes(element.id)
-        ? newElementWith(element, {
-            customData: {
-              ...element.customData,
-              physics: { ...readRules(element), ...rules },
-            },
-          })
-        : element,
-    );
+    const elements = api
+      .getSceneElementsIncludingDeleted()
+      .map((element) =>
+        ids.includes(element.id) ? setRules(element, rules) : element,
+      );
     const scene = findScene(elements, open.from);
     if (!scene) {
       api.setToast({ message: m.nothingMoves, duration: 3000 });

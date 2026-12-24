@@ -59,7 +59,8 @@
     touch-action: manipulation;
     cursor: pointer;
 
-    &[aria-pressed="true"] {
+    &[aria-pressed="true"],
+    &[aria-selected="true"] {
       color: var(--color-on-primary-container);
       background: var(--color-surface-primary-container);
     }
@@ -76,6 +77,7 @@
   bottom: 7rem;
 }
 
+.excalidraw .mms-light-stage,
 .excalidraw .mms-physics-stage,
 .excalidraw .mms-scene-stage {
   position: absolute;

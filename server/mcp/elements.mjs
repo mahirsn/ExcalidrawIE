@@ -81,7 +81,7 @@ const physics = z
       ])
       .optional()
       .describe(
-        "shapes: moves, stays, or fluid (a liquid or gas that fills it; draw it before what floats in it), or hinge (small, drawn last on top: it holds the two upper bodies it lies on to each other, or the only one to the page), or field (a zone that does nothing but act on the charges in it, see `magnetic`, `electricX` and `electricY`, or on the magnets in it, see `magneticX`; draw it first); lines: stays (ground), rod, spring, or rope (which only pulls)",
+        "shapes: moves, stays, or fluid (a liquid or gas that fills it; draw it before what floats in it), or hinge (small, drawn last on top: it holds the two upper bodies it lies on to each other, or the only one to the page), or field (a zone that does nothing but act on the charges in it, see `magnetic`, `electricX` and `electricY`, or on the magnets in it, see `magneticX`; draw it first); lines: stays (ground), rod, spring, or rope (always as long as it is drawn: it only pulls, hangs down when it is slack, and falls where nothing holds it). What is in one group is one body",
       ),
     weight: between(
       0.05,
@@ -178,6 +178,13 @@ const physics = z
       "makes a circle a gear: two that touch, each on a hinge to the page, turn each other by their numbers of teeth",
     ),
     collides: z.boolean().optional().describe("false goes through everything"),
+    fixed: z
+      .array(z.number().min(0).max(1))
+      .max(8)
+      .optional()
+      .describe(
+        "where a rod or rope is fixed to the page, as shares of its length: [0] its first point, [1] its last, [0.5] a rope's middle, [] nowhere. Without it, ends with nothing at them are fixed",
+      ),
   })
   .optional()
   .describe("how it behaves in a scene, or when a person sets it in motion");
@@ -307,6 +314,33 @@ const gas = z
   .optional()
   .describe(
     "a part of a gas of particles in a scene, 100 units are 10 nm; null takes it away",
+  );
+/** the limits are the app's own: see heat/model.ts there */
+const heat = z
+  .object({
+    is: z
+      .enum(["body", "heater", "rod", "thermometer"])
+      .describe(
+        "body: it holds heat, melts and boils; bodies that touch exchange it. heater: heats the bodies it touches. rod: a line from one body to another that conducts. thermometer: tells of the body its lower end is on",
+      ),
+    substance: z
+      .enum(["water", "aluminium", "iron", "copper"])
+      .optional()
+      .describe("of a body, water by default"),
+    weight: between(0.001, 1000, "of a body: kg, 0.1 by default"),
+    warmth: between(1, 5000, "of a body: K at the start, 293.15 by default"),
+    loses: between(0, 1000, "of a body: W/K it gives to the air, 0 by default"),
+    watts: between(
+      -100000,
+      100000,
+      "of a heater: W, 1000 by default; below 0 it cools",
+    ),
+    conducts: between(0, 10000, "of a rod: W/K, 50 by default"),
+  })
+  .nullable()
+  .optional()
+  .describe(
+    "a part of heat in a scene: warming, melting, boiling and conduction; null takes it away",
   );
 /** the limits are the app's own: see circuits/model.ts there */
 const circuit = z
@@ -539,6 +573,7 @@ export const addShape = {
   wave,
   circuit,
   gas,
+  heat,
   data,
   x: number().optional(),
   y: number().optional(),
@@ -561,6 +596,7 @@ export const updateShape = {
   wave,
   circuit,
   gas,
+  heat,
   data,
   locked: z
     .boolean()
@@ -696,7 +732,8 @@ export const createElements = (shape) => {
     shape.optics ||
     shape.wave ||
     shape.circuit ||
-    shape.gas
+    shape.gas ||
+    shape.heat
       ? {
           customData: defined({
             data: shape.data,
@@ -707,6 +744,7 @@ export const createElements = (shape) => {
             wave: shape.wave ?? undefined,
             circuit: shape.circuit ?? undefined,
             gas: shape.gas ?? undefined,
+            heat: shape.heat ?? undefined,
           }),
         }
       : {}),
@@ -816,7 +854,8 @@ export const changeElement = (note, { id, ...shape }) => {
     shape.optics !== undefined ||
     shape.wave !== undefined ||
     shape.circuit !== undefined ||
-    shape.gas !== undefined
+    shape.gas !== undefined ||
+    shape.heat !== undefined
   ) {
     const { customData } = element;
     props.customData = defined({
@@ -844,6 +883,8 @@ export const changeElement = (note, { id, ...shape }) => {
           ? customData?.circuit
           : shape.circuit ?? undefined,
       gas: shape.gas === undefined ? customData?.gas : shape.gas ?? undefined,
+      heat:
+        shape.heat === undefined ? customData?.heat : shape.heat ?? undefined,
     });
   }
   if (shape.name !== undefined) {
@@ -1048,6 +1089,7 @@ export const describe = (element) => {
     wave: element.customData?.wave,
     circuit: element.customData?.circuit,
     gas: element.customData?.gas,
+    heat: element.customData?.heat,
     running: simulation ? !simulation.paused : undefined,
     strokeColor:
       element.strokeColor === "transparent" ? undefined : element.strokeColor,

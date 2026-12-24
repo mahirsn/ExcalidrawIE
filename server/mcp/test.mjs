@@ -686,9 +686,8 @@ test("scenes: made once, asked on a device, and a drawing again", async () => {
     mechanisms.find(({ id }) => id === "rod").validation,
     "validated",
   );
-  assert.equal(
-    mechanisms.find(({ id }) => id === "phase_change").validation,
-    "not_implemented",
+  assert.ok(
+    mechanisms.some(({ validation }) => validation === "not_implemented"),
   );
   await assert.rejects(
     agent("get_engine_capabilities", { mechanism: "warp" }),

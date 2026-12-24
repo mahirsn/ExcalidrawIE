@@ -33,7 +33,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 @CapacitorPlugin(name = "MmsApp")
 public class MmsAppPlugin extends Plugin {
 
-    private static final String LATEST = "https://github.com/mahirsn/mmsnotes/releases/latest";
+    private static final String LATEST = "https://github.com/mahirsn/ExcalidrawIE/releases/latest";
     private static final String APK_URL = LATEST + "/download/ExcalidrawIE.apk";
     private static final String APK_TYPE = "application/vnd.android.package-archive";
 

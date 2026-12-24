@@ -55,3 +55,35 @@ Yeni bir Sonnet ajanı, önce kendi puanını verdi, ilk raporu ancak sonra açt
 | Algılanan hız                    | 5       | 0              | doğrulanamadı |
 
 **66 / 85 (yaklaşık %78). Hedef olan 90'a ulaşılmadı.** İşi engelleyen kritik sorun yok. Tur sınırı dolduğu için bundan sonraki düzeltmeler yeniden puanlanmayacak.
+
+## Tur 4: v0.61.0 öncesi (3e2dbc6'dan önceki ekranlar), 24 Aralık 2026
+
+Yeni bir ajan; önceki raporları ve kodu görmedi, yalnız ekran görüntülerine ve ölçümlere baktı.
+
+| Ölçüt                            | Ağırlık | Yargılanabilen | Puan          |
+| -------------------------------- | ------- | -------------- | ------------- |
+| Excalidraw diline uyum           | 20      | 18             | 14            |
+| Kullanılabilirlik ve sezgisellik | 20      | 15             | 11            |
+| Tablet ve S Pen ergonomisi       | 15      | 8              | 5,5           |
+| Görsel hiyerarşi                 | 10      | 10             | 8             |
+| Bileşen tutarlılığı              | 10      | 10             | 6,5           |
+| Farklı ekranlar                  | 10      | 10             | 6,5           |
+| Erişilebilirlik                  | 5       | 3              | 1,5           |
+| Animasyon ve geri bildirim       | 5       | 1              | 1             |
+| Algılanan hız                    | 5       | 0              | doğrulanamadı |
+
+**54 / 75 (%72).** Kritik sorun yok.
+
+Bunun üzerine yapılanlar:
+
+- Gereksiz yazılar kalktı: boş notun ortasındakiler, not türlerinin açıklamaları, örneklerdeki "düzenlenebilir", deneme çubuğundaki ipucu, dalga ve ajan açıklamaları.
+- Excalidraw'ın Türkçesinde eksik olan sözler eklendi (yalnız onun çevirisi yoksa).
+- Yatay telefonda "Kontrol ekle" araçların üstünde bitiyor ve kayıyor; kontrol ayarı sahnenin yanında duruyor.
+- Telefonda oynarken "Kontroller" ve "Ölçümler" ayrı görünüm.
+- Davranış paneli, seçilen şeyi en az örten yerde duruyor.
+- Özellik listesi uzadı, satır satır, düğmelerden çizgiyle ayrı.
+- Başa sarma ile geri alma ayrı simge; sayfa temizleme simgesi koyu temada görünüyor; ana sayfa düğmesi menüyle aynı boyda.
+
+Bilerek kalanlar: dar tablette yan panelin araçların üstüne açılması Excalidraw'ın kendi davranışı. "Bunlarda biten çizgiler kablodur", "Gazın yerini bunun içine çiz" ve "Birlikte değişsin istediklerine de dokun" başka yerden öğrenilemeyen bir işi söylüyor.
+
+Açık: ondalık virgül, açılır listelerin görünüşü, örneklerin önizlemesi, sayfa panelinin iki satırlık araçları.

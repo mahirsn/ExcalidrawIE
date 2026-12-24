@@ -63,9 +63,10 @@ export const isHtml = ({ type, customData }: ExcalidrawElement) =>
 export const mechanismOf = (parts: readonly ExcalidrawElement[]): Mechanism => {
   const things = thingsOf(parts);
   const byId = new Map(things.map((element) => [element.id, element]));
-  const bodies = (physicsOfThings(things)?.bodies ?? []).map(
-    ({ ids: [id] }) => id,
-  );
+  const physics = physicsOfThings(things);
+  // a rope hangs and falls also where nothing is on it
+  const isRope = !!physics?.links.some(({ type }) => type === "rope");
+  const bodies = (physics?.bodies ?? []).map(({ ids: [id] }) => id);
   const animated = [...animatedOf(things)];
   const optics = things
     .filter((element) => readOptics(element))
@@ -86,7 +87,7 @@ export const mechanismOf = (parts: readonly ExcalidrawElement[]): Mechanism => {
     .map(({ id }) => id);
   const controls = [...controlsOf(parts).values()];
   const found = [
-    bodies.length && "native_physics",
+    (bodies.length || isRope) && "native_physics",
     animated.length && "native_animation",
     optics.length && "native_optics",
     waves.length && "native_waves",

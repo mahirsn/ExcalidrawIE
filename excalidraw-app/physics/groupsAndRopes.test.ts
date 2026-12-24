@@ -3,7 +3,7 @@ import type { ExcalidrawElement } from "@excalidraw/element/types";
 import { createMotion } from "./engine";
 import { lengthOf } from "./rope";
 import { findScene } from "./scene";
-import { alsoOf, setRules } from "./setRules";
+import { alsoOf, setRules, withRules } from "./setRules";
 
 import type { Rules } from "./rules";
 import type { XY } from "./scene";
@@ -86,6 +86,21 @@ describe("a group", () => {
     const heavy = sceneOf(...hammer, FLOOR)!;
     const motion = createMotion(heavy);
     expect(motion.read("handle")?.mass).toBeCloseTo(0.8, 6);
+  });
+
+  it("adds up the masses that were said, and shares one that is set", () => {
+    const said = hammer.map((one, i) => setRules(one, { mass: [0.6, 0.2][i] }));
+    const massIn = (all: readonly ExcalidrawElement[]) =>
+      createMotion(sceneOf(...all, FLOOR)!).read("handle")?.mass;
+    expect(massIn(said)).toBeCloseTo(0.8, 6);
+    // the other one weighs as drawn, 0.4 kg
+    expect(massIn([said[0], hammer[1]])).toBeCloseTo(1, 6);
+    expect(massIn(withRules(said, ["head"], { mass: 3 }))).toBeCloseTo(3, 6);
+    // by how heavy it is drawn again, without what was said
+    expect(massIn(withRules(said, ["head"], { weight: 1 }))).toBeCloseTo(
+      0.8,
+      6,
+    );
   });
 
   it("takes lines and texts along, and lets a wheel stay round", () => {
@@ -189,6 +204,34 @@ describe("a rope", () => {
   const ROPE: Rules = { behaves: "rope", fixed: [0] };
   const ball = (x: number, y: number, id = "ball") =>
     shape(id, [x, y], [40, 40], { type: "ellipse" });
+
+  it("tells its own length, not how far its ends are apart", () => {
+    const motion = play(
+      line(
+        "r",
+        [
+          [0, 0],
+          [90, 90],
+          [0, 180],
+        ],
+        ROPE,
+      ),
+      ball(0, 200),
+    );
+    expect(motion.readLink("r")!.length).toBeCloseTo(2.5456, 1);
+    run(motion, 6);
+    expect(motion.readLink("r")!.length).toBeCloseTo(2.5456, 1);
+  });
+
+  it("may be short, if somebody says that it is one", () => {
+    const short: XY[] = [
+      [0, 0],
+      [0, 12],
+    ];
+    const at = ball(0, 32);
+    expect(sceneOf(line("r", short, ROPE), at)!.links).toHaveLength(1);
+    expect(sceneOf(line("r", short), at)!.links).toHaveLength(0);
+  });
 
   it("hangs down while it is slack, and is as long as ever", () => {
     // 3 m of it between two places 2 m apart

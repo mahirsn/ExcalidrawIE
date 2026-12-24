@@ -43,11 +43,53 @@ export const alsoOf = (
   );
 };
 
+/** What moves together with one of these, and isn't something else. */
+const gluedTo = (
+  elements: readonly ExcalidrawElement[],
+  ids: readonly string[],
+) => {
+  const moves = new Set([undefined, "moves"]);
+  const all = new Set(alsoOf(elements, ids, { behaves: "moves" }));
+  return elements.filter(
+    (one) => all.has(one.id) && moves.has(readRules(one).behaves),
+  );
+};
+
+/** Of all elements, with the rule given to those of these ids. */
+export const withRules = (
+  elements: readonly ExcalidrawElement[],
+  ids: readonly string[],
+  rules: Rules,
+): ExcalidrawElement[] => {
+  const { mass, weight, density } = rules;
+  const isHeavy = [mass, weight, density].some((one) => one !== undefined);
+  const meant = new Set(alsoOf(elements, ids, rules));
+  // the masses of a group add up: each has its share, or none has one
+  const glued = isHeavy ? gluedTo(elements, ids) : [];
+  const sharing = new Set(glued.map(({ id }) => id));
+  return elements.map((element) => {
+    const { id } = element;
+    if (mass !== undefined && sharing.has(id)) {
+      return setRules(element, { ...rules, mass: mass / sharing.size });
+    }
+    if (meant.has(id)) {
+      return setRules(element, rules);
+    }
+    return sharing.has(id) && readRules(element).mass !== undefined
+      ? setRules(element, { mass: undefined })
+      : element;
+  });
+};
+
 export const setRules = <T extends ExcalidrawElement>(
   element: T,
   given: Rules,
 ): T => {
   const rules = { ...readRules(element), ...given };
+  if (given.weight !== undefined || given.density !== undefined) {
+    // a mass that was said would count before it
+    delete rules.mass;
+  }
   const was = readRules(element).behaves;
   if (
     (given.behaves === "rod" || given.behaves === "rope") &&

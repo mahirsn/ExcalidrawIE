@@ -11,7 +11,7 @@ import type { ExcalidrawElement } from "@excalidraw/element/types";
 import { isWithin } from "./fluid";
 import { around, passes } from "./pulley";
 import { lengthOf } from "./rope";
-import { readRules } from "./rules";
+import { DEPTH, readRules } from "./rules";
 
 import type { Rules } from "./rules";
 
@@ -88,6 +88,10 @@ export type Scene = {
 
 /** shorter, in units of the drawing, it is no rod */
 const SHORTEST = 20;
+/** unless somebody said that it is one */
+const SHORTEST_TOLD = 5;
+/** units of the drawing for a metre */
+export const METRE = 100;
 /** a line may end this far from what it holds */
 const NEAR = 12;
 /** its way is longer than from end to end by this: a zigzag */
@@ -304,11 +308,16 @@ const ropeOf = (
   bodies: readonly Body[],
 ): Link | null => {
   const [from, to] = [path[0], path[path.length - 1]];
-  const [a, b] = [touched(from, bodies), touched(to, bodies)];
+  let [a, b] = [touched(from, bodies), touched(to, bodies)];
+  if (a !== null && a === b && lengthOf(path) < SHORTEST) {
+    // it is short: only the end that is nearer is meant
+    const [near, far] = [from, to].map((end) => outside(end, bodies[a!]));
+    [a, b] = near < far ? [a, null] : [null, b];
+  }
   const pins = rules.fixed?.filter(
     (share) => !isEnd(share, 0) && !isEnd(share, 1),
   );
-  return lengthOf(path) < SHORTEST || (a !== null && a === b)
+  return lengthOf(path) < SHORTEST_TOLD || (a !== null && a === b)
     ? null
     : {
         ...{ id, type: "rope", path, rules },
@@ -333,7 +342,8 @@ const linkOf = (
   const straight = between(from, to);
   const { width, height } = boxOf(path);
   // it goes from one end to the other, and is no scribble
-  if (straight < SHORTEST || straight < 0.8 * Math.hypot(width, height)) {
+  const least = rules.behaves ? SHORTEST_TOLD : SHORTEST;
+  if (straight < least || straight < 0.8 * Math.hypot(width, height)) {
     return null;
   }
   const link = {
@@ -526,6 +536,14 @@ const joined = (shapes: readonly Shape[]): Shape & Pick<Body, "parts"> => {
   };
 };
 
+/** kg: what was said, or as it was drawn. */
+export const massOf = ({ parts, rules, ...shape }: Body) => {
+  const { mass, density, depth = DEPTH, weight = 1 } = rules;
+  const each = density === undefined ? weight : density * depth;
+  const area = (parts ?? [shape]).reduce((sum, part) => sum + areaOf(part), 0);
+  return mass ?? (each * area) / METRE ** 2;
+};
+
 /** What isn't glued to its group, as it has a part of its own. */
 const isApart = ({ behaves }: Rules) =>
   behaves !== undefined && behaves !== "moves" && behaves !== "stays";
@@ -584,6 +602,14 @@ const gluedOf = (
         ? strokesOf(path, element.strokeWidth ?? 0)
         : [];
     });
+    // the masses that were said add up; a shape without one weighs as drawn
+    const mass = told.some(({ shape, rules }) => shape && rules.mass)
+      ? told.reduce(
+          (sum, { shape, rules }) =>
+            shape ? sum + massOf({ ...shape, ids: [], rules }) : sum,
+          0,
+        )
+      : undefined;
     const ids = new Set(all.map(({ id }) => id));
     const first = falls[0].element;
     found.set(first, {
@@ -606,6 +632,7 @@ const gluedOf = (
         {},
         ...told.map(({ rules }) => rules).reverse(),
         readRules(first),
+        mass !== undefined && { mass },
       ),
       ...joined(shapes),
     });

@@ -189,6 +189,18 @@ describe("what kind of scene it is", () => {
     expect(kind(html)).toBe("html_simulation");
     expect(kind(html, ball("a", 0, 0))).toBe("hybrid_simulation");
     expect(kind(drawn({ id: "t", type: "text" }))).toBe("drawing");
+    // it hangs between its ends, with nothing on it
+    const rope = drawn({
+      ...{ id: "r", type: "line", x: 0, y: 0, width: 200, height: 80 },
+      points: [
+        [0, 0],
+        [100, 80],
+        [200, 0],
+      ],
+      customData: { physics: { behaves: "rope", fixed: [0, 1] } },
+    });
+    expect(kind(rope)).toBe("native_physics");
+    expect(run([rope]).outcome).toBe("measured");
     expect(
       kind(
         drawn({

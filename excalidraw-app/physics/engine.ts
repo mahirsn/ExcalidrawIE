@@ -33,7 +33,7 @@ import { between } from "./mutual";
 import { DENSITY } from "./materials";
 import { DEPTH } from "./rules";
 import { createRope, lengthOf, spotAt } from "./rope";
-import { partsOf, reach as reachIn } from "./scene";
+import { METRE, partsOf, reach as reachIn } from "./scene";
 
 import type { LiveCoil } from "../fields/coil";
 import type { Magnets, Pole, Wire } from "../fields/magnets";
@@ -43,7 +43,7 @@ import type { Rules } from "./rules";
 import type { Link, Scene, XY } from "./scene";
 
 /** units of the drawing in a metre */
-export const METRE = 100;
+export { METRE };
 export const GRAVITY = 9.81;
 /** a frame of 1/60 s in 16 parts: fewer lose the energy of a swing */
 const STEP = 1 / 960;
@@ -1318,7 +1318,12 @@ export const createMotion = (scene: Scene, fine = 1): Motion => {
         return {
           length: over
             ? wayOf([toDrawing(a), ...over, toDrawing(b)]) / METRE
-            : Vec2.distance(a, b),
+            : lengthOf(
+                now.ropes.get(link)?.path() ?? [
+                  [a.x, a.y],
+                  [b.x, b.y],
+                ],
+              ),
           force: ticked ? joint.getReactionForce(1 / step).length() : 0,
         };
       }

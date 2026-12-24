@@ -149,7 +149,7 @@ export const CAPABILITIES: readonly Capability[] = [
       measurements: ["linkLength", "tension"],
       limitations: [
         "It has no mass: it lies on things without pressing on them, and what hangs on it isn't turned aside by an edge.",
-        "A rope is straight from end to end: it goes around nothing; over a wheel it is a `pulley`.",
+        "A slack rope hangs and lies on things, but what it pulls is pulled straight from hold to hold; over a wheel it is a `pulley`.",
       ],
     },
   ),

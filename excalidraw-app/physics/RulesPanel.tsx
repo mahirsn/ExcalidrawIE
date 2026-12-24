@@ -4,6 +4,8 @@ import { halfOf } from "../fields/magnets";
 import { DENSITY } from "./materials";
 import { STRONG } from "./setRules";
 
+import { massOf } from "./scene";
+
 import type { Messages } from "./messages";
 import type { Rules } from "./rules";
 import type { Link, Scene, XY } from "./scene";
@@ -38,6 +40,47 @@ type Row = {
   now: Rules[keyof Rules];
   /** `isOn`: of more than one at a time */
   choices: [label: string, value: Rules[keyof Rules], isOn?: boolean][];
+  /** kg, where it can be told exactly */
+  mass?: number;
+};
+
+const MassField = ({
+  mass,
+  label,
+  onChange,
+}: {
+  mass: number;
+  label: string;
+  onChange: (mass: number) => void;
+}) => {
+  const shown = String(Number(mass.toPrecision(3)));
+  return (
+    <label className="mms-physics__mass">
+      <input
+        key={shown}
+        type="text"
+        inputMode="decimal"
+        aria-label={label}
+        defaultValue={shown}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            event.currentTarget.blur();
+          }
+        }}
+        onBlur={({ currentTarget }) => {
+          const next = Number(currentTarget.value.trim().replace(",", "."));
+          if (next >= 0.001 && next <= 10_000) {
+            if (currentTarget.value !== shown) {
+              onChange(next);
+            }
+          } else {
+            currentTarget.value = shown;
+          }
+        }}
+      />
+      kg
+    </label>
+  );
 };
 
 const aroundMiddle = (points: readonly XY[]) => {
@@ -233,11 +276,17 @@ const rowsOf = (scene: Scene, id: string, m: Messages): Row[] => {
       scene.fluids
         ? {
             rule: "density",
+            mass: massOf(
+              rules.density === undefined && rules.weight === undefined
+                ? { ...body, rules: { density: DENSITY.oak, ...rules } }
+                : body,
+            ),
+            // a mass that was said counts before it
             now:
-              rules.density ??
-              (rules.weight === undefined && rules.mass === undefined
-                ? DENSITY.oak
-                : undefined),
+              rules.mass !== undefined
+                ? undefined
+                : rules.density ??
+                  (rules.weight === undefined ? DENSITY.oak : undefined),
             choices: [
               [m.pine, DENSITY.pine],
               [m.oak, DENSITY.oak],
@@ -247,7 +296,11 @@ const rowsOf = (scene: Scene, id: string, m: Messages): Row[] => {
           }
         : {
             rule: "weight",
-            now: rules.weight ?? 1,
+            mass: massOf(body),
+            now:
+              rules.mass === undefined && rules.density === undefined
+                ? rules.weight ?? 1
+                : undefined,
             choices: [
               [m.light, 0.2],
               [m.normal, 1],
@@ -367,7 +420,7 @@ export const RulesPanel = ({
 }) => (
   <div className="mms-physics__rules">
     {(id === null ? [gravityRow(scene, m)] : rowsOf(scene, id, m)).map(
-      ({ rule, now, choices }) => (
+      ({ rule, now, choices, mass }) => (
         <div key={rule} role="group" aria-label={m[rule]} data-rule={rule}>
           <span>{m[rule]}</span>
           {choices.map(([label, value, isOn = value === now]) => (
@@ -380,6 +433,13 @@ export const RulesPanel = ({
               {label}
             </button>
           ))}
+          {mass !== undefined && (
+            <MassField
+              mass={mass}
+              label={m.mass}
+              onChange={(next) => onChange({ mass: next })}
+            />
+          )}
         </div>
       ),
     )}

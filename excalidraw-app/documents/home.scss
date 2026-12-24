@@ -586,6 +586,8 @@
 
     button {
       width: auto;
+      // four of them beside each other on a phone
+      padding: 0 0.5rem;
       white-space: nowrap;
 
       .excalidraw & svg {

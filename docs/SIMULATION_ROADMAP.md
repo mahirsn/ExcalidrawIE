@@ -18,7 +18,8 @@ Her adım küçük, tek başına sınanabilir ve geri alınabilir. Biten adım `
 | P3 | Telde dalga: sabit, serbest ve sonsuz uç, çekilen tel | Bitti, v0.55.0; hız verilir, gerginlikten hesaplanmaz |
 | P3 | Ölçüm aletleri: cetvel, açıölçer | Bitti, v0.53.0; terazi, dinamometre ve termometre yok |
 | P4 | Elektrik devreleri: pil, direnç, lamba, anahtar, kondansatör, ölçü aletleri | Bitti, v0.56.0; bobin ve alternatif akım yok |
-| P4 | Alan çizgileri, manyetizma, tanecik, ısı | Bekliyor |
+| P4 | Elektrik ve manyetik alan, alan ve eş potansiyel çizgileri, Lorentz kuvveti | Bitti, v0.57.0 |
+| P4 | Mıknatıs, bobin, indüksiyon, tanecik, ısı | Bekliyor |
 
 ## Kabul deneyleri
 

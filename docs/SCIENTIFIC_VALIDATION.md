@@ -1,6 +1,6 @@
 # Bilimsel doğrulama
 
-Sonucu kâğıt üzerinde bilinen 53 deney, öbür sahnelerle aynı motorda oynar. Hata sınırları ölçümden önce `scenes/validations.ts` içine yazıldı; yalnız yarıklarınki kesin çözüm bulununca yeniden kondu. Tablo Galaxy Tab S9'da, Node 22'de ölçüldü (24 Aralık 2026); uygulamanın kendisinde değil. Tarayıcıda `get_validation_results` (`where: "device"`) aynı deneyleri çalıştırır.
+Sonucu kâğıt üzerinde bilinen 57 deney, öbür sahnelerle aynı motorda oynar. Hata sınırları ölçümden önce `scenes/validations.ts` içine yazıldı; yalnız yarıklarınki kesin çözüm bulununca yeniden kondu. Tablo Galaxy Tab S9'da, Node 22'de ölçüldü (24 Aralık 2026); uygulamanın kendisinde değil. Tarayıcıda `get_validation_results` (`where: "device"`) aynı deneyleri çalıştırır.
 
 Son sütun, motorun adımı iki kat kaba / olağan / iki kat ince iken göreli hatadır. Birimler SI'dır; dalgalar cm ve kaynağın genliğiyle ölçülür. Dalga ızgarasının kendi adımı vardır: 0,5× onu kabalaştırmaz, 2× inceltir. Yarıkların analitik değeri Huygens'in yaklaşık toplamı değil, yarıktaki suyun hareketi de çözülerek bulunan kesin kırınımdır (`waves/slits.ts`).
 
@@ -115,6 +115,20 @@ Son sütun, motorun adımı iki kat kaba / olağan / iki kat ince iken göreli h
 |  |  | store.voltage, 1.00 s | 7.5854 | 7.5852 | 0.0003 | 0.0152 | %0.00 / %0.00 / %0.00 |
 |  |  | resistor.amperes, 2.00 s | 0.1624 | 0.1624 | 0.0000 | 0.0020 | %0.01 / %0.01 / %0.01 |
 |  |  | store.voltage, 3.00 s | 11.4026 | 11.4025 | 0.0000 | 0.0228 | %0.00 / %0.00 / %0.00 |
+| Manyetik alanda çember çizen yük | `r = m·v/(q·B), ω = q·B/m` | grain.x, 0.78 s | 50.0000 | 49.9477 | 0.0523 | 0.2500 | %0.21 / %0.10 / %0.05 |
+|  |  | grain.y, 0.78 s | 50.0000 | 49.8456 | 0.1544 | 0.2500 | %0.20 / %0.31 / %0.36 |
+|  |  | grain.y, 1.57 s | 100.0000 | 99.9987 | 0.0013 | 0.5000 | %0.00 / %0.00 / %0.00 |
+|  |  | grain.speed, 3.00 s | 1.0000 | 1.0000 | 0.0000 | 0.0020 | %0.00 / %0.00 / %0.00 |
+| Dik elektrik ve manyetik alanda durgun yük | `x = (E/B)·(t − sin(ωt)/ω), y = (E/(B·ω))·(1 − cos(ωt))` | grain.x, 1.50 s | 142.9440 | 143.0476 | 0.1036 | 1.4294 | %0.14 / %0.07 / %0.04 |
+|  |  | grain.y, 1.50 s | -99.4996 | -99.5069 | 0.0073 | 0.9950 | %0.01 / %0.01 / %0.00 |
+|  |  | grain.x, 3.00 s | 313.9708 | 313.9727 | 0.0020 | 3.1397 | %0.00 / %0.00 / %0.00 |
+| Levhalar arasında sapan yük | `x = v·t, y = q·E·t²/(2·m)` | grain.x, 1.00 s | 200.0000 | 200.0000 | 0.0000 | 1.0000 | %0.00 / %0.00 / %0.00 |
+|  |  | grain.vy, 1.00 s | 1.0000 | 1.0000 | 0.0000 | 0.0020 | %0.00 / %0.00 / %0.00 |
+|  |  | grain.y, 1.00 s | -50.0000 | -50.0521 | 0.0521 | 0.5000 | %0.21 / %0.10 / %0.05 |
+| İki yükün alanı ve potansiyeli | `E = Σ k·q/r², V = Σ k·q/r` | middle.fieldNow, 0.00 s | 89875.5179 | 89875.5179 | 0.0000 | 0.0899 | %0.00 / %0.00 / %0.00 |
+|  |  | middle.voltNow, 0.00 s | 0.0000 | 0.0000 | 0.0000 | 0.0020 | 0.0000 / 0.0000 / 0.0000 |
+|  |  | beside.fieldNow, 0.00 s | 199723.3732 | 199723.3732 | 0.0000 | 0.1997 | %0.00 / %0.00 / %0.00 |
+|  |  | beside.voltNow, 0.00 s | -59917.0119 | -59917.0119 | 0.0000 | 0.0599 | %0.00 / %0.00 / %0.00 |
 | Sığ suya geçen dalga | `\|u₂\| = 2·c₂/(c₁ + c₂)` | there.waveHeight, 7.00 s | 0.6667 | 0.6634 | 0.0033 | 0.0500 | %0.50 / %0.50 / %0.14 |
 | Çift yarıkta girişim | `u = (k/2)·\|∫ w·H₀(k·r) ds\|, with w from (k/2)·∫ w·H₀ ds = 1 in the slits` | y250.waveHeight, 3.50 s | 0.4961 | 0.4936 | 0.0024 | 0.0300 | %0.49 / %0.49 / %1.64 |
 |  |  | y335.waveHeight, 3.50 s | 0.0409 | 0.0347 | 0.0062 | 0.0300 | %15.14 / %15.14 / %3.46 |

@@ -34,7 +34,7 @@ Başlıklar PhET'in resmî [meta veri servisinden](https://phet.colorado.edu/ser
 | Ohm's Law, Resistance in a Wire | Kısmen | Devre çözücüsü var, v0.56.0; telin boyundan ve kesitinden direnç yok | P4 |
 | Circuit Construction Kit: DC, AC ve Virtual Lab'leri | Kısmen | Doğru akım var, v0.56.0; alternatif akım ve bobin yok | P4 |
 | Capacitor Lab: Basics | Yok | Devre ve alan | P4 |
-| Coulomb's Law, Charges and Fields | Kısmen | Kuvvet hesaplanır; alan çizgisi ve potansiyel görünümü yok | P4 |
+| Coulomb's Law, Charges and Fields | Var | Kuvvet, alan çizgisi, eş potansiyel ve bir noktadaki E ile V, v0.57.0 |  |
 | Balloons and Static Electricity, John Travoltage | Yok | Yük | P4 |
 | Magnet and Compass, Magnets and Electromagnets | Yok | Manyetik alan | P4 |
 | Faraday's Law, Faraday's Electromagnetic Lab, Generator | Yok | İndüksiyon | P4 |

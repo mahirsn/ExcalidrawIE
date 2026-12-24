@@ -43,7 +43,9 @@ const settings = {
   fieldLines: z
     .boolean()
     .optional()
-    .describe("draws the field lines of what has a charge"),
+    .describe(
+      "draws the field lines of what has a charge, and needles that point as the field of magnets and wires does",
+    ),
   potentials: z
     .boolean()
     .optional()
@@ -88,6 +90,10 @@ const NUMBERS = {
   magnetic: [-1_000_000, 1_000_000],
   electricX: [-10_000_000, 10_000_000],
   electricY: [-10_000_000, 10_000_000],
+  magneticX: [-1000, 1000],
+  magneticY: [-1000, 1000],
+  magnet: [-1_000_000, 1_000_000],
+  current: [-1_000_000, 1_000_000],
   speedX: [-100, 100],
   speedY: [-100, 100],
   spin: [-100, 100],
@@ -95,6 +101,7 @@ const NUMBERS = {
   forceY: [-10_000, 10_000],
   torque: [-10_000, 10_000],
   hingeFriction: [0, 10_000],
+  hingeDamping: [0, 1000],
   motorSpeed: [-100, 100],
   motorTorque: [0, 10_000],
   teeth: [3, 500],

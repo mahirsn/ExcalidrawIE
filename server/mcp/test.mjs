@@ -687,7 +687,7 @@ test("scenes: made once, asked on a device, and a drawing again", async () => {
     "validated",
   );
   assert.equal(
-    mechanisms.find(({ id }) => id === "magnetism").validation,
+    mechanisms.find(({ id }) => id === "phase_change").validation,
     "not_implemented",
   );
   await assert.rejects(

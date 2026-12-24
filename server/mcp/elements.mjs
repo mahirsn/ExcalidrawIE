@@ -81,7 +81,7 @@ const physics = z
       ])
       .optional()
       .describe(
-        "shapes: moves, stays, or fluid (a liquid or gas that fills it; draw it before what floats in it), or hinge (small, drawn last on top: it holds the two upper bodies it lies on to each other, or the only one to the page), or field (a zone that does nothing but act on the charges in it, see `magnetic`, `electricX` and `electricY`; draw it first); lines: stays (ground), rod, spring, or rope (which only pulls)",
+        "shapes: moves, stays, or fluid (a liquid or gas that fills it; draw it before what floats in it), or hinge (small, drawn last on top: it holds the two upper bodies it lies on to each other, or the only one to the page), or field (a zone that does nothing but act on the charges in it, see `magnetic`, `electricX` and `electricY`, or on the magnets in it, see `magneticX`; draw it first); lines: stays (ground), rod, spring, or rope (which only pulls)",
       ),
     weight: between(
       0.05,
@@ -138,6 +138,22 @@ const physics = z
     ),
     electricX: between(-10_000_000, 10_000_000, "of a field: V/m to the right"),
     electricY: between(-10_000_000, 10_000_000, "of a field: V/m up"),
+    magneticX: between(
+      -1000,
+      1000,
+      "of a field, in the page: T to the right. It turns magnets, and does nothing to charges",
+    ),
+    magneticY: between(-1000, 1000, "of a field, in the page: T up"),
+    magnet: between(
+      -1_000_000,
+      1_000_000,
+      "A·m²: a bar magnet with its north at the right end, or at the upper one if it is higher than wide; negative the other way. 5000 is much at 1 m; 20 with a mass of 0.01 kg, gravity 0 and a hinge on it makes a compass",
+    ),
+    current: between(
+      -1_000_000,
+      1_000_000,
+      "A out of the page, negative into it: a straight wire seen from its end, B = μ₀·I/(2π·r)",
+    ),
     speedX: between(-100, 100, "at the start, in m/s to the right"),
     speedY: between(-100, 100, "at the start, in m/s up"),
     spin: between(-100, 100, "at the start, in rad/s clockwise"),
@@ -145,6 +161,11 @@ const physics = z
     forceY: between(-10_000, 10_000, "N up"),
     torque: between(-10_000, 10_000, "N·m clockwise"),
     hingeFriction: between(0, 10_000, "of a hinge, N·m; 0 by default"),
+    hingeDamping: between(
+      0,
+      1000,
+      "of a hinge in oil, N·m for each rad/s; 0.002 brings a small compass to rest",
+    ),
     motorSpeed: between(
       -100,
       100,
@@ -297,20 +318,36 @@ const circuit = z
         "lamp",
         "switch",
         "capacitor",
+        "coil",
         "ammeter",
         "voltmeter",
       ])
       .describe(
-        "for a box, a circle or a line. Its two ends are those of its longer side: left and right, or bottom and top; the right or upper one of a battery is +. Lines that end within 14 units of an end, or on another line, are wires and need no `circuit`. An ammeter goes in the way of the current, a voltmeter beside a part",
+        "for a box, a circle or a line. Its two ends are those of its longer side: left and right, or bottom and top; the right or upper one of a battery is +. Lines that end within 14 units of an end, or on another line, are wires and need no `circuit`. An ammeter goes in the way of the current, a voltmeter beside a part. A coil is seen from its side: a box as long as it is and as wide as its rings, which `magnet`s may move beside or through",
       ),
     volts: z.number().min(0).max(10000).optional().describe("of a battery, 9"),
+    hertz: z
+      .number()
+      .min(0)
+      .max(20)
+      .optional()
+      .describe(
+        "makes a battery a source of alternating current: V·cos(2π·f·t)",
+      ),
     inner: z.number().min(0).max(1000).optional().describe("Ω in a battery, 0"),
     ohms: z
       .number()
       .min(0.01)
       .max(1e7)
       .optional()
-      .describe("of a resistor or a lamp, 10"),
+      .describe("of a resistor, a lamp or the wire of a coil, 10"),
+    turns: z.number().min(1).max(100_000).optional().describe("of a coil, 500"),
+    henries: z
+      .number()
+      .min(0)
+      .max(1000)
+      .optional()
+      .describe("of a coil; 0, the default, is what its turns and size make"),
     farads: z.number().min(1e-6).max(10).optional().describe("0.1 by default"),
     closed: z.boolean().optional().describe("of a switch, true by default"),
   })

@@ -42,6 +42,7 @@ import {
 } from "./convert";
 import { openHost } from "./host";
 import { stepIcon, stopIcon } from "./icons";
+import { KindIcon } from "./kindIcons";
 import { drawControls, isOfControl } from "./look";
 import { Scrubber } from "./Scrubber";
 import { useTies } from "./ties";
@@ -148,6 +149,7 @@ const SceneBar = ({
                   addControl(api, id, kind, m[`kind_${kind}`]);
                 }}
               >
+                <KindIcon kind={kind} />
                 {m[`kind_${kind}`]}
               </button>
             ))}

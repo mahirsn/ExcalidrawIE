@@ -171,7 +171,15 @@
 
 .excalidraw .mms-scene-bar__kinds {
   display: grid;
-  grid-template-columns: repeat(3, auto);
+  grid-template-columns: repeat(4, minmax(4.75rem, auto));
+
+  > button {
+    flex-direction: column;
+    gap: 0.25rem;
+    justify-content: center;
+    height: 3.75rem;
+    font-size: 0.75rem;
+  }
 }
 
 .excalidraw .mms-scene-number {

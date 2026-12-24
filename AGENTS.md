@@ -19,7 +19,7 @@ Workflow for changing translations:
 4. Sync back: `crowdin download -b master` in the same checkout. The output matches the integration's files byte for byte, so its next sync finds nothing to push.
 5. Check `git diff`: the edited files should match your edits exactly (a mismatch means Crowdin still exports another translation). Commit and push to `l10n_master`; CI recomputes `percentages.json`.
 
-# mmscalidraw
+# ExcalidrawIE
 
 This fork adds modules to Excalidraw. Before any change read `docs/STANDARDS.md`: it is binding for people and agents. In short:
 

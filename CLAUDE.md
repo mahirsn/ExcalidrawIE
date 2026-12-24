@@ -34,7 +34,7 @@ pnpm fix             # Auto-fix formatting and linting issues
 - Build system uses esbuild for packages, Vite for the app
 - TypeScript throughout with strict configuration
 
-# mmscalidraw
+# ExcalidrawIE
 
 This fork adds modules to Excalidraw. The rules for it are kept in one place and always apply:
 

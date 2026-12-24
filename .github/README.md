@@ -1,25 +1,36 @@
-# mmscalidraw
+<h1 align="center">Excalidraw Interactive Educational</h1>
 
-[Excalidraw](https://github.com/excalidraw/excalidraw) with interactive simulations on the canvas, for the [web](https://draw.mahirsn.net) and Android.
+<p align="center">
+  Draw it, then let it move: science simulations made of Excalidraw shapes.
+</p>
 
-- Keep many documents, in folders, on your device only: infinite canvases, notebooks and PDFs, saved as you draw, with backups to a file
-- Insert HTML and SVG simulations from files, by pasting a whole HTML document onto the canvas, or from the samples
-- Use them with the interaction mode next to the hand tool, write on top of them, stop and start each one
-- Write on pages instead of the infinite canvas: plain, ruled, grid or dotted paper; open a PDF and write on it, save the pages as a PDF
-- Ballpoint, fountain pen, pencil, brush and highlighter, each with its own colour and width, and favorites
-- Hold the pen still at the end of a stroke to turn it into a line, arrow, rectangle, circle, ellipse or polygon
-- Hold the pen's side button to erase
-- Live collaboration and its encrypted storage run on our own server
-- AI agents work on the drawing too, over [MCP](../server/README.md#agents): menu, Agents
-- The Android app tells when a new version is out and updates itself
-- Simulations run in a sandboxed frame with no network, no access to your drawings and no device permissions
-- Everything else is Excalidraw as it is: this fork merges every upstream update
+<p align="center">
+  <a href="https://draw.mahirsn.net"><b>Open in the browser</b></a> ·
+  <a href="../../releases/latest"><b>Android app</b></a> ·
+  <a href="../server/README.md#agents">MCP for AI agents</a>
+</p>
 
-The additions are modules in `excalidraw-app`: [`documents`](../excalidraw-app/documents), [`simulations`](../excalidraw-app/simulations), [`pages`](../excalidraw-app/pages), [`pens`](../excalidraw-app/pens), [`shapes`](../excalidraw-app/shapes), [`update`](../excalidraw-app/update), [`room`](../excalidraw-app/room) and [`agents`](../excalidraw-app/agents), put together in [`modules.tsx`](../excalidraw-app/modules.tsx). The Android app is in [`mobile`](../mobile), the site's server setup in [`server`](../server).
+| Momentum | Buoyancy |
+| :-: | :-: |
+| <img src="assets/demos/cradle.webp" alt="Newton's cradle: the first ball hits, the last one swings out" width="400"> | <img src="assets/demos/density.webp" alt="Wood, ice and metal fall into a liquid whose density is raised" width="400"> |
+| **Torque** | **Electricity** |
+| <img src="assets/demos/torque.webp" alt="A beam with two weights leaves its balance when one gets heavier" width="400"> | <img src="assets/demos/electricity.webp" alt="Two lamps on a battery, switched on and off" width="400"> |
+| **Magnetism** | **Waves** |
+| <img src="assets/demos/magnetism.webp" alt="Compasses follow a magnet that is turned by hand" width="400"> | <img src="assets/demos/waves.webp" alt="Waves meet behind two slits" width="400"> |
+
+The motion is calculated, not animated. Results are [checked against formulas](../docs/SCIENTIFIC_VALIDATION.md).
+
+## Also in it
+
+- Mechanics, gases, light, and step-by-step animations, with sliders, graphs and measuring tools
+- Infinite canvases, notebooks and PDFs to write on, in folders
+- Pens, highlighter and shape recognition for a stylus
+- HTML and SVG simulations in a sandboxed frame
+- Live collaboration
 
 ## Build
 
-Node 22 and pnpm. For the APK, JDK 21 and Android SDK 36.
+Node 22 and pnpm; for the APK also JDK 21 and Android SDK 36.
 
 ```sh
 pnpm install
@@ -30,4 +41,8 @@ pnpm --dir mobile exec cap sync android
 cd mobile/android && ./gradlew assembleRelease
 ```
 
-Excalidraw is released under the [MIT License](../LICENSE); so is this fork. The Excalidraw name and logo belong to Excalidraw; this fork is not affiliated with it.
+The code is in [`excalidraw-app`](../excalidraw-app), [`mobile`](../mobile) and [`server`](../server); [how it is built](../docs/ARCHITECTURE.md).
+
+## License
+
+[MIT](../LICENSE), as Excalidraw. An independent fork of [Excalidraw](https://github.com/excalidraw/excalidraw), not affiliated with it; the Excalidraw name and logo belong to Excalidraw.

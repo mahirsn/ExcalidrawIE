@@ -138,6 +138,24 @@ public class MainActivity extends BridgeActivity {
             new OnBackPressedCallback(true) {
                 @Override
                 public void handleOnBackPressed() {
+                    if (bridge == null) {
+                        moveTaskToBack(true);
+                        return;
+                    }
+                    // a menu or full screen goes first
+                    bridge
+                        .getWebView()
+                        .evaluateJavascript(
+                            "!!(window.mmsBack&&window.mmsBack())",
+                            (closed) -> {
+                                if (!"true".equals(closed)) {
+                                    leave();
+                                }
+                            }
+                        );
+                }
+
+                private void leave() {
                     if (bridge != null && bridge.getWebView().canGoBack()) {
                         long now = SystemClock.uptimeMillis();
                         if (!askAgain.isEmpty() && now - backTime > BACK_MS) {

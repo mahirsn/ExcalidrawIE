@@ -359,3 +359,11 @@
     text-align: end;
   }
 }
+
+// while it is on, it still belongs to the tools above it
+.excalidraw
+  .exc-region-item--pen-mode
+  > .ToolIcon__penMode.ToolIcon--checked
+  .ToolIcon__icon {
+  box-shadow: 0 0 0 0.25rem var(--island-bg-color), var(--shadow-island);
+}

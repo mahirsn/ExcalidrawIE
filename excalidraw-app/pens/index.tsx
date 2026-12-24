@@ -15,6 +15,7 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
 import { useAtom } from "../app-jotai";
 import { useHostSlot } from "../hostSlot";
+import { useClosing, useMenu } from "../overlay";
 import { textLineAt } from "../pages/pageLetters";
 
 import { keepAllPlaces } from "./allPlaces";
@@ -125,19 +126,10 @@ const PenBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
   const isStraight = state.straight.includes(pen.type);
   const isTapePen = pen.type === "tape";
   const [sizing, setSizing] = useState(false);
-  // it goes with a tap anywhere else, and that does what it does
-  useEffect(() => {
-    if (!sizing) {
-      return;
-    }
-    const onDown = ({ target }: PointerEvent) => {
-      if (!(target as Element).closest?.(".mms-pens")) {
-        setSizing(false);
-      }
-    };
-    window.addEventListener("pointerdown", onDown, true);
-    return () => window.removeEventListener("pointerdown", onDown, true);
-  }, [sizing]);
+  const bar = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  useMenu(sizing && drawing && !editing, () => setSizing(false), panel, bar);
+  useClosing(editing && drawing, () => setEditing(false));
   const straightRef = useRef(isStraight);
   straightRef.current = isStraight || isTapePen;
   const fitRef = useRef(false);
@@ -235,7 +227,12 @@ const PenBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
     appState.theme === "dark" ? applyDarkModeFilter(color) : color;
 
   return createPortal(
-    <div className="mms-pens Island" role="toolbar" aria-label={m.pens}>
+    <div
+      ref={bar}
+      className="mms-pens Island"
+      role="toolbar"
+      aria-label={m.pens}
+    >
       {/* the one in hand may be a favorite that isn't in the bar */}
       {[
         ...state.order,
@@ -321,7 +318,7 @@ const PenBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
         />
       )}
       {sizing && !editing && (
-        <div className="mms-pens__size Island">
+        <div ref={panel} className="mms-pens__size Island">
           {pen.type !== "tape" && (
             <div role="group">
               {([null, "dash", "dot"] as const).map((dash) => (

@@ -317,7 +317,7 @@ public class AppTest {
     @Test
     public void givesTheWholeScreen() throws Exception {
         int status = android.view.WindowInsets.Type.statusBars();
-        String button = "document.querySelector('.mms-full-screen')";
+        String button = "document.querySelector('.mms-full-screen__leave')";
         launch();
         assertTrue("the clock is there by itself", showsBar(status));
         // a phone has it with the tools, a tablet in the corner

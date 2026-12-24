@@ -9,6 +9,8 @@ Bir simülasyon, çizimdeki sıradan Excalidraw nesneleridir. Çerçevenin `cust
 | Nesneden sahneye | `physics/scene.ts`, `scenes/things.ts` | Daire, kutu ve çizgiyi gövde, zemin, çubuk, ip, yay olarak okur |
 | Çözücü | `physics/engine.ts` | Planck; 1/960 s adım, 12'den çok gövdede 1/480 s |
 | Sıvı | `physics/fluid.ts`, `physics/materials.ts` | Batan alan ve ağırlık merkezi, yoğunluk tablosu |
+| Grup | `physics/scene.ts` | Bir gruptaki şekiller ve çizgiler tek cisimdir; biri sabitse hepsi sabittir |
+| İp | `physics/rope.ts` | Boyu değişmez, sarkar, gerilir; kütlesizdir: yaslandığı şeyi itmez, yükü köşe taşımaz |
 | Makara | `physics/pulley.ts` | Çizilen ipin tekerleğe değdiği yerler; çözücüde `PulleyJoint` |
 | Animasyon | `animation/timeline.ts` | Zamanın saf fonksiyonu: ileri, geri ve her cihazda aynı yer |
 | Uzaktan etki | `physics/mutual.ts` | Kütle çekimi ve yükler, 1/r² |
@@ -18,6 +20,7 @@ Bir simülasyon, çizimdeki sıradan Excalidraw nesneleridir. Çerçevenin `cust
 | Alan | `fields/electric.ts`, `fields/magnetic.ts` | Nokta yüklerin alanı ve çizgileri; bölgede Lorentz kuvveti, Boris dönüşüyle |
 | Mıknatıs | `fields/magnets.ts` | İki kutuplu mıknatıs ve sayfaya dik sonsuz tel; kuvvet kutuplara uygulanır, tork ondan çıkar |
 | Bobin | `fields/coil.ts`, `circuits/scene.ts` | Beş Gauss halkası; akı ve bobinin kendi alanı aynı halkalardan, öz indüktans ve indüksiyon devrenin denkleminde |
+| Isı | `heat/heat.ts`, `heat/scene.ts` | Her cismin enerjisi izlenir; sıcaklık, eriyen ve buharlaşan pay ondan okunur |
 | Gaz | `gas/gas.ts`, `gas/scene.ts` | Esnek çarpışan diskler; basınç ile sıcaklık onlardan okunur |
 | Oynatıcı | `scenes/player.ts` | 1/120 s'lik saat, durum, 500 m uzaklaşanı durdurma |
 | Oturum | `scenes/session.ts` | Kontroller, bağlar, formüller, alıştırmalar |

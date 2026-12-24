@@ -1,6 +1,6 @@
 # Bilimsel doğrulama
 
-Sonucu kâğıt üzerinde bilinen 66 deney, öbür sahnelerle aynı motorda oynar. Hata sınırları ölçümden önce `scenes/validations.ts` içine yazıldı; yalnız yarıklarınki kesin çözüm bulununca yeniden kondu. Tablo Galaxy Tab S9'da, Node 22'de ölçüldü (24 Aralık 2026); uygulamanın kendisinde değil. Tarayıcıda `get_validation_results` (`where: "device"`) aynı deneyleri çalıştırır.
+Sonucu kâğıt üzerinde bilinen 69 deney, öbür sahnelerle aynı motorda oynar. Hata sınırları ölçümden önce `scenes/validations.ts` içine yazıldı; yalnız yarıklarınki kesin çözüm bulununca yeniden kondu. Tablo Galaxy Tab S9'da, Node 22'de ölçüldü (24 Aralık 2026); uygulamanın kendisinde değil. Tarayıcıda `get_validation_results` (`where: "device"`) aynı deneyleri çalıştırır.
 
 Son sütun, motorun adımı iki kat kaba / olağan / iki kat ince iken göreli hatadır. Birimler SI'dır; dalgalar cm ve kaynağın genliğiyle ölçülür. Dalga ızgarasının kendi adımı vardır: 0,5× onu kabalaştırmaz, 2× inceltir. Yarıkların analitik değeri Huygens'in yaklaşık toplamı değil, yarıktaki suyun hareketi de çözülerek bulunan kesin kırınımdır (`waves/slits.ts`).
 
@@ -154,6 +154,19 @@ Son sütun, motorun adımı iki kat kaba / olağan / iki kat ince iken göreli h
 |  |  | box.warmth, 6.00 s | 400.0000 | 400.0000 | 0.0000 | 0.0020 | %0.00 / %0.00 / %0.00 |
 |  |  | hot.warmth, 6.00 s | 400.0000 | 412.3645 | 12.3645 | 100.0000 | %3.09 / %3.09 / %3.09 |
 |  |  | cold.warmth, 6.00 s | 400.0000 | 381.4532 | 18.5468 | 100.0000 | %4.64 / %4.64 / %4.64 |
+| Buzdan buhara | `Q = m·c·ΔT, Q = m·L` | water.celsius, 0.25 s | -8.0952 | -8.0952 | 0.0000 | 0.0500 | %0.00 / %0.00 / %0.00 |
+|  |  | water.molten, 2.00 s | 47.3054 | 47.3054 | 0.0000 | 0.0946 | %0.00 / %0.00 / %0.00 |
+|  |  | gauge.celsius, 2.00 s | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0000 / 0.0000 / 0.0000 |
+|  |  | water.celsius, 6.00 s | 53.5117 | 53.5117 | 0.0000 | 0.1070 | %0.00 / %0.00 / %0.00 |
+|  |  | water.steam, 15.00 s | 31.2677 | 31.2677 | 0.0000 | 0.0625 | %0.00 / %0.00 / %0.00 |
+|  |  | gauge.celsius, 15.00 s | 100.0000 | 100.0000 | 0.0000 | 0.0020 | %0.00 / %0.00 / %0.00 |
+| Suda soğuyan metal | `T = (m₁c₁T₁ + m₂c₂T₂)/(m₁c₁ + m₂c₂)` | copper.celsius, 1.00 s | 119.9757 | 119.9761 | 0.0003 | 0.3599 | %0.00 / %0.00 / %0.00 |
+|  |  | copper.celsius, 3.00 s | 61.9817 | 61.9819 | 0.0002 | 0.1859 | %0.00 / %0.00 / %0.00 |
+|  |  | water.celsius, 1.00 s | 32.2668 | 32.2668 | 0.0001 | 0.0968 | %0.00 / %0.00 / %0.00 |
+|  |  | copper.celsius, 15.00 s | 43.9246 | 43.9278 | 0.0032 | 0.0878 | %0.01 / %0.01 / %0.01 |
+|  |  | water.celsius, 15.00 s | 43.9246 | 43.9241 | 0.0005 | 0.0878 | %0.00 / %0.00 / %0.00 |
+| Havada soğuyan demir | `T = Tₐ + ΔT·e^(−k·t/(m·c))` | iron.celsius, 2.00 s | 71.2437 | 71.2437 | 0.0000 | 0.1425 | %0.00 / %0.00 / %0.00 |
+|  |  | iron.celsius, 8.00 s | 33.4676 | 33.4676 | 0.0000 | 0.0669 | %0.00 / %0.00 / %0.00 |
 | Sığ suya geçen dalga | `\|u₂\| = 2·c₂/(c₁ + c₂)` | there.waveHeight, 7.00 s | 0.6667 | 0.6634 | 0.0033 | 0.0500 | %0.50 / %0.50 / %0.14 |
 | Çift yarıkta girişim | `u = (k/2)·\|∫ w·H₀(k·r) ds\|, with w from (k/2)·∫ w·H₀ ds = 1 in the slits` | y250.waveHeight, 3.50 s | 0.4961 | 0.4936 | 0.0024 | 0.0300 | %0.49 / %0.49 / %1.64 |
 |  |  | y335.waveHeight, 3.50 s | 0.0409 | 0.0347 | 0.0062 | 0.0300 | %15.14 / %15.14 / %3.46 |

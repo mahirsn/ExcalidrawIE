@@ -1,13 +1,14 @@
 /**
  * The area eraser on the canvas: takes the presses that erase before the
- * editor hears of them, and cuts the strokes it goes over. A press is one
- * step to undo. Shapes, text and pictures aren't ink and stay.
+ * editor hears of them, and cuts the strokes and shapes it goes over. A press
+ * is one step to undo. Text and pictures stay.
  */
 import { randomId } from "@excalidraw/common";
 import { CaptureUpdateAction, newElementWith } from "@excalidraw/excalidraw";
 import { newFreeDrawElement } from "@excalidraw/element";
 
 import type {
+  ElementsMap,
   ExcalidrawElement,
   ExcalidrawFreeDrawElement,
 } from "@excalidraw/element/types";
@@ -18,6 +19,7 @@ import { isHighlighter } from "../pens/pens";
 import { inkWidth } from "../shapes/ink";
 import { inkOf, shapeOf } from "../shapes/strokeParts";
 
+import { canBeCut, cutShape } from "./shapes";
 import { eraseFromStroke } from "./split";
 
 import type { Spot } from "./split";
@@ -32,7 +34,7 @@ const isInk = (
   element.type === "freedraw" && !element.isDeleted && !element.locked;
 
 /** The drawing after the eraser went from one spot to another, or null. */
-const eraseAlong = (
+export const eraseAlong = (
   elements: readonly ExcalidrawElement[],
   from: Spot,
   to: Spot,
@@ -43,8 +45,46 @@ const eraseAlong = (
   const [x1, x2] = [Math.min(from[0], to[0]), Math.max(from[0], to[0])];
   const [y1, y2] = [Math.min(from[1], to[1]), Math.max(from[1], to[1])];
   let changed = false;
-  const next = elements.flatMap((element): ExcalidrawElement[] => {
-    if (!isInk(element) || (highlighterOnly && !isHighlighter(element))) {
+  /** as they are by now: a cut may change others, and each of them again */
+  const now = new Map<string, ExcalidrawElement>();
+  let map: Map<string, ExcalidrawElement> | null = null;
+  const keep = (element: ExcalidrawElement) => {
+    now.set(element.id, element);
+    map?.set(element.id, element);
+    return element;
+  };
+  const next = elements.flatMap((before): ExcalidrawElement[] => {
+    const element = now.get(before.id) ?? before;
+    if (!isInk(element)) {
+      if (highlighterOnly || kind === "whole" || !canBeCut(element)) {
+        return [element];
+      }
+      const size = Math.hypot(element.width, element.height) + radius;
+      const { x, y, strokeWidth } = element;
+      if (
+        x + size + strokeWidth < x1 ||
+        x - size - strokeWidth > x2 ||
+        y + size + strokeWidth < y1 ||
+        y - size - strokeWidth > y2
+      ) {
+        return [element];
+      }
+      map ??= new Map(elements.map((one) => [one.id, now.get(one.id) ?? one]));
+      const cut = cutShape(element, map as ElementsMap, from, to, radius);
+      if (!cut) {
+        return [element];
+      }
+      changed = true;
+      cut.others.forEach(keep);
+      cut.pieces.forEach(keep);
+      for (const { id } of cut.pieces) {
+        if (id !== element.id) {
+          onNew(id);
+        }
+      }
+      return cut.pieces;
+    }
+    if (highlighterOnly && !isHighlighter(element)) {
       return [element];
     }
     // up to the edge of the ink, not to its middle
@@ -71,12 +111,12 @@ const eraseAlong = (
     }
     changed = true;
     if (!pieces.length || kind === "whole") {
-      return [newElementWith(element, { isDeleted: true })];
+      return [keep(newElementWith(element, { isDeleted: true }))];
     }
     const pressed = element.pressures.length > 0;
     return pieces.map((piece, i) => {
       if (!i) {
-        return newElementWith(element, shapeOf(piece, pressed));
+        return keep(newElementWith(element, shapeOf(piece, pressed)));
       }
       const rest = newFreeDrawElement({
         ...element,
@@ -88,7 +128,7 @@ const eraseAlong = (
       return added;
     });
   });
-  return changed ? next : null;
+  return changed ? next.map((element) => now.get(element.id) ?? element) : null;
 };
 
 /** The ring that shows how much is erased. */

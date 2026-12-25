@@ -3,7 +3,7 @@ import { useI18n } from "@excalidraw/excalidraw/i18n";
 const en = {
   eraser: "Eraser",
   whole: "Erase whole strokes and shapes",
-  part: "Erase only the ink it touches",
+  part: "Erase only what it touches",
   highlighterOnly: "Erase the highlighter only",
   size: "How wide it erases",
 };
@@ -11,7 +11,7 @@ const en = {
 const tr: typeof en = {
   eraser: "Silgi",
   whole: "Çizgiyi ve şekli bütün sil",
-  part: "Yalnızca dokunduğu mürekkebi sil",
+  part: "Yalnızca dokunduğu yeri sil",
   highlighterOnly: "Yalnızca fosforluyu sil",
   size: "Silginin boyu",
 };

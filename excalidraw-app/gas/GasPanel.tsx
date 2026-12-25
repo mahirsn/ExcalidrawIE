@@ -6,7 +6,7 @@ import { useState } from "react";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
 import { useGasMessages } from "./messages";
-import { amountOf, readGas, ROLES } from "./model";
+import { amountOf, readGas, ROLES, SPECIES } from "./model";
 
 import type { GasMessages } from "./messages";
 import type { Amount, GasPart } from "./model";
@@ -54,7 +54,19 @@ export const GasPanel = ({
     });
     again((count) => count + 1);
   };
+  const filled: readonly Row[] = [
+    { key: "mass", choices: SPECIES.map(({ name, mass }) => [name, mass]) },
+    {
+      key: "count",
+      choices: [20, 80, 200].map((count) => [`${count}`, count] as const),
+    },
+    {
+      key: "temperature",
+      choices: [150, 300, 600].map((value) => [`${value} K`, value] as const),
+    },
+  ];
   const rows: Record<GasPart["is"], readonly Row[]> = {
+    chamber: filled,
     box: [
       {
         key: "sides",
@@ -66,16 +78,7 @@ export const GasPanel = ({
         ],
       },
     ],
-    gas: [
-      {
-        key: "count",
-        choices: [20, 80, 200].map((count) => [`${count}`, count] as const),
-      },
-      {
-        key: "temperature",
-        choices: [150, 300, 600].map((value) => [`${value} K`, value] as const),
-      },
-    ],
+    gas: filled,
     wall: [
       {
         key: "open",
@@ -89,7 +92,7 @@ export const GasPanel = ({
   };
   const hints = {
     ...{ box: m.hintBox, gas: "" },
-    ...{ wall: m.hintWall, meter: m.hintMeter },
+    ...{ wall: m.hintWall, meter: m.hintMeter, chamber: m.hintChamber },
   };
   const choice = (label: string, isOn: boolean, onClick: () => void) => (
     <button

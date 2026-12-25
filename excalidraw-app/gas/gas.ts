@@ -6,7 +6,10 @@
  * It lies in a plane, so each disc has two ways to move and carries k·T in
  * them. For a pressure in Pa the box is as deep as `DEPTH`.
  */
-export type XY = readonly [x: number, y: number];
+import { createEdges, edgesOf, isBetween, isWithin, nearestOn } from "./edges";
+
+import type { Edge, XY } from "./edges";
+
 /** units for a nm: a box of 400 is 40 nm wide */
 export const PER_NM = 10;
 /** ps that go by in a second of the scene: slow enough to be seen */
@@ -28,6 +31,8 @@ export type Kind = {
   id: string;
   /** where its discs are at the start: left, top, right, bottom */
   region: readonly [number, number, number, number];
+  /** or within this line, as if its ends were joined */
+  outline?: readonly XY[];
   count: number;
   /** K */
   temperature: number;
@@ -47,6 +52,42 @@ export type Told = {
   count: number;
 };
 
+/** So many places within a line, none too near to it. */
+const spotsIn = (outline: readonly XY[], count: number, radius: number) => {
+  const [xs, ys] = [0, 1].map((i) => outline.map((point) => point[i]));
+  const [left, top] = [Math.min(...xs), Math.min(...ys)];
+  const [wide, high] = [Math.max(...xs) - left, Math.max(...ys) - top];
+  const edges = edgesOf([...outline, outline[0]]);
+  let spots: XY[] = [];
+  let apart = Math.sqrt((wide * high) / count);
+  // closer together until all have a place
+  for (let turn = 0; turn < 60 && spots.length < count; turn++, apart *= 0.95) {
+    spots = [];
+    for (let y = top + apart / 2; y < top + high; y += apart) {
+      for (let x = left + apart / 2; x < left + wide; x += apart) {
+        if (
+          isWithin(x, y, outline) &&
+          edges.every((edge) => {
+            const [a, b] = nearestOn(edge, x, y);
+            return Math.hypot(x - a, y - b) > radius;
+          })
+        ) {
+          spots.push([x, y]);
+        }
+      }
+    }
+  }
+  // what is too many is left out all over
+  return spots.length > count
+    ? Array.from(
+        { length: count },
+        (_, i) => spots[Math.floor((i * spots.length) / count)],
+      )
+    : spots.length
+    ? spots
+    : [[left + wide / 2, top + high / 2] as const];
+};
+
 /** Numbers that look like chance, the same each time. */
 const chanceOf = (seed: number) => {
   let state = seed >>> 0 || 1;
@@ -64,6 +105,8 @@ export const createGas = (
   kinds: readonly Kind[],
   drawnWalls: readonly Wall[],
   seed = 1,
+  /** lines that are walls: then its box is none, what gets there is gone */
+  drawnEdges: readonly Edge[] | null = null,
 ) => {
   const total = kinds.reduce((sum, { count }) => sum + count, 0);
   const [x, y, vx, vy] = [0, 1, 2, 3].map(() => new Float64Array(total));
@@ -80,6 +123,9 @@ export const createGas = (
   let hits: { at: number; push: number }[] = [];
   let sum = 0;
   const largest = Math.max(1, ...kinds.map(({ radius }) => radius));
+  const gone = new Uint8Array(total);
+  let edges = drawnEdges ?? [];
+  let edgesAt = createEdges(edges, largest);
 
   const normal = () =>
     Math.sqrt(-2 * Math.log(1 - chance())) * Math.cos(2 * Math.PI * chance());
@@ -92,6 +138,7 @@ export const createGas = (
     [time, sum, hits] = [0, 0, []];
     [box, sides, right] = [first, null, first[2]];
     walls = drawnWalls.map((wall) => ({ ...wall }));
+    gone.fill(0);
     let i = 0;
     kinds.forEach((kind, k) => {
       const { count, temperature, mass, radius } = kind;
@@ -103,6 +150,7 @@ export const createGas = (
         Math.max(0, Math.min(kind.region[2], box[2]) - radius - from[0]),
         Math.max(0, Math.min(kind.region[3], box[3]) - radius - from[1]),
       ];
+      const spots = kind.outline && spotsIn(kind.outline, count, radius);
       // in rows, so that none lies on another
       const columns = Math.max(
         1,
@@ -114,6 +162,9 @@ export const createGas = (
       for (let n = 0; n < count; n++, i++) {
         x[i] = from[0] + (((n % columns) + 0.5) * long[0]) / columns;
         y[i] = from[1] + ((Math.floor(n / columns) + 0.5) * long[1]) / rows;
+        if (spots) {
+          [x[i], y[i]] = spots[n % spots.length];
+        }
         [vx[i], vy[i]] = [own * normal(), own * normal()];
         kindOf[i] = k;
       }
@@ -156,8 +207,19 @@ export const createGas = (
     for (let i = 0; i < total; i++) {
       const { radius, mass } = kinds[kindOf[i]];
       const was = x[i];
+      if (gone[i]) {
+        continue;
+      }
       x[i] += vx[i] * dt;
       y[i] += vy[i] * dt;
+      if (drawnEdges) {
+        bounce(i, radius);
+        gone[i] =
+          x[i] < box[0] || x[i] > box[2] || y[i] < box[1] || y[i] > box[3]
+            ? 1
+            : 0;
+        continue;
+      }
       for (const { at, open } of walls) {
         const isLeft = was < at;
         if (!open && (isLeft ? x[i] + radius > at : x[i] - radius < at)) {
@@ -200,6 +262,26 @@ export const createGas = (
     }
   };
 
+  /** Off the lines it touches, or the end of one, as from a mirror. */
+  const bounce = (i: number, radius: number) => {
+    for (const k of edgesAt(x[i], y[i])) {
+      const [nx, ny] = nearestOn(edges[k], x[i], y[i]);
+      const [dx, dy] = [x[i] - nx, y[i] - ny];
+      const away = Math.hypot(dx, dy);
+      if (away >= radius || !away) {
+        continue;
+      }
+      const [ux, uy] = [dx / away, dy / away];
+      x[i] = nx + ux * radius;
+      y[i] = ny + uy * radius;
+      const speed = vx[i] * ux + vy[i] * uy;
+      if (speed < 0) {
+        vx[i] -= 2 * speed * ux;
+        vy[i] -= 2 * speed * uy;
+      }
+    }
+  };
+
   /** Two that touch and come closer push each other, along their middles. */
   const meet = () => {
     const cell = 2 * largest;
@@ -208,6 +290,9 @@ export const createGas = (
     const heads = new Int32Array(columns * rows).fill(-1);
     const next = new Int32Array(total);
     for (let i = 0; i < total; i++) {
+      if (gone[i]) {
+        continue;
+      }
       const column = Math.max(
         0,
         Math.min(columns - 1, Math.floor((x[i] - box[0]) / cell)),
@@ -243,11 +328,17 @@ export const createGas = (
       return;
     }
     // not through a wall between them
-    const isBetween = (at: number) => {
+    const isApart = (at: number) => {
       const [one, other] = [x[i] < at, x[k] < at];
       return one !== other;
     };
-    if (walls.some(({ at, open }) => !open && isBetween(at))) {
+    if (
+      walls.some(({ at, open }) => !open && isApart(at)) ||
+      (edges.length &&
+        edgesAt(x[i], y[i]).some((at) =>
+          isBetween(edges[at], x[i], y[i], x[k], y[k]),
+        ))
+    ) {
       return;
     }
     const closing = (vx[i] - vx[k]) * dx + (vy[i] - vy[k]) * dy;
@@ -265,7 +356,7 @@ export const createGas = (
   const warmth = (holds: (i: number) => boolean) => {
     let [count, energy] = [0, 0];
     for (let i = 0; i < total; i++) {
-      if (holds(i)) {
+      if (!gone[i] && holds(i)) {
         count++;
         energy += (kinds[kindOf[i]].mass * (vx[i] ** 2 + vy[i] ** 2)) / 2;
       }
@@ -282,6 +373,13 @@ export const createGas = (
     x,
     y,
     kindOf,
+    gone,
+    /** Other lines are walls from now on. */
+    setEdges: (next: readonly Edge[]) => {
+      edges = next;
+      edgesAt = createEdges(next, largest);
+    },
+    readWhere: warmth,
     get box() {
       return box;
     },

@@ -4,8 +4,9 @@
  */
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 
+import { createChambers } from "./chambers";
 import { createGas, idealPressure } from "./gas";
-import { amountOf, readGas } from "./model";
+import { amountOf, readGas, SPECIES } from "./model";
 
 import type { Box, Gas, Told } from "./gas";
 import type { Amount, GasPart, Role } from "./model";
@@ -16,6 +17,8 @@ const MOST = 600;
 export type Reading = Told & {
   /** kPa by N·k·T/V, of a box */
   ideal: number;
+  /** of a chamber: the mole fraction of what it was filled with */
+  share?: number;
 };
 export type GasView = {
   box: Box;
@@ -61,12 +64,46 @@ const holds = ([left, top, right, bottom]: Box, { bounds }: Part) => {
   const y = (bounds[1] + bounds[3]) / 2;
   return x >= left && x <= right && y >= top && y <= bottom;
 };
-const colorOf = ({ strokeColor, backgroundColor }: ExcalidrawElement) =>
-  backgroundColor && backgroundColor !== "transparent"
+/** as a line is when nobody chose a color */
+const PLAIN = "#1e1e1e";
+const colorOf = (element: ExcalidrawElement) => {
+  const { strokeColor, backgroundColor } = element;
+  const gas = readGas(element);
+  const named =
+    gas && SPECIES.find(({ mass }) => mass === amountOf(gas, "mass"));
+  return backgroundColor && backgroundColor !== "transparent"
     ? backgroundColor
+    : strokeColor === PLAIN && named
+    ? named.color
     : strokeColor;
+};
 
 export const createGases = (
+  things: readonly ExcalidrawElement[],
+  setOf: (id: string) => Setting | undefined,
+): GasPlay | null => {
+  const all = [
+    createBoxes(things, setOf),
+    createChambers(things, setOf, colorOf),
+  ].filter((one): one is GasPlay => !!one);
+  const first = <T>(of: (one: GasPlay) => T | null) =>
+    all.reduce<T | null>((found, one) => found ?? of(one), null);
+  return all.length < 2
+    ? all[0] ?? null
+    : {
+        reset: () => all.forEach((one) => one.reset()),
+        tick: (...given) => all.forEach((one) => one.tick(...given)),
+        read: (id) => first((one) => one.read(id)),
+        isOpen: (id) => all.some((one) => one.isOpen(id)),
+        wallAt: (...given) => first((one) => one.wallAt(...given)),
+        flip: (id) => all.forEach((one) => one.flip(id)),
+        view: () => all.flatMap((one) => one.view()),
+        shareOf: (id) => first((one) => one.shareOf(id)),
+        tell: () => all.flatMap((one) => one.tell()),
+      };
+};
+
+const createBoxes = (
   things: readonly ExcalidrawElement[],
   setOf: (id: string) => Setting | undefined,
 ): GasPlay | null => {

@@ -4,7 +4,7 @@
  */
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 
-export const ROLES = ["box", "gas", "wall", "meter"] as const;
+export const ROLES = ["box", "gas", "wall", "meter", "chamber"] as const;
 export type Role = typeof ROLES[number];
 
 /** the least, the most, and what it is when nobody says it */
@@ -30,7 +30,17 @@ export const AMOUNTS: Record<Role, readonly Amount[]> = {
   gas: ["count", "temperature", "mass", "radius"],
   wall: ["open"],
   meter: [],
+  // a line that holds its gas, whatever its shape
+  chamber: ["count", "temperature", "mass", "radius"],
 };
+/** Gases that are named, with u and the color they get if none was given. */
+export const SPECIES = [
+  { name: "H₂", mass: 2, color: "#e03131" },
+  { name: "He", mass: 4, color: "#f08c00" },
+  { name: "N₂", mass: 28, color: "#2f9e44" },
+  { name: "O₂", mass: 32, color: "#1971c2" },
+  { name: "CO₂", mass: 44, color: "#6741d9" },
+] as const;
 export type GasPart = { is: Role } & Partial<Record<Amount, number>>;
 
 export const readGas = ({

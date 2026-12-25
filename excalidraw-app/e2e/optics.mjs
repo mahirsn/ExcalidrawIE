@@ -171,6 +171,66 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
   );
   await page.keyboard.press("Control+a");
   await page.keyboard.press("Delete");
+
+  // ---- an arrow as an object, and what a lens makes of it ----
+  await draw("l", [450, 200], [450, 600]);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("v");
+  await pick(450, 300);
+  await choose("Mercek");
+  await draw("a", [150, 400], [150, 340]);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("v");
+  await pick(150, 370);
+  await choose("Cisim");
+  await page.waitForTimeout(300);
+  await shot("optics-object");
+  /** Violet dots between these places. */
+  const violet = ([left, top], [right, bottom]) =>
+    page.evaluate(
+      ([x, y, width, height]) => {
+        const ratio = devicePixelRatio;
+        const { data } = document
+          .querySelector(".mms-light-stage")
+          .getContext("2d")
+          .getImageData(x * ratio, y * ratio, width * ratio, height * ratio);
+        let count = 0;
+        for (let i = 0; i < data.length; i += 4) {
+          const [r, g, b, a] = data.slice(i, i + 4);
+          count += a > 200 && r > 130 && r < 180 && g < 90 && b > 150 ? 1 : 0;
+        }
+        return count;
+      },
+      [left, top, right - left, bottom - top],
+    );
+  // f = 150, 300 before it: 300 behind it, as large and upside down
+  check(
+    "its image is where the formula says",
+    (await violet([745, 410], [755, 450])) > 30 &&
+      (await violet([745, 340], [755, 390])) === 0,
+  );
+  await choose("Yok");
+  await page.waitForTimeout(200);
+  check(
+    "which stays when its rays are hidden",
+    (await violet([745, 410], [755, 450])) > 30,
+  );
+  await choose("Çok");
+  await page.waitForTimeout(200);
+  await shot("optics-object-many");
+  await choose("Özel");
+  // pulled to 100 before it, within the focus
+  // not selected, as its middle would bend it
+  await page.keyboard.press("Escape");
+  await drag([150, 380], [350, 380]);
+  await page.waitForTimeout(300);
+  await shot("optics-object-near");
+  check(
+    "within the focus it is upright, larger and on the same side",
+    (await violet([145, 225], [155, 390])) > 30,
+  );
+  await page.keyboard.press("Control+a");
+  await page.keyboard.press("Delete");
   await page.waitForTimeout(300);
   check(
     "without a source there is no light",

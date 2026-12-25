@@ -6,7 +6,7 @@ import type {
   ExcalidrawLinearElement,
 } from "@excalidraw/element/types";
 
-import { amountOf, ownOptics } from "./model";
+import { amountOf, ownOptics, shines } from "./model";
 import { arcBetween, circleOf, pointsOf } from "./surfaces";
 
 import type { XY } from "./surfaces";
@@ -38,7 +38,7 @@ const through = (
 /** Light leaves its other end, or the other way; a mirror shows its other side. */
 export const turned = <T extends ExcalidrawElement>(element: T): T => {
   const optics = ownOptics(element);
-  if (optics?.is === "source" && isLine(element)) {
+  if (shines(optics) && isLine(element)) {
     const { startBinding, endBinding, startArrowhead, endArrowhead } = element;
     return through(element, pointsOf(element, SAME).reverse(), {
       ...{ startBinding: endBinding, endBinding: startBinding },

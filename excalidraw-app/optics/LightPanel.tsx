@@ -75,7 +75,7 @@ const SCALES: Partial<Record<Amount, Scale>> = {
 };
 const ROLES: readonly Role[] = [
   ...(["source", "mirror", "glass"] as const),
-  ...(["lens", "screen", "wall"] as const),
+  ...(["lens", "object", "screen", "wall"] as const),
 ];
 
 export const LightPanel = ({ api }: { api: ExcalidrawImperativeAPI }) => {
@@ -117,7 +117,11 @@ export const LightPanel = ({ api }: { api: ExcalidrawImperativeAPI }) => {
         customData: is
           ? {
               ...rest,
-              optics: { is, ...(is === "source" && SHAPES.ray) },
+              optics: {
+                is,
+                ...(is === "source" && SHAPES.ray),
+                ...(is === "object" && { rays: 9 }),
+              },
             }
           : rest,
       } as any);
@@ -197,9 +201,14 @@ export const LightPanel = ({ api }: { api: ExcalidrawImperativeAPI }) => {
       <div role="group" aria-label={m.is}>
         <span>{m.is}</span>
         {choice(m.nothing, !now, () => be(null))}
-        {ROLES.filter((is) => is !== "glass" || chosen.every(hasInside)).map(
-          (is) => choice(m[is], now?.is === is, () => be(is)),
-        )}
+        {ROLES.filter(
+          (is) =>
+            is !== "glass" ||
+            chosen.every(hasInside) ||
+            // several lines may be the edge of one
+            (chosen.length > 1 &&
+              chosen.every((one) => "points" in one && one.groupIds.length)),
+        ).map((is) => choice(m[is], now?.is === is, () => be(is)))}
       </div>
       {now && light && (
         <>
@@ -283,6 +292,41 @@ export const LightPanel = ({ api }: { api: ExcalidrawImperativeAPI }) => {
         </>
       )}
       {now?.is === "lens" && number("focal", now)}
+      {now?.is === "object" && (
+        <>
+          {row(
+            m.rayKinds,
+            (["hiddenRays", "principal", "marginal", "many"] as const).map(
+              (name, shows) =>
+                choice(m[name], same({ shows }), () => set({ shows })),
+            ),
+          )}
+          {same({ shows: 3 }) && number("rays", now)}
+          {row(
+            m.marks,
+            (
+              [
+                ...(["image", "axis", "foci"] as const),
+                ...(["names", "extends", "foot"] as const),
+              ] as const
+            ).map((key) => (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={same({ [key]: 1 })}
+                onClick={() => set({ [key]: same({ [key]: 1 }) ? 0 : 1 })}
+              >
+                {m[key]}
+              </button>
+            )),
+          )}
+          {isLine(first) && (
+            <div>
+              <span>{m.arrow}</span>
+            </div>
+          )}
+        </>
+      )}
       {now && isByMatter && (now.is === "glass" || now.is === "wall") && (
         <div>
           <span>{m.byMatter}</span>

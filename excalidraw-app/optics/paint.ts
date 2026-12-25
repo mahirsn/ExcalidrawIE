@@ -1,6 +1,7 @@
 /** Light on a canvas: rays in their colors, and the images they make. */
-import { imagesIn } from "./measure";
+import { imagesOfSources } from "./measure";
 import { amountOf } from "./model";
+import { IMAGE, paintObjects } from "./paintObjects";
 import { alongArc } from "./surfaces";
 import { COLORS } from "./trace";
 
@@ -9,7 +10,7 @@ import type { Light, Meeting, Piece, Thing } from "./trace";
 
 /** what light looks like that nobody gave a color, on paper and on black */
 const WHITE = ["#f08c00", "#fff3bf"] as const;
-const IMAGE = "#9c36b5";
+
 /** weaker than this is painted as if it were that weak, to be seen at all */
 const FAINT = 0.12;
 
@@ -159,7 +160,10 @@ export const paintLight = (
     }
   }
 
-  for (const { source, through, at, isReal } of imagesIn(things, light)) {
+  for (const { source, through, at, isReal } of imagesOfSources(
+    things,
+    light,
+  )) {
     const [x, y] = at;
     if (!isReal) {
       // where light seems to come from: nothing is there
@@ -182,6 +186,33 @@ export const paintLight = (
       painter.fill();
     } else {
       painter.stroke();
+    }
+  }
+  paintObjects(painter, things, light, unit, dark);
+  // light finds no inside there: the edge has to be closed
+  painter.strokeStyle = "#e03131";
+  painter.lineWidth = 2 / unit;
+  for (const [x, y] of things.flatMap(({ open }) => open ?? [])) {
+    painter.beginPath();
+    painter.arc(x, y, 9 / unit, 0, 2 * Math.PI);
+    painter.stroke();
+  }
+  if (light.isCut) {
+    const first = things.find(({ optics }) => optics.is === "source");
+    if (first) {
+      const [x, y] = first.points[first.points.length - 1];
+      painter.font = `${13 / unit}px sans-serif`;
+      painter.textAlign = "center";
+      painter.textBaseline = "bottom";
+      painter.lineJoin = "round";
+      painter.strokeStyle = dark ? "#121212" : "#ffffff";
+      painter.lineWidth = 3 / unit;
+      const text = document.documentElement.lang.startsWith("tr")
+        ? "Işığın bir kısmı hesaplanmadı"
+        : "Some of the light was left out";
+      painter.strokeText(text, x, y - 12 / unit);
+      painter.fillStyle = "#e03131";
+      painter.fillText(text, x, y - 12 / unit);
     }
   }
   light.meetings.forEach((one) => paintMeeting(painter, one, unit, dark));

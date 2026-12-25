@@ -1,6 +1,6 @@
 # Bilimsel doğrulama
 
-Sonucu kâğıt üzerinde bilinen 75 deney, öbür sahnelerle aynı motorda oynar. Hata sınırları ölçümden önce `scenes/validations.ts` içine yazıldı; yalnız yarıklarınki kesin çözüm bulununca yeniden kondu. Tablo Galaxy Tab S9'da, Node 22'de ölçüldü (25 Aralık 2026); uygulamanın kendisinde değil. Tarayıcıda `get_validation_results` (`where: "device"`) aynı deneyleri çalıştırır.
+Sonucu kâğıt üzerinde bilinen 79 deney, öbür sahnelerle aynı motorda oynar. Hata sınırları ölçümden önce `scenes/validations.ts` içine yazıldı; yalnız yarıklarınki kesin çözüm bulununca yeniden kondu. Tablo Galaxy Tab S9'da, Node 22'de ölçüldü (25 Aralık 2026); uygulamanın kendisinde değil. Tarayıcıda `get_validation_results` (`where: "device"`) aynı deneyleri çalıştırır.
 
 Son sütun, motorun adımı iki kat kaba / olağan / iki kat ince iken göreli hatadır. Birimler SI'dır; dalgalar cm ve kaynağın genliğiyle ölçülür. Dalga ızgarasının kendi adımı vardır: 0,5× onu kabalaştırmaz, 2× inceltir. Yarıkların analitik değeri Huygens'in yaklaşık toplamı değil, yarıktaki suyun hareketi de çözülerek bulunan kesin kırınımdır (`waves/slits.ts`).
 
@@ -80,6 +80,14 @@ Son sütun, motorun adımı iki kat kaba / olağan / iki kat ince iken göreli h
 |  |  | lens.imageDistance, 5.00 s | -100.0000 | -100.0000 | 0.0000 | 0.0000 | %0.00 / %0.00 / %0.00 |
 |  |  | lens.magnification, 5.00 s | 2.0000 | 2.0000 | 0.0000 | 0.0000 | %0.00 / %0.00 / %0.00 |
 |  |  | lens.imageBlur, 5.00 s | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0000 / 0.0000 / 0.0000 |
+| Odağı 10 cm olan mercekten 30 cm uzakta bir cisim | `1/f = 1/a + 1/b, m = −b/a` | lens.imageDistance, 0.00 s | 15.0000 | 15.0000 | 0.0000 | 0.0000 | %0.00 / %0.00 / %0.00 |
+|  |  | lens.magnification, 0.00 s | -0.5000 | -0.5000 | 0.0000 | 0.0000 | %0.00 / %0.00 / %0.00 |
+| Odağı 10 cm olan mercekten 20 cm uzakta bir cisim | `1/f = 1/a + 1/b, m = −b/a` | lens.imageDistance, 0.00 s | 20.0000 | 20.0000 | 0.0000 | 0.0000 | %0.00 / %0.00 / %0.00 |
+|  |  | lens.magnification, 0.00 s | -1.0000 | -1.0000 | 0.0000 | 0.0000 | %0.00 / %0.00 / %0.00 |
+| Odağı 10 cm olan mercekten 15 cm uzakta bir cisim | `1/f = 1/a + 1/b, m = −b/a` | lens.imageDistance, 0.00 s | 30.0000 | 30.0000 | 0.0000 | 0.0000 | %0.00 / %0.00 / %0.00 |
+|  |  | lens.magnification, 0.00 s | -2.0000 | -2.0000 | 0.0000 | 0.0000 | %0.00 / %0.00 / %0.00 |
+| Odağı 10 cm olan mercekten 5 cm uzakta bir cisim | `1/f = 1/a + 1/b, m = −b/a` | lens.imageDistance, 0.00 s | -10.0000 | -10.0000 | 0.0000 | 0.0000 | %0.00 / %0.00 / %0.00 |
+|  |  | lens.magnification, 0.00 s | 2.0000 | 2.0000 | 0.0000 | 0.0000 | %0.00 / %0.00 / %0.00 |
 | Yarıçapı 4 m olan ayna | `1/a + 1/b = 2/R near the axis` | mirror.imageDistance, 0.00 s | 300.0000 | 299.9964 | 0.0036 | 0.3000 | %0.00 / %0.00 / %0.00 |
 | Suda iki kaynak | `u = π·\|H₀(k·r₁) + H₀(k·r₂)\|, k = 2π·f/c` | from0.waterWavelength, 0.00 s | 50.0000 | 50.0000 | 0.0000 | 0.0000 | %0.00 / %0.00 / %0.00 |
 |  |  | at0.waveHeight, 3.00 s | 0.8107 | 0.7900 | 0.0207 | 0.0600 | %2.55 / %2.55 / %1.80 |

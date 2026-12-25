@@ -13,6 +13,7 @@ export const ROLES = [
   "lens",
   "wall",
   "screen",
+  "object",
 ] as const;
 export type Role = typeof ROLES[number];
 
@@ -47,6 +48,15 @@ export const LIMITS = {
   passes: [0, 1, 0],
   /** 0: both sides are coated; 1 or -1: only that side, the other is dark */
   side: [-1, 1, 0],
+  /** of an object: which rays are seen, see RAYS in objects.ts; 1: those of
+   * its foot too; and whether a book's marks are drawn */
+  shows: [0, 3, 1],
+  foot: [0, 1, 0],
+  axis: [0, 1, 1],
+  foci: [0, 1, 1],
+  names: [0, 1, 1],
+  extends: [0, 1, 1],
+  image: [0, 1, 1],
 } as const;
 export type Amount = keyof typeof LIMITS;
 export const AMOUNTS: Record<Role, readonly Amount[]> = {
@@ -59,7 +69,14 @@ export const AMOUNTS: Record<Role, readonly Amount[]> = {
   lens: ["focal"],
   wall: [],
   screen: [],
+  object: [
+    ...(["shows", "rays", "foot", "wavelength"] as const),
+    ...(["axis", "foci", "names", "extends", "image"] as const),
+  ],
 };
+/** light comes from these */
+export const shines = (optics: { is: Role } | null | undefined) =>
+  optics?.is === "source" || optics?.is === "object";
 
 export type Optics = { is: Role } & Partial<Record<Amount, number>>;
 
@@ -114,7 +131,7 @@ export const readOptics = (
 export const inLight = <T extends Pick<ExcalidrawElement, "customData">>(
   things: readonly T[],
 ): T[] => {
-  const isLit = things.some((thing) => ownOptics(thing)?.is === "source");
+  const isLit = things.some((thing) => shines(ownOptics(thing)));
   return things.filter(isLit ? readOptics : ownOptics);
 };
 

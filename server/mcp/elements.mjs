@@ -394,6 +394,7 @@ const heat = z
       100000,
       "of a heater: W, 1000 by default; below 0 it cools",
     ),
+    on: between(0, 1, "of a heater: 0 is off, its watts are kept"),
     conducts: between(0, 10000, "of a rod: W/K, 50 by default"),
   })
   .nullable()
@@ -453,9 +454,9 @@ const circuit = z
 const optics = z
   .object({
     is: z
-      .enum(["source", "mirror", "glass", "lens", "wall", "screen"])
+      .enum(["source", "mirror", "glass", "lens", "wall", "screen", "object"])
       .describe(
-        "source: light leaves the end of a line, along it, or the middle of a shape; mirror; glass: a closed shape light goes through (prism, slab, ball, water); lens: an ideal thin one, a line or a narrow shape; wall takes all light; screen measures it",
+        "source: light leaves the end of a line, along it, or the middle of a shape; mirror; glass: a closed shape light goes through (prism, slab, ball, water); lens: an ideal thin one, a line or a narrow shape; wall takes all light; screen measures it; object: an arrow from its foot on the axis to its tip, whose images by lenses, mirrors and glass are measured, drawn and told in the state (distances, magnification, real or virtual, infinite at the focus)",
       ),
     rays: z.number().int().min(1).max(200).optional(),
     spread: z
@@ -484,6 +485,34 @@ const optics = z
       .describe("nm, e.g. 650 red; 0 is white, which parts in glass with abbe"),
     intensity: z.number().min(0).max(1).optional(),
     on: z.number().min(0).max(1).optional().describe("of a source: 0 is off"),
+    shows: z
+      .number()
+      .int()
+      .min(0)
+      .max(3)
+      .optional()
+      .describe(
+        "of an object: 0 no rays, 1 the principal ones, 2 to the edges, 3 as many as `rays`; it changes no result",
+      ),
+    ...Object.fromEntries(
+      Object.entries({
+        foot: "rays from its foot too (0 by default)",
+        axis: "the axis is drawn (1 by default, as the others)",
+        foci: "F, 2F and C are drawn",
+        names: "they and the image have labels",
+        extends: "dashed lines back to a virtual image",
+        image: "the image is drawn",
+      }).map(([key, said]) => [
+        key,
+        z
+          .number()
+          .int()
+          .min(0)
+          .max(1)
+          .optional()
+          .describe(`of an object: ${said}`),
+      ]),
+    ),
     tells: z
       .number()
       .min(0)

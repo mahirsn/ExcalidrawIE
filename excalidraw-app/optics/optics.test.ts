@@ -509,3 +509,355 @@ describe("the angles that a source tells", () => {
     expect(at(60).returns).toBeCloseTo(60, 9);
   });
 });
+
+describe("glass that is drawn as several lines", () => {
+  const RADIUS = 200;
+  const HALF = Math.asin(60 / RADIUS);
+  const DEEP = RADIUS * (1 - Math.cos(HALF));
+  const group = (elements: ExcalidrawElement[]) =>
+    elements.map((one) => ({ ...one, groupIds: ["lens"] }));
+  /** Two arcs from (500, −60) to (500, 60), the second one drawn upwards. */
+  const lens = (index: number, gap = 0) =>
+    group([
+      line(
+        "left",
+        arc(
+          [500 - gap + RADIUS - DEEP, 0],
+          RADIUS,
+          180 + deg(HALF),
+          180 - deg(HALF),
+          9,
+        ),
+        { is: "glass", index },
+      ),
+      line(
+        "right",
+        arc([500 - RADIUS + DEEP, 0], RADIUS, deg(HALF), -deg(HALF), 9),
+        { is: "glass", index },
+      ),
+    ]);
+  const focus = (index: number, around: ExcalidrawElement[] = []) => {
+    const things = thingsOf([
+      beam([0, 0], 0, { rays: 5, beam: 8 }),
+      ...around,
+      ...lens(index),
+    ]);
+    const { pieces } = trace(things);
+    // where the ray at the edge of the beam crosses the axis at last
+    const [last] = pieces
+      .filter(({ from, to }) => from[1] * to[1] < 0 && from[0] > 490)
+      .sort((a, b) => b.intensity - a.intensity);
+    return (
+      last.from[0] -
+      (last.from[1] * (last.to[0] - last.from[0])) / (last.to[1] - last.from[1])
+    );
+  };
+  /** From its middle, by the formula of the lensmaker for a thick one. */
+  const wanted = (n: number) => {
+    const thick = 2 * DEEP;
+    const power =
+      (n - 1) * (2 / RADIUS - ((n - 1) * thick) / (n * RADIUS * RADIUS));
+    const f = 1 / power;
+    // from the last edge
+    return f - (f * (n - 1) * thick) / (n * RADIUS);
+  };
+
+  it("is one lens with the focal length of the lensmaker", () => {
+    expect(thingsOf(lens(1.5))).toHaveLength(1);
+    expect(Math.abs(focus(1.5) - 500 - DEEP - wanted(1.5))).toBeLessThan(1);
+  });
+
+  it("bends less in water, and nothing where all is alike", () => {
+    const water = (index: number) => [
+      thing("rectangle", "water", [-200, -900, 5000, 1800], {
+        ...{ is: "glass", index },
+      }),
+    ];
+    const found = focus(1.5, water(1.333)) - 500 - DEEP;
+    expect(Math.abs(found / wanted(1.5 / 1.333) - 1)).toBeLessThan(0.01);
+    expect(found).toBeGreaterThan(3 * wanted(1.5));
+    const light = run(beam([0, 20], 0), ...water(1.5), ...lens(1.5));
+    expect(light.pieces.every(({ to }) => Math.abs(to[1] - 20) < 1e-9)).toBe(
+      true,
+    );
+  });
+
+  it("isn't parted by lines within it, in whatever order they were drawn", () => {
+    const [left, right] = lens(1.5);
+    const [within, rib] = group([
+      line(
+        "within",
+        [
+          [500, -60],
+          [500, 60],
+        ],
+        { is: "glass", index: 1.5 },
+      ),
+      line(
+        "rib",
+        [
+          [495, 0],
+          [505, 0],
+        ],
+        { is: "glass", index: 1.5 },
+      ),
+    ]);
+    const plain = trace(thingsOf([beam([0, 20], 0), left, right]));
+    for (const all of [
+      [within, left, rib, right],
+      [left, within, right, rib],
+      [rib, right, left, within],
+    ]) {
+      const things = thingsOf(all);
+      expect(things).toHaveLength(1);
+      expect(things[0].open).toBe(undefined);
+      const { pieces } = trace(thingsOf([beam([0, 20], 0), ...all]));
+      expect(pieces).toHaveLength(plain.pieces.length);
+      const [one, other] = [pieces, plain.pieces].map((some) =>
+        angleOf(some.filter(({ isLast }) => isLast)[0]),
+      );
+      expect(one).toBeCloseTo(other, 6);
+    }
+  });
+
+  it("tells where its edge crosses itself", () => {
+    const [knot] = thingsOf(
+      group([
+        line(
+          "one",
+          [
+            [0, 0],
+            [100, 100],
+          ],
+          { is: "glass" },
+        ),
+        line(
+          "two",
+          [
+            [100, 100],
+            [100, 0],
+          ],
+          { is: "glass" },
+        ),
+        line(
+          "three",
+          [
+            [100, 0],
+            [0, 100],
+          ],
+          { is: "glass" },
+        ),
+        line(
+          "four",
+          [
+            [0, 100],
+            [0, 0],
+          ],
+          { is: "glass" },
+        ),
+      ]),
+    );
+    expect(knot.open).toEqual([[50, 50]]);
+  });
+
+  it("tells the ends that are open, and joins none of other groups", () => {
+    const apart = thingsOf(lens(1.5, 40));
+    expect(apart).toHaveLength(2);
+    expect(apart.flatMap(({ open }) => open)).toHaveLength(4);
+    const alone = lens(1.5).map((one, i) => ({ ...one, groupIds: [`${i}`] }));
+    expect(thingsOf(alone)).toHaveLength(2);
+    // a hand leaves a gap, and light doesn't slip through it
+    expect(thingsOf(lens(1.5, 6))).toHaveLength(1);
+  });
+});
+
+describe("an arrow as an object", () => {
+  const arrow = (away: number, more: object = {}, high = 10) =>
+    line(
+      "arrow",
+      [
+        [-away, 0],
+        [-away, -high],
+      ],
+      { is: "object", ...more },
+      "arrow",
+    );
+  const lens = (focal: number, x = 0) =>
+    line(
+      `lens${x}`,
+      [
+        [x, -80],
+        [x, 80],
+      ],
+      { is: "lens", focal },
+    );
+  /** Its hollow side is toward the left if it bulges to the right. */
+  const mirror = (radius: number) =>
+    line("mirror", arc([-radius, 0], radius, -15, 15), { is: "mirror" });
+  const only = (...elements: ExcalidrawElement[]) => {
+    const { images } = run(...elements);
+    expect(images).toHaveLength(1);
+    return images[0];
+  };
+
+  it.each([
+    [30, 15, -0.5, true],
+    [20, 20, -1, true],
+    [15, 30, -2, true],
+    [5, -10, 2, false],
+  ])("%d from a lens of 10: %d and %d times", (away, far, times, isReal) => {
+    const image = only(arrow(away, {}, 2), lens(10));
+    expect(image.object).toBeCloseTo(away, 6);
+    expect(image.image).toBeCloseTo(far, 6);
+    expect(image.times).toBeCloseTo(times, 6);
+    expect(image.isReal).toBe(isReal);
+    expect(image.tip![1]).toBeCloseTo(-2 * times, 6);
+    expect(image.foot![1]).toBeCloseTo(0, 6);
+  });
+
+  it("has no image nearer than infinity at the focus", () => {
+    const image = only(arrow(100), lens(100));
+    expect(image).toMatchObject({ tip: null, image: null, times: null });
+  });
+
+  it("stands upright and small behind a lens that spreads", () => {
+    const image = only(arrow(100), lens(-100));
+    expect(image.image).toBeCloseTo(-50, 6);
+    expect(image.times).toBeCloseTo(0.5, 6);
+  });
+
+  it("is as far behind a flat mirror, and as large", () => {
+    const flat = line(
+      "flat",
+      [
+        [0, -80],
+        [0, 80],
+      ],
+      { is: "mirror" },
+    );
+    const image = only(arrow(120), flat);
+    expect(image.image).toBeCloseTo(-120, 6);
+    expect(image.times).toBeCloseTo(1, 6);
+    expect(image.tip![0]).toBeCloseTo(120, 6);
+    expect(run(arrow(120), flat).marks[0].foci).toEqual([]);
+  });
+
+  it.each([
+    [900, 0.02],
+    [600, 0.02],
+    [450, 0.02],
+    [150, 0.02],
+  ])("%d before a hollow mirror of 300 focal length", (away, most) => {
+    const image = only(arrow(away), mirror(600));
+    const far = 1 / (1 / 300 - 1 / away);
+    expect(Math.abs(image.image! / far - 1)).toBeLessThan(most);
+    expect(Math.abs(image.times! / (-far / away) - 1)).toBeLessThan(most);
+    expect(image.isReal).toBe(far > 0);
+  });
+
+  it("knows the focus and the centre of a mirror, from its shape", () => {
+    const [mark] = run(arrow(900), mirror(600)).marks;
+    expect(mark.foci).toHaveLength(1);
+    expect(Math.abs(mark.foci[0][0] + 300)).toBeLessThan(1);
+    expect(mark.center![0]).toBeCloseTo(-600, 3);
+    // from its other side it bulges: small, upright and virtual
+    const bulging = line("mirror", arc([600, 0], 600, 165, 195), {
+      is: "mirror",
+    });
+    const image = only(arrow(300), bulging);
+    expect(Math.abs(image.image! + 150)).toBeLessThan(1);
+    expect(Math.abs(image.times! - 0.5)).toBeLessThan(0.01);
+    // a curve that is no circle or parabola has no one focus
+    const wavy = line(
+      "wavy",
+      Array.from({ length: 41 }, (_, i): XY => {
+        const y = i * 8 - 160;
+        return [12 * Math.sin(y / 25), y];
+      }),
+      { is: "mirror" },
+    );
+    expect(run(arrow(300), wavy).marks[0]?.foci ?? []).toEqual([]);
+  });
+
+  it("goes on from lens to lens", () => {
+    const { images } = run(arrow(300), lens(100), lens(100, 400));
+    // 150 behind the first, so 250 before the second
+    expect(images.map(({ through }) => through)).toEqual(["lens0", "lens400"]);
+    expect(images[1].object).toBeCloseTo(250, 5);
+    expect(images[1].image).toBeCloseTo(500 / 3, 5);
+    expect(images[1].times).toBeCloseTo(-2 / 3, 5);
+    expect(images[1].total).toBeCloseTo(1 / 3, 5);
+  });
+
+  it("is measured the same whatever is shown, and lights no screen", () => {
+    const screen = line(
+      "screen",
+      [
+        [150, -80],
+        [150, 80],
+      ],
+      { is: "screen" },
+    );
+    const all = [0, 1, 2, 3].map((shows) =>
+      run(arrow(300, { shows, rays: 9 }), lens(100), screen),
+    );
+    for (const { images, arrivals } of all) {
+      expect(images).toEqual(all[0].images);
+      expect(arrivals.get("screen")).toEqual([]);
+    }
+    const count = all.map(
+      ({ pieces }) => new Set(pieces.map(({ ray }) => ray)).size,
+    );
+    expect(count).toEqual([0, 3, 3, 9]);
+    // each of them goes through the image
+    for (const { pieces } of all) {
+      for (const { from, to, passed } of pieces) {
+        if (passed!.length) {
+          const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
+          const at = from[1] + ((150 - from[0]) * dy) / dx;
+          expect(at).toBeCloseTo(5, 5);
+        }
+      }
+    }
+  });
+
+  it("is seen through glass that was drawn as two arcs, and by water", () => {
+    const HALF = Math.asin(60 / 200);
+    const deep = 200 * (1 - Math.cos(HALF));
+    const side = (id: string, middle: number, turn: number) => ({
+      ...line(
+        id,
+        arc([middle, 0], 200, turn - deg(HALF), turn + deg(HALF), 9),
+        {
+          ...{ is: "glass", index: 1.5 },
+        },
+      ),
+      groupIds: ["lens"],
+    });
+    const glass = [side("a", 200 - deep, 180), side("b", deep - 200, 0)];
+    const { images, marks } = run(arrow(400), ...glass);
+    // the lensmaker's thick one, from its principal planes
+    const thick = 2 * deep;
+    const f = 1 / (0.5 * (0.01 - (0.5 * thick) / (1.5 * 200 * 200)));
+    const plane = deep - (f * 0.5 * thick) / (1.5 * 200);
+    const far = 1 / (1 / f - 1 / (400 - plane)) + plane;
+    expect(Math.abs(images[0].image! / far - 1)).toBeLessThan(0.01);
+    expect(marks[0].foci).toHaveLength(2);
+    expect(Math.abs(Math.abs(marks[0].foci[0][0]) - f - plane)).toBeLessThan(2);
+    // it is seen nearer than it is in water: by 1/1.333
+    const pool = thing("rectangle", "pool", [-500, -3000, 500, 6000], {
+      ...{ is: "glass", index: 1.333 },
+    });
+    const eye = line(
+      "eye",
+      [
+        [1000, -20],
+        [1000, 20],
+      ],
+      { is: "lens", focal: 1e4 },
+    );
+    const seen = run(arrow(200, {}, 1), pool, eye).images[0];
+    expect(seen.through).toBe("pool");
+    expect(Math.abs(seen.tip![0] + 200 / 1.333)).toBeLessThan(0.5);
+  });
+});

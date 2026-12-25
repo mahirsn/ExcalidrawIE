@@ -7,7 +7,7 @@ import type { ExcalidrawElement } from "@excalidraw/element/types";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
 import { isLit, watchLit } from "./lit";
-import { readOptics } from "./model";
+import { readOptics, shines } from "./model";
 import { paintLight } from "./paint";
 import { thingsOf, trace } from "./trace";
 
@@ -39,7 +39,7 @@ export const openLight = (
       }
     }
     for (const [id, own] of byFrame) {
-      if (!own.some((element) => readOptics(element)?.is === "source")) {
+      if (!own.some((element) => shines(readOptics(element)))) {
         byFrame.delete(id);
       }
     }

@@ -29,11 +29,14 @@ const axisOf = ({ points }: Thing): { at: XY; way: XY } => {
 };
 
 /** Images that lenses and mirrors make of sources whose light parts. */
-export const imagesIn = (things: readonly Thing[], light: Light): Formed[] => {
+export const imagesOfSources = (
+  things: readonly Thing[],
+  light: Light,
+): Formed[] => {
   const seen = new Set<string>();
   const formed: Formed[] = [];
-  for (const { source, after } of light.pieces) {
-    if (!after || seen.has(`${source} ${after}`)) {
+  for (const { source, after, passed } of light.pieces) {
+    if (!after || passed || seen.has(`${source} ${after}`)) {
       continue;
     }
     seen.add(`${source} ${after}`);
@@ -54,6 +57,16 @@ export const imagesIn = (things: readonly Thing[], light: Light): Formed[] => {
   }
   return formed;
 };
+
+/** And of objects, those that are not infinitely far. */
+export const imagesIn = (things: readonly Thing[], light: Light): Formed[] => [
+  ...imagesOfSources(things, light),
+  ...light.images.flatMap(({ tip, image, times, ...rest }) =>
+    tip && image !== null
+      ? [{ ...rest, at: tip, image, times: times ?? 0 }]
+      : [],
+  ),
+];
 
 const angleOf = ({ from, to }: Piece) =>
   (Math.atan2(from[1] - to[1], to[0] - from[0]) * 180) / Math.PI;
@@ -102,7 +115,18 @@ export const tellLight = (things: readonly Thing[], light: Light) => ({
       leavesAt: leavesAt(light, id),
       turnedBy: turnedBy(light, id),
     })),
-  images: imagesIn(things, light).map(
+  ...(things.some(({ open }) => open) && {
+    openGlass: things.flatMap(({ id, open }) =>
+      (open ?? []).map(([x, y]) => ({ id, x, y })),
+    ),
+  }),
+  ...(light.images.length && {
+    objects: light.images.map(({ tip, foot, image, isReal, ...rest }) => ({
+      ...rest,
+      ...(tip ? { tip, foot, real: isReal, image } : { infinite: true }),
+    })),
+  }),
+  images: imagesOfSources(things, light).map(
     ({ source, through, at: [x, y], isReal, object, image, times, blur }) => ({
       ...{ source, through, x, y, real: isReal },
       ...{ objectDistance: object, imageDistance: image },

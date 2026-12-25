@@ -9,10 +9,13 @@ import type { ExcalidrawElement } from "@excalidraw/element/types";
 
 import { readMatter } from "../matter/model";
 
-import { amountOf, readOptics } from "./model";
+import { joinedOf } from "./joined";
+import { amountOf, readOptics, shines } from "./model";
+import { objectsIn } from "./objects";
 import { moved, pathOf, pointsOf, surfaceOf } from "./surfaces";
 
 import type { Optics } from "./model";
+import type { Mark, Shown } from "./objects";
 import type { Hit, Matrix, Surface, XY } from "./surfaces";
 
 /** what is weaker is let go */
@@ -38,6 +41,9 @@ export type Thing = {
   points: readonly XY[];
   /** it makes room for what is solid, whichever was drawn first */
   flows?: boolean;
+  /** glass drawn as lines: the ends that meet no other, and where its edge
+   * crosses itself */
+  open?: XY[];
 };
 /** One straight way of light. */
 export type Piece = {
@@ -49,6 +55,11 @@ export type Piece = {
   source: string;
   /** it is the first after this one, if that is a lens or a mirror */
   after: string | null;
+  /** of an object: which of its rays, what that has left behind, and whether
+   * it is of its foot */
+  ray?: number;
+  passed?: readonly string[];
+  isOfFoot?: boolean;
   /** it went on out of sight */
   isLast: boolean;
   /** nothing goes on from here: out of sight, or in a wall or screen */
@@ -85,6 +96,9 @@ export type Light = {
   arrivals: Map<string, Arrival[]>;
   /** some of it was left out: there was too much */
   isCut: boolean;
+  /** what is made of objects, and what a book draws for it */
+  marks: Mark[];
+  images: Shown[];
   /** the share of all light that got lost in glass, mirrors and walls */
   absorbed: number;
 };
@@ -104,8 +118,8 @@ export const thingsOf = (
   elements: readonly ExcalidrawElement[],
   matrixOf: (id: string) => Matrix | undefined = () => undefined,
   opticsOf: (element: ExcalidrawElement) => Optics | null = readOptics,
-): Thing[] =>
-  elements.flatMap((element) => {
+): Thing[] => {
+  const things = elements.flatMap((element) => {
     const optics = element.isDeleted ? null : opticsOf(element);
     if (!optics) {
       return [];
@@ -113,6 +127,18 @@ export const thingsOf = (
     const matrix = matrixOf(element.id) ?? ([1, 0, 0, 1, 0, 0] as const);
     if (optics.is === "lens") {
       const points = lensPoints(element, matrix);
+      return { id: element.id, optics, surface: pathOf(points, false), points };
+    }
+    if (optics.is === "object" && !("points" in element)) {
+      // it stands on its lower edge
+      const { x, y, width, height, angle } = element;
+      const [dx, dy] = [Math.sin(angle), -Math.cos(angle)];
+      const points = [-0.5, 0.5].map((by) =>
+        moved(matrix, [
+          x + width / 2 + dx * by * height,
+          y + height / 2 + dy * by * height,
+        ]),
+      );
       return { id: element.id, optics, surface: pathOf(points, false), points };
     }
     const flows = (readMatter(element)?.state ?? "solid") !== "solid";
@@ -124,6 +150,47 @@ export const thingsOf = (
       ...(flows && { flows }),
     };
   });
+  // lines of one group may be the edge of one glass
+  const lines = things.filter(
+    ({ optics, surface }) => optics.is === "glass" && !surface.holds,
+  );
+  if (!lines.length) {
+    return things;
+  }
+  const byId = new Map(elements.map((element) => [element.id, element]));
+  const { joined, inner, open } = joinedOf(
+    lines.map(({ id, surface, points }) => ({
+      ...{ element: byId.get(id)!, surface, points },
+    })),
+  );
+  const gone = new Set(
+    [...joined.flatMap(({ members }) => members.slice(1)), ...inner].map(
+      ({ id }) => id,
+    ),
+  );
+  const whole = new Map(joined.map((one) => [one.members[0].id, one]));
+  return things
+    .filter(({ id }) => !gone.has(id))
+    .map((thing) => {
+      const one = whole.get(thing.id);
+      const ends =
+        one || !lines.includes(thing)
+          ? []
+          : open.filter((end) =>
+              [thing.points[0], thing.points[thing.points.length - 1]].includes(
+                end,
+              ),
+            );
+      return one
+        ? {
+            ...{ ...thing, surface: one.surface, points: one.points },
+            ...(one.crossings.length && { open: one.crossings }),
+          }
+        : ends.length
+        ? { ...thing, open: ends }
+        : thing;
+    });
+};
 
 /** An ideal lens is flat: from end to end, or the longer way of a shape. */
 const lensPoints = (element: ExcalidrawElement, matrix: Matrix): XY[] => {
@@ -168,7 +235,12 @@ type Ray = {
   inside: ReadonlySet<Thing>;
   after: string | null;
   turns: number;
+  ray?: number;
+  passed?: readonly string[];
+  isOfFoot?: boolean;
 };
+/** One that is asked for: of each edge it follows only the most light. */
+export type OwnRay = Pick<Ray, "from" | "way" | "wavelength" | "isOfFoot">;
 
 /** The rays a source sends out. */
 export const raysOf = ({
@@ -218,11 +290,13 @@ export const trace = (
   things: readonly Thing[],
   /** how far light goes that meets nothing, in units */
   reach = 5000,
+  /** these instead of what sources send out */
+  own?: readonly OwnRay[],
 ): Light => {
   const sources = things.filter(
     ({ optics }) => optics.is === "source" && amountOf(optics, "on") >= 0.5,
   );
-  const met = things.filter(({ optics }) => optics.is !== "source");
+  const met = things.filter(({ optics }) => !shines(optics));
   const glasses = met
     .filter(({ optics, surface }) => optics.is === "glass" && surface.holds)
     .sort((a, b) => Number(!a.flows) - Number(!b.flows));
@@ -311,10 +385,17 @@ export const trace = (
         (1 - (medium ? amountOf(medium.optics, "absorbs") : 0)) ** (far / 100);
       const intensity = ray.intensity * left;
       sum.lost += ray.intensity - intensity;
-      const next = { from: at, wavelength, source, inside, turns: turns + 1 };
+      const { passed, ray: number, isOfFoot } = ray;
+      const own = passed && { passed, ray: number, isOfFoot };
+      const next = {
+        ...{ from: at, wavelength, source, inside, turns: turns + 1 },
+        ...own,
+      };
+      /** it leaves this one behind */
+      const past = passed && { passed: [...passed, best?.thing.id ?? ""] };
       const piece: Piece = {
         ...{ from, to: at, intensity: ray.intensity, wavelength, source },
-        ...{ after, isLast: !best },
+        ...{ after, isLast: !best, ...own },
         ends: !best || ["wall", "screen"].includes(best.thing.optics.is),
       };
 
@@ -369,10 +450,13 @@ export const trace = (
             ...{ from: index, into: index, back: share > 0 },
             ...(passes > 0 && { on: Math.abs(straight) }),
           });
-          if (passes) {
+          if (passes && (!passed || passes > share)) {
             go({ way, intensity: intensity * passes });
           }
-          go({ way: back, intensity: intensity * share, after: thing.id });
+          if (!passed || passes <= share) {
+            const rest = { intensity: intensity * share, after: thing.id };
+            go({ way: back, ...rest, ...past });
+          }
           break;
         }
         case "lens": {
@@ -391,7 +475,7 @@ export const trace = (
             height / (amountOf(thing.optics, "focal") || Infinity);
           const size = Math.hypot(1, slope);
           go({
-            ...{ intensity, after: thing.id },
+            ...{ intensity, after: thing.id, ...past },
             way: [
               (axis[0] + up[0] * slope) / size,
               (axis[1] + up[1] * slope) / size,
@@ -443,8 +527,11 @@ export const trace = (
           const share = (across ** 2 + upright ** 2) / 2;
           const bend = (ratio * cos1 - cos2) * toward;
           // the last is followed first: the bright one, should there be too much
-          go({ way: back, intensity: intensity * share });
+          if (!passed) {
+            go({ way: back, intensity: intensity * share });
+          }
           go({
+            ...(inside.has(thing) && !then.has(thing) && past),
             intensity: intensity * (1 - share),
             inside: then,
             // the next edge may be as near as that
@@ -469,6 +556,21 @@ export const trace = (
       }
     }
   };
+  if (own) {
+    own.forEach(({ from, way, wavelength, isOfFoot }, ray) =>
+      follow(
+        {
+          ...{ from, way, wavelength, isOfFoot, ray, passed: [] },
+          ...{ intensity: 1, source: "", after: null, turns: 0 },
+          inside: new Set(
+            glasses.filter(({ surface }) => surface.holds!(from)),
+          ),
+        },
+        false,
+      ),
+    );
+    return { ...{ pieces, meetings, arrivals, isCut }, ...NOTHING };
+  }
   for (const source of sources) {
     const rays = raysOf(source);
     const tells = amountOf(source.optics, "tells") >= 0.5;
@@ -484,14 +586,21 @@ export const trace = (
       ),
     );
   }
+  const {
+    marks,
+    images,
+    pieces: seen,
+  } = objectsIn(things, {
+    trace: (some, rays) => trace(some, reach, rays),
+    meet: meetingOf,
+  });
+  pieces.push(...seen);
   return {
-    pieces,
-    meetings,
-    arrivals,
-    isCut,
+    ...{ pieces, meetings, arrivals, isCut, marks, images },
     absorbed: all ? sum.lost / all : 0,
   };
 };
+const NOTHING = { marks: [], images: [], absorbed: 0 };
 
 export type Image = {
   at: XY;
@@ -506,16 +615,21 @@ export const imageOf = (
   light: Light,
   source: string,
   through: string,
-): Image | null => {
-  const rays = light.pieces
-    .filter((piece) => piece.source === source && piece.after === through)
-    .map(({ from, to }) => {
-      const long = Math.hypot(to[0] - from[0], to[1] - from[1]) || 1;
-      return {
-        from,
-        way: [(to[0] - from[0]) / long, (to[1] - from[1]) / long] as XY,
-      };
-    });
+): Image | null =>
+  meetingOf(
+    light.pieces.filter(
+      (piece) => piece.source === source && piece.after === through,
+    ),
+  );
+
+const meetingOf = (pieces: readonly Piece[]): Image | null => {
+  const rays = pieces.map(({ from, to }) => {
+    const long = Math.hypot(to[0] - from[0], to[1] - from[1]) || 1;
+    return {
+      from,
+      way: [(to[0] - from[0]) / long, (to[1] - from[1]) / long] as XY,
+    };
+  });
   if (rays.length < 2) {
     return null;
   }

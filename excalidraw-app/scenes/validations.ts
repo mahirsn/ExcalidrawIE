@@ -1796,6 +1796,45 @@ export const EXPERIMENTS: readonly Experiment[] = [
       says("lens", "imageBlur", 5, 0, 0, 1e-6),
     ],
   },
+  ...(
+    [
+      ["outside_2f", 30, -0.5],
+      ["at_2f", 20, -1],
+      ["within_2f", 15, -2],
+      ["within_f", 5, 2],
+    ] as const
+  ).map(
+    ([id, away, times]): Experiment => ({
+      id: `object_${id}`,
+      mechanism: "optics",
+      title: {
+        en: `An object ${away} cm from a lens of 10 cm`,
+        tr: `Odağı 10 cm olan mercekten ${away} cm uzakta bir cisim`,
+      },
+      formula: "1/f = 1/a + 1/b, m = −b/a",
+      parts: [
+        shone(
+          line("object", [
+            [-away, 0],
+            [-away, -2],
+          ]),
+          { is: "object" },
+        ),
+        shone(
+          line("lens", [
+            [0, -10],
+            [0, 10],
+          ]),
+          { is: "lens", focal: 10 },
+        ),
+      ],
+      seconds: 0.1,
+      expect: [
+        says("lens", "imageDistance", 0, 1 / (1 / 10 - 1 / away), 0, 1e-6),
+        says("lens", "magnification", 0, times, 0, 1e-6),
+      ],
+    }),
+  ),
   {
     id: "curved_mirror",
     mechanism: "optics",

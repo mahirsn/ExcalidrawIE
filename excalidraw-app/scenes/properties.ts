@@ -1803,6 +1803,19 @@ export const PROPERTIES: Property[] = [
     ...(["heatPower", ["Isıtıcı gücü", "Power of the heater"]] as const),
     ...(["W", "watts", 10, [-2000, 5000]] as const),
   ),
+  {
+    ...named({
+      ...{ id: "heating", name: ["Isıtıcı açık", "Heater on"] },
+      ...{ group: "physics", unit: "" },
+      isOf: (context, own) => heatOf(context, own)?.is === "heater",
+    }),
+    type: "boolean",
+    ...{ min: 0, max: 1, step: 1, live: true, controls: SWITCHES },
+    usual: (context, own) => heatAmountOf(heatOf(context, own)!, "on") >= 0.5,
+    write: ({ bent }, own, value) => {
+      bent.set(own, { ...bent.get(own), on: numberOf(value) ? 1 : 0 });
+    },
+  },
   heated(
     ...(["conducts", ["Isı iletimi", "Conducts"]] as const),
     ...(["W/K", "conducts", 1, [0, 1000]] as const),

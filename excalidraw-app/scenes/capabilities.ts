@@ -328,7 +328,9 @@ export const CAPABILITIES: readonly Capability[] = [
     },
     {
       solver: "ray_tracing",
-      elements: ["any, with `optics`; glass has to be a closed shape"],
+      elements: [
+        "any, with `optics`; glass has to be a closed shape, or lines of one group whose ends meet",
+      ],
       properties: [
         ...["rays", "spread", "aim", "beam", "wavelength", "lightIntensity"],
         ...["refractiveIndex", "abbe", "absorbs", "focal", "reflects"],
@@ -342,6 +344,7 @@ export const CAPABILITIES: readonly Capability[] = [
       limitations: [
         "Rays only: no interference, diffraction or polarization.",
         "`lens` is an ideal thin lens (paraxial); draw `glass` with curved edges for a real one, with its aberration.",
+        "The image of an `object` is where a narrow bundle near the middle of the lens or mirror meets; `blur` says how far the light of the whole opening misses it. Its light isn't measured by screens.",
         "Ellipses and arcs of circles are exact; of other curves the edge between two points is flat, with its direction blended.",
         "White light is 9 wavelengths; dispersion is by Cauchy's formula from the index and Abbe number.",
         "Up to 300 bounces of a ray and 6000 pieces in all; light below 0.4 % is let go. `incomplete` says when that was too few.",
@@ -430,7 +433,7 @@ export const CAPABILITIES: readonly Capability[] = [
       ],
       properties: [
         ...["weight", "startCelsius", "loses"],
-        ...["heatPower", "conducts"],
+        ...["heatPower", "heating", "conducts"],
       ],
       measurements: ["celsius", "molten", "steam", "heatEnergy"],
       limitations: [

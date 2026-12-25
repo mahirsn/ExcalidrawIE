@@ -22,6 +22,10 @@ export type Hit = {
   normal: XY;
   /** where on the edge, 0 to 1, for lines */
   along: number;
+  /** 1: the normal is on the left of the line, as it was drawn from its first
+   * point to its last, seen on the page; -1: on its right. Out of a closed
+   * shape it is 1. */
+  side: 1 | -1;
 };
 export type Surface = {
   /** The nearest place where a ray meets it, further than `least`. */
@@ -123,6 +127,52 @@ export const circleOf = (points: readonly XY[]) => {
     : null;
 };
 
+/** An arc as so many points, whatever points it was drawn with. */
+export const alongArc = (points: readonly XY[], count = 24): readonly XY[] => {
+  const circle = circleOf(points);
+  if (!circle) {
+    return points;
+  }
+  const { middle, radius } = circle;
+  const angles = points.map((point) =>
+    Math.atan2(point[1] - middle[1], point[0] - middle[0]),
+  );
+  const sweep = angles.slice(1).reduce((sum, angle, i) => {
+    const by = angle - angles[i];
+    return sum + by - 2 * Math.PI * Math.round(by / (2 * Math.PI));
+  }, 0);
+  return Array.from({ length: count + 1 }, (_, i): XY => {
+    const at = angles[0] + (sweep * i) / count;
+    return [
+      middle[0] + radius * Math.cos(at),
+      middle[1] + radius * Math.sin(at),
+    ];
+  });
+};
+
+/**
+ * The arc of a circle between two points: to the left of the way from the
+ * first to the last if `radius` is above 0, less than half of a circle.
+ */
+export const arcBetween = (from: XY, to: XY, radius: number): XY[] => {
+  const [dx, dy] = minus(to, from);
+  const long = Math.hypot(dx, dy) || 1;
+  const size = Math.max(Math.abs(radius), long / 2);
+  const half = Math.asin(long / 2 / size);
+  const middle = size * Math.cos(half);
+  const left: XY = [dy / long, -dx / long];
+  const COUNT = 12;
+  return Array.from({ length: COUNT + 1 }, (_, i): XY => {
+    const at = half * ((2 * i) / COUNT - 1);
+    const along = long / 2 + size * Math.sin(at);
+    const off = (size * Math.cos(at) - middle) * Math.sign(radius);
+    return [
+      from[0] + (dx / long) * along + left[0] * off,
+      from[1] + (dy / long) * along + left[1] * off,
+    ];
+  });
+};
+
 /** Both places where a ray meets a circle about the origin of size 1. */
 const onUnit = (from: XY, way: XY): number[] => {
   const [a, b, c] = [dot(way, way), dot(from, way), dot(from, from) - 1];
@@ -166,7 +216,10 @@ const arcOf = (
         // from the end round to the start again it isn't there
         const isOn = along <= 1 || along >= whole / Math.abs(sweep) - 1e-9;
         if (isOn) {
-          return { far: share, normal: unit(at), along: Math.min(1, along) };
+          return {
+            ...{ far: share, normal: unit(at), along: Math.min(1, along) },
+            side: sweep < 0 ? -1 : 1,
+          };
         }
       }
       return null;
@@ -204,7 +257,7 @@ const ellipseOf = (
       return {
         far,
         normal: unit([u * cos - v * sin, u * sin + v * cos]),
-        along: 0,
+        ...{ along: 0, side: 1 },
       };
     },
   };
@@ -278,6 +331,7 @@ export const pathOf = (given: readonly XY[], isClosed: boolean): Surface => {
               one[1] + (two[1] - one[1]) * share,
             ]),
             along: (i + share) / pieces.length,
+            side: isClosed ? 1 : side,
           };
         }),
       ),

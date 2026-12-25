@@ -1,9 +1,11 @@
 /** Light on a canvas: rays in their colors, and the images they make. */
 import { imagesIn } from "./measure";
+import { amountOf } from "./model";
+import { alongArc } from "./surfaces";
 import { COLORS } from "./trace";
 
 import type { XY } from "./surfaces";
-import type { Light, Piece, Thing } from "./trace";
+import type { Light, Meeting, Piece, Thing } from "./trace";
 
 /** what light looks like that nobody gave a color, on paper and on black */
 const WHITE = ["#f08c00", "#fff3bf"] as const;
@@ -27,6 +29,95 @@ const line = (painter: CanvasRenderingContext2D, from: XY, to: XY) => {
   painter.moveTo(...from);
   painter.lineTo(...to);
   painter.stroke();
+};
+
+/** Where light leaves a source: a ring when it is off. */
+const paintSource = (
+  painter: CanvasRenderingContext2D,
+  { points, optics }: Thing,
+  unit: number,
+  dark: boolean,
+) => {
+  const [x, y] = points[points.length - 1];
+  const isOn = amountOf(optics, "on") >= 0.5;
+  const color = colorOf(amountOf(optics, "wavelength"), dark);
+  painter.beginPath();
+  painter.arc(x, y, Math.max(3.5, 3 / unit), 0, 2 * Math.PI);
+  painter.fillStyle = isOn ? color : dark ? "#121212" : "#ffffff";
+  painter.strokeStyle = isOn ? color : "#868e96";
+  painter.fill();
+  painter.stroke();
+};
+
+/** Strokes on the dark back of a mirror, as in a book. */
+const paintBack = (
+  painter: CanvasRenderingContext2D,
+  { points, optics }: Thing,
+) => {
+  const side = Math.round(amountOf(optics, "side"));
+  const path = alongArc(points);
+  painter.strokeStyle = "#868e96";
+  let rest = 5;
+  path.slice(1).forEach(([bx, by], i) => {
+    const [ax, ay] = path[i];
+    const long = Math.hypot(bx - ax, by - ay);
+    const [dx, dy] = [(bx - ax) / (long || 1), (by - ay) / (long || 1)];
+    for (; rest < long; rest += 10) {
+      const at: XY = [ax + dx * rest, ay + dy * rest];
+      line(painter, at, [
+        at[0] - (dy * side + dx * 0.6) * 7,
+        at[1] + (dx * side - dy * 0.6) * 7,
+      ]);
+    }
+    rest -= long;
+  });
+};
+
+const written = (value: number) => String(Number(value.toFixed(1)));
+
+/** The normal, the angles from it, and the two indices. */
+const paintMeeting = (
+  painter: CanvasRenderingContext2D,
+  { at, normal, comes, returns, goesOn, from, into }: Meeting,
+  unit: number,
+  dark: boolean,
+) => {
+  const long = 46 / unit;
+  const spot = (along: number, across = 0): XY => [
+    at[0] + normal[0] * along * long - normal[1] * across * long,
+    at[1] + normal[1] * along * long + normal[0] * across * long,
+  ];
+  painter.strokeStyle = dark ? "#adb5bd" : "#495057";
+  painter.lineWidth = 1 / unit;
+  painter.setLineDash([5 / unit, 4 / unit]);
+  line(painter, spot(1), spot(-1));
+  painter.setLineDash([]);
+  painter.font = `${12 / unit}px sans-serif`;
+  painter.textAlign = "center";
+  painter.textBaseline = "middle";
+  painter.lineJoin = "round";
+  const say = (text: string, [x, y]: XY) => {
+    painter.strokeStyle = dark ? "#121212" : "#ffffff";
+    painter.lineWidth = 3 / unit;
+    painter.strokeText(text, x, y);
+    painter.fillStyle = dark ? "#dee2e6" : "#343a40";
+    painter.fillText(text, x, y);
+  };
+  const isBent = from !== into;
+  say(
+    `${written(comes)}°${returns !== null && isBent ? " ↩" : ""}${
+      isBent ? `  n=${Number(from.toFixed(3))}` : ""
+    }`,
+    spot(1.25),
+  );
+  if (isBent || goesOn !== null) {
+    say(
+      `${goesOn === null ? "" : `${written(goesOn)}°  `}n=${Number(
+        into.toFixed(3),
+      )}`,
+      spot(-1.25),
+    );
+  }
 };
 
 export const paintLight = (
@@ -56,6 +147,17 @@ export const paintLight = (
     line(painter, piece.from, piece.to);
   }
   painter.globalCompositeOperation = "source-over";
+  painter.globalAlpha = 1;
+  for (const thing of things) {
+    if (thing.optics.is === "source") {
+      paintSource(painter, thing, unit, dark);
+    } else if (
+      thing.optics.is === "mirror" &&
+      Math.round(amountOf(thing.optics, "side"))
+    ) {
+      paintBack(painter, thing);
+    }
+  }
 
   for (const { source, through, at, isReal } of imagesIn(things, light)) {
     const [x, y] = at;
@@ -82,5 +184,6 @@ export const paintLight = (
       painter.stroke();
     }
   }
+  light.meetings.forEach((one) => paintMeeting(painter, one, unit, dark));
   painter.restore();
 };

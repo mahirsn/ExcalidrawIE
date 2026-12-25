@@ -109,6 +109,11 @@ export const tellLight = (things: readonly Thing[], light: Light) => ({
       ...{ magnification: times, blur },
     }),
   ),
+  ...(light.meetings.length && {
+    meetings: light.meetings.map(({ at: [x, y], normal: _, ...rest }) => ({
+      ...{ x, y, ...rest },
+    })),
+  }),
   screens: [...light.arrivals.keys()].map((id) => ({
     id,
     received: receivedBy(light, id),

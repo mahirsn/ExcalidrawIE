@@ -4,6 +4,8 @@
  */
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 
+import { readMatter } from "../matter/model";
+
 export const ROLES = [
   "source",
   "mirror",
@@ -27,6 +29,10 @@ export const LIMITS = {
   /** nm; 0 is white */
   wavelength: [0, 780, 0],
   intensity: [0, 1, 1],
+  /** of a source: 0 is off */
+  on: [0, 1, 1],
+  /** 1: the angles and indices are seen where its middle ray meets things */
+  tells: [0, 1, 0],
   /** of glass: the refractive index for yellow light, and the Abbe number,
    * which is the smaller the more colors part; 0 is no such thing */
   index: [1, 4, 1.5],
@@ -37,11 +43,18 @@ export const LIMITS = {
   focal: [-10_000, 10_000, 150],
   /** of a mirror: the share that comes back */
   reflects: [0, 1, 1],
+  /** share of what doesn't come back that goes on behind it; the rest is lost */
+  passes: [0, 1, 0],
+  /** 0: both sides are coated; 1 or -1: only that side, the other is dark */
+  side: [-1, 1, 0],
 } as const;
 export type Amount = keyof typeof LIMITS;
 export const AMOUNTS: Record<Role, readonly Amount[]> = {
-  source: ["rays", "spread", "aim", "beam", "wavelength", "intensity"],
-  mirror: ["reflects"],
+  source: [
+    ...(["rays", "spread", "aim", "beam"] as const),
+    ...(["wavelength", "intensity", "on", "tells"] as const),
+  ],
+  mirror: ["reflects", "passes", "side"],
   glass: ["index", "abbe", "absorbs"],
   lens: ["focal"],
   wall: [],
@@ -53,7 +66,8 @@ export type Optics = { is: Role } & Partial<Record<Amount, number>>;
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-export const readOptics = ({
+/** What somebody said that it is for light. */
+export const ownOptics = ({
   customData,
 }: Pick<ExcalidrawElement, "customData">): Optics | null => {
   const given: unknown = customData?.optics;
@@ -71,5 +85,38 @@ export const readOptics = ({
   }
   return optics;
 };
+/** air is the emptiness between things, and what bends as little is, too */
+const AS_AIR = 1.001;
+
+/** By what it is made of: light goes through and is bent, or ends there. */
+const fromMatter = (
+  element: Pick<ExcalidrawElement, "customData">,
+): Optics | null => {
+  const matter = readMatter(element);
+  if (!matter) {
+    return null;
+  }
+  const { clear, index, abbe, absorbs } = matter;
+  return clear < 0.5
+    ? { is: "wall" }
+    : index < AS_AIR && !absorbs
+    ? null
+    : { is: "glass", index, abbe, absorbs };
+};
+
+/** What it is for light: as somebody said, or else by its matter. */
+export const readOptics = (
+  element: Pick<ExcalidrawElement, "customData">,
+): Optics | null =>
+  element.customData ? ownOptics(element) ?? fromMatter(element) : null;
+
+/** All that light meets; without any light, only what was made for it. */
+export const inLight = <T extends Pick<ExcalidrawElement, "customData">>(
+  things: readonly T[],
+): T[] => {
+  const isLit = things.some((thing) => ownOptics(thing)?.is === "source");
+  return things.filter(isLit ? readOptics : ownOptics);
+};
+
 export const amountOf = (optics: Optics, key: Amount) =>
   optics[key] ?? LIMITS[key][2];

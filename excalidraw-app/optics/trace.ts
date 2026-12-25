@@ -7,6 +7,8 @@
  */
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 
+import { readMatter } from "../matter/model";
+
 import { amountOf, readOptics } from "./model";
 import { moved, pathOf, pointsOf, surfaceOf } from "./surfaces";
 
@@ -17,6 +19,9 @@ import type { Hit, Matrix, Surface, XY } from "./surfaces";
 const FAINTEST = 0.004;
 const MOST_TURNS = 300;
 const MOST_PIECES = 6000;
+/** of a ray that tells: how often, and how strong it has to be still */
+const MOST_MEETINGS = 12;
+const TELLS_FROM = 0.2;
 /** an edge that light has just left isn't met again at once */
 const SKIN = 1e-6;
 /** hits as near to each other are of edges that touch */
@@ -31,6 +36,8 @@ export type Thing = {
   optics: Optics;
   surface: Surface;
   points: readonly XY[];
+  /** it makes room for what is solid, whichever was drawn first */
+  flows?: boolean;
 };
 /** One straight way of light. */
 export type Piece = {
@@ -55,8 +62,25 @@ export type Arrival = {
   wavelength: number;
   source: string;
 };
+/** Where the middle ray of a source met an edge, in degrees from its normal. */
+export type Meeting = {
+  source: string;
+  thing: string;
+  at: XY;
+  /** toward where the light came from */
+  normal: XY;
+  comes: number;
+  /** null: nothing comes back, or goes on */
+  returns: number | null;
+  goesOn: number | null;
+  /** the refractive indices before and behind it */
+  from: number;
+  into: number;
+};
 export type Light = {
   pieces: Piece[];
+  /** of the sources that tell */
+  meetings: Meeting[];
   /** by screen */
   arrivals: Map<string, Arrival[]>;
   /** some of it was left out: there was too much */
@@ -91,11 +115,13 @@ export const thingsOf = (
       const points = lensPoints(element, matrix);
       return { id: element.id, optics, surface: pathOf(points, false), points };
     }
+    const flows = (readMatter(element)?.state ?? "solid") !== "solid";
     return {
       id: element.id,
       optics,
       surface: surfaceOf(element, matrix),
       points: sourcePoints(element, matrix),
+      ...(flows && { flows }),
     };
   });
 
@@ -184,18 +210,24 @@ export const raysOf = ({
 };
 
 const dot = (a: XY, b: XY) => a[0] * b[0] + a[1] * b[1];
+const degrees = (cosine: number) =>
+  (Math.acos(Math.min(1, cosine)) * 180) / Math.PI;
+const YELLOW = 575;
 
 export const trace = (
   things: readonly Thing[],
   /** how far light goes that meets nothing, in units */
   reach = 5000,
 ): Light => {
-  const sources = things.filter(({ optics }) => optics.is === "source");
-  const met = things.filter(({ optics }) => optics.is !== "source");
-  const glasses = met.filter(
-    ({ optics, surface }) => optics.is === "glass" && surface.holds,
+  const sources = things.filter(
+    ({ optics }) => optics.is === "source" && amountOf(optics, "on") >= 0.5,
   );
+  const met = things.filter(({ optics }) => optics.is !== "source");
+  const glasses = met
+    .filter(({ optics, surface }) => optics.is === "glass" && surface.holds)
+    .sort((a, b) => Number(!a.flows) - Number(!b.flows));
   const pieces: Piece[] = [];
+  const meetings: Meeting[] = [];
   const arrivals = new Map<string, Arrival[]>(
     met
       .filter(({ optics }) => optics.is === "screen")
@@ -209,12 +241,50 @@ export const trace = (
   const sum = { lost: 0 };
   let isCut = false;
 
-  /** the one drawn last lies on top: it is what light is in */
+  /** What light is in: what is solid, and of those the one drawn last. */
   const topOf = (inside: ReadonlySet<Thing>) =>
     glasses.filter((one) => inside.has(one)).pop() ?? null;
 
-  const follow = (first: Ray) => {
+  const follow = (first: Ray, tells: boolean) => {
     const rays = [first];
+    let told = 0;
+    /** of a white ray that parted, its yellow tells */
+    const meet = (
+      { intensity, wavelength, source }: Ray,
+      thing: Thing,
+      at: XY,
+      { normal }: Hit,
+      way: XY,
+      rest: Pick<Meeting, "from" | "into"> & {
+        back?: boolean;
+        on?: number;
+      },
+    ) => {
+      if (
+        !tells ||
+        told >= MOST_MEETINGS ||
+        intensity <
+          TELLS_FROM *
+            first.intensity *
+            (wavelength === YELLOW && !first.wavelength
+              ? 1 / COLORS.length
+              : 1) ||
+        (wavelength !== first.wavelength && wavelength !== YELLOW)
+      ) {
+        return;
+      }
+      told++;
+      const straight = dot(way, normal);
+      const comes = degrees(Math.abs(straight));
+      const toward = straight > 0 ? -1 : 1;
+      meetings.push({
+        ...{ source, thing: thing.id, at, comes },
+        normal: [normal[0] * toward, normal[1] * toward],
+        returns: rest.back ? comes : null,
+        goesOn: rest.on === undefined ? null : degrees(rest.on),
+        ...{ from: rest.from, into: rest.into },
+      });
+    };
     while (rays.length) {
       const ray = rays.pop()!;
       const { from, way, wavelength, source, inside, after, turns } = ray;
@@ -285,8 +355,23 @@ export const trace = (
       ];
       switch (thing.optics.is) {
         case "mirror": {
+          const side = Math.round(amountOf(thing.optics, "side"));
+          if (side && straight * hit.side * side > 0) {
+            // its back is dark
+            sum.lost += intensity;
+            break;
+          }
           const share = amountOf(thing.optics, "reflects");
-          sum.lost += intensity * (1 - share);
+          const passes = (1 - share) * amountOf(thing.optics, "passes");
+          sum.lost += intensity * (1 - share - passes);
+          const index = medium ? indexAt(medium.optics, wavelength) : 1;
+          meet(ray, thing, at, hit, way, {
+            ...{ from: index, into: index, back: share > 0 },
+            ...(passes > 0 && { on: Math.abs(straight) }),
+          });
+          if (passes) {
+            go({ way, intensity: intensity * passes });
+          }
           go({ way: back, intensity: intensity * share, after: thing.id });
           break;
         }
@@ -342,6 +427,12 @@ export const trace = (
           const cos1 = Math.abs(straight);
           const ratio = n1 / n2;
           const sin2 = ratio * ratio * (1 - cos1 * cos1);
+          if (n1 !== n2) {
+            meet(ray, thing, at, hit, way, {
+              ...{ from: n1, into: n2, back: sin2 >= 1 },
+              ...(sin2 < 1 && { on: Math.sqrt(1 - sin2) }),
+            });
+          }
           if (sin2 >= 1) {
             go({ way: back, intensity });
             break;
@@ -379,16 +470,27 @@ export const trace = (
     }
   };
   for (const source of sources) {
-    for (const ray of raysOf(source)) {
-      follow({
-        ...ray,
-        inside: new Set(
-          glasses.filter(({ surface }) => surface.holds!(ray.from)),
-        ),
-      });
-    }
+    const rays = raysOf(source);
+    const tells = amountOf(source.optics, "tells") >= 0.5;
+    rays.forEach((ray, i) =>
+      follow(
+        {
+          ...ray,
+          inside: new Set(
+            glasses.filter(({ surface }) => surface.holds!(ray.from)),
+          ),
+        },
+        tells && i === Math.floor(rays.length / 2),
+      ),
+    );
   }
-  return { pieces, arrivals, isCut, absorbed: all ? sum.lost / all : 0 };
+  return {
+    pieces,
+    meetings,
+    arrivals,
+    isCut,
+    absorbed: all ? sum.lost / all : 0,
+  };
 };
 
 export type Image = {

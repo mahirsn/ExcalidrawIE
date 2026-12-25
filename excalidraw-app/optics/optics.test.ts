@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 
+import { arcOfLine, bentTo, turned } from "./edit";
 import { readOptics } from "./model";
 import { circleOf } from "./surfaces";
-import { COLORS, imageOf, indexAt, thingsOf, trace } from "./trace";
+import { COLORS, imageOf, indexAt, raysOf, thingsOf, trace } from "./trace";
 
 import type { XY } from "./surfaces";
 
@@ -376,5 +377,135 @@ describe("screens and walls", () => {
     expect(there.map(({ along }) => along)).toEqual([0.25, 0.5]);
     expect(light.absorbed).toBeCloseTo(1 / 3);
     expect(light.pieces.some(({ isLast }) => isLast)).toBe(false);
+  });
+});
+
+describe("sources and mirrors as people set them", () => {
+  const flat = (more: object = {}) =>
+    line(
+      "mirror",
+      [
+        [0, 100],
+        [200, 100],
+      ],
+      { is: "mirror", ...more },
+    );
+
+  it("give no light when they are off", () => {
+    const light = run(beam([0, 0], 45, { on: 0 }), flat());
+    expect(light.pieces).toHaveLength(0);
+    expect(light.absorbed).toBe(0);
+  });
+
+  it("turn the light by 20° when they turn by 10°", () => {
+    const at = (degrees: number) => {
+      const [dx, dy] = [Math.cos(rad(degrees)), Math.sin(rad(degrees))];
+      const mirror = line(
+        "mirror",
+        [
+          [100 - 90 * dx, 100 - 90 * dy],
+          [100 + 90 * dx, 100 + 90 * dy],
+        ],
+        { is: "mirror" },
+      );
+      return angleOf(out(run(beam([0, 0], 45), mirror)));
+    };
+    expect(at(0)).toBeCloseTo(-45, 6);
+    expect(at(10) - at(0)).toBeCloseTo(20, 6);
+  });
+
+  it("lose nothing that isn't accounted for", () => {
+    const light = run(beam([0, 0], 45), flat({ reflects: 0.6, passes: 0.75 }));
+    const leaves = light.pieces
+      .filter(({ isLast }) => isLast)
+      .map(({ intensity }) => intensity);
+    expect(leaves).toHaveLength(2);
+    expect(Math.max(...leaves)).toBeCloseTo(0.6, 9);
+    expect(Math.min(...leaves)).toBeCloseTo(0.3, 9);
+    expect(light.absorbed).toBeCloseTo(0.1, 9);
+  });
+
+  it("are dark at the back when one side is coated", () => {
+    // drawn to the right, its left is above it on the page
+    const above = beam([0, 0], 45);
+    const below = beam([0, 200], -45);
+    const leaves = (source: ExcalidrawElement, side: number) =>
+      run(source, flat({ side })).pieces.some(({ isLast }) => isLast);
+    expect([leaves(above, 1), leaves(below, 1)]).toEqual([true, false]);
+    expect([leaves(above, -1), leaves(below, -1)]).toEqual([false, true]);
+    // and so for an arc, bent to either side
+    for (const radius of [300, -300]) {
+      const curved = bentTo(flat({ side: 1 }), { radius, opening: 200 });
+      const shines = (source: ExcalidrawElement) =>
+        run(source, curved).pieces.some(({ isLast }) => isLast);
+      expect([shines(above), shines(below)]).toEqual([true, false]);
+    }
+  });
+
+  it("shine from the other end when they are turned round", () => {
+    const source = beam([0, 0], 30);
+    const [there] = raysOf(thingsOf([source])[0]);
+    const [back] = raysOf(thingsOf([turned(source)])[0]);
+    expect(there.way[0]).toBeCloseTo(-back.way[0], 9);
+    expect(there.way[1]).toBeCloseTo(-back.way[1], 9);
+    expect(back.from[0]).toBeCloseTo(-50 * Math.cos(rad(30)), 9);
+  });
+
+  it("are bent to a radius, whose half is the focal length", () => {
+    const upright = line(
+      "mirror",
+      [
+        [500, -100],
+        [500, 100],
+      ],
+      { is: "mirror" },
+    );
+    const mirror = bentTo(upright, { radius: 400, opening: 200 });
+    const arc = arcOfLine(mirror)!;
+    expect(arc.radius).toBeCloseTo(400, 6);
+    expect(arc.opening).toBeCloseTo(200, 6);
+    expect(arcOfLine(bentTo(mirror, { radius: 0, opening: 100 }))).toEqual({
+      ...{ radius: 0, opening: 100 },
+    });
+    // it goes down the page and bulges to the right, away from the light
+    const light = run(beam([0, 0], 0, { rays: 5, beam: 20 }), mirror);
+    const image = imageOf(light, "beam", "mirror")!;
+    const tip = 500 + 400 - Math.sqrt(400 ** 2 - 100 ** 2);
+    expect(image.isReal).toBe(true);
+    expect(Math.abs(tip - image.at[0] - 200)).toBeLessThan(1);
+  });
+});
+
+describe("the angles that a source tells", () => {
+  it("are those of Snell's law, through water and glass and out", () => {
+    const slab = (id: string, top: number, index: number) =>
+      thing("rectangle", id, [-1000, top, 3000, 100], { is: "glass", index });
+    const light = run(
+      beam([0, 0], 45, { tells: 1 }),
+      ...[slab("water", 100, 1.333), slab("glass", 200, 1.5)],
+    );
+    const told = light.meetings.filter(({ goesOn }) => goesOn !== null);
+    const wanted = (index: number) => deg(Math.asin(Math.sin(rad(45)) / index));
+    expect(told[0]).toMatchObject({ thing: "water", from: 1, into: 1.333 });
+    expect(told[0].comes).toBeCloseTo(45, 9);
+    expect(told[0].goesOn).toBeCloseTo(32.04, 1);
+    expect(told[1].goesOn).toBeCloseTo(wanted(1.5), 9);
+    expect(told[1].goesOn).toBeCloseTo(28.13, 1);
+    expect(told[2].goesOn).toBeCloseTo(45, 9);
+    // nobody asked for them: nobody reckons them
+    expect(run(beam([0, 0], 45), slab("a", 100, 1.5)).meetings).toEqual([]);
+  });
+
+  it("say that all comes back beyond the critical angle", () => {
+    const water = thing("rectangle", "water", [-1000, 0, 3000, 500], {
+      ...{ is: "glass", index: 1.333 },
+    });
+    const critical = deg(Math.asin(1 / 1.333));
+    const at = (angle: number) =>
+      run(beam([0, 200], angle - 90, { tells: 1 }), water).meetings[0];
+    expect(at(critical + 0.2)).toMatchObject({ goesOn: null });
+    expect(at(critical - 0.2).goesOn).toBeGreaterThan(85);
+    expect(at(60)).toMatchObject({ goesOn: null });
+    expect(at(60).returns).toBeCloseTo(60, 9);
   });
 });

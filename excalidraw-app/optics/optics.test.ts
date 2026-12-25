@@ -660,6 +660,34 @@ describe("glass that is drawn as several lines", () => {
     expect(knot.open).toEqual([[50, 50]]);
   });
 
+  it("tells of a line that goes through the glass and out of it", () => {
+    const corners: XY[] = [
+      ...([
+        [0, 0],
+        [200, 0],
+        [200, 200],
+        [0, 200],
+        [0, 0],
+      ] as XY[]),
+    ];
+    const sides = corners
+      .slice(1)
+      .map((to, i) => line(`side${i}`, [corners[i], to], { is: "glass" }));
+    const across = (from: number, to: number) =>
+      line(
+        "across",
+        [
+          [from, 100],
+          [to, 100],
+        ],
+        { is: "glass" },
+      );
+    const open = (one: ExcalidrawElement) =>
+      thingsOf(group([...sides, one])).flatMap((thing) => thing.open ?? []);
+    expect(open(across(-50, 250))).toHaveLength(2);
+    expect(open(across(20, 180))).toHaveLength(0);
+  });
+
   it("tells the ends that are open, and joins none of other groups", () => {
     const apart = thingsOf(lens(1.5, 40));
     expect(apart).toHaveLength(2);
@@ -787,6 +815,13 @@ describe("an arrow as an object", () => {
     expect(images[1].image).toBeCloseTo(500 / 3, 5);
     expect(images[1].times).toBeCloseTo(-2 / 3, 5);
     expect(images[1].total).toBeCloseTo(1 / 3, 5);
+  });
+
+  it("is as many times as large in all, though it was at infinity between", () => {
+    const { images } = run(arrow(100, {}, 10), lens(100), lens(50, 150));
+    expect(images[0]).toMatchObject({ tip: null, times: null });
+    expect(images[1].image).toBeCloseTo(50, 4);
+    expect(images[1].total).toBeCloseTo(-0.5, 4);
   });
 
   it("is measured the same whatever is shown, and lights no screen", () => {

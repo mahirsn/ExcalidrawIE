@@ -183,10 +183,18 @@ export const joinedOf = (
           return false;
         }
         const edge = all.find((one) => one.element === element)!;
+        // all of it, but for its ends, which may lie on the edge
         const path = alongArc(edge.points, 48);
-        const half = (path.length - 1) / 2;
-        const [a, b] = [path[Math.floor(half)], path[Math.ceil(half)]];
-        const isInner = surface.holds!([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]);
+        const isInner = path
+          .slice(1)
+          .every((to, i) =>
+            [0.1, 0.3, 0.5, 0.7, 0.9].every((part) =>
+              surface.holds!([
+                path[i][0] + (to[0] - path[i][0]) * part,
+                path[i][1] + (to[1] - path[i][1]) * part,
+              ]),
+            ),
+          );
         if (isInner) {
           inner.push(element);
         }

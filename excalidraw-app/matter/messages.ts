@@ -13,6 +13,9 @@ const en = {
   pure: "Substances",
   soluble: "Dissolve in water",
   state: "State",
+  flow: "Surface",
+  stands: "Fixed",
+  flows: "Free, it flows",
   states: { solid: "Solid", liquid: "Liquid", gas: "Gas" } as Record<
     MatterState,
     string
@@ -62,6 +65,9 @@ const tr: MatterMessages = {
   pure: "Maddeler",
   soluble: "Suda çözünenler",
   state: "Fiziksel hâl",
+  flow: "Yüzey",
+  stands: "Sabit",
+  flows: "Serbest, akar",
   states: { solid: "Katı", liquid: "Sıvı", gas: "Gaz" },
   sections: {
     light: "Işık",

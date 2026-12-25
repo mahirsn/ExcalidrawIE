@@ -1,5 +1,5 @@
 /** Says what the selected things are made of: one of many, or of one's own. */
-import { CaptureUpdateAction } from "@excalidraw/excalidraw";
+import { CaptureUpdateAction, newElementWith } from "@excalidraw/excalidraw";
 import {
   collapseDownIcon,
   collapseUpIcon,
@@ -13,6 +13,7 @@ import type { ExcalidrawElement } from "@excalidraw/element/types";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
 import { NumberField } from "../physics/Amount";
+import { readRules } from "../physics/rules";
 
 import { holds } from "./dissolve";
 import { ELEMENTS } from "./elements";
@@ -189,6 +190,25 @@ export const MatterPanel = ({
       return next;
     }, false);
   };
+  const letFlow = (flows: boolean) => {
+    const wanted = new Set(chosen.map(({ id }) => id));
+    api.updateScene({
+      elements: api.getSceneElementsIncludingDeleted().map((element) => {
+        if (!wanted.has(element.id)) {
+          return element;
+        }
+        const { flows: _, ...physics } = element.customData?.physics ?? {};
+        return newElementWith(element, {
+          customData: {
+            ...element.customData,
+            physics: flows ? { ...physics, flows } : physics,
+          },
+        });
+      }),
+      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+    });
+    again((count) => count + 1);
+  };
   const row = (key: Quantity) => {
     if (!now) {
       return null;
@@ -312,6 +332,21 @@ export const MatterPanel = ({
               </button>
             ))}
           </div>
+          {now.state === "liquid" && (
+            <div role="group" aria-label={m.flow}>
+              <span>{m.flow}</span>
+              {[false, true].map((flows) => (
+                <button
+                  key={String(flows)}
+                  type="button"
+                  aria-pressed={!!readRules(chosen[0]).flows === flows}
+                  onClick={() => letFlow(flows)}
+                >
+                  {flows ? m.flows : m.stands}
+                </button>
+              ))}
+            </div>
+          )}
           {row("density")}
           {now.state === "gas" && row("molar")}
         </section>

@@ -1,6 +1,6 @@
 # Bilimsel doğrulama
 
-Sonucu kâğıt üzerinde bilinen 79 deney, öbür sahnelerle aynı motorda oynar. Hata sınırları ölçümden önce `scenes/validations.ts` içine yazıldı; yalnız yarıklarınki kesin çözüm bulununca yeniden kondu. Tablo Galaxy Tab S9'da, Node 22'de ölçüldü (25 Aralık 2026); uygulamanın kendisinde değil. Tarayıcıda `get_validation_results` (`where: "device"`) aynı deneyleri çalıştırır.
+Sonucu kâğıt üzerinde bilinen 81 deney, öbür sahnelerle aynı motorda oynar. Hata sınırları ölçümden önce `scenes/validations.ts` içine yazıldı; yalnız yarıklarınki kesin çözüm bulununca yeniden kondu. Tablo Galaxy Tab S9'da, Node 22'de ölçüldü (25 Aralık 2026); uygulamanın kendisinde değil. Tarayıcıda `get_validation_results` (`where: "device"`) aynı deneyleri çalıştırır.
 
 Son sütun, motorun adımı iki kat kaba / olağan / iki kat ince iken göreli hatadır. Birimler SI'dır; dalgalar cm ve kaynağın genliğiyle ölçülür. Dalga ızgarasının kendi adımı vardır: 0,5× onu kabalaştırmaz, 2× inceltir. Yarıkların analitik değeri Huygens'in yaklaşık toplamı değil, yarıktaki suyun hareketi de çözülerek bulunan kesin kırınımdır (`waves/slits.ts`).
 
@@ -168,6 +168,11 @@ Son sütun, motorun adımı iki kat kaba / olağan / iki kat ince iken göreli h
 |  |  | water.celsius, 6.00 s | 53.5117 | 53.5117 | 0.0000 | 0.1070 | %0.00 / %0.00 / %0.00 |
 |  |  | water.steam, 15.00 s | 31.2677 | 31.2677 | 0.0000 | 0.0625 | %0.00 / %0.00 / %0.00 |
 |  |  | gauge.celsius, 15.00 s | 100.0000 | 100.0000 | 0.0000 | 0.0020 | %0.00 / %0.00 / %0.00 |
+| 1000 W'ta kaynayan 100 g su | `m = P·t/L` | water.gaveOff, 22.60 s | 10.0177 | 10.0177 | 0.0000 | 0.0100 | %0.00 / %0.00 / %0.00 |
+|  |  | water.remains, 22.60 s | 89.9823 | 89.9823 | 0.0000 | 0.0900 | %0.00 / %0.00 / %0.00 |
+|  |  | water.celsius, 22.60 s | 100.0000 | 100.0000 | 0.0000 | 0.0000 | %0.00 / %0.00 / %0.00 |
+| Soğuk bakırda yoğuşan buhar | `m·L = M·c·ΔT` | cold.condensed, 20.00 s | 8.8652 | 8.8652 | 0.0000 | 0.0177 | %0.00 / %0.00 / %0.00 |
+|  |  | cold.celsius, 20.00 s | 45.9740 | 45.9740 | 0.0000 | 0.0919 | %0.00 / %0.00 / %0.00 |
 | Suda soğuyan metal | `T = (m₁c₁T₁ + m₂c₂T₂)/(m₁c₁ + m₂c₂)` | copper.celsius, 1.00 s | 119.9757 | 119.9761 | 0.0003 | 0.3599 | %0.00 / %0.00 / %0.00 |
 |  |  | copper.celsius, 3.00 s | 61.9817 | 61.9819 | 0.0002 | 0.1859 | %0.00 / %0.00 / %0.00 |
 |  |  | water.celsius, 1.00 s | 32.2668 | 32.2668 | 0.0001 | 0.0968 | %0.00 / %0.00 / %0.00 |

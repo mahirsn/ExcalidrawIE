@@ -357,15 +357,25 @@ const matter = z
     bounce: between(0, 1, "of a solid"),
     melts: between(0, 10000, "K"),
     boils: between(0, 10000, "K"),
-    solid: between(1, 100000, "J/(kg·K) as a solid"),
-    liquid: between(1, 100000, "J/(kg·K) as a liquid"),
-    steam: between(1, 100000, "J/(kg·K) as a gas"),
+    solid: between(1, 20000, "J/(kg·K) as a solid"),
+    liquid: between(1, 20000, "J/(kg·K) as a liquid"),
+    steam: between(1, 20000, "J/(kg·K) as a gas"),
     fusion: between(0, 1e8, "J/kg to melt it"),
     vapor: between(0, 1e8, "J/kg to boil it"),
     polar: between(0, 1, "of a liquid: 1, salts dissolve in it; 0, they don't"),
     cold: between(0, 1000, "g that dissolve in 100 g at 0 °C"),
     hot: between(0, 1000, "g that dissolve in 100 g at 100 °C"),
     cools: between(-1e7, 1e7, "J/kg it takes from the liquid to dissolve"),
+    dissolved: between(
+      0,
+      25000,
+      "kg/m³ that it counts with once it is dissolved; 0: as before",
+    ),
+    bends: between(
+      -1,
+      1,
+      "by how much the refractive index grows when all is it, as if it went on evenly",
+    ),
     grain: between(0.01, 50, "mm across a grain of what dissolves"),
     molar: between(1, 1000, "g/mol of a gas"),
   })
@@ -378,9 +388,9 @@ const matter = z
 const heat = z
   .object({
     is: z
-      .enum(["body", "heater", "rod", "thermometer"])
+      .enum(["body", "heater", "rod", "thermometer", "room"])
       .describe(
-        "body: it holds heat, melts and boils; bodies that touch exchange it. heater: heats the bodies it touches. rod: a line from one body to another that conducts. thermometer: tells of the body its lower end is on",
+        "body: it holds heat, melts and boils; bodies that touch exchange it. heater: heats the bodies it touches. rod: a line from one body to another that conducts. thermometer: tells of the body its lower end is on. room: a closed shape around a liquid, that keeps its steam",
       ),
     substance: z
       .enum(["water", "aluminium", "iron", "copper"])
@@ -389,6 +399,16 @@ const heat = z
     weight: between(0.001, 1000, "of a body: kg, 0.1 by default"),
     warmth: between(1, 5000, "of a body: K at the start, 293.15 by default"),
     loses: between(0, 1000, "of a body: W/K it gives to the air, 0 by default"),
+    steams: between(
+      0,
+      1,
+      "of a liquid body: 1: its steam leaves it, to condense on what is cold or to escape; 0, the default without `matter`: it stays with it",
+    ),
+    dries: between(
+      0,
+      1,
+      "of a liquid that steams: m/s at which dry air takes what evaporates below the boiling point, about 0.008 in a still room; 0 by default",
+    ),
     watts: between(
       -100000,
       100000,

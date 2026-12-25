@@ -1082,3 +1082,22 @@ test("one address for good leads to what is open to it, and nowhere else", async
   const wrong = await overHttp(`me/${ID}`, KEY);
   await assert.rejects(wrong("read_note"));
 });
+
+test("a copy of a ruler measures the copies, and its label stays as written", async () => {
+  const { copiedData } = await import("./scenes.mjs");
+  const names = new Map([
+    ["ball", "new-ball"],
+    ["wall", "new-wall"],
+  ]);
+  const { control } = copiedData(
+    {
+      control: {
+        ...{ kind: "ruler", name: "far", label: "ball", bindings: [] },
+        value: "0,0@ball 100,0@wall",
+      },
+    },
+    names,
+  );
+  assert.equal(control.value, "0,0@new-ball 100,0@new-wall");
+  assert.equal(control.label, "ball");
+});

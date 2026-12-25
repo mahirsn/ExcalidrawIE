@@ -9,7 +9,11 @@ import { z } from "zod";
 import { addControlTools } from "./controls.mjs";
 import { createElements, newId } from "./elements.mjs";
 import { proofsOf } from "./proofs.mjs";
-import { mechanismOf, tellCapabilities } from "./scene-model.mjs";
+import {
+  mechanismOf,
+  renamedPlaces,
+  tellCapabilities,
+} from "./scene-model.mjs";
 
 const isRecord = (value) =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -175,7 +179,9 @@ export const copiedData = (customData, names) =>
   Object.fromEntries(
     Object.entries(customData).map(([key, value]) => [
       key,
-      ["scene", "scenePart", "behavior", "control", "animation"].includes(key)
+      key === "control" && isRecord(value)
+        ? renamedPlaces(value, names)
+        : ["scene", "scenePart", "behavior", "animation"].includes(key)
         ? renamed(value, names)
         : value,
     ]),

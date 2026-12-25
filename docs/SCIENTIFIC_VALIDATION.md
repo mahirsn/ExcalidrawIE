@@ -1,6 +1,6 @@
 # Bilimsel doğrulama
 
-Sonucu kâğıt üzerinde bilinen 69 deney, öbür sahnelerle aynı motorda oynar. Hata sınırları ölçümden önce `scenes/validations.ts` içine yazıldı; yalnız yarıklarınki kesin çözüm bulununca yeniden kondu. Tablo Galaxy Tab S9'da, Node 22'de ölçüldü (24 Aralık 2026); uygulamanın kendisinde değil. Tarayıcıda `get_validation_results` (`where: "device"`) aynı deneyleri çalıştırır.
+Sonucu kâğıt üzerinde bilinen 75 deney, öbür sahnelerle aynı motorda oynar. Hata sınırları ölçümden önce `scenes/validations.ts` içine yazıldı; yalnız yarıklarınki kesin çözüm bulununca yeniden kondu. Tablo Galaxy Tab S9'da, Node 22'de ölçüldü (25 Aralık 2026); uygulamanın kendisinde değil. Tarayıcıda `get_validation_results` (`where: "device"`) aynı deneyleri çalıştırır.
 
 Son sütun, motorun adımı iki kat kaba / olağan / iki kat ince iken göreli hatadır. Birimler SI'dır; dalgalar cm ve kaynağın genliğiyle ölçülür. Dalga ızgarasının kendi adımı vardır: 0,5× onu kabalaştırmaz, 2× inceltir. Yarıkların analitik değeri Huygens'in yaklaşık toplamı değil, yarıktaki suyun hareketi de çözülerek bulunan kesin kırınımdır (`waves/slits.ts`).
 
@@ -167,6 +167,20 @@ Son sütun, motorun adımı iki kat kaba / olağan / iki kat ince iken göreli h
 |  |  | water.celsius, 15.00 s | 43.9246 | 43.9241 | 0.0005 | 0.0878 | %0.00 / %0.00 / %0.00 |
 | Havada soğuyan demir | `T = Tₐ + ΔT·e^(−k·t/(m·c))` | iron.celsius, 2.00 s | 71.2437 | 71.2437 | 0.0000 | 0.1425 | %0.00 / %0.00 / %0.00 |
 |  |  | iron.celsius, 8.00 s | 33.4676 | 33.4676 | 0.0000 | 0.0669 | %0.00 / %0.00 / %0.00 |
+| Suda fazla tuz | `s(20 °C) = 35.89 g/100 g` | salt.solubility, 1.00 s | 35.8900 | 35.8900 | 0.0000 | 0.0020 | %0.00 / %0.00 / %0.00 |
+|  |  | salt.concentration, 40.00 s | 35.8900 | 35.8786 | 0.0114 | 0.1794 | %0.03 / %0.03 / %0.03 |
+|  |  | water.sediment, 40.00 s | 0.0282 | 0.0282 | 0.0000 | 0.0020 | %0.08 / %0.08 / %0.08 |
+| Güherçile suyu soğutur | `ΔT = −m·ΔH/(m₁c₁ + m·c)` | salt.dissolved, 40.00 s | 0.0200 | 0.0200 | 0.0000 | 0.0020 | %0.00 / %0.00 / %0.00 |
+|  |  | water.celsius, 40.00 s | 11.9393 | 11.9393 | 0.0000 | 0.1194 | %0.00 / %0.00 / %0.00 |
+| Vana 100 l'lik boş kaba açılır | `p = p₁·V₁/(V₁ + V₂)` | one.vesselPressure, 1.00 s | 68.3940 | 68.4703 | 0.0764 | 0.6839 | %0.11 / %0.11 / %0.11 |
+|  |  | one.vesselPressure, 12.00 s | 50.0000 | 50.0003 | 0.0003 | 0.0050 | %0.00 / %0.00 / %0.00 |
+|  |  | one.moles, 12.00 s | 2.0514 | 2.0514 | 0.0000 | 0.0020 | %0.00 / %0.00 / %0.00 |
+| Vana 50 l'lik boş kaba açılır | `p = p₁·V₁/(V₁ + V₂)` | one.vesselPressure, 1.00 s | 78.9293 | 78.9802 | 0.0509 | 0.7893 | %0.06 / %0.06 / %0.06 |
+|  |  | one.vesselPressure, 12.00 s | 66.6667 | 66.6669 | 0.0002 | 0.0067 | %0.00 / %0.00 / %0.00 |
+|  |  | one.moles, 12.00 s | 2.7352 | 2.7352 | 0.0000 | 0.0020 | %0.00 / %0.00 / %0.00 |
+| Vana 0 l'lik boş kaba açılır | `p = p₁·V₁/(V₁ + V₂)` | one.vesselPressure, 12.00 s | 100.0000 | 100.0000 | 0.0000 | 0.0100 | %0.00 / %0.00 / %0.00 |
+|  |  | one.moles, 12.00 s | 4.1028 | 4.1028 | 0.0000 | 0.0020 | %0.00 / %0.00 / %0.00 |
+| Maddenin sudaki ivmesi | `a = 0 where ρ = ρ(su)` | block.awayY, 2.00 s | 0.0000 | 0.0000 | 0.0000 | 0.0100 | 0.0000 / 0.0000 / 0.0000 |
 | Sığ suya geçen dalga | `\|u₂\| = 2·c₂/(c₁ + c₂)` | there.waveHeight, 7.00 s | 0.6667 | 0.6634 | 0.0033 | 0.0500 | %0.50 / %0.50 / %0.14 |
 | Çift yarıkta girişim | `u = (k/2)·\|∫ w·H₀(k·r) ds\|, with w from (k/2)·∫ w·H₀ ds = 1 in the slits` | y250.waveHeight, 3.50 s | 0.4961 | 0.4936 | 0.0024 | 0.0300 | %0.49 / %0.49 / %1.64 |
 |  |  | y335.waveHeight, 3.50 s | 0.0409 | 0.0347 | 0.0062 | 0.0300 | %15.14 / %15.14 / %3.46 |
@@ -209,7 +223,7 @@ Son sütun, motorun adımı iki kat kaba / olağan / iki kat ince iken göreli h
 
 ## Kanıtlamadıkları
 
-- Yalnızca iki boyutlu katı cisimler, çubuk, ip, yay, makara, sıvı, çekim, ışın ve su dalgası sınandı. Listede olmayan mekanik için bir şey söylemezler.
+- Yalnızca iki boyutlu katı cisimler, çubuk, ip, yay, makara, sıvı, çekim, ışın, su dalgası, ısı, devre, çözünme ve kaplardaki ideal gaz sınandı. Listede olmayan mekanik için bir şey söylemezler.
 - Çift sarkaçta yalnız enerji karşılaştırıldı; kaotik yörünge karşılaştırılmadı.
 - Üst üste kutular ve domino `scenes.test.ts` ile `chains.test.ts` içindedir; analitik karşılıkları yoktur, kararlılık sınanır.
 - Elde gerçek S Pen ile yapılan deney ve kurulu APK'daki süre ölçülmedi.

@@ -13,11 +13,14 @@ Etiketler: **VAR** çalışıyor · **KARAR** bu yönde yapılacak · **DENEY** 
 | Ana ekran, birden çok belge, yedek | VAR, `documents/` | Yalnızca bu cihazda |
 | Sayfalar ve PDF | VAR, `pages/` | PDF özgün dosyadan çizilir; parolalı PDF açılmaz |
 | Kalemler, bant, lazer | VAR, `pens/`, `penButton.ts` | Gerçek S Pen'le ölçülmedi |
-| Silgi: bütün çizgi veya dokunduğu yer | VAR, `eraser/` | Alan silgisi yalnızca mürekkepte |
+| Silgi: bütün çizgi veya dokunduğu yer | VAR, `eraser/` | Alan silgisi yazıyı ve resmi kesmez; dolu şeklin ortasında açılan delik kenara ince bir çizgiyle bağlanır |
 | Bekletince şekle dönüştürme | VAR, `shapes/` |  |
 | Yazma alanı, yazıdaki bağlantılar | VAR, `writingPad/`, `links/` |  |
 | Ses kaydı | VAR, `voice/` | Ortak çizimde paylaşılmaz |
 | Fizik ve davranışlar | VAR, `physics/`, `behaviors/` | En çok 80 nesne |
+| Madde: su, element ya da kullanıcının kendi maddesi | VAR, `matter/` | Hareket, ışık ve ısı aynı kayıttan okur; hiçbir kod maddeyi adıyla sormaz |
+| Çözünme, doygunluk, çökelme | VAR, `matter/dissolve.ts`, `matter/solutions.ts` | Kütle korunur; çözünenler birbirini etkilemez |
+| Gaz kapları, borular, vanalar | VAR, `vessels/` | İdeal gaz, duvar sıcaklığı sabit; sıvı akmaz |
 | Kalıcı sahneler ve kontroller | VAR, `scenes/` | Bir sahnede en çok 1000 parça |
 | Ortak çizim, MCP | VAR, `server/` | 180 gün açılmayan oda silinir, sınır 5 GB |
 

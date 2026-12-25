@@ -89,7 +89,7 @@ export const PRESETS = known({
     ...{ state: "liquid", color: "#a5d8ff", density: 1000 },
     ...{ index: 1.333, abbe: 56, melts: 273.15, boils: 373.15 },
     ...{ solid: 2100, liquid: 4186, steam: 2010 },
-    ...{ fusion: 334_000, vapor: 2_256_000 },
+    ...{ fusion: 334_000, vapor: 2_256_000, molar: 18.015 },
   },
   oil: {
     ...{ state: "liquid", color: "#ffec99", density: 920, polar: 0 },
@@ -98,7 +98,7 @@ export const PRESETS = known({
   alcohol: {
     ...{ state: "liquid", color: "#eebefa", density: 806, polar: 0 },
     ...{ index: 1.361, melts: 159, boils: 351.4 },
-    ...{ liquid: 2450, fusion: 104_000, vapor: 854_000 },
+    ...{ liquid: 2450, fusion: 104_000, vapor: 854_000, molar: 46.07 },
   },
   glycerin: {
     ...{ state: "liquid", color: "#ffd8a8", density: 1260, polar: 0 },
@@ -107,14 +107,20 @@ export const PRESETS = known({
   mercury: {
     ...{ state: "liquid", color: "#ced4da", density: 13_600 },
     ...{ clear: 0, polar: 0, melts: 234.3, boils: 629.9 },
-    ...{ solid: 140, liquid: 139, fusion: 11_800, vapor: 272_000 },
+    ...{
+      solid: 140,
+      liquid: 139,
+      fusion: 11_800,
+      vapor: 272_000,
+      molar: 200.59,
+    },
   },
   ice: {
     ...{ state: "solid", color: "#e7f5ff", density: 917 },
     ...{ index: 1.309, friction: 0.05, bounce: 0.2 },
     ...{ melts: 273.15, boils: 373.15 },
     ...{ solid: 2100, liquid: 4186, steam: 2010 },
-    ...{ fusion: 334_000, vapor: 2_256_000 },
+    ...{ fusion: 334_000, vapor: 2_256_000, molar: 18.015 },
   },
   glass: {
     ...{ state: "solid", color: "#d0ebff", density: 2600 },

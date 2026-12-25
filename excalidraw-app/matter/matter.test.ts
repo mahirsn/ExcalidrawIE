@@ -111,8 +111,8 @@ describe.each(Object.entries(liquids))("a pool of %s", (_, matter) => {
     run(session, (0.01 * vapor) / 1000);
     const state = session.warmth!.read("pool")!;
     expect(state.temperature).toBeCloseTo(boils, 6);
-    // 10 g of 100 g
-    expect(state.steam).toBeCloseTo(0.1, 2);
+    // 10 g of 100 g have left it as steam
+    expect(session.warmth!.amounts("pool")!.gave).toBeCloseTo(0.01, 3);
 
     const cool = createSession([
       box("pool", [0, 0, 600, 300], {
@@ -229,5 +229,34 @@ describe("matter", () => {
       const { y } = session.state().bodies.find((body) => body.id === id)!;
       expect(Math.abs(y)).toBeLessThan(1);
     }
+  });
+});
+
+describe("a thing of matter", () => {
+  it("weighs as much for heat as when it is pushed", () => {
+    for (const matter of [{ name: "X" }, { of: "iron" }, { density: 300 }]) {
+      const session = createSession([
+        box("x", [0, 0, 40, 40], { matter, physics: { behaves: "moves" } }),
+        box("floor", [-100, 60, 300, 20], { physics: { behaves: "stays" } }),
+        box("fire", [900, 0, 20, 20], { heat: { is: "heater", watts: 1 } }),
+      ]);
+      const [body] = session.state().bodies;
+      expect(session.warmth!.amounts("x")!.mass).toBeCloseTo(body.mass, 9);
+    }
+  });
+
+  it("dissolves in a liquid that was brought to it", () => {
+    const session = createSession([
+      box("pool", [0, 0, 300, 200], {
+        ...{ matter: { of: "water" }, physics: { mass: 0.2 } },
+        animation: [{ at: 0, for: 1, by: [500, 0] }],
+      }),
+      box("salt", [600, 50, 40, 20], {
+        ...{ matter: { of: "salt" }, physics: { mass: 0.01 } },
+      }),
+    ]);
+    run(session, 3);
+    const { dissolved, sediment } = session.solutions!.read("pool")!;
+    expect(dissolved + sediment).toBeCloseTo(0.01, 9);
   });
 });

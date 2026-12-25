@@ -36,7 +36,7 @@ const ROOM = 293.15;
 /** s in which a liquid comes to rest again */
 const CALMS = 0.4;
 /** as if nothing else but these were in it */
-const MOST = 40;
+const MOST = 400;
 
 export type Solved = {
   /** g in each 100 g of the liquid, now and at the most */
@@ -113,12 +113,15 @@ export const createSolutions = (
   {
     setOf,
     movedBy,
+    within,
     warmthOf,
     onHeat,
   }: {
     setOf: (id: string) => Setting | undefined;
     /** units, since the start */
     movedBy: (id: string) => XY;
+    /** where a place of now was in a thing, before that moved and turned */
+    within: (id: string, at: XY) => XY;
     /** K, and the share that is still liquid; null: nobody knows */
     warmthOf: (id: string) => { temperature: number; liquid: number } | null;
     /** J that dissolving gives to a liquid */
@@ -154,9 +157,9 @@ export const createSolutions = (
   const edges = new Map(
     pools.map(({ element }) => [element.id, edgeOf(element)]),
   );
-  const isIn = ({ id }: ExcalidrawElement, [x, y]: XY) => {
+  const isIn = ({ id }: ExcalidrawElement, at: XY) => {
     const edge = edges.get(id)!;
-    return edge.length > 2 && isInside([x, y], edge);
+    return edge.length > 2 && isInside(at, edge);
   };
   const middles = new Map(
     [...movers, ...found].map((one) => [one.id, middleOf(one)]),
@@ -208,22 +211,29 @@ export const createSolutions = (
       const at = isStart ? middles.get(id)! : whereNow(solute.element);
       const pool = [...pools]
         .reverse()
-        .find(({ element }) => isIn(element, at));
+        .find(({ element }) =>
+          isIn(element, isStart ? at : within(element.id, at)),
+        );
       if (pool) {
         const dose = doseOf(solute);
         parts.set(id, {
           ...{ pool: pool.element.id, dissolved: 0, grains: dose },
-          ...{ given: dose, since: time, from: at },
+          ...{ given: dose, since: time },
+          from: isStart ? at : within(pool.element.id, at),
         });
       }
     }
   };
   const stir = (seconds: number) => {
     const then = places;
-    const now = new Map(movers.map((one) => [one.id, whereNow(one)]));
+    const now = new Map<string, XY>();
     for (const { element } of pools) {
-      const fastest = movers.reduce((most, { id }) => {
-        const [at, before] = [now.get(id)!, then.get(id)];
+      const fastest = movers.reduce((most, mover) => {
+        // what goes along with the liquid doesn't stir it
+        const key = `${element.id} ${mover.id}`;
+        const at = within(element.id, whereNow(mover));
+        const before = then.get(key);
+        now.set(key, at);
         return before && isIn(element, at)
           ? Math.max(
               most,

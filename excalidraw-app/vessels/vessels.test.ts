@@ -3,6 +3,7 @@ import type { ExcalidrawElement } from "@excalidraw/element/types";
 import { createSession } from "../scenes/session";
 
 import { flow, pressureOf, R, sum } from "./flow";
+import { createVessels } from "./scene";
 
 import type { Session } from "../scenes/session";
 import type { Node } from "./flow";
@@ -202,5 +203,71 @@ describe("vessels among other things", () => {
     expect(() =>
       createSession([...pair(AIR, {}), { ...point, points: [[0, 0]] }]),
     ).not.toThrow();
+  });
+});
+
+describe("vessels at their limits", () => {
+  const round = (id: string, x: number, vessel?: object) =>
+    drawn(id, "ellipse", [x, 0, 100, 100], vessel && { vessel });
+  const pipe = drawn("pipe", "line", [100, 50, 100, 0], {
+    vessel: { is: "pipe", open: 1 },
+  });
+  /** What somebody sets while it goes on. */
+  const played = (things: ExcalidrawElement[]) => {
+    const set: Record<string, Record<string, number>> = {};
+    const vessels = createVessels(things, (id) => set[id])!;
+    let steps = 0;
+    return {
+      set,
+      read: (id: string) => vessels.read(id)!,
+      moles: () => vessels.read("a")!.moles + vessels.read("b")!.moles,
+      go: (count: number) => {
+        for (let i = 0; i < count; i++) {
+          vessels.tick(1 / 120, ++steps);
+        }
+      },
+    };
+  };
+
+  it("never leave a gas without a place, open to each other or not", () => {
+    const all = played([
+      round("a", 0, { is: "vessel", volume: 100, pressure: 100 }),
+      round("b", 200, { is: "vessel", volume: 50, pressure: 0 }),
+      pipe,
+    ]);
+    all.go(2);
+    const before = all.moles();
+    expect(before).toBeCloseTo(10_000 / (R * 293.15), 6);
+    all.set.a = { volume: 0 };
+    all.set.b = { volume: 0 };
+    all.go(10);
+    expect(all.moles()).toBeCloseTo(before, 9);
+    for (const { pressure, volume, moles, temperature } of [
+      all.read("a"),
+      all.read("b"),
+    ]) {
+      expect(volume).toBeGreaterThan(0);
+      expect((pressure * volume) / (moles * R * temperature)).toBeCloseTo(1, 6);
+    }
+  });
+
+  it("are filled with air where nobody said with what", () => {
+    const all = played([round("a", 0), round("b", 200), pipe]);
+    all.go(1);
+    expect(all.moles()).toBe(0);
+    all.set.a = { pressure: 200 };
+    all.go(2);
+    const litres = (Math.PI / 4) * 100;
+    expect(all.moles()).toBeCloseTo((200 * litres) / (R * 293.15), 6);
+  });
+
+  it("may be more than forty", () => {
+    const all = played(
+      Array.from({ length: 60 }, (_, i) =>
+        round(`v${i}`, i * 200, { is: "vessel" }),
+      ),
+    );
+    all.go(2);
+    expect(all.read("v59").pressure).toBeCloseTo(101.325, 6);
   });
 });

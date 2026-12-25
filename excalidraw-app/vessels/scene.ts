@@ -46,7 +46,8 @@ export type VesselPlay = {
 };
 
 /** more would be slow */
-const MOST = 40;
+const MOST = 400;
+const MOST_PIPES = 40;
 /** gases mix this much slower than their pressures get even */
 const MIXES = 4;
 /** l that a gas needs at the least when it can't get away */
@@ -82,7 +83,7 @@ export const createVessels = (
     .filter(({ ends }) =>
       ends.every((end) => vessels.some(({ element }) => element.id === end)),
     )
-    .slice(0, MOST);
+    .slice(0, MOST_PIPES);
   const partOf = new Map<string, VesselPart>(
     [...vessels, ...pipes].map(({ element }) => [
       element.id,
@@ -110,6 +111,11 @@ export const createVessels = (
     }
     return gases.findIndex((gas) => gas.name === name);
   });
+  // what is empty and is filled later is filled with air
+  let air = gases.findIndex(({ name }) => name === AIR);
+  if (air < 0 && holds.includes(null)) {
+    air = gases.push({ name: AIR, color: presetOf(AIR)!.color }) - 1;
+  }
 
   const now = (element: ExcalidrawElement, key: Amount): number =>
     setOf(element.id)?.[key] ??
@@ -130,13 +136,23 @@ export const createVessels = (
 
   const isOpen = (element: ExcalidrawElement) =>
     flipped.get(element.id) ?? now(element, "open") >= 0.5;
-  /** nothing gets out of it as it is */
-  const isShut = (id: string) =>
-    !pipes.some(
-      ({ element, ends }) =>
-        ends.includes(id) &&
-        (isOpen(element) || (ends[0] === id && now(element, "volume") > 0)),
-    );
+  /** no gas has a place in it, nor in what it is open to */
+  const isShut = (id: string, seen = new Set<string>()): boolean => {
+    seen.add(id);
+    return pipes.every(({ element, ends }) => {
+      if (!ends.includes(id) || (!isOpen(element) && ends[0] !== id)) {
+        return true;
+      }
+      const other = ends[0] === id ? ends[1] : ends[0];
+      return (
+        now(element, "volume") <= 0 &&
+        (!isOpen(element) ||
+          seen.has(other) ||
+          (now(vessels[indexOf.get(other)!].element, "volume") < LEAST &&
+            isShut(other, seen)))
+      );
+    });
+  };
   const settle = () => {
     for (const { element } of pipes) {
       const open = now(element, "open");
@@ -159,7 +175,7 @@ export const createVessels = (
         const moles = (wanted * node.volume) / (R * node.temperature);
         const all = sum(node.moles);
         node.moles = node.moles.map((own, k) =>
-          all ? (own / all) * moles : k === (holds[i] ?? 0) ? moles : 0,
+          all ? (own / all) * moles : k === (holds[i] ?? air) ? moles : 0,
         );
       }
     });
@@ -241,7 +257,18 @@ export const createVessels = (
           links.push({ a, b: middle, ...half });
         }
       });
-      const found = flow(nodes, links, seconds);
+      // only those that something is open to
+      const used = [...new Set(links.flatMap(({ a, b }) => [a, b]))];
+      const at = new Map(used.map((node, i) => [node, i]));
+      const found = flow(
+        used.map((node) => nodes[node]),
+        links.map((link) => ({
+          ...link,
+          a: at.get(link.a)!,
+          b: at.get(link.b)!,
+        })),
+        seconds,
+      );
       flows = new Map(own.map(({ id, at }) => [id, found[at]]));
     },
     read,

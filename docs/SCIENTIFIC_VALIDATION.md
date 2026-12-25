@@ -1,6 +1,6 @@
 # Bilimsel doğrulama
 
-Sonucu kâğıt üzerinde bilinen 81 deney, öbür sahnelerle aynı motorda oynar. Hata sınırları ölçümden önce `scenes/validations.ts` içine yazıldı; yalnız yarıklarınki kesin çözüm bulununca yeniden kondu. Tablo Galaxy Tab S9'da, Node 22'de ölçüldü (25 Aralık 2026); uygulamanın kendisinde değil. Tarayıcıda `get_validation_results` (`where: "device"`) aynı deneyleri çalıştırır.
+Sonucu kâğıt üzerinde bilinen 83 deney, öbür sahnelerle aynı motorda oynar. Hata sınırları ölçümden önce `scenes/validations.ts` içine yazıldı; yalnız yarıklarınki kesin çözüm bulununca yeniden kondu. Tablo Galaxy Tab S9'da, Node 22'de ölçüldü (25 Aralık 2026); uygulamanın kendisinde değil. Tarayıcıda `get_validation_results` (`where: "device"`) aynı deneyleri çalıştırır.
 
 Son sütun, motorun adımı iki kat kaba / olağan / iki kat ince iken göreli hatadır. Birimler SI'dır; dalgalar cm ve kaynağın genliğiyle ölçülür. Dalga ızgarasının kendi adımı vardır: 0,5× onu kabalaştırmaz, 2× inceltir. Yarıkların analitik değeri Huygens'in yaklaşık toplamı değil, yarıktaki suyun hareketi de çözülerek bulunan kesin kırınımdır (`waves/slits.ts`).
 
@@ -158,6 +158,9 @@ Son sütun, motorun adımı iki kat kaba / olağan / iki kat ince iken göreli h
 |  |  | box.pressure, 4.00 s | 51.7743 | 55.4248 | 3.6504 | 7.7662 | %7.05 / %7.05 / %7.05 |
 |  |  | box.warmth, 4.00 s | 300.0000 | 300.0000 | 0.0000 | 0.0020 | %0.00 / %0.00 / %0.00 |
 |  |  | box.idealPressure, 4.00 s | 51.7743 | 51.7743 | 0.0000 | 0.0020 | %0.00 / %0.00 / %0.00 |
+| İki hazne, tek ucu açık kanal | `x(O₂) = 1, N = N₀` | first.moleFraction, 6.00 s | 100.0000 | 100.0000 | 0.0000 | 0.0020 | %0.00 / %0.00 / %0.00 |
+|  |  | first.inside, 6.00 s | 100.0000 | 100.0000 | 0.0000 | 0.0020 | %0.00 / %0.00 / %0.00 |
+|  |  | second.moleFraction, 6.00 s | 100.0000 | 100.0000 | 0.0000 | 0.0020 | %0.00 / %0.00 / %0.00 |
 | İki gaz karışır | `T = (N₁·T₁ + N₂·T₂)/(N₁ + N₂)` | box.warmth, 0.00 s | 400.0000 | 400.0000 | 0.0000 | 0.0020 | %0.00 / %0.00 / %0.00 |
 |  |  | box.warmth, 6.00 s | 400.0000 | 400.0000 | 0.0000 | 0.0020 | %0.00 / %0.00 / %0.00 |
 |  |  | hot.warmth, 6.00 s | 400.0000 | 412.3645 | 12.3645 | 100.0000 | %3.09 / %3.09 / %3.09 |
@@ -226,6 +229,9 @@ Son sütun, motorun adımı iki kat kaba / olağan / iki kat ince iken göreli h
 | Suda 600 kg/m³ tahta | `under = ρ/ρ_fluid, F = m·g` | wood.under, 12.00 s | 0.6000 | 0.5999 | 0.0001 | 0.0060 | %0.02 / %0.02 / %0.02 |
 |  |  | wood.awayY, 12.00 s | -0.0400 | -0.0400 | 0.0000 | 0.0040 | %0.09 / %0.09 / %0.09 |
 |  |  | wood.buoyancy, 12.00 s | 188.3520 | 188.3213 | 0.0307 | 1.8835 | %0.02 / %0.02 / %0.02 |
+| Akan suda 600 kg/m³ tahta | `under = ρ/ρ_fluid, Δm = 0` | wood.under, 8.00 s | 0.6000 | 0.5751 | 0.0249 | 0.0420 | %3.50 / %4.14 / %0.29 |
+|  |  | water.liquidMass, 8.00 s | 360.0000 | 360.0000 | 0.0000 | 0.0020 | %0.00 / %0.00 / %0.00 |
+|  |  | water.liquidLeft, 8.00 s | 0.0000 | 0.0000 | 0.0000 | 0.0020 | 0.0000 / 0.0000 / 0.0000 |
 | 800'lük yağ ile 1000'lik su arasında 900 kg/m³ | `ρ·h = ρ₁·h₁ + ρ₂·h₂` | block.awayY, 20.00 s | -0.5000 | -0.5000 | 0.0000 | 0.0080 | %0.00 / %0.00 / %0.00 |
 |  |  | block.under, 20.00 s | 1.0000 | 1.0000 | 0.0000 | 0.0020 | %0.00 / %0.00 / %0.00 |
 | 2700 kg/m³ batar, dirençsiz | `a = g·(1 − ρ_fluid/ρ)` | ball.speed, 1.00 s | 6.1767 | 6.1767 | 0.0000 | 0.0618 | %0.00 / %0.00 / %0.00 |

@@ -4,11 +4,15 @@
  */
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 
+import { DEPTH } from "../physics/rules";
+
 import { createHeat, SUBSTANCES } from "./heat";
 import { amountOf, inWarmth, readHeat } from "./model";
+import { createVapor } from "./vapor";
 
 import type { Heat, Joint, State } from "./heat";
 import type { Amount, HeatPart, Role } from "./model";
+import type { Vapor, Ways } from "./vapor";
 
 type Box = readonly [left: number, top: number, right: number, bottom: number];
 type Setting = Partial<Record<Amount, number>>;
@@ -21,6 +25,9 @@ export const AIR = 293.15;
 const NEAR = 6;
 /** W/K for each metre along which two touch */
 export const TOUCH = 100;
+/** W/K that steam gives to each metre of a cold thing: it is at once about as
+ * warm as the steam */
+const STEAMS_ON = 1000;
 /** units in a metre */
 const METRE = 100;
 /** as many as are reckoned */
@@ -32,7 +39,17 @@ export type HeatView = {
   state: State;
   /** its ice is told from its water */
   fluid: boolean;
+  /** of what there was at the start; the rest is steam elsewhere */
+  left: number;
+  /** kg/s of steam that rise from it, and how far, up to what is above it */
+  flow: number;
+  rises: number;
+  /** kg of water that lie on it */
+  wet: number;
 };
+/** kg: what there is of a body, what it gave off as steam, what became water
+ * again on it, and the steam within it */
+export type Amounts = Record<"mass" | "gave" | "wet" | "within", number>;
 export type HeatPlay = {
   /** as at the start */
   reset(): void;
@@ -42,7 +59,10 @@ export type HeatPlay = {
   give(id: string, joules: number): void;
   /** of a body, or of the one a thermometer is on; null: there is none */
   read(id: string): State | null;
-  tell(): (State & { id: string; is: Role })[];
+  amounts(id: string): Amounts | null;
+  tell(): (Partial<State> & Partial<Amounts> & { id: string; is: Role })[];
+  /** kg and J of everything, for tests */
+  totals(): { kg: number; joules: number; given: number; lost: number };
 };
 
 const boxOf = ({ x, y, width, height }: ExcalidrawElement): Box => [
@@ -121,6 +141,7 @@ export const createWarmth = (
     bodies.find(({ id }) => isOn(boxNow(id), point)) ?? null;
 
   let heat: Heat | null = null;
+  let vapor: Vapor | null = null;
   let made = "";
   /** As it is set: another weight or start, and it begins anew. */
   const settle = () => {
@@ -131,10 +152,28 @@ export const createWarmth = (
       temperature: now(part, "warmth"),
     }));
     const key = JSON.stringify(
-      warm.map(({ mass, temperature }) => [mass, temperature]),
+      warm.map(({ mass, temperature }, i) => [
+        ...[mass, temperature, now(bodies[i], "steams")],
+        now(bodies[i], "dries"),
+      ]),
     );
     if (!heat || key !== made) {
       [heat, made] = [createHeat(warm), key];
+      const pools = bodies.flatMap((part) => {
+        const { width, customData } = byId.get(part.id)!;
+        const { substance } = warm.find(({ id }) => id === part.id)!;
+        const depth = Number(customData?.physics?.depth) || DEPTH;
+        return now(part, "steams") >= 0.5
+          ? [
+              {
+                ...{ id: part.id, substance, dries: now(part, "dries") },
+                molar: part.heat.matter?.molar ?? 18.015,
+                area: (width / METRE) * depth,
+              },
+            ]
+          : [];
+      });
+      vapor = pools.length ? createVapor(heat, pools) : null;
     }
     return heat;
   };
@@ -193,6 +232,72 @@ export const createWarmth = (
     return watts;
   };
 
+  const rooms = parts.filter(({ heat: { is } }) => is === "room");
+  const isSolid = ({ heat: { matter, substance } }: Part) =>
+    matter ? matter.state === "solid" : (substance ?? "water") !== "water";
+  /** The smallest room around it. */
+  const roomOf = (id: string) => {
+    const [left, top, right, bottom] = boxNow(id);
+    return rooms
+      .map((room) => ({ id: room.id, box: boxNow(room.id) }))
+      .filter(
+        ({ box }) =>
+          box[0] - NEAR <= left &&
+          box[1] - NEAR <= top &&
+          box[2] + NEAR >= right &&
+          box[3] + NEAR >= bottom,
+      )
+      .sort((a, b) => a.box[2] - a.box[0] - (b.box[2] - b.box[0]))[0];
+  };
+  /** Where its steam goes, and what is cold there or above it. */
+  const waysOf = (id: string): Ways & { rises: number } => {
+    const [left, top, right] = boxNow(id);
+    const around = roomOf(id);
+    let rises = around ? top - around.box[1] : 120;
+    const cold = bodies.flatMap((body) => {
+      if (body.id === id) {
+        // in a room it takes its own steam back once it is colder
+        const wide = (right - left) / METRE;
+        return around ? [{ id, conducts: STEAMS_ON * wide }] : [];
+      }
+      const box = boxNow(body.id);
+      const wide = around
+        ? Math.min(box[2], around.box[2]) - Math.max(box[0], around.box[0])
+        : Math.min(box[2], right) - Math.max(box[0], left);
+      const isThere = around
+        ? box[3] >= around.box[1] - NEAR && box[1] <= around.box[3] + NEAR
+        : box[3] <= top + NEAR;
+      if (
+        !isSolid(body) ||
+        !isThere ||
+        wide <= 0 ||
+        // what is in a room of its own is shut off
+        (roomOf(body.id)?.id ?? around?.id) !== around?.id
+      ) {
+        return [];
+      }
+      if (box[3] <= top + NEAR) {
+        rises = Math.min(rises, Math.max(0, top - box[3]));
+      }
+      return [{ id: body.id, conducts: (STEAMS_ON * wide) / METRE }];
+    });
+    return { room: around?.id ?? null, cold, rises };
+  };
+
+  const amounts = (id: string): Amounts | null => {
+    const part = parts.find((one) => one.id === id);
+    if (!part || (part.heat.is !== "body" && part.heat.is !== "room")) {
+      return null;
+    }
+    const mass = settle().massOf(id);
+    return {
+      mass,
+      gave: vapor?.gave(id) ?? 0,
+      wet: vapor?.wet(id) ?? 0,
+      within: part.heat.is === "room" ? vapor?.within(id) ?? 0 : 0,
+    };
+  };
+
   const read = (id: string): State | null => {
     const part = parts.find((one) => one.id === id);
     if (part?.heat.is === "body") {
@@ -220,9 +325,22 @@ export const createWarmth = (
           ? matter.clear > 0.5 && matter.fusion > 0
           : substance === "water";
         const state = is === "body" || is === "thermometer" ? read(id) : null;
-        return state && (is === "body" || is === "thermometer")
-          ? [{ is, box: boxNow(id), state, fluid }]
-          : [];
+        if (!state || (is !== "body" && is !== "thermometer")) {
+          return [];
+        }
+        const part = bodies.find((one) => one.id === id);
+        const steams = !!part && now(part, "steams") >= 0.5;
+        return [
+          {
+            ...{ is, box: boxNow(id), state, fluid },
+            left: steams
+              ? Math.min(1, settle().massOf(id) / now(part, "weight"))
+              : 1,
+            flow: vapor?.flow(id) ?? 0,
+            rises: steams ? waysOf(id).rises : 0,
+            wet: vapor?.wet(id) ?? 0,
+          },
+        ];
       }),
     tick: (seconds, steps) => {
       if (steps !== last + 1) {
@@ -230,13 +348,25 @@ export const createWarmth = (
       }
       last = steps;
       settle().tick(seconds, jointsNow(), wattsNow(), AIR);
+      vapor?.tick(seconds, waysOf);
     },
     give: (id, joules) => settle().give(id, joules),
     read,
+    amounts,
+    totals: () => {
+      const { held, kg: there, given, lost } = settle().totals();
+      const others = Object.values(vapor?.totals() ?? {});
+      return {
+        kg: there + others.reduce((sum, { kg }) => sum + kg, 0),
+        joules: held + others.reduce((sum, { joules }) => sum + joules, 0),
+        ...{ given, lost },
+      };
+    },
     tell: () =>
       parts.flatMap(({ id, heat: { is } }) => {
         const state = read(id);
-        return state ? [{ id, is, ...state }] : [];
+        const kg = vapor && amounts(id);
+        return state || is === "room" ? [{ id, is, ...state, ...kg }] : [];
       }),
   };
 };

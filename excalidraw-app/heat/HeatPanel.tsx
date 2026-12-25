@@ -108,7 +108,13 @@ export const HeatPanel = ({
       },
     ],
     thermometer: [],
+    room: [],
   };
+  const isLiquid =
+    now?.is === "body" &&
+    (now.matter
+      ? now.matter.state === "liquid"
+      : (now.substance ?? "water") === "water");
   const heater = now?.is === "heater" && chosen[0];
   const targets =
     heater &&
@@ -175,6 +181,36 @@ export const HeatPanel = ({
             />
           </div>
         ))}
+      {now && isLiquid && (
+        <>
+          <div role="group" aria-label={m.steamsTo}>
+            <span>{m.steamsTo}</span>
+            {choice(m.leaves, amountOf(now, "steams") >= 0.5, () =>
+              set({ steams: 1 }),
+            )}
+            {choice(m.stays, amountOf(now, "steams") < 0.5, () =>
+              set({ steams: 0 }),
+            )}
+          </div>
+          {amountOf(now, "steams") >= 0.5 && (
+            <div role="group" aria-label={m.dries}>
+              <span>{m.dries}</span>
+              <NumberField
+                scale={{ unit: "mm/s", from: 0, to: 50, step: 1 }}
+                limits={[0, 1000]}
+                value={amountOf(now, "dries") * 1000}
+                label={m.dries}
+                onChange={(value) => set({ dries: value / 1000 })}
+              />
+            </div>
+          )}
+        </>
+      )}
+      {now?.is === "room" && (
+        <div>
+          <span>{m.roomHint}</span>
+        </div>
+      )}
       {now?.is === "heater" && (
         <>
           <div role="group" aria-label={m.works}>
@@ -184,7 +220,7 @@ export const HeatPanel = ({
           </div>
           <div>
             <span>{m.heats}</span>
-            <span>{targets}</span>
+            <output>{targets}</output>
           </div>
         </>
       )}

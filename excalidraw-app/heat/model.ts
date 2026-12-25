@@ -12,7 +12,11 @@ import { SUBSTANCES } from "./heat";
 import type { Matter } from "../matter/model";
 import type { SubstanceName } from "./heat";
 
-export const ROLES = ["body", "heater", "rod", "thermometer"] as const;
+export const ROLES = [
+  ...(["body", "heater", "rod", "thermometer"] as const),
+  // it keeps the steam that is in it
+  "room",
+] as const;
 export type Role = typeof ROLES[number];
 
 /** the least, the most, and what it is when nobody says it */
@@ -23,6 +27,11 @@ export const LIMITS = {
   warmth: [1, 5000, 293.15],
   /** of a body: W/K that it gives to the air */
   loses: [0, 1000, 0],
+  /** of a liquid: 1: its steam leaves it, 0: that stays with it */
+  steams: [0, 1, 0],
+  /** of a liquid that steams: m/s at which air takes what evaporates below
+   * the boiling point, about 0.008 in a still room; 0: it only boils */
+  dries: [0, 1, 0],
   /** of a heater: W; below 0 it cools */
   watts: [-100000, 100000, 1000],
   /** of a heater: 0 is off */
@@ -32,10 +41,11 @@ export const LIMITS = {
 } as const;
 export type Amount = keyof typeof LIMITS;
 export const AMOUNTS: Record<Role, readonly Amount[]> = {
-  body: ["weight", "warmth", "loses"],
+  body: ["weight", "warmth", "loses", "steams", "dries"],
   heater: ["watts", "on"],
   rod: ["conducts"],
   thermometer: [],
+  room: [],
 };
 export type HeatPart = {
   is: Role;
@@ -94,6 +104,7 @@ const fromMatter = (element: ExcalidrawElement): HeatPart | null => {
   return {
     ...{ is: "body", matter, warmth },
     weight: Math.min(most, Math.max(least, weight)),
+    ...(state === "liquid" && { steams: 1 }),
   };
 };
 

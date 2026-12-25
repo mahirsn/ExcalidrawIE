@@ -153,3 +153,148 @@ describe("a heater", () => {
     });
   });
 });
+
+describe("steam that leaves its water", () => {
+  const water = (more: object = {}) =>
+    box("water", [0, 0, 200, 100], {
+      ...{ is: "body", weight: 0.1, warmth: 373.15, steams: 1 },
+      ...more,
+    });
+  const heater = (watts = 1000) =>
+    box("h", [0, 100, 200, 20], { is: "heater", watts });
+  const cold = (y: number, more: object = {}) =>
+    box("cold", [0, y, 200, 20], {
+      ...{ is: "body", substance: "copper", weight: 1, warmth: 293.15 },
+      ...more,
+    });
+  const room = box("room", [-20, -150, 240, 260], { is: "room" });
+  /** Nothing is made or lost, wherever it is now. */
+  const isKept = (
+    warmth: ReturnType<typeof play>,
+    things: ExcalidrawElement[],
+  ) => {
+    const [then, now] = [play(things, 0).totals(), warmth.totals()];
+    expect(now.kg / then.kg).toBeCloseTo(1, 9);
+    expect((now.joules + now.lost - now.given) / then.joules).toBeCloseTo(1, 9);
+  };
+
+  it("is 10 g of 100 g after 22.6 s at 1000 W, if it takes 2.26 MJ/kg", () => {
+    const own = {
+      ...box("water", [0, 0, 200, 100], {
+        ...{ is: "body", weight: 0.1, warmth: 373.15 },
+      }),
+      customData: {
+        matter: { of: "water", vapor: 2_260_000 },
+        heat: { is: "body", weight: 0.1, warmth: 373.15 },
+      },
+    } as unknown as ExcalidrawElement;
+    const things = [own, heater()];
+    const warmth = play(things, 22.6);
+    const { mass, gave } = warmth.amounts("water")!;
+    expect(gave).toBeCloseTo(0.01, 6);
+    expect(mass).toBeCloseTo(0.09, 6);
+    expect(warmth.read("water")!.temperature).toBeCloseTo(373.15, 6);
+    isKept(warmth, things);
+  });
+
+  it("boils away until nothing is there, and nothing is heated then", () => {
+    const things = [water({ weight: 0.002 }), heater()];
+    const warmth = play(things, 10);
+    expect(warmth.amounts("water")!.mass).toBe(0);
+    expect(warmth.amounts("water")!.gave).toBeCloseTo(0.002, 6);
+    expect(Number.isFinite(warmth.read("water")!.temperature)).toBe(true);
+    isKept(warmth, things);
+    expect(warmth.totals().given).toBeLessThan(1.05 * 0.002 * 2_256_000);
+  });
+
+  it("gathers in a closed vessel, whose mass stays", () => {
+    const things = [room, water(), heater()];
+    const warmth = play(things, 22.6);
+    const { within } = warmth.amounts("room")!;
+    expect(within).toBeCloseTo(0.0100177, 5);
+    expect(warmth.amounts("water")!.mass + within).toBeCloseTo(0.1, 9);
+    isKept(warmth, things);
+  });
+
+  it("is water again on what is cold, and gives its heat back", () => {
+    const things = [cold(-60), water(), heater()];
+    const warmth = play(things, 10);
+    const { wet } = warmth.amounts("cold")!;
+    expect(wet).toBeCloseTo(10_000 / 2_256_000, 4);
+    expect(warmth.read("cold")!.temperature - 293.15).toBeCloseTo(
+      (wet * 2_256_000) / 385,
+      6,
+    );
+    isKept(warmth, things);
+    // beside it, nothing comes to it
+    const beside = box("cold", [400, -60, 100, 20], cold(0).customData!.heat);
+    expect(play([beside, water(), heater()], 5).amounts("cold")!.wet).toBe(0);
+  });
+
+  it("stops where that has become as warm as the steam", () => {
+    const things = [cold(-60, { weight: 0.1 }), water(), heater()];
+    const warmth = play(things, 20);
+    expect(warmth.read("cold")!.temperature).toBeLessThanOrEqual(373.1501);
+    expect(warmth.read("cold")!.temperature).toBeGreaterThan(372);
+    const all = warmth.amounts("water")!.gave;
+    expect(warmth.amounts("cold")!.wet).toBeLessThan(all / 2);
+    isKept(warmth, things);
+  });
+
+  it("dries in the air far below its boiling point, and gets colder", () => {
+    const things = [water({ warmth: 303.15, dries: 0.01 })];
+    const warmth = play(things, 60);
+    expect(warmth.amounts("water")!.gave).toBeGreaterThan(0);
+    expect(warmth.read("water")!.temperature).toBeLessThan(303.15);
+    expect(warmth.read("water")!.steam).toBe(0);
+    isKept(warmth, things);
+    expect(play([water({ warmth: 303.15 })], 60).amounts("water")!.gave).toBe(
+      0,
+    );
+  });
+
+  it("condenses as fast, however many boil in a room", () => {
+    // enough steam: what limits it is how much the cold thing takes in
+    const narrow = box("cold", [0, -100, 40, 20], {
+      ...{ is: "body", substance: "copper", weight: 100, warmth: 293.15 },
+    });
+    const pair = (second: object[]) =>
+      play(
+        [
+          ...[room, narrow, water({ weight: 5 })],
+          ...[heater(100_000), ...(second as ExcalidrawElement[])],
+        ],
+        1,
+      ).amounts("cold")!.wet;
+    const alone = pair([]);
+    const beside = pair([
+      box("other", [0, -40, 200, 20], {
+        ...{ is: "body", weight: 1, warmth: 373.15, steams: 1 },
+      }),
+    ]);
+    expect(alone).toBeCloseTo((400 * 80) / 2_256_000, 3);
+    expect(beside / alone).toBeCloseTo(1, 2);
+  });
+
+  it("doesn't get into a room within the room, nor into one above", () => {
+    const inner = box("inner", [40, -110, 100, 60], { is: "room" });
+    const thing = box("cold", [50, -100, 80, 20], {
+      ...{ is: "body", substance: "copper", weight: 1, warmth: 293.15 },
+    });
+    for (const outer of [[room], []]) {
+      const warmth = play([...outer, inner, thing, water(), heater()], 5);
+      expect(warmth.amounts("cold")!.wet).toBe(0);
+      expect(warmth.read("cold")!.temperature).toBeCloseTo(293.15, 9);
+    }
+  });
+
+  it("takes no more than what stays can pay for", () => {
+    const things = [water({ weight: 0.001, warmth: 280, dries: 1 })];
+    const warmth = play(things, 60);
+    const state = warmth.read("water")!;
+    expect(state.temperature).toBeCloseTo(273.15, 6);
+    // m·(c·ΔT + L) of what was there went with what left
+    expect(warmth.amounts("water")!.mass).toBeGreaterThan(0.0008);
+    isKept(warmth, things);
+  });
+});

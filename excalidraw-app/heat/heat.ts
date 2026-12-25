@@ -3,8 +3,9 @@
  * how much of it is molten or steam follows from that. Heat goes from warm to
  * cold through what joins them, in proportion to the difference.
  *
- * A thing is as warm in its middle as at its edge, it doesn't grow with heat,
- * and steam stays with it: it goes on being warmed and can turn back.
+ * A thing is as warm in its middle as at its edge, and it doesn't grow with
+ * heat. Steam stays with it, goes on being warmed and can turn back, unless
+ * somebody takes it away: see vapor.ts.
  */
 export type Substance = {
   /** K */
@@ -104,12 +105,15 @@ export const energyAt = (of: Substance, mass: number, temperature: number) => {
 
 /** of the time in which a difference fades: no step is longer */
 const FINE = 0.05;
+/** of its mass: less isn't there any more */
+const TRACE = 1e-7;
 /** steps in a tick at the most */
 const PARTS = 200;
 
 export const createHeat = (things: readonly Warm[]) => {
   const place = new Map(things.map(({ id }, i) => [id, i]));
   let energies: number[] = [];
+  let masses: number[] = [];
   /** J that came from heaters, and that went to the air */
   let [given, lost] = [0, 0];
 
@@ -117,12 +121,15 @@ export const createHeat = (things: readonly Warm[]) => {
     energies = things.map((one) =>
       energyAt(one.substance, one.mass, one.temperature),
     );
+    masses = things.map(({ mass }) => mass);
     [given, lost] = [0, 0];
   };
   begin();
 
   const at = (i: number, from = energies) =>
-    stateOf(things[i].substance, things[i].mass, from[i]);
+    stateOf(things[i].substance, masses[i], from[i]);
+  /** of what boiled away there is only a trace, which nothing heats */
+  const isGone = (i: number) => masses[i] <= things[i].mass * TRACE;
 
   return {
     /** `watts` that each is heated with (below 0: cooled), `air` in K. */
@@ -133,8 +140,8 @@ export const createHeat = (things: readonly Warm[]) => {
       air: number,
     ) => {
       const least = things.map(
-        ({ substance: { solid, liquid, steam }, mass }) =>
-          mass * Math.min(solid, liquid, steam),
+        ({ substance: { solid, liquid, steam } }, i) =>
+          masses[i] * Math.min(solid, liquid, steam),
       );
       const joined = new Map<string, number>();
       for (const id of joints.flatMap(({ from, to }) => [from, to ?? from])) {
@@ -142,7 +149,11 @@ export const createHeat = (things: readonly Warm[]) => {
       }
       const links = joints.flatMap(({ from, to, conducts }) => {
         const [a, b] = [place.get(from), to === null ? null : place.get(to)];
-        return a === undefined || b === undefined || a === b
+        return a === undefined ||
+          b === undefined ||
+          a === b ||
+          isGone(a) ||
+          (b !== null && isGone(b))
           ? []
           : [
               {
@@ -159,7 +170,9 @@ export const createHeat = (things: readonly Warm[]) => {
               },
             ];
       });
-      const own = things.map(({ id }) => watts.get(id) ?? 0);
+      const own = things.map(({ id }, i) =>
+        isGone(i) ? 0 : watts.get(id) ?? 0,
+      );
       const flows = (from: number[]) => {
         const warm = things.map((_, i) => at(i, from).temperature);
         // nothing gets colder than cold
@@ -200,6 +213,70 @@ export const createHeat = (things: readonly Warm[]) => {
         lost += ((first.away + then.away) / 2) * dt;
       }
     },
+    /** kg that there is of it */
+    massOf: (id: string) => {
+      const i = place.get(id);
+      return i === undefined || isGone(i) ? 0 : masses[i];
+    },
+    /** J/kg of the liquid that is about to boil */
+    liquidAtBoiling: (of: Substance) => stepsOf(of).boiling,
+    /** J until it is as warm as that, 0 if it is */
+    until: (id: string, temperature: number) => {
+      const i = place.get(id);
+      return i === undefined || isGone(i)
+        ? 0
+        : Math.max(
+            0,
+            energyAt(things[i].substance, masses[i], temperature) - energies[i],
+          );
+    },
+    /** All its steam goes, with the heat that it holds. */
+    boilOff: (id: string) => {
+      const i = place.get(id);
+      if (i === undefined || isGone(i)) {
+        return { kg: 0, joules: 0 };
+      }
+      const { steam } = at(i);
+      const least = things[i].mass * TRACE;
+      const kg = Math.min(steam * masses[i], masses[i] - least);
+      const own =
+        steam < 1
+          ? stepsOf(things[i].substance).boiled
+          : energies[i] / masses[i];
+      masses[i] -= kg;
+      energies[i] -= kg * own;
+      return { kg, joules: kg * own };
+    },
+    /** So much goes as steam although it doesn't boil: the rest gets colder. */
+    evaporate: (id: string, most: number) => {
+      const i = place.get(id);
+      if (i === undefined || isGone(i)) {
+        return { kg: 0, joules: 0 };
+      }
+      const own = energies[i] / masses[i] + things[i].substance.vapor;
+      const { melting } = stepsOf(things[i].substance);
+      const kg = Math.max(
+        0,
+        Math.min(
+          ...[most, masses[i] - things[i].mass * TRACE],
+          // what stays pays for it, until all of that is ice
+          (energies[i] - masses[i] * melting) / (own - melting),
+        ),
+      );
+      const joules = kg * own;
+      masses[i] -= kg;
+      energies[i] -= joules;
+      return { kg, joules };
+    },
+    /** What others of the scene give: it isn't new. */
+    pass: (id: string, joules: number) => {
+      energies[place.get(id)!] += joules;
+    },
+    pour: (id: string, { kg, joules }: { kg: number; joules: number }) => {
+      const i = place.get(id)!;
+      masses[i] += kg;
+      energies[i] += joules;
+    },
     /** J at once, from or to something else */
     give: (id: string, joules: number) => {
       const i = place.get(id);
@@ -217,6 +294,7 @@ export const createHeat = (things: readonly Warm[]) => {
     /** J: what all hold, what came in and what went to the air */
     totals: () => ({
       held: energies.reduce((sum, one) => sum + one, 0),
+      kg: masses.reduce((sum, one) => sum + one, 0),
       ...{ given, lost },
     }),
     reset: begin,

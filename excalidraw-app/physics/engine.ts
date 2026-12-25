@@ -297,6 +297,8 @@ const build = (
       .flatMap(({ from, to }) => [from.body, to.body]),
   );
   const areas: number[] = [];
+  /** of a group whose parts differ: how heavy each is against the others */
+  const heavy = new Map<Fixture, number>();
   /** balls side by side hang a little apart, to hit one after another */
   const isGapped = (i: number) => hanging.has(i) && bodies[i].radius !== null;
   const made = bodies.map((one, i) => {
@@ -326,6 +328,9 @@ const build = (
       );
       fixture.setSensor(rules.collides === false);
       rulesOf.set(fixture, own);
+      if (part.heavy !== undefined) {
+        heavy.set(fixture, part.heavy);
+      }
     }
     areas.push(body.getMass());
     return body;
@@ -344,7 +349,9 @@ const build = (
         : // as heavy as it was drawn
           weightNow(density, depth, weight) *
           (isGapped(index) ? 1 / GAP ** 2 : 1);
-    fixturesOf(made[index]).forEach((fixture) => fixture.setDensity(each));
+    fixturesOf(made[index]).forEach((fixture) =>
+      fixture.setDensity(each * (heavy.get(fixture) ?? 1)),
+    );
     made[index].resetMassData();
   };
   made.forEach((_, i) => weigh(i));

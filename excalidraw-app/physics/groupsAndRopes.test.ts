@@ -68,6 +68,31 @@ describe("a group", () => {
     expect(middle[1]).toBeCloseTo(60, 6);
   });
 
+  it("turns as heavy as each of its parts is, where that is", () => {
+    const square = (id: string, y: number, mass: number) =>
+      shape(id, [20, y], [40, 40], inGroup, { mass, gravity: 0, torque: 0.01 });
+    const turned = (upper: number, lower: number) => {
+      const motion = play(
+        ...[square("a", 20, upper), square("b", 62, lower)],
+        shape("floor", [0, 2000], [2000, 20]),
+      );
+      const { at, inertia, mass } = motion.read("a")!;
+      run(motion, 1);
+      return { y: at[1], inertia, mass, spin: motion.read("a")!.spin };
+    };
+    const heavy = turned(0.6, 0.2);
+    // the theorem of the parallel axes
+    const inertia =
+      (0.8 * 2 * 0.4 ** 2) / 12 + 0.6 * 0.105 ** 2 + 0.2 * 0.315 ** 2;
+    expect(heavy.mass).toBeCloseTo(0.8, 9);
+    expect(heavy.y).toBeCloseTo(0.305, 6);
+    expect(heavy.inertia).toBeCloseTo(inertia, 6);
+    expect(heavy.spin).toBeCloseTo(0.01 / inertia, 3);
+    const other = turned(0.2, 0.6);
+    expect(other.y).toBeCloseTo(0.515, 6);
+    expect(other.inertia).toBeCloseTo(inertia, 6);
+  });
+
   it("falls and turns as one", () => {
     const motion = play(...hammer, FLOOR);
     expect(motion.parts.filter(({ ids }) => ids[0] !== "floor")).toHaveLength(

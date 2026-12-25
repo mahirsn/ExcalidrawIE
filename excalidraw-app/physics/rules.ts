@@ -5,7 +5,7 @@
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 
 import { readGiven } from "../matter/model";
-import { presetOf } from "../matter/presets";
+import { LIMITS as OF_MATTER, presetOf } from "../matter/presets";
 
 import type { Preset } from "../matter/presets";
 
@@ -160,7 +160,9 @@ const fromMatter = (element: Pick<ExcalidrawElement, "customData">): Rules => {
   if ((given.state ?? preset.state ?? "solid") !== "solid") {
     rules.behaves = "fluid";
   }
-  for (const key of ["density", "friction", "bounce"] as const) {
+  // for heat it weighs as much
+  rules.density = given.density ?? preset.density ?? OF_MATTER.density[2];
+  for (const key of ["friction", "bounce"] as const) {
     const value = given[key] ?? preset[key];
     if (value !== undefined) {
       rules[key] = value;

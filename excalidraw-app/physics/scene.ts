@@ -22,6 +22,8 @@ export type Shape = {
   /** of a circle; the corners of anything else, around the middle */
   radius: number | null;
   corners: XY[];
+  /** of a part of a group: how heavy it is for its size, against the others */
+  heavy?: number;
 };
 export type Body = Shape & {
   /** the shape, and the text in it, or all of its group */
@@ -191,10 +193,12 @@ const wholeOf = (parts: Shape[]): Shape & Pick<Body, "parts"> => {
   if (parts.length === 1) {
     return parts[0];
   }
-  const all = parts.reduce((sum, part) => sum + areaOf(part), 0);
+  const area = parts.reduce((sum, part) => sum + areaOf(part), 0);
+  const weighs = (part: Shape) => areaOf(part) * (part.heavy ?? 1);
+  const all = parts.reduce((sum, part) => sum + weighs(part), 0);
   const middle = [0, 1].map(
     (i) =>
-      parts.reduce((sum, part) => sum + part.middle[i] * areaOf(part), 0) / all,
+      parts.reduce((sum, part) => sum + part.middle[i] * weighs(part), 0) / all,
   ) as [number, number];
   const box = boxOf(parts.flatMap(edgeOf));
   const [x, y] = [box.middle[0] - middle[0], box.middle[1] - middle[1]];
@@ -208,7 +212,11 @@ const wholeOf = (parts: Shape[]): Shape & Pick<Body, "parts"> => {
       [x + a, y + b],
       [x - a, y + b],
     ],
-    parts,
+    parts: parts.map((part) =>
+      part.heavy === undefined
+        ? part
+        : { ...part, heavy: (part.heavy * area) / all },
+    ),
   };
 };
 
@@ -695,19 +703,42 @@ const gluedOf = (
     ) {
       continue;
     }
+    // where it was said how heavy they are, each keeps its own weight
+    const isTold = told.some(({ shape, rules }) => shape && rules.mass);
+    const kinds = new Set(
+      told.flatMap(({ shape, rules }) =>
+        shape && rules.density !== undefined ? [rules.density] : [],
+      ),
+    );
+    const isUneven = isTold || kinds.size > 1;
+    /** of what nobody said more about is as the first that something is known of */
+    const weighing = (rules: Rules): Rules =>
+      isTold ? rules : { density: [...kinds][0], ...rules };
     const shapes = told.flatMap(({ element, rules, shape }) => {
       const path = pathOf(element);
-      return shape
+      const own = shape && { ...shape, ids: [], rules: weighing(rules) };
+      return own && isUneven
+        ? partsOf(shape).map((part) => ({
+            ...part,
+            heavy:
+              (massOf(own) * METRE ** 2) /
+              partsOf(shape).reduce((sum, one) => sum + areaOf(one), 0),
+          }))
+        : shape
         ? partsOf(shape)
         : path && path.length > 1 && rules.collides !== false
-        ? strokesOf(path, element.strokeWidth ?? 0)
+        ? strokesOf(path, element.strokeWidth ?? 0).map((part) =>
+            isUneven ? { ...part, heavy: 0 } : part,
+          )
         : [];
     });
     // the masses that were said add up; a shape without one weighs as drawn
-    const mass = told.some(({ shape, rules }) => shape && rules.mass)
+    const mass = isUneven
       ? told.reduce(
           (sum, { shape, rules }) =>
-            shape ? sum + massOf({ ...shape, ids: [], rules }) : sum,
+            shape
+              ? sum + massOf({ ...shape, ids: [], rules: weighing(rules) })
+              : sum,
           0,
         )
       : undefined;

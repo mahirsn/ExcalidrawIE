@@ -215,3 +215,9 @@
   z-index: var(--zIndex-canvas);
   pointer-events: none;
 }
+
+.excalidraw .mms-physics__rules output {
+  margin-inline-start: auto;
+  padding: 0.5rem;
+  text-align: end;
+}

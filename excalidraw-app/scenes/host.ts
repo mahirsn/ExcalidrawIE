@@ -799,7 +799,11 @@ export const openHost = (
       );
     }
     if (session.warmth) {
-      paintShapes(painter, drawHeat(session.warmth.view(), AIR), dark);
+      paintShapes(
+        painter,
+        drawHeat(session.warmth.view(), AIR, session.context.time()),
+        dark,
+      );
     }
     if (session.solutions) {
       paintShapes(

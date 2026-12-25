@@ -340,6 +340,20 @@ export const createSession = (
   const solutions = createSolutions(things, {
     setOf: (id) => bent.get(id),
     movedBy: (id) => (player ? movedBy(id) : [0, 0]),
+    within: (id, at) => {
+      if (!player) {
+        return at;
+      }
+      movedBy(id);
+      const place = stand?.places.get(id);
+      if (!place) {
+        return at;
+      }
+      const [a, b, c, d, e, f] = place;
+      const all = a * d - b * c;
+      const [x, y] = [at[0] - e, at[1] - f];
+      return all ? [(d * x - c * y) / all, (a * y - b * x) / all] : at;
+    },
     warmthOf: (id) => {
       const state = warmth?.read(id);
       return state

@@ -86,4 +86,5 @@ export const SLITS: Sample = {
       ...{ stroke: "#868e96", text: "Oynat, sonra yeşil\nölçeri sürükle." },
     },
   ],
+  onPage: { water: { width: 704 } },
 };

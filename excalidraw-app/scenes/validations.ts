@@ -978,6 +978,46 @@ const WARM = (() => {
       ],
     },
     {
+      ...{ id: "steam_leaves", mechanism: "phase_change" },
+      title: {
+        en: "100 g of boiling water at 1000 W",
+        tr: "1000 W'ta kaynayan 100 g su",
+      },
+      formula: "m = P·t/L",
+      parts: [
+        hot("water", [0, 0, 200, 150], {
+          ...{ is: "body", weight: 0.1, warmth: 373.15, steams: 1 },
+        }),
+        hot("heater", [0, 152, 200, 30], { is: "heater", watts: 1000 }),
+      ],
+      seconds: 22.6,
+      expect: [
+        says("water", "gaveOff", 22.6, (22.6 * 1e6) / 2_256_000, 0.001),
+        says("water", "remains", 22.6, 100 - (22.6 * 1e6) / 2_256_000, 0.001),
+        says("water", "celsius", 22.6, 100, 0, 1e-6),
+      ],
+    },
+    {
+      ...{ id: "steam_condenses", mechanism: "phase_change" },
+      title: { en: "Steam on cold copper", tr: "Soğuk bakırda yoğuşan buhar" },
+      formula: "m·L = M·c·ΔT",
+      parts: [
+        hot("cold", [0, -80, 200, 30], {
+          ...{ is: "body", substance: "copper", weight: 2, warmth: 293.15 },
+        }),
+        hot("water", [0, 0, 200, 150], {
+          ...{ is: "body", weight: 0.1, warmth: 373.15, steams: 1 },
+        }),
+        hot("heater", [0, 152, 200, 30], { is: "heater", watts: 1000 }),
+      ],
+      seconds: 40,
+      expect: [
+        // all of it at first, then none as it is as warm as the steam
+        says("cold", "condensed", 20, (20 * 1e6) / 2_256_000, 0.002),
+        says("cold", "celsius", 20, 20 + 20_000 / (2 * 385), 0.002),
+      ],
+    },
+    {
       ...{ id: "metal_in_water", mechanism: "phase_change" },
       title: { en: "Hot metal in water", tr: "Suda soğuyan metal" },
       formula: "T = (m₁c₁T₁ + m₂c₂T₂)/(m₁c₁ + m₂c₂)",

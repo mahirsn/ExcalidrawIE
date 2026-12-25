@@ -69,7 +69,7 @@ export const SATURATION: Sample = {
     value("T", 0, ["gauge", "celsius"], "Sıcaklık", "°C"),
     value("c", 1, ["salt", "concentration"], "Derişim", "g/100 g"),
     value("s", 2, ["salt", "solubility"], "Çözünürlük", "g/100 g"),
-    value("b", 3, ["salt", "sediment"], "Dipteki", "kg", 3),
+    value("b", 3, ["salt", "sediment"], "Çökelti", "kg", 3),
     {
       ...{ id: "graph", type: "rectangle", x: 60, y: 300 },
       ...{ width: 500, height: 140 },
@@ -79,11 +79,11 @@ export const SATURATION: Sample = {
         series: [
           {
             ...{ of: "salt", property: "concentration" },
-            ...{ label: "c", color: "#1971c2" },
+            ...{ label: "Derişim", color: "#1971c2" },
           },
           {
             ...{ of: "salt", property: "solubility" },
-            ...{ label: "s", color: "#e03131" },
+            ...{ label: "Çözünürlük", color: "#e03131" },
           },
         ] as any,
       },

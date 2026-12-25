@@ -1,3 +1,5 @@
+import type { Sample } from "./samples";
+
 /** What the samples say, for those who don't read Turkish. */
 export const IN_ENGLISH: Readonly<Record<string, string>> = {
   // vessels
@@ -13,12 +15,17 @@ export const IN_ENGLISH: Readonly<Record<string, string>> = {
   "Potasyum nitrat": "Potassium nitrate",
   Derişim: "Concentration",
   Çözünürlük: "Solubility",
-  Dipteki: "At the bottom",
+  Çökelti: "Precipitate",
   "g/100 g su – zaman (s)": "g/100 g of water – time (s)",
 
   // heat
   "Isıtıcı gücü": "Heater power",
   "Suyun kütlesi": "Mass of the water",
+  "Kapağın kütlesi": "Mass of the lid",
+  Kapak: "Lid",
+  "Kalan su": "Water that is left",
+  "Çıkan buhar": "Steam that left",
+  Yoğuşan: "Condensed",
   Eriyen: "Molten",
   Buharlaşan: "Steam",
   "Sıcaklık (°C) – zaman (s)": "Temperature (°C) – time (s)",
@@ -222,4 +229,22 @@ export const IN_ENGLISH: Readonly<Record<string, string>> = {
   "Uzama: Glu gelir, zincir uzar": "Elongation: Glu comes, the chain grows",
   "Sonlanma: UAG dur kodonu, protein ayrılır":
     "Termination: the stop codon UAG, the protein leaves",
+};
+
+export const inEnglish = (sample: Sample): Sample => {
+  const say = (text: string) => IN_ENGLISH[text] ?? text;
+  return {
+    ...sample,
+    things: sample.things.map((thing) => ({
+      ...thing,
+      ...(thing.text && { text: say(thing.text) }),
+      ...(thing.control?.label && {
+        control: { ...thing.control, label: say(thing.control.label) },
+      }),
+    })),
+    stages: sample.stages?.map((stage) => ({
+      ...stage,
+      name: say(stage.name),
+    })),
+  };
 };

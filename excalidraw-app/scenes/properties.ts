@@ -264,7 +264,10 @@ const rule = (
   live: true,
   controls: DIALS,
   usual: (context, own) =>
-    readRules(context.elements.get(own)!)[id] ??
+    // one thing of a group weighs as much as all of it: they move as one
+    (id === "mass" && context.inPhysics(own)
+      ? context.massOf(own)
+      : readRules(context.elements.get(own)!)[id]) ??
     (typeof usual === "number" ? usual : usual(context, own)),
   write: (context, own, value) => {
     const [least, limit] = LIMITS[id];
@@ -759,7 +762,7 @@ export const PROPERTIES: Property[] = [
   start(
     {
       id: "tilt",
-      name: ["Eğim açısı", "Slope"],
+      name: ["Eğim açısı", "Inclination angle"],
       group: "start",
       unit: "°",
       isOf: isLine,
@@ -788,7 +791,7 @@ export const PROPERTIES: Property[] = [
   start(
     {
       id: "angle",
-      name: ["Dönme açısı", "Turned by"],
+      name: ["Dönme açısı", "Rotation angle"],
       group: "start",
       unit: "°",
       isOf: isKind("rectangle", "ellipse", "diamond", "text", "image"),
@@ -830,7 +833,10 @@ export const PROPERTIES: Property[] = [
     ...start(
       {
         id: what,
-        name: what === "x" ? ["Yatay yer", "Across"] : ["Düşey yer", "Down"],
+        name:
+          what === "x"
+            ? ["Yatay konum", "Horizontal position"]
+            : ["Düşey konum", "Vertical position"],
         group: "start",
         unit: "",
         isOf: isThing,
@@ -871,7 +877,7 @@ export const PROPERTIES: Property[] = [
   start(
     {
       id: "startSpeed",
-      name: ["Başlangıç hızı", "Speed at the start"],
+      name: ["İlk hız", "Initial speed"],
       group: "start",
       unit: "m/s",
       isOf: isBody,
@@ -886,7 +892,7 @@ export const PROPERTIES: Property[] = [
   start(
     {
       id: "startAngle",
-      name: ["Atış açısı", "Angle at the start"],
+      name: ["Atış açısı", "Launch angle"],
       group: "start",
       unit: "°",
       isOf: isBody,
@@ -906,10 +912,14 @@ export const PROPERTIES: Property[] = [
       [
         "startSpeedX",
         "speedX",
-        ["Başlangıç hızı, yatay", "Start speed across"],
+        ["İlk hız, yatay", "Initial velocity, horizontal"],
       ],
-      ["startSpeedY", "speedY", ["Başlangıç hızı, yukarı", "Start speed up"]],
-      ["startSpin", "spin", ["Başlangıç dönmesi", "Spin at the start"]],
+      [
+        "startSpeedY",
+        "speedY",
+        ["İlk hız, düşey", "Initial velocity, vertical"],
+      ],
+      ["startSpin", "spin", ["İlk açısal hız", "Initial angular velocity"]],
     ] as [string, keyof Rules, Name][]
   ).map(([id, own, name]) =>
     start(
@@ -950,7 +960,7 @@ export const PROPERTIES: Property[] = [
   rule("depth", ["Kalınlık", "Depth into the page"], "m", 0.1, isBody, 0.01, 1),
   rule(
     "resistance",
-    ["Direnç katsayısı", "Drag coefficient"],
+    ["Sürüklenme katsayısı", "Drag coefficient"],
     "",
     1,
     isFluid,
@@ -959,7 +969,7 @@ export const PROPERTIES: Property[] = [
   rule("calming", ["Dalga sönümü", "Loss to waves"], "1/s", 1, isFluid, 0.1),
   rule(
     "friction",
-    ["Sürtünme (kinetik)", "Friction (kinetic)"],
+    ["Kinetik sürtünme katsayısı", "Coefficient of kinetic friction"],
     "",
     0.5,
     isSurface,
@@ -968,7 +978,7 @@ export const PROPERTIES: Property[] = [
   ),
   rule(
     "staticFriction",
-    ["Sürtünme (statik)", "Friction (static)"],
+    ["Statik sürtünme katsayısı", "Coefficient of static friction"],
     "",
     (context, id) => readRules(context.elements.get(id)!).friction ?? 0.5,
     isSurface,
@@ -997,11 +1007,17 @@ export const PROPERTIES: Property[] = [
       }
     },
   },
-  rule("bounce", ["Zıplama", "Bounce"], "", 0.4, isSurface),
+  rule(
+    "bounce",
+    ["Geri sıçrama katsayısı", "Coefficient of restitution"],
+    "",
+    0.4,
+    isSurface,
+  ),
   rule("gravity", ["Yerçekimi", "Gravity"], "m/s²", 9.81, isBody, 0.01, 30),
   rule(
     "drag",
-    ["Hava direnci", "Drag of the air"],
+    ["Doğrusal sürüklenme katsayısı", "Linear drag coefficient"],
     "N·s/m",
     0,
     isBody,
@@ -1010,18 +1026,34 @@ export const PROPERTIES: Property[] = [
   ),
   rule(
     "dragSquared",
-    ["Hava direnci, v² ile", "Drag of the air, with v²"],
+    ["Karesel sürüklenme katsayısı", "Quadratic drag coefficient"],
     "N·s²/m²",
     0,
     isBody,
     0.001,
     2,
   ),
-  rule("forceX", ["Kuvvet, yatay", "Force across"], "N", 0, isBody, 0.1, 200),
-  rule("forceY", ["Kuvvet, yukarı", "Force up"], "N", 0, isBody, 0.1, 200),
+  rule(
+    "forceX",
+    ["Kuvvet, yatay", "Force, horizontal"],
+    "N",
+    0,
+    isBody,
+    0.1,
+    200,
+  ),
+  rule(
+    "forceY",
+    ["Kuvvet, düşey", "Force, vertical"],
+    "N",
+    0,
+    isBody,
+    0.1,
+    200,
+  ),
   rule(
     "pulls",
-    ["Kütle çekimi G·M", "Pull of its mass G·M"],
+    ["Kütleçekim parametresi GM", "Gravitational parameter GM"],
     "m³/s²",
     0,
     isSurface,
@@ -1029,7 +1061,15 @@ export const PROPERTIES: Property[] = [
     50,
   ),
   rule("charge", ["Yük", "Charge"], "µC", 0, isSurface, 0.1, 50),
-  rule("magnet", ["Mıknatıs", "Magnet"], "A·m²", 0, isSurface, 100, 10_000),
+  rule(
+    "magnet",
+    ["Manyetik moment", "Magnetic moment"],
+    "A·m²",
+    0,
+    isSurface,
+    100,
+    10_000,
+  ),
   rule(
     "current",
     ["Telin akımı (sayfadan dışarı)", "Current of a wire (out of the page)"],
@@ -1041,7 +1081,7 @@ export const PROPERTIES: Property[] = [
   ),
   rule(
     "magneticX",
-    ["Manyetik alan, yatay", "Magnetic field across"],
+    ["Manyetik alan, yatay", "Magnetic field, horizontal"],
     "T",
     0,
     isZone,
@@ -1050,7 +1090,7 @@ export const PROPERTIES: Property[] = [
   ),
   rule(
     "magneticY",
-    ["Manyetik alan, yukarı", "Magnetic field up"],
+    ["Manyetik alan, düşey", "Magnetic field, vertical"],
     "T",
     0,
     isZone,
@@ -1068,7 +1108,7 @@ export const PROPERTIES: Property[] = [
   ),
   rule(
     "electricX",
-    ["Elektrik alan, yatay", "Electric field across"],
+    ["Elektrik alan, yatay", "Electric field, horizontal"],
     "V/m",
     0,
     isZone,
@@ -1077,7 +1117,7 @@ export const PROPERTIES: Property[] = [
   ),
   rule(
     "electricY",
-    ["Elektrik alan, yukarı", "Electric field up"],
+    ["Elektrik alan, düşey", "Electric field, vertical"],
     "V/m",
     0,
     isZone,
@@ -1096,7 +1136,7 @@ export const PROPERTIES: Property[] = [
   ),
   rule(
     "motorTorque",
-    ["Motorun en büyük torku", "Most torque of the motor"],
+    ["Azami motor torku", "Maximum motor torque"],
     "N·m",
     100,
     isHinge,
@@ -1123,7 +1163,7 @@ export const PROPERTIES: Property[] = [
   ),
   rule(
     "stiffness",
-    ["Yay sabiti", "Stiffness"],
+    ["Yay sabiti", "Spring constant"],
     "N/m",
     20,
     (context, id) => linkOf(context, id)?.type === "spring",
@@ -1167,7 +1207,7 @@ export const PROPERTIES: Property[] = [
   {
     ...named({
       id: "trail",
-      name: ["İz", "Trail"],
+      name: ["Yörünge", "Trajectory"],
       group: "look",
       unit: "",
       isOf: isBody,
@@ -1224,7 +1264,7 @@ export const PROPERTIES: Property[] = [
   // ---- what it does ----
   ...(
     [
-      ["poseAngle", ["Dönüş", "Turned to"], "°", "angle", 0],
+      ["poseAngle", ["Açısal konum", "Angular position"], "°", "angle", 0],
       ["poseScale", ["Büyüklük", "Size"], "×", "scale", 1],
     ] as [string, Name, string, "angle" | "scale", number][]
   ).map(
@@ -1243,14 +1283,14 @@ export const PROPERTIES: Property[] = [
   measured("speed", ["Hız", "Speed"], "m/s", ({ speed }) => long(speed)),
   measured(
     "vx",
-    ["Hız, yatay", "Velocity across"],
+    ["Hız, yatay", "Velocity, horizontal"],
     "m/s",
     ({ speed }) => speed[0],
     [-10, 10],
   ),
   measured(
     "vy",
-    ["Hız, yukarı", "Velocity up"],
+    ["Hız, düşey", "Velocity, vertical"],
     "m/s",
     ({ speed }) => -speed[1],
     [-10, 10],
@@ -1341,7 +1381,7 @@ export const PROPERTIES: Property[] = [
   ),
   measured(
     "under",
-    ["Batan oran", "Share under the surface"],
+    ["Batma oranı", "Submerged fraction"],
     "",
     ({ under }) => under,
     [0, 1],
@@ -1355,52 +1395,55 @@ export const PROPERTIES: Property[] = [
   ),
   measured(
     "pullForce",
-    ["Uzaktan etkiyen kuvvet", "Force from afar"],
+    ["Alan kuvveti", "Field force"],
     "N",
     ({ pulled }) => long(pulled),
     [0, 100],
   ),
   felt(
     "fieldNow",
-    ["Bulunduğu yerdeki E", "Electric field where it is"],
+    ["Konumdaki elektrik alan E", "Electric field E at its position"],
     "V/m",
     ({ electric }) => long(electric),
     [0, 100_000],
   ),
   felt(
     "voltNow",
-    ["Bulunduğu yerin potansiyeli", "Potential where it is"],
+    ["Konumdaki elektrik potansiyeli", "Electric potential at its position"],
     "V",
     ({ potential }) => potential,
     [-100_000, 100_000],
   ),
   felt(
     "magneticNow",
-    ["Bulunduğu yerdeki B", "Magnetic field where it is"],
+    ["Konumdaki manyetik alan B", "Magnetic field B at its position"],
     "T",
     ({ magnetic }) => magnetic,
     [-100, 100],
   ),
   felt(
     "magnetNow",
-    ["Bulunduğu yerdeki B, sayfada", "Magnetic field in the page"],
+    ["Konumdaki B, sayfa düzleminde", "B at its position, in the plane"],
     "mT",
     ({ inPage }) => 1000 * long(inPage),
     [0, 10],
   ),
-  measured("distance", ["Alınan yol", "Distance gone"], "m", (_, context, id) =>
-    context.distanceOf(id),
+  measured(
+    "distance",
+    ["Alınan yol", "Distance travelled"],
+    "m",
+    (_, context, id) => context.distanceOf(id),
   ),
   measured(
     "awayX",
-    ["Konum, yatay", "Place across"],
+    ["Konum, yatay", "Position, horizontal"],
     "m",
     (_, context, id) => context.awayOf(id)[0],
     [-10, 10],
   ),
   measured(
     "awayY",
-    ["Konum, yukarı", "Place up"],
+    ["Konum, düşey", "Position, vertical"],
     "m",
     (_, context, id) => context.awayOf(id)[1],
     [-10, 10],
@@ -1413,8 +1456,8 @@ export const PROPERTIES: Property[] = [
   ),
   ...(
     [
-      ["linkLength", ["Şimdiki uzunluk", "Length now"], "m"],
-      ["tension", ["İçindeki kuvvet", "Force in it"], "N"],
+      ["linkLength", ["Anlık uzunluk", "Current length"], "m"],
+      ["tension", ["Gerilme kuvveti", "Tension"], "N"],
     ] as [string, Name, string][]
   ).map(
     ([id, name, unit]): Property => ({
@@ -1467,17 +1510,11 @@ export const PROPERTIES: Property[] = [
   ),
 
   // ---- light: a unit of the canvas is a centimetre ----
-  optical("rays", ["Işın sayısı", "Rays"], "", "rays", 1, [1, 60]),
-  optical(
-    "spread",
-    ["Işınların açılması", "Spread of the rays"],
-    "°",
-    "spread",
-    1,
-  ),
+  optical("rays", ["Işın sayısı", "Number of rays"], "", "rays", 1, [1, 60]),
+  optical("spread", ["Iraksama açısı", "Divergence angle"], "°", "spread", 1),
   optical(
     "aim",
-    ["Işığın yönü, çizgisine göre", "Turned from its line"],
+    ["Işık yönü, çizgiye göre", "Light direction, from the line"],
     "°",
     "aim",
     1,
@@ -1522,7 +1559,7 @@ export const PROPERTIES: Property[] = [
   ),
   optical(
     "absorbs",
-    ["Soğurma, 1 m başına", "Lost in each metre"],
+    ["Metre başına soğurma", "Absorption per metre"],
     "",
     "absorbs",
     0.01,
@@ -1535,14 +1572,8 @@ export const PROPERTIES: Property[] = [
     1,
     [-400, 400],
   ),
-  optical(
-    "reflects",
-    ["Yansıtma oranı", "Share given back"],
-    "",
-    "reflects",
-    0.01,
-  ),
-  optical("passes", ["Geçirdiği pay", "Share let through"], "", "passes", 0.01),
+  optical("reflects", ["Yansıtıcılık", "Reflectance"], "", "reflects", 0.01),
+  optical("passes", ["Geçirgenlik", "Transmittance"], "", "passes", 0.01),
   {
     ...named({
       ...{ id: "shining", name: ["Işık açık", "Light on"] },
@@ -1559,7 +1590,7 @@ export const PROPERTIES: Property[] = [
   },
   lightAt(
     "objectDistance",
-    ["Cismin uzaklığı", "Distance of the object"],
+    ["Cisim uzaklığı", "Object distance"],
     "cm",
     FORMING,
     imageBy(({ object }) => object),
@@ -1567,7 +1598,7 @@ export const PROPERTIES: Property[] = [
   ),
   lightAt(
     "imageDistance",
-    ["Görüntünün uzaklığı", "Distance of the image"],
+    ["Görüntü uzaklığı", "Image distance"],
     "cm",
     FORMING,
     imageBy(({ image }) => image),
@@ -1583,7 +1614,7 @@ export const PROPERTIES: Property[] = [
   ),
   lightAt(
     "imageBlur",
-    ["Görüntünün bulanıklığı", "Blur of the image"],
+    ["Görüntü bulanıklığı", "Image blur"],
     "cm",
     FORMING,
     imageBy(({ blur }) => blur),
@@ -1591,7 +1622,7 @@ export const PROPERTIES: Property[] = [
   ),
   lightAt(
     "leavesAt",
-    ["Çıkan ışının açısı", "Angle it leaves at"],
+    ["Çıkış açısı", "Exit angle"],
     "°",
     ["source"],
     ({ light }, id) => leavesAt(light, id),
@@ -1599,7 +1630,7 @@ export const PROPERTIES: Property[] = [
   ),
   lightAt(
     "turnedBy",
-    ["Sapma açısı", "Turned by"],
+    ["Sapma açısı", "Deviation angle"],
     "°",
     ["source"],
     ({ light }, id) => turnedBy(light, id),
@@ -1607,7 +1638,7 @@ export const PROPERTIES: Property[] = [
   ),
   lightAt(
     "received",
-    ["Gelen ışık", "Light that arrives"],
+    ["Gelen ışık şiddeti", "Incident intensity"],
     "",
     ["screen"],
     ({ light }, id) => receivedBy(light, id),
@@ -1639,7 +1670,7 @@ export const PROPERTIES: Property[] = [
   ),
   waveAt(
     "waveHeight",
-    ["Dalganın genliği", "Amplitude there"],
+    ["Dalga genliği", "Wave amplitude"],
     "",
     ["probe"],
     (waves, id) => waves.read(id)?.height,
@@ -1656,7 +1687,7 @@ export const PROPERTIES: Property[] = [
   ),
   electric(
     "innerOhms",
-    ["İç direnç", "Inner resistance"],
+    ["İç direnç", "Internal resistance"],
     "Ω",
     "inner",
     [0, 10, 0.1],
@@ -1705,7 +1736,7 @@ export const PROPERTIES: Property[] = [
   ),
   flowing(
     "voltage",
-    ["Uçlarındaki gerilim", "Voltage across"],
+    ["Uçlar arası gerilim", "Terminal voltage"],
     "V",
     null,
     [0, 24],
@@ -1719,17 +1750,17 @@ export const PROPERTIES: Property[] = [
   ),
   flowing(
     "flux",
-    ["Bir sarımdan geçen akı", "Flux through a turn"],
+    ["Sarım başına manyetik akı", "Magnetic flux per turn"],
     "Wb",
     ["coil"],
     [-0.01, 0.01],
   ),
 
   // ---- gases ----
-  airy("room", ["Kabın eni", "Width of the box"], "", "room", 0.01),
+  airy("room", ["Kap genişliği", "Vessel width"], "", "room", 0.01),
   airy(
     "sides",
-    ["Çeper sıcaklığı", "Its sides kept at"],
+    ["Çeper sıcaklığı", "Wall temperature"],
     "K",
     "sides",
     10,
@@ -1738,7 +1769,7 @@ export const PROPERTIES: Property[] = [
   airy("count", ["Tanecik sayısı", "Particles"], "", "count", 1),
   airy(
     "temperature",
-    ["Verilen sıcaklık", "Temperature it is given"],
+    ["Ayarlanan sıcaklık", "Set temperature"],
     "K",
     "temperature",
     10,
@@ -1792,11 +1823,11 @@ export const PROPERTIES: Property[] = [
   // ---- heat ----
   heated("weight", ["Kütlesi", "Its mass"], "kg", "weight", 0.01, [0.01, 10]),
   heated(
-    ...(["startCelsius", ["Baştaki sıcaklığı", "At the start"]] as const),
+    ...(["startCelsius", ["İlk sıcaklık", "Initial temperature"]] as const),
     ...(["°C", "warmth", 1, [-100, 1000], ZERO] as const),
   ),
   heated(
-    ...(["loses", ["Havaya verdiği", "Gives to the air"]] as const),
+    ...(["loses", ["Isı kaybı katsayısı", "Heat loss coefficient"]] as const),
     ...(["W/K", "loses", 0.1, [0, 100]] as const),
   ),
   heated(
@@ -1817,7 +1848,7 @@ export const PROPERTIES: Property[] = [
     },
   },
   heated(
-    ...(["conducts", ["Isı iletimi", "Conducts"]] as const),
+    ...(["conducts", ["Isıl iletkenlik", "Thermal conductance"]] as const),
     ...(["W/K", "conducts", 1, [0, 1000]] as const),
   ),
   warmthOf(
@@ -1826,25 +1857,55 @@ export const PROPERTIES: Property[] = [
     ({ temperature }) => temperature - ZERO,
   ),
   warmthOf(
-    ...(["molten", ["Eriyen", "Molten"], "%"] as const),
+    ...(["molten", ["Erime oranı", "Molten fraction"], "%"] as const),
     [0, 100],
     ({ molten, steam }) => 100 * (molten + steam),
   ),
   warmthOf(
-    ...(["steam", ["Buharlaşan", "Steam"], "%"] as const),
+    ...(["steam", ["Buhar oranı", "Vapor fraction"], "%"] as const),
     [0, 100],
     ({ steam }) => 100 * steam,
   ),
   warmthOf(
-    ...(["heatEnergy", ["Isı enerjisi", "Heat it holds"], "kJ"] as const),
+    ...(["heatEnergy", ["Entalpi", "Enthalpy"], "kJ"] as const),
     [0, 1000],
     ({ energy }) => energy / 1000,
+  ),
+
+  ...(
+    [
+      ["remains", ["Kalan kütle", "Remaining mass"], "mass", "body"],
+      ["gaveOff", ["Buharlaşan kütle", "Evaporated mass"], "gave", "body"],
+      ["condensed", ["Yoğuşan kütle", "Condensed mass"], "wet", "body"],
+      ["steamWithin", ["Buhar kütlesi", "Vapor mass"], "within", "room"],
+    ] as const
+  ).map(
+    ([id, name, key, is]): Property => ({
+      ...named({
+        ...{ id, name, group: "measure", unit: "g" },
+        isOf: (context, own) => heatOf(context, own)?.is === is,
+      }),
+      type: "number",
+      ...{ min: 0, max: 1000, step: 0, live: true, controls: SHOWS },
+      usual: () => 0,
+      read: ({ warmth }, own) => {
+        const amounts = warmth?.amounts(own);
+        return amounts ? 1000 * amounts[key] : NaN;
+      },
+    }),
+  ),
+  heated(
+    ...([
+      "dries",
+      ["Kütle aktarım katsayısı", "Mass transfer coefficient"],
+    ] as const),
+    ...(["m/s", "dries", 0.001, [0, 0.05]] as const),
   ),
 
   // ---- vessels and pipes ----
   filling("volume", ["Hacim", "Volume"], "l", "volume", 0.1, [0, 1000]),
   filling(
-    ...(["fill", ["Doldurulan basınç", "Filled to"], "kPa"] as const),
+    ...(["fill", ["Ayarlanan basınç", "Set pressure"], "kPa"] as const),
     ...(["pressure", 1, [0, 1000]] as const),
   ),
   filling(
@@ -1875,7 +1936,7 @@ export const PROPERTIES: Property[] = [
 
   // ---- what dissolves ----
   dissolving(
-    ...(["dose", ["Miktarı", "How much of it"], "kg", "dose"] as const),
+    ...(["dose", ["Eklenen kütle", "Added mass"], "kg", "dose"] as const),
     ...([0.01, [0, 100]] as const),
     (element) => {
       const { mass, depth = DEPTH } = ownRules(element);
@@ -1883,19 +1944,24 @@ export const PROPERTIES: Property[] = [
     },
   ),
   dissolving(
-    ...(["grain", ["Tane boyu", "Size of a grain"], "mm", "grain"] as const),
+    ...(["grain", ["Tane çapı", "Grain diameter"], "mm", "grain"] as const),
     ...([0.05, [0.05, 5]] as const),
     (element) => readMatter(element)!.grain,
   ),
   dissolving(
-    ...(["stirring", ["Karıştırma", "Stirring"], "m/s", "stirring"] as const),
+    ...([
+      "stirring",
+      ["Karıştırma hızı", "Stirring speed"],
+      "m/s",
+      "stirring",
+    ] as const),
     ...([0.05, [0, 1]] as const),
     () => 0,
   ),
   solvedOf("concentration", ["Derişim", "Concentration"], "g/100 g", 100),
   solvedOf("solubility", ["Çözünürlük", "Solubility"], "g/100 g", 100),
-  solvedOf("dissolved", ["Çözünen", "Dissolved"], "kg", 100),
-  solvedOf("sediment", ["Dipteki", "At the bottom"], "kg", 100),
+  solvedOf("dissolved", ["Çözünen kütle", "Dissolved mass"], "kg", 100),
+  solvedOf("sediment", ["Çökelti kütlesi", "Precipitate mass"], "kg", 100),
 
   // ---- the whole scene ----
   {
@@ -1937,7 +2003,7 @@ export const PROPERTIES: Property[] = [
   {
     ...named({
       id: "gravityAngle",
-      name: ["Yerçekiminin yönü", "Direction of gravity"],
+      name: ["Yerçekimi yönü", "Direction of gravity"],
       group: "scene",
       unit: "°",
       isOf: isScene,
@@ -1958,19 +2024,19 @@ export const PROPERTIES: Property[] = [
       ["time", ["Geçen süre", "Time"], "s", (context) => context.time()],
       [
         "kinetic",
-        ["Toplam kinetik enerji", "All kinetic energy"],
+        ["Toplam kinetik enerji", "Total kinetic energy"],
         "J",
         (context) => sum(context, (id) => kineticOf(context.motion!.read(id)!)),
       ],
       [
         "potential",
-        ["Toplam potansiyel enerji", "All potential energy"],
+        ["Toplam potansiyel enerji", "Total potential energy"],
         "J",
         (context) => sum(context, context.potentialOf),
       ],
       [
         "energy",
-        ["Toplam enerji", "All energy"],
+        ["Toplam enerji", "Total energy"],
         "J",
         (context) =>
           sum(

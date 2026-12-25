@@ -82,4 +82,15 @@ export const STRING: Sample = {
       text: "Sağ uç sabit: dalga ters döner.\nFrekansı değiştir, durağan dalgayı bul.",
     },
   ],
+  // three halves of a wave are on it instead of four
+  onPage: {
+    string: {
+      points: [
+        [0, 0],
+        [600, 0],
+      ],
+    },
+    wall: { x: 652 },
+    gauge: { x: 440 },
+  },
 };

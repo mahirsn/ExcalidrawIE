@@ -25,7 +25,7 @@ import { CORNERS, drawControls } from "./look";
 import { newDefinition } from "./model";
 import { MARGIN, narrowed } from "./fitPage";
 import { freePlace, HIGH, toolsHigh } from "./place";
-import { IN_ENGLISH } from "./samplesInEnglish";
+import { inEnglish } from "./samplesInEnglish";
 
 import type { Page } from "../pages/layout";
 import type { Sample, SampleThing } from "./samples";
@@ -137,24 +137,6 @@ const besideButtons = (
   return !isOnPage && zoom * width <= screen.width - left - right
     ? { left, right }
     : { bottom: BUTTONS_HIGH };
-};
-
-const inEnglish = (sample: Sample): Sample => {
-  const say = (text: string) => IN_ENGLISH[text] ?? text;
-  return {
-    ...sample,
-    things: sample.things.map((thing) => ({
-      ...thing,
-      ...(thing.text && { text: say(thing.text) }),
-      ...(thing.control?.label && {
-        control: { ...thing.control, label: say(thing.control.label) },
-      }),
-    })),
-    stages: sample.stages?.map((stage) => ({
-      ...stage,
-      name: say(stage.name),
-    })),
-  };
 };
 
 /** Around the middle of the screen, or on the page there, on nothing else. */

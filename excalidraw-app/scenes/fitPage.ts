@@ -7,6 +7,8 @@ import type { Sample, SampleThing } from "./samples";
 /** what is left free at the edges of a page, in units of the drawing */
 export const MARGIN = 24;
 const GAP = 12;
+/** a text isn't broken into lines shorter than that */
+const LEAST = 150;
 /** about how wide one is, as a share of its size */
 const LETTER = 0.55;
 
@@ -51,10 +53,17 @@ const wrapped = (thing: SampleThing, end: number): SampleThing => {
  * are wider themselves stay as they are, for at another size other numbers
  * would come out.
  */
-export const narrowed = (sample: Sample, wide: number): Sample => {
-  if (sample.width <= wide) {
-    return sample;
+export const narrowed = (given: Sample, wide: number): Sample => {
+  if (given.width <= wide) {
+    return given;
   }
+  const sample = {
+    ...given,
+    things: given.things.map((thing) => ({
+      ...thing,
+      ...given.onPage?.[thing.id],
+    })),
+  };
   const isPanel = ({ control }: SampleThing) =>
     !!control && !isTool(control.kind as string);
   const width = Math.min(
@@ -67,8 +76,25 @@ export const narrowed = (sample: Sample, wide: number): Sample => {
     ),
   );
   const end = width - GAP;
-  const things = sample.things.map((thing) => wrapped(thing, end));
-  const isBeside = (thing: SampleThing) => isPanel(thing) && endOf(thing) > end;
+  const start = Math.min(
+    ...sample.things.filter((thing) => endOf(thing) <= end).map(({ x }) => x),
+  );
+  const things = sample.things.map((thing) => {
+    if (thing.type !== "text" || end - thing.x >= LEAST) {
+      return wrapped(thing, end);
+    }
+    // there is no room for words where it stands: it goes below
+    const {
+      width: _,
+      height: __,
+      ...text
+    } = wrapped({ ...thing, x: start }, end);
+    const [wide, high] = [endOf(text) - start, footOf(text) - text.y];
+    return { ...text, x: width, width: wide, height: high };
+  });
+  const isBeside = (thing: SampleThing) =>
+    (isPanel(thing) || (thing.type === "text" && thing.x >= width)) &&
+    endOf(thing) > end;
   const staying = things.filter((thing) => !isBeside(thing));
   const left = Math.min(...staying.map(({ x }) => x));
   // the first place for each that is below the things, beside what is there

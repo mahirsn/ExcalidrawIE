@@ -9,7 +9,7 @@ import { STRING } from "./sampleOfString";
 import { THROW } from "./sampleOfThrow";
 import { SLITS } from "./sampleOfWaves";
 import { DIFFUSION, PISTON } from "./samplesOfGas";
-import { BOILING, MIXING } from "./samplesOfHeat";
+import { BOILING, MIXING, STEAM } from "./samplesOfHeat";
 import { CHARGES, LORENTZ } from "./samplesOfFields";
 import { CRADLE, DENSITY, TORQUE } from "./samplesOfForces";
 import { FALLING, GENERATOR } from "./samplesOfCoils";
@@ -74,6 +74,8 @@ export type Sample = {
   /** the parts of its animation */
   stages?: readonly { at: number; name: string }[];
   things: readonly SampleThing[];
+  /** where its things are on a page that is less wide than it, by their ids */
+  onPage?: Readonly<Record<string, Partial<SampleThing>>>;
 };
 
 const column =
@@ -242,6 +244,15 @@ export const INCLINE: Sample = {
       },
     },
   ],
+  onPage: Object.fromEntries([
+    ...["theta", "mu_s", "mu_k", "m", "g", "v0", "speed", "trail"]
+      .concat(["show_velocity", "show_acceleration", "show_components"])
+      .map((id) => [id, { width: 222 }]),
+    // farther from its foot than the ramp is long, however steep that is
+    ...["rough", "show_weight", "show_normal", "show_friction", "show_net"].map(
+      (id, i) => [id, { x: 510, y: 16 + 52 * i, width: 222 }],
+    ),
+  ]),
 };
 
 // ---- planets into their orbits ----
@@ -641,6 +652,7 @@ export const SCENE_SAMPLES: readonly Sample[] = [
   PISTON,
   DIFFUSION,
   BOILING,
+  STEAM,
   MIXING,
   SATURATION,
   VESSELS,

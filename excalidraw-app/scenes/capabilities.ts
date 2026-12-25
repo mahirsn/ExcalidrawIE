@@ -429,17 +429,22 @@ export const CAPABILITIES: readonly Capability[] = [
     {
       solver: "enthalpy",
       elements: [
-        "shapes with `heat` body (of a `substance`), heater (it heats what it touches), thermometer (tells of what its lower end is on), and a line with `heat` rod between two bodies",
+        "shapes with `heat` body (of a `substance`), heater (it heats what it touches), thermometer (tells of what its lower end is on), a closed shape with `heat` room, that keeps the steam of what is in it, and a line with `heat` rod between two bodies",
       ],
       properties: [
         ...["weight", "startCelsius", "loses"],
-        ...["heatPower", "heating", "conducts"],
+        ...["heatPower", "heating", "conducts", "dries"],
       ],
-      measurements: ["celsius", "molten", "steam", "heatEnergy"],
+      measurements: [
+        ...["celsius", "molten", "steam", "heatEnergy"],
+        ...["remains", "gaveOff", "condensed", "steamWithin"],
+      ],
       limitations: [
         "A body is as warm in its middle as at its edge: no warmth spreads within it. A chain of bodies that touch shows that.",
         "Bodies that touch, by the boxes around them, exchange 100 W/K for each metre along which they do; 100 units are 1 m.",
-        "What melts or boils keeps its size and its place, and steam stays with its body: it goes on being warmed and can turn back. All at the pressure of the sea's air.",
+        "With `steams` 1 (what a liquid `matter` has by itself) steam leaves a liquid with its mass and heat: into the `room` around it, or up. It turns back on solid bodies there or above that are colder than its boiling point, 1000 W/K for each metre, gives them the heat of boiling and lies on them; the rest escapes. Without, it stays with its body, goes on being warmed and can turn back.",
+        "All at the pressure of the sea's air, in a room too: it has a loose lid, and no pressure is reckoned. What evaporates below the boiling point (`dries`, m/s) goes into dry air, by Clausius and Clapeyron with a constant heat of boiling: at 20 °C about a fifth too much for water.",
+        "A liquid that boils away is drawn lower, but what floats in it doesn't sink with it, and what is dissolved doesn't get denser.",
         "Heat capacities don't change with warmth. They are those of its `matter`, or of a `substance`: water, aluminium, iron or copper.",
         "The air is at 20 °C and stays so. Nothing glows heat away, and nothing flows.",
         "Colors, bubbles and floating ice are drawn for the eye: only the numbers are reckoned. The column of a thermometer goes from −20 to 120 °C.",

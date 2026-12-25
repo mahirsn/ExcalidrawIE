@@ -87,6 +87,17 @@ export const LENS: Sample = {
     }),
     hint("Oku ve merceği sürükle.\nHalka: sanal görüntü.", RIGHT, 440),
   ],
+  onPage: {
+    axis: {
+      points: [
+        [0, 0],
+        [700, 0],
+      ],
+    },
+    edge: { width: 714 },
+    object: { x: 70 },
+    lens: { x: 356 },
+  },
 };
 
 const HIT = [450, 270] as const;
@@ -149,6 +160,13 @@ export const REFRACTION: Sample = {
     }),
     hint("n₁ > n₂ iken açıyı büyüt:\nışık geri döner.", RIGHT, 400),
   ],
+  onPage: {
+    above: { width: 686 },
+    below: { width: 686 },
+    edge: { width: 682 },
+    normal: { x: 373 },
+    laser: { x: 373 - 134 },
+  },
 };
 
 export const PRISM: Sample = {
@@ -201,4 +219,9 @@ export const PRISM: Sample = {
     }),
     hint("Lambayı, prizmayı ve\nperdeyi sürükle.", RIGHT, 240),
   ],
+  onPage: {
+    prism: { x: 370 },
+    lamp: { x: 30 },
+    screen: { x: 716 },
+  },
 };

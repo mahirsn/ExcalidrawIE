@@ -239,9 +239,11 @@ export const readControl = (customData: unknown): Control | null => {
     return null;
   }
   const min = within(given.min, -1e9, 1e9, 0);
-  const max = Math.max(min + 1e-9, within(given.max, -1e9, 1e9, min + 1));
+  // apart by as much as numbers of that size can tell
+  const above = (one: number) => one + Math.max(1e-9, Math.abs(one) * 1e-9);
+  const max = Math.max(above(min), within(given.max, -1e9, 1e9, min + 1));
   const minY = within(given.minY, -1e9, 1e9, min);
-  const maxY = Math.max(minY + 1e-9, within(given.maxY, -1e9, 1e9, max));
+  const maxY = Math.max(above(minY), within(given.maxY, -1e9, 1e9, max));
   const numeric = NUMERIC.includes(kind);
   const step =
     kind === "table"

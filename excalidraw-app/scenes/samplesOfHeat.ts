@@ -78,6 +78,44 @@ export const BOILING: Sample = {
   ],
 };
 
+export const STEAM: Sample = {
+  name: { en: "Steam on a cold lid", tr: "Buhar ve yoğuşma" },
+  width: 890,
+  height: 460,
+  things: [
+    {
+      ...{ id: "lid", type: "rectangle", x: 60, y: 40, width: 240 },
+      ...{ height: 26, fill: "#ffd8a8" },
+      heat: { is: "body", substance: "copper", weight: 1, warmth: 283.15 },
+    },
+    {
+      ...{ id: "water", type: "rectangle", x: 60, y: 140, width: 240 },
+      ...{ height: 100, fill: "#a5d8ff" },
+      heat: { is: "body", weight: 0.1, warmth: 353.15, steams: 1 },
+    },
+    {
+      ...{ id: "heater", type: "rectangle", x: 60, y: 243, width: 240 },
+      ...{ height: 32, fill: "#ff8787" },
+      heat: { is: "heater", watts: 1500 },
+    },
+    dial("P", 0, ["heater", "heatPower"], "Isıtıcı gücü", {
+      ...{ unit: "W", min: 0, max: 3000, step: 100, value: 1500 },
+    }),
+    dial("M", 1, ["lid", "weight"], "Kapağın kütlesi", {
+      ...{ unit: "kg", min: 0.2, max: 5, step: 0.1, value: 1, digits: 1 },
+    }),
+    value("T", 180, ["water", "celsius"], "Su", "°C"),
+    value("Tl", 224, ["lid", "celsius"], "Kapak", "°C"),
+    value("left", 268, ["water", "remains"], "Kalan su", "g", 1),
+    value("gone", 312, ["water", "gaveOff"], "Çıkan buhar", "g", 1),
+    value("wet", 356, ["lid", "condensed"], "Yoğuşan", "g", 1),
+    graph([60, 300, 500, 140], 60, [
+      { of: "water", property: "celsius", label: "H₂O", color: "#1971c2" },
+      { of: "lid", property: "celsius", label: "Cu", color: "#e8590c" },
+    ]),
+  ],
+};
+
 export const MIXING: Sample = {
   name: { en: "Hot metal in water", tr: "Suda soğuyan metal" },
   width: 890,

@@ -6,8 +6,10 @@ import { isLostFrom } from "./bounds";
 import {
   fieldOf,
   layOut,
+  readControl,
   renamedPlaces,
   rowsOf,
+  SIZES,
   writeControl,
 } from "./controls";
 import { readFormula } from "./expression";
@@ -15,7 +17,7 @@ import { handOf } from "./hands";
 import { narrowed } from "./fitPage";
 import { freePlace, placeWithin } from "./place";
 import { SCENE_SAMPLES } from "./samples";
-import { IN_ENGLISH } from "./samplesInEnglish";
+import { IN_ENGLISH, inEnglish } from "./samplesInEnglish";
 import { createSession } from "./session";
 import { placeOf } from "./tools";
 
@@ -838,10 +840,17 @@ describe("the samples", () => {
       b.x < a.x + a.width &&
       a.y < b.y + b.height &&
       b.y < a.y + a.height;
-    for (const sample of SCENE_SAMPLES) {
+    const all = SCENE_SAMPLES.flatMap((one) => [one, inEnglish(one)]);
+    for (const sample of all) {
       const { width, height, things } = narrowed(sample, 746);
-      // the widest have a stage of 874 units
-      expect(width).toBeLessThanOrEqual(886);
+      expect(width).toBeLessThanOrEqual(746);
+      // a page less its margins
+      expect(height).toBeLessThanOrEqual(1123 - 48);
+      for (const { x, y, points = [[0, 0]], type } of things) {
+        const reach = Math.max(...points.map((point) => point[0]));
+        expect(x + reach).toBeLessThan(width - (type === "text" ? 100 : 0));
+        expect(y).toBeLessThan(height);
+      }
       const boxes = things.flatMap((thing, i) =>
         thing.control ? [[thing, sample.things[i]] as [Box, Box]] : [],
       );
@@ -852,10 +861,10 @@ describe("the samples", () => {
           expect(meets(a, b) && !meets(was, before)).toBe(false);
         }
       });
+      // it is as sound there as elsewhere
+      const session = createSession(partsOf({ ...sample, things }));
+      expect(session.problems).toEqual([]);
     }
-    expect(
-      SCENE_SAMPLES.filter((one) => narrowed(one, 746).width > 746).length,
-    ).toBeLessThan(6);
   });
 
   it("a graph against time shows only the last of it, within its field", () => {
@@ -969,6 +978,39 @@ describe("tools to measure with", () => {
       new Map([["ball", "other"]]),
     ) as any;
     expect(value).toBe("1,2 @other");
+  });
+});
+
+describe("a control with no way between its ends", () => {
+  it("is drawn with real numbers", () => {
+    for (const kind of ["slider", "xy", "knob", "gauge", "number"] as const) {
+      for (const [end, log] of [
+        ...([
+          [1e8, true],
+          [-1e8, false],
+          [1e9, true],
+          [1e9, false],
+        ] as const),
+        ...([
+          [0, false],
+          [5, true],
+        ] as const),
+      ]) {
+        const control = readControl({
+          control: { kind, min: end, max: end, value: end, log },
+        })!;
+        const [width, height] = SIZES[kind];
+        const drawn = JSON.stringify(
+          layOut(
+            control,
+            { x: 0, y: 0, width, height },
+            { value: end, valueY: end },
+          ),
+        );
+        // what is no number becomes null there
+        expect(drawn).not.toMatch(/null/);
+      }
+    }
   });
 });
 

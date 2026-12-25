@@ -1,3 +1,12 @@
+// dark enough to be read on paper: Excalidraw sets the colour on the element
+.excalidraw:not(.theme--dark) .frame-name {
+  color: #666 !important;
+}
+
+.excalidraw.theme--dark .frame-name {
+  color: #a3a3a3 !important;
+}
+
 .excalidraw .mms-scene-slot {
   position: absolute;
   inset: 0;
@@ -126,7 +135,65 @@
     > div {
       display: flex;
     }
+
+    > [role="group"] {
+      align-items: center;
+
+      > span {
+        flex: 1;
+        padding: 0 0.5rem;
+      }
+    }
+
+    > hr {
+      width: 100%;
+      margin: 0.25rem 0;
+      border: 0;
+      border-top: 1px solid var(--default-border-color);
+    }
+
+    > [role="switch"] {
+      gap: 0.5rem;
+
+      > i {
+        position: relative;
+        flex: none;
+        width: 2rem;
+        height: 1.125rem;
+        margin-inline-start: auto;
+        background: var(--color-gray-40);
+        border-radius: 1rem;
+
+        &::after {
+          position: absolute;
+          top: 0.125rem;
+          left: 0.125rem;
+          width: 0.875rem;
+          height: 0.875rem;
+          content: "";
+          background: #ffffff;
+          border-radius: 50%;
+          transition: translate 0.15s;
+        }
+      }
+
+      &[aria-checked="true"] > i {
+        background: var(--color-primary);
+
+        &::after {
+          translate: 0.875rem;
+        }
+      }
+    }
   }
+}
+
+// from afar only play and pause are left; a phone enlarges it there
+.excalidraw:not(.excalidraw--mobile)
+  [data-narrow]
+  > .mms-scene-bar:not(.mms-scene-bar--editing, .mms-scene-bar--testing, :has([aria-expanded="true"]))
+  > :not(:first-child) {
+  display: none;
 }
 
 .excalidraw .mms-scene-bar--editing {

@@ -56,6 +56,7 @@ import { useTies } from "./ties";
 import { useSceneMessages } from "./messages";
 import { HIGH, toolsHigh } from "./place";
 import { adoptCopies, partsOf, SPEEDS } from "./model";
+import { SETTINGS } from "./settingIcons";
 import { physicsOf } from "./things";
 
 import "./scenes.scss";
@@ -67,6 +68,8 @@ import type { Host, SceneInfo } from "./host";
 
 /** a frame narrower than this on the screen has no room for a bar */
 const NARROWEST = 90;
+/** and one narrower than this only for its first button */
+const NARROW = 220;
 /** smaller than this, what the controls of a scene say can't be read */
 const READABLE = 0.7;
 
@@ -265,6 +268,7 @@ const SceneBar = ({
       {open && (
         <div ref={menu} className="mms-scene-bar__more Island">
           <div role="group" aria-label={m.speed}>
+            <span>{m.speed}</span>
             {SPEEDS.map((speed) => (
               <button
                 key={speed}
@@ -297,12 +301,15 @@ const SceneBar = ({
             <button
               key={what}
               type="button"
-              aria-pressed={definition[what]}
+              role="switch"
+              aria-checked={definition[what]}
               onClick={() =>
                 changeScene(api, id, { [what]: !definition[what] })
               }
             >
+              {SETTINGS[what]}
               {m[what]}
+              <i />
             </button>
           ))}
           <Gravity
@@ -323,6 +330,7 @@ const SceneBar = ({
               });
             }}
           />
+          <hr />
           {info.changed && (
             <button type="button" onClick={() => host.defaults(id)}>
               {m.defaults}
@@ -592,6 +600,7 @@ const ScenesOf = ({ api }: { api: ExcalidrawImperativeAPI }) => {
           left > width - 40 ||
           bottom < tools + HIGH ||
           top > height;
+        bar.toggleAttribute("data-narrow", right - left < NARROW);
         // at the right end of its frame, or as much of that as is seen
         // and never cut off at its left
         const x = Math.max(Math.min(right, free - 8), bar.offsetWidth + 8);

@@ -52,13 +52,28 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
 
   await button("Başa dön").tap();
   await button("Simülasyon ayarları").tap();
-  const setting = bar.getByRole("button", { name: "Kenarlarda duvar" });
+  const setting = bar.getByRole("switch", { name: "Sınır duvarları" });
   check(
     "it is among the settings, and can be undone there",
-    (await setting.getAttribute("aria-pressed")) === "true",
+    (await setting.getAttribute("aria-checked")) === "true",
   );
   await shot("walls-settings");
   await setting.tap();
   await page.waitForTimeout(400);
   check("without them again", (await walls()) === false);
+
+  // ---- seen from afar ----
+  await page.keyboard.press("Escape");
+  const shown = () => bar.locator(".mms-scene-bar > button:visible").count();
+  const near = await shown();
+  for (let i = 0; i < 6; i++) {
+    await page.keyboard.press("Control+-");
+  }
+  await page.waitForTimeout(400);
+  await shot("walls-afar");
+  check(
+    "a small scene has only one button",
+    near > 1 && (await shown()) === 1,
+    `${near}, ${await shown()}`,
+  );
 });

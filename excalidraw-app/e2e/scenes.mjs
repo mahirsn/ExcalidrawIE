@@ -208,7 +208,7 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
   await button("Simülasyon ayarları").tap();
   await shot("scenes-settings");
   await named("0.5×").tap();
-  await named("İzler").tap();
+  await bar.getByRole("switch", { name: "Yörüngeler" }).tap();
   check(
     "speed and trails are kept in the document",
     await scene().then((all) => {

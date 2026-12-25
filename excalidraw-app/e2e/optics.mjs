@@ -78,7 +78,7 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
   check(
     "each kind of light has its picture",
     (await panel
-      .getByRole("group", { name: "Işığı" })
+      .getByRole("group", { name: "Demet" })
       .locator("button svg")
       .count()) === 4,
   );
@@ -218,7 +218,7 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
   await choose("Çok");
   await page.waitForTimeout(200);
   await shot("optics-object-many");
-  await choose("Özel");
+  await choose("Özel ışınlar");
   // pulled to 100 before it, within the focus
   // not selected, as its middle would bend it
   await page.keyboard.press("Escape");

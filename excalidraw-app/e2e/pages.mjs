@@ -428,6 +428,10 @@ await run(
         pdf[1].height === 561,
       JSON.stringify(pdf.map((el) => [el.y, el.height])),
     );
+    // it goes there, which takes a while on a busy machine
+    for (let i = 0; i < 20 && (await count()) !== "2 / 3"; i++) {
+      await page.waitForTimeout(250);
+    }
     check(
       "they come after the page in use",
       (await count()) === "2 / 3",

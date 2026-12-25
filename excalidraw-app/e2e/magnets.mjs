@@ -148,7 +148,7 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
     });
   const drawn = await stage();
   await bar.getByRole("button", { name: "Simülasyon ayarları" }).tap();
-  await bar.getByRole("button", { name: "Alan çizgileri" }).tap();
+  await bar.getByRole("switch", { name: "Alan çizgileri" }).tap();
   await page.waitForTimeout(600);
   await shot("magnets-without");
   const without = await stage();

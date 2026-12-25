@@ -111,7 +111,7 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
   check("lines are drawn", drawnLines > 1000, drawnLines);
   await bar.getByRole("button", { name: "Simülasyon ayarları" }).tap();
   await shot("fields-settings");
-  await bar.getByRole("button", { name: "Alan çizgileri" }).tap();
+  await bar.getByRole("switch", { name: "Alan çizgileri" }).tap();
   await page.waitForTimeout(600);
   await shot("fields-without");
   const without = await painted(VIOLET);

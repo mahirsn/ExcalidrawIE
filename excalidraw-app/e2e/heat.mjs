@@ -32,7 +32,7 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
   await shot("heat-panel");
   check(
     "it says what it heats",
-    /Isıttığı\s+Su \(2000 W\)/.test(await panel.innerText()),
+    /Isıtılan cisim\s+Su \(2000 W\)/.test(await panel.innerText()),
   );
   await choose("Kapalı");
   await choose("Açık");
@@ -81,6 +81,14 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
     "the document hears nothing of it",
     JSON.stringify(await scene()) === document,
   );
+  await page.keyboard.press("v");
+  await page.keyboard.press("Control+a");
+  await page.keyboard.press("Delete");
+
+  await sample("Buhar ve yoğuşma");
+  await bar.getByRole("button", { name: "Oynat" }).tap();
+  await page.waitForTimeout(14000);
+  await shot("heat-steam");
   await page.keyboard.press("v");
   await page.keyboard.press("Control+a");
   await page.keyboard.press("Delete");

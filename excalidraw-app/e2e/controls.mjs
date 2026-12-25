@@ -210,7 +210,7 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
   await page.touchscreen.tap(...onRamp);
   await page.waitForTimeout(300);
   check("a second tap takes one out again", (await offered()) === ofBlock);
-  await panel.getByRole("button", { name: /^Zıplama/ }).tap();
+  await panel.getByRole("button", { name: /^Geri sıçrama/ }).tap();
   await page.waitForTimeout(500);
   await shot("controls-bound");
   const made = (await there()).find(
@@ -220,7 +220,7 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
     "it is tied to the block, with its name and range",
     made?.customData.control.bindings[0].to[0].of === block.id &&
       made.customData.control.bindings[0].to[0].property === "bounce" &&
-      made.customData.control.label === "Zıplama" &&
+      made.customData.control.label === "Geri sıçrama katsayısı" &&
       made.customData.control.max === 1,
     JSON.stringify(made?.customData.control),
   );
@@ -233,7 +233,7 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
     ...at(block.x + block.width / 2, block.y + block.height / 2),
   );
   await panel
-    .getByRole("button", { name: /^Sürtünme/ })
+    .getByRole("button", { name: /^Kinetik sürtünme/ })
     .first()
     .tap();
   await page.waitForTimeout(500);
@@ -244,7 +244,7 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
     "a tap on what it is tied to changes that, and its range goes along",
     changed?.bindings.length === 1 &&
       changed.bindings[0].to[0].property === "friction" &&
-      changed.label.startsWith("Sürtünme"),
+      changed.label.includes("sürtünme"),
     JSON.stringify(changed),
   );
   await page.keyboard.press("Escape");

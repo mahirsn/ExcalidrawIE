@@ -61,9 +61,9 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
 
   // ---- a matter that nobody knows ----
   await draw("r", [820, 440], [900, 500]);
-  await choose("Kendi maddem");
-  await panel.getByLabel("Adı", { exact: true }).fill("Bizimki");
-  await panel.getByLabel("Adı", { exact: true }).press("Enter");
+  await choose("Özel madde");
+  await panel.getByLabel("Ad", { exact: true }).fill("Bizimki");
+  await panel.getByLabel("Ad", { exact: true }).press("Enter");
   now = await last();
   check(
     "a matter of one's own has a name and its numbers",

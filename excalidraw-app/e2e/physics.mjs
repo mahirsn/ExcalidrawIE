@@ -208,8 +208,8 @@ await run(TABLET, async ({ page, check, open, shot, scene, hold, fingers }) => {
   await page.keyboard.press("Control+a");
   await page.locator(".mms-physics button").first().tap();
   await stage.waitFor();
-  await page.locator('.mms-physics button[title="İzler"]').tap();
-  await page.locator('.mms-physics button[title="Hızlar"]').tap();
+  await page.locator('.mms-physics button[title="Yörüngeler"]').tap();
+  await page.locator('.mms-physics button[title="Hız vektörleri"]').tap();
   await page.waitForTimeout(900);
   await page.locator('.mms-physics button[title="Duraklat"]').tap();
   await page.waitForTimeout(200);

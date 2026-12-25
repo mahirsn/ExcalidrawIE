@@ -162,6 +162,11 @@
     background: transparent;
     border: 0;
     outline: none;
+
+    &::placeholder {
+      color: inherit;
+      opacity: 0.75;
+    }
   }
 
   &:focus-within {
@@ -307,15 +312,17 @@
     }
   }
 
+  // two lines: names of copies differ at their ends
   &__name {
-    display: block;
+    display: -webkit-box;
     padding-inline-end: 2.25rem;
     margin-top: 0.25rem;
     overflow: hidden;
     font-size: 0.875rem;
     font-weight: 600;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
 
     .excalidraw & svg {
       width: 0.875rem;

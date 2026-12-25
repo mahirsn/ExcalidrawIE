@@ -35,9 +35,14 @@ type Manifest = {
 export const makeBackup = async (
   ids: readonly string[],
   onProgress: (done: number, count: number) => void = () => {},
-  /** the templates belong to no document */
-  { templates: withTemplates = false } = {},
+  {
+    /** they belong to no document */
+    templates: withTemplates = false,
+    /** a picture, a PDF or a recording that isn't on this device any more */
+    onMissing = (_count: number) => {},
+  } = {},
 ) => {
+  let missing = 0;
   const zip = new ZipWriter();
   const wanted = new Set(ids);
   const documents = (await documentStore.list()).filter(({ id }) =>
@@ -51,8 +56,13 @@ export const makeBackup = async (
     await zip.add(`scenes/${meta.id}.json`, JSON.stringify(scene));
     for (const id of meta.files) {
       const name = `files/${id}.json`;
-      const [file] = written.has(name) ? [] : await loadFiles([id]);
-      if (file) {
+      if (written.has(name)) {
+        continue;
+      }
+      const [file] = await loadFiles([id]);
+      if (!file) {
+        missing++;
+      } else {
         written.add(name);
         await zip.add(name, JSON.stringify(file));
       }
@@ -62,10 +72,13 @@ export const makeBackup = async (
       await zip.add(`thumbnails/${meta.id}`, thumbnail);
     }
     for (const id of assetsOf(meta)) {
-      const asset = written.has(id)
-        ? undefined
-        : await documentStore.loadAsset(id);
-      if (asset) {
+      if (written.has(id)) {
+        continue;
+      }
+      const asset = await documentStore.loadAsset(id);
+      if (!asset) {
+        missing++;
+      } else {
         written.add(id);
         await zip.add(`assets/${id}`, asset.blob);
       }
@@ -87,6 +100,7 @@ export const makeBackup = async (
     templates,
   };
   await zip.add("manifest.json", JSON.stringify(manifest));
+  onMissing(missing);
   return zip.finish();
 };
 
@@ -203,10 +217,19 @@ const restoreAll = async (
   }
 
   let same = 0;
+  /** what the documents speak of and the backup doesn't have */
+  let missing = 0;
   for (const saved of manifest.documents) {
     const present = here.get(saved.id);
     const voice = voiceOf(saved, files);
-    if (present && present.updatedAt === saved.updatedAt) {
+    if (
+      present &&
+      present.updatedAt === saved.updatedAt &&
+      // these change without the drawing
+      present.title === saved.title &&
+      JSON.stringify(present.pages ?? null) ===
+        JSON.stringify(saved.pages ?? null)
+    ) {
       // the drawing is the same, but a recording may have been deleted
       const known = new Set((present.voice ?? []).map(({ id }) => id));
       const gone = voice.filter(({ id }) => !known.has(id));
@@ -229,8 +252,37 @@ const restoreAll = async (
       continue;
     }
     const scene = await sceneOf(saved.id);
-    const { files: ids, assets: used, text } = summarize(scene.elements);
-    await saveFiles(await imagesOf(ids));
+    const { files: found, assets: used, text } = summarize(scene.elements);
+    const images = await imagesOf(found);
+    // another picture may go by the same name here: it keeps it
+    const own = new Map(
+      (await loadFiles(found)).map(({ id, dataURL }) => [id, dataURL]),
+    );
+    const names = new Map(
+      images.flatMap(({ id, dataURL }) =>
+        own.has(id) && own.get(id) !== dataURL
+          ? [[id as string, newDocumentId() as typeof id]]
+          : [],
+      ),
+    );
+    await saveFiles(
+      images.map((image) => ({
+        ...image,
+        id: names.get(image.id) ?? image.id,
+      })),
+    );
+    const elements = scene.elements.map((element) =>
+      element.type === "image" && element.fileId && names.has(element.fileId)
+        ? { ...element, fileId: names.get(element.fileId)! }
+        : element,
+    );
+    const ids = found.map((id) => names.get(id) ?? id);
+    const has = new Set([...images.map(({ id }) => id), ...own.keys()]);
+    missing += found.filter(
+      (id) => !has.has(id as typeof images[0]["id"]),
+    ).length;
+    missing +=
+      (Array.isArray(saved.voice) ? saved.voice.length : 0) - voice.length;
     const id = present ? newDocumentId() : string(saved.id, newDocumentId());
     const title = string(saved.title, "?");
     const recorded = new Map(voice.map(({ id, type }) => [id, type]));
@@ -249,6 +301,8 @@ const restoreAll = async (
             type: recorded.get(asset) ?? "application/pdf",
           }),
         });
+      } else {
+        missing++;
       }
     }
     await documentStore.create(
@@ -271,7 +325,7 @@ const restoreAll = async (
           ? saved.pdf
           : null,
       }),
-      { id, elements: scene.elements, view: scene.view ?? null },
+      { id, elements, view: scene.view ?? null },
       assets,
     );
     const thumbnail = files.get(`thumbnails/${saved.id}`);
@@ -313,5 +367,5 @@ const restoreAll = async (
       templates++;
     }
   }
-  return { restored: done.restored, same, templates };
+  return { restored: done.restored, same, templates, missing };
 };

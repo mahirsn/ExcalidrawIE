@@ -117,8 +117,15 @@ export const getActiveScene = () => {
 
 const versionOf = (elements: readonly ExcalidrawElement[]) => {
   let version = elements.length;
-  for (const element of elements) {
-    version = (version * 31 + element.version + element.versionNonce) % 2 ** 45;
+  const add = (value: number) => {
+    version = (version * 31 + value) % 2 ** 45;
+  };
+  for (const { id, version: count, versionNonce } of elements) {
+    for (let i = 0; i < id.length; i++) {
+      add(id.charCodeAt(i));
+    }
+    add(count);
+    add(versionNonce);
   }
   return version;
 };

@@ -296,12 +296,18 @@ export const Home = ({
 
   const backup = (ids: string[], name: string, templates = false) =>
     act(async () => {
+      let missing = 0;
       const file = await makeBackup(
         ids,
         (done, count) => setMessage(m.backingUp(done, count)),
-        { templates },
+        {
+          templates,
+          onMissing: (count) => {
+            missing = count;
+          },
+        },
       );
-      setMessage(null);
+      setMessage(missing ? m.missing(missing) : null);
       download(file, `${name}${BACKUP_EXTENSION}`);
     });
 
@@ -771,11 +777,14 @@ export const Home = ({
           if (file) {
             void act(async () => {
               try {
-                const { restored, same, templates } = await restoreBackup(
-                  file,
-                  m.fromBackup,
+                const { restored, same, templates, missing } =
+                  await restoreBackup(file, m.fromBackup);
+                setMessage(
+                  [
+                    m.restored(restored, same, templates),
+                    ...(missing ? [m.missing(missing)] : []),
+                  ].join(" "),
                 );
-                setMessage(m.restored(restored, same, templates));
               } catch (error) {
                 if (!(error instanceof RestoreStopped)) {
                   throw error;

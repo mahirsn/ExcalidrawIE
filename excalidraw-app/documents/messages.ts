@@ -72,6 +72,8 @@ const en = {
     `${count} notes are back${same ? `, ${same} were here already` : ""}.${
       templates ? ` Templates: ${templates}.` : ""
     }`,
+  missing: (count: number) =>
+    `${count} pictures, PDFs or recordings weren't there: the rest is complete.`,
   restoreFailed: "This file can't be read as a backup. Nothing was changed.",
   restoreStopped: (count: number) =>
     `Not all of the backup is back, the device may be full. Notes that are: ${count}. Make room and try again.`,
@@ -163,6 +165,8 @@ const tr: typeof en = {
     `${count} not geri geldi${same ? `, ${same} tanesi zaten buradaydı` : ""}.${
       templates ? ` Şablon: ${templates}.` : ""
     }`,
+  missing: (count: number) =>
+    `${count} resim, PDF ya da ses kaydı bulunamadı, geri kalanı eksiksiz.`,
   restoreFailed: "Bu dosya yedek olarak okunamadı. Hiçbir şey değişmedi.",
   restoreStopped: (count: number) =>
     `Yedeğin hepsi gelmedi, cihazda yer kalmamış olabilir. Geri gelen not: ${count}. Yer açıp yeniden dene.`,

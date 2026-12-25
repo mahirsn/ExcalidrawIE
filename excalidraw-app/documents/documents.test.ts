@@ -1,8 +1,10 @@
 import { Blob as NodeBlob } from "node:buffer";
 
 import type { ExcalidrawElement } from "@excalidraw/element/types";
+import type { BinaryFileData } from "@excalidraw/excalidraw/types";
 
 import { makeBackup, restoreBackup } from "./backup";
+import { loadFiles, saveFiles } from "./files";
 import { createMeta, newDocumentId, summarize } from "./model";
 import { documentStore } from "./store";
 import { readZip, ZipWriter } from "./zip";
@@ -133,6 +135,7 @@ describe("a backup", () => {
       restored: 1,
       same: 0,
       templates: 0,
+      missing: 0,
     });
     expect(await documentStore.get(a)).toMatchObject({
       title: "Sarkaç",
@@ -140,6 +143,77 @@ describe("a backup", () => {
       text: "salınım\n",
     });
     expect(await words(a)).toEqual(["salınım"]);
+  });
+
+  it("tells what a backup doesn't have", async () => {
+    const image = {
+      ...{ id: "i", type: "image", fileId: "nowhere" },
+    } as unknown as ExcalidrawElement;
+    const a = newDocumentId();
+    const recording = { id: "sound", title: "Ders", createdAt: 1, duration: 5 };
+    await documentStore.create(
+      createMeta({
+        ...{ id: a, type: "canvas", title: "a", voice: [recording] },
+        ...summarize([image]),
+        pdf: {
+          assetId: "pdf",
+          name: "x.pdf",
+        } as unknown as DocumentMeta["pdf"],
+      }),
+      { id: a, elements: [image], view: null },
+    );
+    let missing = 0;
+    const file = await makeBackup([a], undefined, {
+      onMissing: (count) => (missing = count),
+    });
+    expect(missing).toBe(3);
+    await documentStore.remove([a]);
+    expect(await restoreBackup(file, (t) => t)).toMatchObject({
+      ...{ restored: 1, missing: 3 },
+    });
+  });
+
+  it("keeps the picture that is here when another goes by its name", async () => {
+    const image = (fileId: string) =>
+      ({ id: "i", type: "image", fileId } as unknown as ExcalidrawElement);
+    const picture = (dataURL: string) =>
+      ({
+        ...{ id: "same", mimeType: "image/png", created: 1, dataURL },
+      } as unknown as BinaryFileData);
+    const a = newDocumentId();
+    await documentStore.create(
+      createMeta({
+        id: a,
+        type: "canvas",
+        title: "a",
+        ...summarize([image("same")]),
+      }),
+      { id: a, elements: [image("same")], view: null },
+    );
+    await saveFiles([picture("data:image/png;base64,QUJD")]);
+    const file = await makeBackup([a]);
+    await documentStore.remove([a]);
+    await saveFiles([picture("data:image/png;base64,REVG")]);
+    await restoreBackup(file, (t) => t);
+    expect((await loadFiles(["same"]))[0].dataURL).toMatch(/REVG$/);
+    const [back] = (await documentStore.loadScene(a))!.elements;
+    const { fileId } = back as unknown as { fileId: string };
+    expect(fileId).not.toBe("same");
+    expect((await loadFiles([fileId]))[0].dataURL).toMatch(/QUJD$/);
+    expect((await documentStore.get(a))!.files).toEqual([fileId]);
+  });
+
+  it("brings back an older name, next to the new one", async () => {
+    const a = await add("önce", ["x"]);
+    const file = await makeBackup([a]);
+    await documentStore.update([a], () => ({ title: "sonra" }));
+    expect(await restoreBackup(file, (t) => `${t} (yedek)`)).toMatchObject({
+      ...{ restored: 1, same: 0 },
+    });
+    const all = await documentStore.list();
+    expect(all.map(({ title }) => title).sort()).toEqual([
+      ...["sonra", "önce (yedek)"],
+    ]);
   });
 
   it("overwrites nothing", async () => {

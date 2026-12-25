@@ -136,4 +136,38 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
   );
   const opened = await dark();
   check("it is faint then", shut > 80 && opened < shut / 2, [shut, opened]);
+
+  // two chambers: nothing of one gets into the other before both ends open
+  await page.keyboard.press("v");
+  await page.keyboard.press("Control+a");
+  await page.keyboard.press("Delete");
+  await page.locator(".App-toolbar__extra-tools-trigger").tap();
+  await page.getByRole("menuitem", { name: "Simülasyon ekle" }).tap();
+  await page.locator(".mms-sim-dialog .RadioGroup__choice").nth(0).tap();
+  await page
+    .locator(".mms-sim-dialog__samples button")
+    .filter({ hasText: "İki hazne ve kanal" })
+    .tap();
+  const other = page.locator("[data-scene]").first();
+  await other.waitFor();
+  await page.waitForTimeout(1200);
+  await other.getByRole("button", { name: "Oynat" }).tap();
+  await page.waitForTimeout(1500);
+  await shot("chambers-shut");
+  const gates = (await scene()).filter(
+    (el) => !el.isDeleted && el.customData?.gas?.is === "wall",
+  );
+  const seen = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("excalidraw-state")),
+  );
+  for (const { x, y, height } of gates) {
+    await page.touchscreen.tap(
+      (x + seen.scrollX) * seen.zoom.value,
+      (y + height / 2 + seen.scrollY) * seen.zoom.value,
+    );
+    await page.waitForTimeout(200);
+  }
+  await page.waitForTimeout(9000);
+  await shot("chambers-open");
+  check("two chambers have two gates", gates.length === 2, gates.length);
 });

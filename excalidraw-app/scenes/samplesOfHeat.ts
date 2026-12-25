@@ -70,8 +70,8 @@ export const BOILING: Sample = {
       digits: 2,
     }),
     value("T", 180, ["gauge", "celsius"], "Sıcaklık", "°C"),
-    value("melted", 224, ["water", "molten"], "Eriyen", "%"),
-    value("steamed", 268, ["water", "steam"], "Buharlaşan", "%"),
+    value("melted", 224, ["water", "molten"], "Erime oranı", "%"),
+    value("steamed", 268, ["water", "steam"], "Buhar oranı", "%"),
     graph([60, 300, 500, 140], 50, [
       { of: "water", property: "celsius", label: "T", color: "#e03131" },
     ]),
@@ -106,7 +106,7 @@ export const STEAM: Sample = {
     }),
     value("T", 180, ["water", "celsius"], "Su", "°C"),
     value("Tl", 224, ["lid", "celsius"], "Kapak", "°C"),
-    value("left", 268, ["water", "remains"], "Kalan su", "g", 1),
+    value("left", 268, ["water", "remains"], "Kalan su kütlesi", "g", 1),
     value("gone", 312, ["water", "gaveOff"], "Çıkan buhar", "g", 1),
     value("wet", 356, ["lid", "condensed"], "Yoğuşan", "g", 1),
     graph([60, 300, 500, 140], 60, [

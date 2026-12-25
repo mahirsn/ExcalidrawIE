@@ -74,7 +74,7 @@ export const GENERATOR: Sample = {
       ...{ width: 16, height: 16, fill: "#ffffff", thick: 2 },
       physics: { behaves: "hinge", motorSpeed: 8, motorTorque: 1000 },
     },
-    slider("speed", 40, "motor", "motorSpeed", "Dönme hızı", {
+    slider("speed", 40, "motor", "motorSpeed", "Açısal hız", {
       ...{ unit: "rad/s", min: -12, max: 12, step: 0.5, value: 8 },
     }),
     slider("turns", 110, "coil", "turns", "Sarım sayısı", {

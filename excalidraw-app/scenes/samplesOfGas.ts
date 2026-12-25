@@ -45,7 +45,7 @@ export const PISTON: Sample = {
       ...{ height: 300, stroke: "#1971c2", dashed: true },
       gas: { is: "gas", count: 120, radius: 3 },
     },
-    dial("room", [590, 30], "box", "room", "Kabın eni", {
+    dial("room", [590, 30], "box", "room", "Kap genişliği", {
       ...{ unit: "", min: 0.2, max: 1, step: 0.01, value: 1, digits: 2 },
     }),
     dial("sides", [590, 100], "box", "sides", "Çeper (0: yalıtık)", {
@@ -99,5 +99,78 @@ export const DIFFUSION: Sample = {
     value("Tl", [590, 90], "left", "warmth", "Soldaki sıcaklık", "K"),
     value("Tr", [590, 134], "right", "warmth", "Sağdaki sıcaklık", "K"),
     value("Nl", [590, 178], "left", "inside", "Soldaki tanecik", ""),
+  ],
+};
+
+// ---- two chambers and a channel ----
+
+const [HALF, WIDE, HIGH, LEVEL] = [16, 115, 120, 190];
+const chamber = (
+  id: string,
+  middle: number,
+  /** where the channel is: 0 to the right, π to the left */
+  side: number,
+  mass: number,
+  stroke: string,
+): SampleThing => {
+  const gap = Math.asin(HALF / HIGH);
+  const points = Array.from({ length: 49 }, (_, i) => {
+    const at = side + gap + ((2 * Math.PI - 2 * gap) * i) / 48;
+    return [WIDE * Math.cos(at), HIGH * Math.sin(at)] as const;
+  });
+  const [x, y] = points[0];
+  return {
+    ...{ id, type: "line", x: middle + x, y: LEVEL + y, stroke, thick: 4 },
+    points: points.map(([a, b]) => [a - x, b - y]),
+    gas: { is: "chamber", mass, count: 120, radius: 3 },
+  };
+};
+const upright = (id: string, x: number): SampleThing => ({
+  ...{ id, type: "line", x, y: LEVEL - HALF, stroke: "#868e96", thick: 4 },
+  points: [
+    [0, 0],
+    [0, 2 * HALF],
+  ],
+  gas: { is: "wall" },
+});
+const [LEFT, RIGHT] = [150, 430];
+const END = WIDE * Math.cos(Math.asin(HALF / HIGH));
+const name = (id: string, x: number, text: string): SampleThing => ({
+  ...{ id, type: "text", x, y: 36, text, size: 24 },
+});
+
+export const CHAMBERS: Sample = {
+  name: { en: "Two chambers and a channel", tr: "İki hazne ve kanal" },
+  width: 900,
+  height: 400,
+  things: [
+    chamber("hydrogen", LEFT, 0, 2, "#e03131"),
+    chamber("oxygen", RIGHT, Math.PI, 32, "#1971c2"),
+    ...[-HALF, HALF].map(
+      (y): SampleThing => ({
+        ...{ id: `side${y}`, type: "line", x: LEFT + END, y: LEVEL + y },
+        thick: 4,
+        points: [
+          [0, 0],
+          [RIGHT - LEFT - 2 * END, 0],
+        ],
+      }),
+    ),
+    upright("gate1", LEFT + END + 4),
+    upright("gate2", RIGHT - END - 4),
+    name("name1", LEFT - 14, "H₂"),
+    name("name2", RIGHT - 14, "O₂"),
+    {
+      ...{ id: "hint", type: "text", x: 590, y: 40, size: 16 },
+      text: "Kanalın iki ucuna dokun: açılır.",
+      stroke: "#868e96",
+    },
+    value("x1", [590, 80], "hydrogen", "moleFraction", "Sol: H₂ kesri", "%"),
+    value("x2", [590, 124], "oxygen", "moleFraction", "Sağ: O₂ kesri", "%"),
+    value("p1", [590, 180], "hydrogen", "pressure", "Sol basınç", "kPa"),
+    value("p2", [590, 224], "oxygen", "pressure", "Sağ basınç", "kPa"),
+    dial("N1", [590, 280], "hydrogen", "count", "H₂ tanecikleri", {
+      ...{ min: 20, max: 300, step: 10, value: 120 },
+    }),
   ],
 };

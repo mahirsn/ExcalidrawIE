@@ -906,6 +906,44 @@ const GASES = (() => {
       ],
     },
     {
+      ...{ id: "chambers_shut", mechanism: "gas" },
+      title: {
+        en: "Two chambers, a channel open at one end",
+        tr: "İki hazne, tek ucu açık kanal",
+      },
+      formula: "x(O₂) = 1, N = N₀",
+      parts: [
+        airy("first", [0, 0, 200, 200], {
+          ...{ is: "chamber", mass: 2, count: 100, radius: 3 },
+        }),
+        ...[-14, 14].map((y) =>
+          line(`side${y}`, [
+            [200, 100 + y],
+            [280, 100 + y],
+          ]),
+        ),
+        {
+          ...line("second", [
+            [280, 86],
+            [280, 0],
+            [480, 0],
+            [480, 200],
+            [280, 200],
+            [280, 114],
+          ]),
+          customData: {
+            gas: { is: "chamber", mass: 32, count: 100, radius: 3 },
+          },
+        },
+      ],
+      seconds: 6,
+      expect: [
+        says("first", "moleFraction", 6, 100, 1e-6),
+        says("first", "inside", 6, 100, 1e-6),
+        says("second", "moleFraction", 6, 100, 1e-6),
+      ],
+    },
+    {
       ...{ id: "gases_mix", mechanism: "gas" },
       title: { en: "Two gases mix", tr: "İki gaz karışır" },
       formula: "T = (N₁·T₁ + N₂·T₂)/(N₁ + N₂)",
@@ -2215,6 +2253,38 @@ export const EXPERIMENTS: readonly Experiment[] = [
       // 0.24 m of 0.40 m are under: the middle is 0.04 m below the surface
       says("wood", "awayY", 12, -0.04, 0, 0.004),
       says("wood", "buoyancy", 12, 600 * 0.8 * 0.4 * 0.1 * G, 0.01),
+    ],
+  },
+  {
+    id: "floating_where_it_flows",
+    mechanism: "flow",
+    title: {
+      en: "Wood of 600 kg/m³ on water that flows",
+      tr: "Akan suda 600 kg/m³ tahta",
+    },
+    formula: "under = ρ/ρ_fluid, Δm = 0",
+    parts: [
+      line(
+        "tub",
+        [
+          [-150, 0],
+          [-150, 200],
+          [150, 200],
+          [150, 0],
+        ],
+        STAYS,
+      ),
+      thing("rectangle", "water", [-150, 80, 300, 120], {
+        ...{ behaves: "fluid", flows: true, density: 1000 },
+      }),
+      thing("rectangle", "wood", [-30, 40, 60, 40], { density: 600 }),
+    ],
+    seconds: 8,
+    // made of grains of 5 cm: no closer than half of one
+    expect: [
+      says("wood", "under", 8, 0.6, 0.07),
+      says("water", "liquidMass", 8, 3 * 1.2 * 0.1 * 1000, 1e-6),
+      says("water", "liquidLeft", 8, 0, 0),
     ],
   },
   {

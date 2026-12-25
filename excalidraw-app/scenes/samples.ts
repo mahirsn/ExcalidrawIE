@@ -5,10 +5,11 @@
  */
 import { GEARS } from "./sampleOfGears";
 import { CIRCUIT } from "./sampleOfCircuit";
+import { POURING } from "./sampleOfPouring";
 import { STRING } from "./sampleOfString";
 import { THROW } from "./sampleOfThrow";
 import { SLITS } from "./sampleOfWaves";
-import { DIFFUSION, PISTON } from "./samplesOfGas";
+import { CHAMBERS, DIFFUSION, PISTON } from "./samplesOfGas";
 import { BOILING, MIXING, STEAM } from "./samplesOfHeat";
 import { CHARGES, LORENTZ } from "./samplesOfFields";
 import { CRADLE, DENSITY, TORQUE } from "./samplesOfForces";
@@ -179,12 +180,12 @@ export const INCLINE: Sample = {
       ...to("block", "mass"),
     }),
     slider("g", 4, {
-      ...{ kind: "slider", label: "Yerçekimi", unit: "m/s²" },
+      ...{ kind: "slider", label: "Yer çekimi ivmesi", unit: "m/s²" },
       ...{ min: 0, max: 30, step: 0.01, value: 9.81, snaps: [1.62, 9.81] },
       ...to("scene", "gravity"),
     }),
     slider("v0", 5, {
-      ...{ kind: "slider", label: "Başlangıç hızı", unit: "m/s" },
+      ...{ kind: "slider", label: "İlk hız", unit: "m/s" },
       ...{ min: 0, max: 8, step: 0.1, value: 0 },
       ...to("block", "startSpeed"),
     }),
@@ -214,7 +215,7 @@ export const INCLINE: Sample = {
       }),
     ),
     button("trail", 0, {
-      ...{ kind: "toggle", label: "İz bırak", value: false },
+      ...{ kind: "toggle", label: "Yörünge izi", value: false },
       ...to("block", "trail"),
     }),
     ...(
@@ -423,7 +424,7 @@ export const CIRCLE: Sample = {
     }),
     // θ = θ₀ + ωt, added up step by step: another ω goes on from where it is
     numbers("turned", 0, {
-      ...{ kind: "value", label: "Dönülen açı", unit: "rad", digits: 2 },
+      ...{ kind: "value", label: "Açısal konum", unit: "rad", digits: 2 },
       rate: "omega",
     }),
     numbers("theta", 1, {
@@ -635,6 +636,7 @@ export const SCENE_SAMPLES: readonly Sample[] = [
   CRADLE,
   TORQUE,
   DENSITY,
+  POURING,
   ORBITS,
   CIRCLE,
   GEARS,
@@ -651,6 +653,7 @@ export const SCENE_SAMPLES: readonly Sample[] = [
   CHARGES,
   PISTON,
   DIFFUSION,
+  CHAMBERS,
   BOILING,
   STEAM,
   MIXING,

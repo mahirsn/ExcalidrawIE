@@ -54,7 +54,7 @@ export const LORENTZ: Sample = {
     slider("E", [620, 110], "zone", "electricY", "Elektrik alan, yukarı", {
       ...{ unit: "V/m", min: -20, max: 20, step: 1, value: 0 },
     }),
-    slider("v", [620, 180], "grain", "startSpeed", "Başlangıç hızı", {
+    slider("v", [620, 180], "grain", "startSpeed", "İlk hız", {
       ...{ unit: "m/s", min: 0, max: 3, step: 0.1, value: 2, digits: 1 },
     }),
     value("speed", [620, 260], "grain", "speed", "Hızı", "m/s"),

@@ -154,7 +154,7 @@ export const REFRACTION: Sample = {
       ...shows("laser", "turnedBy"),
     }),
     numbers("critical", 1, {
-      ...{ kind: "value", label: "Sınır açısı", unit: "°", digits: 1 },
+      ...{ kind: "value", label: "Kritik açı", unit: "°", digits: 1 },
       // there is none towards the denser side: no number is shown
       formula: "asin(n2 / n1) * 180 / pi",
     }),

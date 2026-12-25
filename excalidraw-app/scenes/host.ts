@@ -22,6 +22,7 @@ import { drawCircuit } from "../circuits/draw";
 import { createFieldDrawer } from "../fields/draw";
 import { drawGas } from "../gas/draw";
 import { drawVessels } from "../vessels/draw";
+import { paintFlow } from "../flow/paint";
 import { drawHeat } from "../heat/draw";
 import { drawSolutions } from "../matter/draw";
 import { AIR } from "../heat/scene";
@@ -715,8 +716,24 @@ export const openHost = (
         ? session.waves?.strings().map(({ id, path }) => [id, path])
         : [],
     );
+    const flow = session.player().motion?.flow;
+    let isFlowPainted = false;
     order.forEach((ids, i) => {
       toView();
+      if (flow?.ids.includes(ids[0])) {
+        // all of them are painted where the first one was drawn
+        if (!isFlowPainted) {
+          isFlowPainted = true;
+          painter.globalAlpha = 1;
+          paintFlow(
+            painter,
+            flow,
+            (id) => session.context.elements.get(id),
+            (color) => (dark ? applyDarkModeFilter(color) : color),
+          );
+        }
+        return;
+      }
       const opacity = session.opacityOf(ids[0]);
       painter.globalAlpha = opacity;
       const rope = ropes.find((part) => part.ids[0] === ids[0]);

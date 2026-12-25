@@ -73,7 +73,7 @@ export const SLITS: Sample = {
       ],
     }),
     control("height", 340, 36, {
-      ...{ kind: "value", label: "Ölçerdeki genlik", digits: 2 },
+      ...{ kind: "value", label: "Ölçüm genliği", digits: 2 },
       bindings: [
         {
           ...{ id: "b1", way: "read" },

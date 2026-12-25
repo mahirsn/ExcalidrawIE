@@ -2,6 +2,21 @@ import type { Sample } from "./samples";
 
 /** What the samples say, for those who don't read Turkish. */
 export const IN_ENGLISH: Readonly<Record<string, string>> = {
+  // chambers
+  "Kanalın iki ucuna dokun: açılır.":
+    "Tap both ends of the channel: they open.",
+  "Sol: H₂ kesri": "Left: H₂",
+  "Sağ: O₂ kesri": "Right: O₂",
+  "Sol basınç": "Left pressure",
+  "Sağ basınç": "Right pressure",
+  "H₂ tanecikleri": "H₂ particles",
+  // pouring
+  "Açısal hız": "Angular velocity",
+  "Cisim yoğunluğu": "Body density",
+  "Kabın eğimi": "Tilt of the cup",
+  "Batma oranı": "Submerged",
+  "Yağın kütlesi": "Mass of the oil",
+  "Dışarı taşan yağ": "Oil spilled out",
   // vessels
   "1. kabın hacmi": "Volume of the 1st",
   "2. kabın hacmi": "Volume of the 2nd",
@@ -23,11 +38,11 @@ export const IN_ENGLISH: Readonly<Record<string, string>> = {
   "Suyun kütlesi": "Mass of the water",
   "Kapağın kütlesi": "Mass of the lid",
   Kapak: "Lid",
-  "Kalan su": "Water that is left",
+  "Kalan su kütlesi": "Remaining water",
   "Çıkan buhar": "Steam that left",
   Yoğuşan: "Condensed",
-  Eriyen: "Molten",
-  Buharlaşan: "Steam",
+  "Erime oranı": "Melted fraction",
+  "Buhar oranı": "Vapour fraction",
   "Sıcaklık (°C) – zaman (s)": "Temperature (°C) – time (s)",
   "Bakırın sıcaklığı": "Copper at the start",
   "Bakırın kütlesi": "Mass of the copper",
@@ -37,7 +52,6 @@ export const IN_ENGLISH: Readonly<Record<string, string>> = {
   Tahta: "Wood",
   Buz: "Ice",
   Sıvı: "Liquid",
-  "Tahtanın batanı": "Wood submerged",
   "Kaldırma kuvveti": "Buoyancy",
   "Sol kütle (1 m)": "Left mass (1 m)",
   "Sağ kütle (2 m)": "Right mass (2 m)",
@@ -47,8 +61,8 @@ export const IN_ENGLISH: Readonly<Record<string, string>> = {
   "Statik sürtünme": "Static friction",
   "Kinetik sürtünme": "Kinetic friction",
   Kütle: "Mass",
-  Yerçekimi: "Gravity",
-  "Başlangıç hızı": "Initial speed",
+  "Yer çekimi ivmesi": "Gravity",
+  "İlk hız": "Initial velocity",
   "Simülasyon hızı": "Playing speed",
   Sürtünme: "Friction",
   "Ağırlık vektörü": "Weight vector",
@@ -58,7 +72,7 @@ export const IN_ENGLISH: Readonly<Record<string, string>> = {
   "Hız vektörü": "Velocity vector",
   "İvme vektörü": "Acceleration vector",
   "Kuvvet bileşenleri": "Force components",
-  "İz bırak": "Leave a trace",
+  "Yörünge izi": "Trajectory",
   Hız: "Speed",
   İvme: "Acceleration",
   "Kinetik E.": "Kinetic E.",
@@ -78,7 +92,7 @@ export const IN_ENGLISH: Readonly<Record<string, string>> = {
   "Yarıçap r": "Radius r",
   "Açısal hız ω": "Angular speed ω",
   "Başlangıç açısı θ₀": "Initial angle θ₀",
-  "Dönülen açı": "Angle turned",
+  "Açısal konum": "Angular position",
   "Merkez, yatay": "Centre, across",
   "Merkez, düşey": "Centre, down",
   "x ve y (m) – zaman (s)": "x and y (m) – time (s)",
@@ -87,7 +101,7 @@ export const IN_ENGLISH: Readonly<Record<string, string>> = {
   // motor and gears
   "Motor hızı": "Motor speed",
   "En büyük tork": "Largest torque",
-  "Büyükte sürtünme": "Friction, large",
+  "Sürtünme torku": "Friction torque",
   "Küçük dişli": "Small gear",
   "Büyük dişli": "Large gear",
   "Motorun torku": "Motor torque",
@@ -105,14 +119,13 @@ export const IN_ENGLISH: Readonly<Record<string, string>> = {
     "Tap the switches\nto open or close them.",
 
   // coils
-  "Dönme hızı": "How fast it turns",
   "Sarım sayısı": "Turns",
   "Bobinin gerilimi (V) – zaman (s)": "Coil voltage (V) – time (s)",
   "Anahtarı aç: mıknatısı\nfrenleyen kalmaz.":
     "Open the switch: nothing\nslows the magnet then.",
 
   // magnets
-  "Mıknatısın gücü": "Magnet strength",
+  "Manyetik moment": "Magnetic moment",
   "Sağ pusulada B": "B on the right",
   "Mıknatısı tutup çevir:\npusulalar ona uyar.":
     "Take the magnet and turn it:\nthe compasses follow.",
@@ -120,10 +133,10 @@ export const IN_ENGLISH: Readonly<Record<string, string>> = {
   "Pusulalarda B": "B around it",
 
   // a throw
-  "Topun yeri ve hızı": "Place and speed of the ball",
+  "Konum ve hız": "Position and velocity",
 
   // gases
-  "Kabın eni": "Width of the box",
+  "Kap genişliği": "Vessel width",
   "Çeper (0: yalıtık)": "Sides (0: insulated)",
   "Tanecik sayısı": "Particles",
   Basınç: "Pressure",
@@ -165,14 +178,14 @@ export const IN_ENGLISH: Readonly<Record<string, string>> = {
     "Drag the yellow sources and the green probe.",
   Frekans: "Frequency",
   Genlik: "Amplitude",
-  "Elin salınımı": "Swing",
-  Sönüm: "Dying away",
-  "Telin hızı": "Speed",
+  "Sürücü genliği": "Drive amplitude",
+  "Sönüm katsayısı": "Damping",
+  "Dalga hızı": "Wave speed",
   "Sağ uç sabit: dalga ters döner.\nFrekansı değiştir, durağan dalgayı bul.":
     "The right end is fixed: waves come back\nupside down. Change the frequency to\nfind a standing wave.",
   "İkinci yarığı kapat": "Close the second slit",
   "Dalga boyu": "Wavelength",
-  "Ölçerdeki genlik": "Amplitude there",
+  "Ölçüm genliği": "Amplitude there",
   "Oynat, sonra yeşil\nölçeri sürükle.": "Play, then drag\nthe green gauge.",
 
   // light
@@ -187,7 +200,7 @@ export const IN_ENGLISH: Readonly<Record<string, string>> = {
   "Üstteki ortam n₁": "Medium above n₁",
   "Alttaki ortam n₂": "Medium below n₂",
   "Sapma açısı": "Deviation",
-  "Sınır açısı": "Critical angle",
+  "Kritik açı": "Critical angle",
   "n₁ > n₂ iken açıyı büyüt:\nışık geri döner.":
     "With n₁ > n₂ raise the angle:\nthe light turns back.",
   "Kırılma indisi n": "Refractive index n",

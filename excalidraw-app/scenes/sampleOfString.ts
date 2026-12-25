@@ -63,15 +63,15 @@ export const STRING: Sample = {
       ...{ min: 0, max: 3, step: 0.05, value: 1, digits: 2 },
     }),
     slider("A", 245, "waveSwing", {
-      ...{ label: "Elin salınımı", unit: "cm" },
+      ...{ label: "Sürücü genliği", unit: "cm" },
       ...{ min: 0, max: 40, step: 1, value: 20, digits: 0 },
     }),
     slider("v", 460, "waveSpeed", {
-      ...{ label: "Telin hızı", unit: "m/s" },
+      ...{ label: "Dalga hızı", unit: "m/s" },
       ...{ min: 1, max: 5, step: 0.1, value: 4, digits: 1 },
     }),
     slider("d", 675, "waveDamping", {
-      ...{ label: "Sönüm", unit: "1/s" },
+      ...{ label: "Sönüm katsayısı", unit: "1/s" },
       ...{ min: 0, max: 2, step: 0.05, value: 0.3, digits: 2 },
     }),
     value("wavelength", 30, "string", "waterWavelength", "Dalga boyu"),

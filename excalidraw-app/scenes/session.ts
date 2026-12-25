@@ -20,6 +20,7 @@ import { createWarmth } from "../heat/scene";
 import { createVessels } from "../vessels/scene";
 import { readWave } from "../waves/model";
 import { createWaves } from "../waves/scene";
+import { METRE } from "../physics/scene";
 import { readRules } from "../physics/rules";
 
 import { DISPLAYS, isRecorder, NUMERIC, onStep, shareOf } from "./controls";
@@ -483,13 +484,41 @@ export const createSession = (
   };
 
   let shone: { key: string; things: Thing[]; light: Light } | null = null;
+  /** Liquids that flow bend light at the surface they have now. */
+  const asItFlows = (seen: readonly ExcalidrawElement[]) => {
+    const flow = player.motion?.flow;
+    if (!flow || !seen.some(({ id }) => flow.ids.includes(id))) {
+      return { elements: seen, key: null };
+    }
+    const now = flow.surfaces();
+    const elements = seen.flatMap((element) => {
+      const of = flow.ids.indexOf(element.id);
+      return of < 0
+        ? [element]
+        : (now.find((one) => one.of === of)?.outlines ?? []).map(
+            (points, i) =>
+              ({
+                ...element,
+                ...{ id: i ? `${element.id}~${i}` : element.id },
+                ...{ type: "line", x: 0, y: 0, angle: 0, roundness: null },
+                points: [...points, points[0]].map(([x, y]) => [
+                  Math.round(x * METRE * 10) / 10,
+                  Math.round(y * METRE * 10) / 10,
+                ]),
+              } as unknown as ExcalidrawElement),
+          );
+    });
+    return { elements, key: player.steps() };
+  };
   /** Reckoned anew only when something it meets isn't where it was. */
   const lightNow = () => {
     if (!optical.length) {
       return null;
     }
     const places = placesNow();
-    const seen = optical.filter(({ id }) => opacityOf(id) > 0);
+    const { elements: seen, key: flowed } = asItFlows(
+      optical.filter(({ id }) => opacityOf(id) > 0),
+    );
     // what is dissolved bends light, too; finer than this nobody sees it
     const strong = new Map(
       solutions
@@ -499,11 +528,12 @@ export const createSession = (
           { index: Math.round(index * 10_000) / 10_000 },
         ]),
     );
-    const key = JSON.stringify(
+    const key = JSON.stringify([
+      flowed,
       seen.map(({ id }) => [
         ...[id, places.get(id), bent.get(id), strong.get(id)],
       ]),
-    );
+    ]);
     if (shone?.key !== key) {
       const all = thingsOfLight(
         seen,
@@ -1212,6 +1242,7 @@ export const createSession = (
           (element) =>
             // water is painted anew each moment, and all in it above that
             !!waves ||
+            !!player.motion?.flow ||
             typeof gases?.shareOf(element.id) === "number" ||
             bound.has(element.id) ||
             animated.has(element.id) ||

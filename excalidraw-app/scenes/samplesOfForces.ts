@@ -117,7 +117,7 @@ export const DENSITY: Sample = {
     slider("rho", [610, 110], "wood", "density", "Tahta", {
       ...{ unit: "kg/m³", min: 100, max: 1500, step: 50, value: 600 },
     }),
-    value("under", [610, 190], "wood", "under", "Tahtanın batanı", {
+    value("under", [610, 190], "wood", "under", "Batma oranı", {
       ...{ digits: 2 },
     }),
     value("lift", [610, 234], "wood", "buoyancy", "Kaldırma kuvveti", {

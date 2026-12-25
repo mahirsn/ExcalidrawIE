@@ -286,9 +286,26 @@ export const CAPABILITIES: readonly Capability[] = [
       properties: ["density", "depth", "resistance", "calming"],
       measurements: ["buoyancy", "under", "densityNow"],
       limitations: [
-        "The surface stays where it is drawn: it doesn't rise when something dips in, and nothing flows or mixes. Lay liquids on top of each other, not over each other: where two overlap, both push.",
+        "The surface stays where it is drawn: it doesn't rise when something dips in, and nothing flows or mixes, unless it has `flows` (see `flow`). Lay liquids on top of each other, not over each other: where two overlap, both push.",
         "Drag is ½·ρ·C·A·v² with C = `resistance`; `calming` is a number for what waves take, no law. The water that moves along with a body (added mass) and pressure at a point are not reckoned.",
         "A body without `density`, `mass` or `weight` is of oak (710 kg/m³) where there is a fluid.",
+      ],
+    },
+  ),
+  there(
+    "flow",
+    { en: "Liquids that flow", tr: "Akan sıvılar" },
+    {
+      elements: [
+        "a liquid (behaves: fluid, or matter in state liquid) with `physics.flows`: true",
+      ],
+      properties: ["density"],
+      measurements: ["liquidMass", "liquidLeft", "buoyancy", "under"],
+      limitations: [
+        "It is held by lines and shapes that stay and by bodies that move, as a cup of glued lines on a hinge. Without walls it runs away; what falls 1 m beyond the drawing is counted as spilled out.",
+        "Up to 1600 grains on a grid (Euler's equations, incompressible, two dimensions times the depth): a surface is as fine as a grain. Surface tension, viscosity, air and the weight of a liquid on its vessel are not reckoned.",
+        "Liquids that are both `polar` by their matter, or both not, mix where they are stirred; others part by their density. A body is held up by what stands beside it, so a hollow thing doesn't float as a boat.",
+        "Heat, dissolving and waves still take the liquid to be where it was drawn.",
       ],
     },
   ),
@@ -458,16 +475,21 @@ export const CAPABILITIES: readonly Capability[] = [
       solver: "molecular_dynamics",
       elements: [
         "a rectangle with `gas` box, and in it: rectangles with `gas` gas (where its particles begin, in its color), upright lines with `gas` wall, rectangles with `gas` meter",
+        "or, without a box, shapes and lines with `gas` chamber: each line is a wall just where it is drawn, and so are all other lines and shapes there. Gas goes through where a line was erased, through a channel of two lines, or past an open wall",
       ],
       properties: [
         ...["count", "temperature", "molecule", "size"],
         ...["room", "sides", "open"],
       ],
-      measurements: ["warmth", "pressure", "idealPressure", "inside"],
+      measurements: [
+        ...["warmth", "pressure", "idealPressure", "inside"],
+        "moleFraction",
+      ],
       interactions: ["tap a wall to open or close it"],
       limitations: [
         "Discs in a plane that bounce without loss: two ways to move, so k·T each, and heat capacity N·k. Pressed together slowly, T·A stays the same, where a gas in space keeps T·V^(2/3).",
         "Pressure is what hits the sides, over the last second: with few particles it jumps by a tenth or more. For kPa the box is taken to be 10 nm deep; 100 units are 10 nm, and a second shows 50 ps.",
+        "Of a chamber the pressure is N·k·T/V of what is within its line, as if its ends were joined, and `moleFraction` is the share of what it was filled with. Species don't react. A chamber cut into two pieces is two chambers. What is filled with a color stays closed when some of it is erased: only a line without a fill is opened by that.",
         "Particles have a size, so the pressure lies above N·k·T/V where they are crowded.",
         "`room` moves the right side, at most 40 units a second. Boxes are upright rectangles; walls go right across. Up to 300 particles a gas and 600 in all.",
         "No gravity on them, nothing holds them together: for melting and boiling see `phase_change`. Bodies don't feel them.",

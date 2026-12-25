@@ -63,7 +63,7 @@ export const COMPASSES: Sample = {
     ...compass("n6", [110, 360]),
     ...compass("n7", [300, 390]),
     ...compass("n8", [490, 360]),
-    strength("Mıknatısın gücü", "magnet", "magnet", {
+    strength("Manyetik moment", "magnet", "magnet", {
       ...{ unit: "A·m²", min: -10_000, max: 10_000, step: 500, value: 5000 },
     }),
     field("Sağ pusulada B", "n5"),

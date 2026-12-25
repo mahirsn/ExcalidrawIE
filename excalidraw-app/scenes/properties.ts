@@ -1014,7 +1014,15 @@ export const PROPERTIES: Property[] = [
     0.4,
     isSurface,
   ),
-  rule("gravity", ["Yerçekimi", "Gravity"], "m/s²", 9.81, isBody, 0.01, 30),
+  rule(
+    "gravity",
+    ["Yer çekimi ivmesi", "Gravitational acceleration"],
+    "m/s²",
+    9.81,
+    isBody,
+    0.01,
+    30,
+  ),
   rule(
     "drag",
     ["Doğrusal sürüklenme katsayısı", "Linear drag coefficient"],
@@ -1647,7 +1655,13 @@ export const PROPERTIES: Property[] = [
 
   // ---- waves on water, in a tank seen from above ----
   watery("waveSpeed", ["Dalga hızı", "Speed of waves"], "m/s", "speed", 0.05),
-  watery("waveDamping", ["Sönüm", "Dying away"], "1/s", "damping", 0.05),
+  watery(
+    "waveDamping",
+    ["Sönüm katsayısı", "Damping coefficient"],
+    "1/s",
+    "damping",
+    0.05,
+  ),
   watery("waveFrequency", ["Frekans", "Frequency"], "Hz", "frequency", 0.1),
   watery("waveAmplitude", ["Genlik", "Amplitude"], "", "amplitude", 0.1),
   watery("waveSwing", ["Salınım", "Swing"], "cm", "swing", 1),
@@ -1795,16 +1809,26 @@ export const PROPERTIES: Property[] = [
     ...(["warmth", "temperature"] as const),
     ["Sıcaklığı", "Temperature it has"],
     "K",
-    ["box", "gas", "meter"],
+    ["box", "gas", "meter", "chamber"],
     1000,
   ),
   warm(
     ...(["pressure", "pressure"] as const),
     ["Basınç", "Pressure"],
     "kPa",
-    ["box"],
+    ["box", "chamber"],
     200,
   ),
+  {
+    ...warm(
+      ...(["moleFraction", "share"] as const),
+      ["Mol kesri", "Mole fraction"],
+      "%",
+      ["chamber"],
+      100,
+    ),
+    read: ({ gases }, own) => 100 * (gases?.read(own)?.share ?? NaN),
+  },
   warm(
     ...(["idealPressure", "ideal"] as const),
     ["N·k·T/V", "N·k·T/V"],
@@ -1816,7 +1840,7 @@ export const PROPERTIES: Property[] = [
     ...(["inside", "count"] as const),
     ["İçindeki tanecik", "Particles in it"],
     "",
-    ["box", "meter"],
+    ["box", "meter", "chamber"],
     300,
   ),
 
@@ -1958,6 +1982,28 @@ export const PROPERTIES: Property[] = [
     ...([0.05, [0, 1]] as const),
     () => 0,
   ),
+  ...(
+    [
+      ["liquidMass", ["Sıvının kütlesi", "Mass of the liquid"], "mass"],
+      ["liquidLeft", ["Dışarı taşan kütle", "Mass spilled out"], "left"],
+    ] as const
+  ).map(
+    ([id, name, key]): Property => ({
+      ...named({
+        ...{ id, name, group: "measure", unit: "kg" },
+        isOf: ({ elements }, own) => {
+          // the scene itself is none of them
+          const element = elements.get(own);
+          return !!element && !!readRules(element).flows;
+        },
+      }),
+      type: "number",
+      ...{ min: 0, max: 1000, step: 0, live: true, controls: SHOWS },
+      usual: () => 0,
+      read: ({ motion }, own) =>
+        motion?.flow?.masses().find((one) => one.id === own)?.[key] ?? 0,
+    }),
+  ),
   solvedOf("concentration", ["Derişim", "Concentration"], "g/100 g", 100),
   solvedOf("solubility", ["Çözünürlük", "Solubility"], "g/100 g", 100),
   solvedOf("dissolved", ["Çözünen kütle", "Dissolved mass"], "kg", 100),
@@ -1985,7 +2031,7 @@ export const PROPERTIES: Property[] = [
   {
     ...named({
       id: "gravity",
-      name: ["Yerçekimi", "Gravity"],
+      name: ["Yer çekimi ivmesi", "Gravitational acceleration"],
       group: "scene",
       unit: "m/s²",
       isOf: isScene,

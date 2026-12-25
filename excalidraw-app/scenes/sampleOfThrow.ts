@@ -30,7 +30,7 @@ export const THROW: Sample = {
       ...{ id: "table", type: "rectangle", x: 620, y: 40 },
       ...{ width: 350, height: 300 },
       control: {
-        ...{ name: "table", kind: "table", label: "Topun yeri ve hızı" },
+        ...{ name: "table", kind: "table", label: "Konum ve hız" },
         ...{ step: 0.1, digits: 2 },
         series: [
           { of: "ball", property: "awayX", label: "x (m)", color: "#1971c2" },
@@ -42,7 +42,7 @@ export const THROW: Sample = {
     {
       ...{ id: "v", type: "rectangle", x: 620, y: 360, width: 350, height: 60 },
       control: {
-        ...{ name: "v", kind: "slider", label: "Başlangıç hızı", unit: "m/s" },
+        ...{ name: "v", kind: "slider", label: "İlk hız", unit: "m/s" },
         ...{ min: 1, max: 8, step: 0.1, value: 8 },
         bindings: [{ id: "b1", to: [{ of: "ball", property: "startSpeed" }] }],
       },

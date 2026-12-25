@@ -61,7 +61,7 @@ export const GEARS: Sample = {
       ...tied("small-axis", "motorTorque"),
     }),
     control("friction", 156, 60, {
-      ...{ kind: "slider", label: "Büyükte sürtünme", unit: "N·m" },
+      ...{ kind: "slider", label: "Sürtünme torku", unit: "N·m" },
       ...{ digits: 1, min: 0, max: 10, step: 0.1, value: 0 },
       ...tied("large-axis", "hingeFriction"),
     }),

@@ -8,7 +8,8 @@ import { z } from "zod";
 
 import { addControlTools } from "./controls.mjs";
 import { createElements, newId } from "./elements.mjs";
-import { mechanismOf, tellCapabilities, validateAll } from "./scene-model.mjs";
+import { proofsOf } from "./proofs.mjs";
+import { mechanismOf, tellCapabilities } from "./scene-model.mjs";
 
 const isRecord = (value) =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -151,9 +152,6 @@ const summary = (note, frame) => {
     ...{ fieldLines, potentials },
   };
 };
-
-/** what the experiments gave: the same each time, so reckoned once */
-const validated = new Map();
 
 const without = (record, ...keys) =>
   Object.fromEntries(
@@ -882,7 +880,7 @@ export const addSceneTools = ({
   );
   tool(
     "get_validation_results",
-    "Experiments with a known outcome (free fall, friction, pendulums, springs, collisions and so on), played by the same engine now: the value of the formula, the measured one, errors, tolerance, and what a step cost (ms). `fine` makes the steps of the engine coarser (0.5) or finer (2): results have to agree. On `device` it runs where the drawing is open; it answers with a testId when that takes longer.",
+    "Experiments with a known outcome (free fall, friction, pendulums, springs, collisions and so on), played by the same engine now: the value of the formula, the measured one, errors, tolerance, and what a step cost (ms). `fine` makes the steps of the engine coarser (0.5) or finer (2): results have to agree. On `device` it runs where the drawing is open; it answers with a testId when that takes longer. On the server `running` says that you have to ask again.",
     {
       mechanism: z.string().optional().describe("only on the server"),
       fine: z.union([z.literal(0.5), z.literal(1), z.literal(2)]).default(1),
@@ -892,14 +890,10 @@ export const addSceneTools = ({
       if (where === "device") {
         return begin(note, "validate", { fine }, 20);
       }
-      // it is the same each time: reckoned once
-      const key = `${fine} ${mechanism ?? ""}`;
       if (mechanism) {
         tellCapabilities(mechanism);
       }
-      const result = validated.get(key) ?? validateAll(fine, mechanism);
-      validated.set(key, result);
-      return json({ ranOn: "server", ...result });
+      return json({ ranOn: "server", ...(await proofsOf(fine, mechanism)) });
     },
     READ,
   );

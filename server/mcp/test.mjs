@@ -693,7 +693,15 @@ test("scenes: made once, asked on a device, and a drawing again", async () => {
     agent("get_engine_capabilities", { mechanism: "warp" }),
     /no mechanism "warp"/,
   );
-  const proofs = await agent("get_validation_results", { fine: 2 });
+  // others are answered while the experiments are played
+  let proofs = { status: "running" };
+  while (proofs.status === "running") {
+    const asked = agent("get_validation_results", { fine: 2 });
+    const start = performance.now();
+    await agent("get_engine_capabilities");
+    assert.ok(performance.now() - start < 3000);
+    proofs = await asked;
+  }
   assert.deepEqual(
     [proofs.ranOn, proofs.passed, proofs.of > 15],
     ["server", proofs.of, true],

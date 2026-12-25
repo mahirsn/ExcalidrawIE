@@ -1,4 +1,4 @@
-import { placeMenu } from "./place";
+import { placeBeside, placeMenu } from "./place";
 
 const box = (left: number, top: number, width: number, height: number) => ({
   left,
@@ -48,5 +48,24 @@ describe("a menu", () => {
     const menu = box(500, -244, 200, 300);
     const { y } = placeMenu(menu, button, SCREEN);
     expect(menu.top + y).toBe(104);
+  });
+});
+
+describe("a menu of a scene", () => {
+  const menu = box(800, 144, 280, 284);
+  const bar = box(930, 100, 150, 40);
+  const at = (scene: ReturnType<typeof box>) => {
+    const place = placeBeside(menu, bar, SCREEN, scene);
+    return place && [menu.left + place.x, menu.top + place.y];
+  };
+
+  it("goes where there is room beside it", () => {
+    expect(at(box(300, 144, 580, 300))).toEqual([888, 144]);
+    expect(at(box(500, 144, 580, 300))).toEqual([800, 452]);
+    expect(at(box(500, 144, 580, 500))).toEqual([212, 144]);
+  });
+
+  it("goes nowhere when the scene fills the screen", () => {
+    expect(at(box(0, 144, 1200, 700))).toBeUndefined();
   });
 });

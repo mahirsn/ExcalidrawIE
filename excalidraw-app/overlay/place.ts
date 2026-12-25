@@ -10,6 +10,49 @@ export type Edges = {
 const GAP = 4;
 
 /**
+ * How far a menu is moved so that it doesn't lie on something, as a scene it
+ * sets: to its right, below it, or to its left. Null where it fits nowhere.
+ */
+export const placeBeside = (
+  menu: Edges,
+  anchor: Edges,
+  free: Edges,
+  thing: Edges,
+) => {
+  const wide = menu.right - menu.left;
+  const high = menu.bottom - menu.top;
+  if (high > free.bottom - free.top) {
+    return null;
+  }
+  const under = Math.max(
+    free.top,
+    Math.min(anchor.bottom + GAP, free.bottom - high),
+  );
+  const level = Math.max(free.left, Math.min(menu.left, free.right - wide));
+  const spots = [
+    { left: thing.right + 2 * GAP, top: under },
+    { left: level, top: Math.max(thing.bottom, anchor.bottom) + 2 * GAP },
+    { left: thing.left - 2 * GAP - wide, top: under },
+  ];
+  const spot = spots.find(
+    ({ left, top }) =>
+      left >= free.left &&
+      left + wide <= free.right &&
+      top + high <= free.bottom &&
+      // never over its own button
+      (left >= anchor.right ||
+        left + wide <= anchor.left ||
+        top >= anchor.bottom),
+  );
+  return (
+    spot && {
+      ...{ x: spot.left - menu.left, y: spot.top - menu.top },
+      maxHeight: free.bottom - spot.top,
+    }
+  );
+};
+
+/**
  * How far a menu below its button is moved, and how high it may be: to the
  * side where it would be cut off, and above the button if there is more room.
  */

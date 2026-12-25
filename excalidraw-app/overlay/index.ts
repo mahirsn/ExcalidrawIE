@@ -5,7 +5,9 @@
  */
 import { useEffect, useLayoutEffect, useRef } from "react";
 
-import { placeMenu } from "./place";
+import { placeBeside, placeMenu } from "./place";
+
+import type { Edges } from "./place";
 
 import type { RefObject } from "react";
 
@@ -132,7 +134,11 @@ export const usePlacing = (
   isOpen: boolean,
   menuRef: RefObject<HTMLElement | null>,
   anchorRef: RefObject<HTMLElement | null>,
+  /** what it would rather not cover, on the screen */
+  clearOf?: () => Edges | null,
 ) => {
+  const thing = useRef(clearOf);
+  thing.current = clearOf;
   useLayoutEffect(() => {
     const menu = menuRef.current;
     const anchor = anchorRef.current;
@@ -144,11 +150,13 @@ export const usePlacing = (
       // as the styles have it
       menu.style.translate = "none";
       menu.style.maxHeight = "none";
-      const { x, y, maxHeight } = placeMenu(
-        menu.getBoundingClientRect(),
-        anchor.getBoundingClientRect(),
-        freeIn(editor),
-      );
+      const own = menu.getBoundingClientRect();
+      const button = anchor.getBoundingClientRect();
+      const free = freeIn(editor);
+      const other = thing.current?.();
+      const { x, y, maxHeight } =
+        (other && placeBeside(own, button, free, other)) ||
+        placeMenu(own, button, free);
       menu.style.translate = `${x}px ${y}px`;
       menu.style.maxHeight = `${maxHeight}px`;
       menu.style.overflowY = "auto";
@@ -172,8 +180,9 @@ export const useMenu = (
   onClose: Close,
   menuRef: RefObject<HTMLElement | null>,
   anchorRef: RefObject<HTMLElement | null>,
+  clearOf?: () => Edges | null,
 ) => {
   useClosing(isOpen, onClose);
   useOutside(isOpen, anchorRef, onClose);
-  usePlacing(isOpen, menuRef, anchorRef);
+  usePlacing(isOpen, menuRef, anchorRef, clearOf);
 };

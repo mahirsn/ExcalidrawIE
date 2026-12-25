@@ -103,7 +103,27 @@ const SceneBar = ({
   const { id, status, definition } = info;
   const bar = useRef<HTMLDivElement>(null);
   const menu = useRef<HTMLDivElement>(null);
-  useMenu(open, () => setOpen(false), menu, bar);
+  useMenu(
+    open,
+    () => setOpen(false),
+    menu,
+    bar,
+    // what is set there is to be seen
+    () => {
+      const frame = api.getSceneElements().find((one) => one.id === id);
+      const { scrollX, scrollY, zoom, offsetLeft, offsetTop } =
+        api.getAppState();
+      if (!frame) {
+        return null;
+      }
+      const left = (frame.x + scrollX) * zoom.value + offsetLeft;
+      const top = (frame.y + scrollY) * zoom.value + offsetTop;
+      return {
+        ...{ left, top, right: left + frame.width * zoom.value },
+        bottom: top + frame.height * zoom.value,
+      };
+    },
+  );
   const button = (
     label: string,
     icon: React.ReactNode,

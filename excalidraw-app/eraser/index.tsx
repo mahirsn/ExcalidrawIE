@@ -97,6 +97,7 @@ const EraserBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
       ))}
       <button
         type="button"
+        className="mms-pens__option"
         title={m.highlighterOnly}
         aria-label={m.highlighterOnly}
         aria-pressed={state.highlighterOnly}
@@ -115,6 +116,7 @@ const EraserBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
             value={state.size}
             onChange={(event) => setState({ size: Number(event.target.value) })}
           />
+          <output>{state.size} px</output>
         </label>
       )}
     </div>,

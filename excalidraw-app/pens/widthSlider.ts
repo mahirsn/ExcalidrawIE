@@ -85,7 +85,7 @@ const createSlider = (onInput: (step: number, isDone: boolean) => void) => {
       if (!held) {
         input.value = String(stepOf(width / medium));
       }
-      const text = (width * times).toFixed(1);
+      const text = `${(width * times).toFixed(1)} px`;
       if (number.textContent !== text) {
         number.textContent = text;
       }

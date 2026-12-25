@@ -110,6 +110,10 @@ export type Rules = {
   behaves?: typeof BEHAVIOURS[number];
   /** false goes through everything */
   collides?: boolean;
+  /** of a fluid: it runs where it can, instead of staying as it is drawn */
+  flows?: boolean;
+  /** of a fluid: 0 or 1, and only those that are alike in this mix */
+  polar?: number;
   /**
    * Where a line is fixed to the page, as shares of its length: 0 is where it
    * was begun, 1 its end. Empty: nowhere.
@@ -131,6 +135,9 @@ export const ownRules = ({
   }
   if (typeof given.collides === "boolean") {
     rules.collides = given.collides;
+  }
+  if (typeof given.flows === "boolean") {
+    rules.flows = given.flows;
   }
   if (Array.isArray(given.fixed)) {
     rules.fixed = given.fixed
@@ -159,6 +166,10 @@ const fromMatter = (element: Pick<ExcalidrawElement, "customData">): Rules => {
   const rules: Rules = {};
   if ((given.state ?? preset.state ?? "solid") !== "solid") {
     rules.behaves = "fluid";
+  }
+  const polar = given.polar ?? preset.polar;
+  if (polar !== undefined) {
+    rules.polar = polar;
   }
   // for heat it weighs as much
   rules.density = given.density ?? preset.density ?? OF_MATTER.density[2];

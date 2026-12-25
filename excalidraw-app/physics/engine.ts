@@ -28,6 +28,8 @@ import {
   storedIn,
 } from "../fields/magnets";
 
+import { createFlow } from "../flow/inScene";
+
 import {
   across,
   cutOut,
@@ -44,6 +46,7 @@ import { METRE, partsOf, reach as reachIn } from "./scene";
 
 import type { LiveCoil } from "../fields/coil";
 import type { Magnets, Pole, Wire } from "../fields/magnets";
+import type { FlowPlay } from "../flow/inScene";
 import type { Point } from "./fluid";
 import type { Rope, Spot, Stops } from "./rope";
 import type { Rules } from "./rules";
@@ -62,6 +65,8 @@ const LONGEST = 0.05;
 export const STIFFNESS = 20;
 /** of a motor nobody said more about, in N·m */
 const TORQUE = 100;
+/** s in which liquids that run go on */
+const FLOWS = 1 / 120;
 const NO_MAGNETS: Magnets = { poles: [], wires: [] };
 /** points of the ground lie farther apart than this, in metres */
 const APART = 0.06;
@@ -213,6 +218,8 @@ export type Motion = {
   gaps(): number;
   /** Takes a body out of what happens: it stays where it is, for good. */
   stop(id: string): void;
+  /** the liquids that run where they can */
+  readonly flow: FlowPlay | null;
   /** Nothing in it has become infinite or no number. */
   sound(): boolean;
   /** Takes what is there, or within `miss` of it, and tells which body. */
@@ -752,7 +759,9 @@ export const createMotion = (scene: Scene, fine = 1): Motion => {
 
   // ---- fluids ----
 
-  const fluids = (scene.fluids ?? []).map(({ id, points, rules }) => {
+  const running = (scene.fluids ?? []).filter(({ rules }) => rules.flows);
+  const standing = (scene.fluids ?? []).filter(({ rules }) => !rules.flows);
+  const fluids = standing.map(({ id, points, rules }) => {
     const outline = points.map(([x, y]): Point => [x / METRE, y / METRE]);
     const [xs, ys] = [0, 1].map((i) => outline.map((point) => point[i]));
     return {
@@ -780,6 +789,35 @@ export const createMotion = (scene: Scene, fine = 1): Motion => {
   const reach = outlines.map((all) =>
     Math.max(...all.flat().map(([x, y]) => Math.hypot(x, y))),
   );
+  const densityOf = ({ density = DENSITY.water }: Rules) => density;
+  const lightest = Math.min(...running.map(({ rules }) => densityOf(rules)));
+  const metres = (points: readonly XY[]) =>
+    points.map(([x, y]): Point => [x / METRE, y / METRE]);
+  const flow = running.length
+    ? createFlow(
+        running.map(({ id, points, rules }) => ({
+          ...{ id, outline: metres(points), density: densityOf(rules) },
+          // oils are lighter than what salts dissolve in
+          polar: rules.polar ?? (densityOf(rules) < 970 ? 0 : 1),
+        })),
+        {
+          grounds: scene.grounds
+            .filter(({ rules }) => rules.collides !== false)
+            .map(({ points, closed }) => ({ points: metres(points), closed })),
+          bodies: outlines.map((all, i) => ({
+            outlines: scene.bodies[i].rules.collides === false ? [] : all,
+            pose: () => {
+              const { x, y } = now.made[i].getPosition();
+              const angle = now.made[i].getAngle();
+              return { x, y, cos: Math.cos(angle), sin: Math.sin(angle) };
+            },
+          })),
+          depth: running[0].rules.depth ?? DEPTH,
+        },
+      )
+    : null;
+  /** s since it went on last */
+  let waited = 0;
   /** by the fluids, over the last tick, and what is under just now */
   let lifted = scene.bodies.map(() => ({ up: new Vec2(), under: 0 }));
   /** What the fluids do to a body in one step. */
@@ -787,16 +825,21 @@ export const createMotion = (scene: Scene, fine = 1): Motion => {
     const { x, y } = body.getPosition();
     lifted[i].under = 0;
     let outline: Point[][] | null = null;
-    const floatPart = (wet: readonly Point[], k: number) => {
+    const floatPart = (
+      wet: readonly Point[],
+      {
+        density = DENSITY.water,
+        resistance = RESISTANCE,
+        calming = CALMING,
+      }: Rules,
+      /** m/s that the liquid itself goes there, and how much of it is there */
+      [flowX, flowY]: XY = [0, 0],
+      full = 1,
+    ) => {
       const part = middleOf(wet);
       if (!part.area) {
         return;
       }
-      const {
-        density = DENSITY.water,
-        resistance = RESISTANCE,
-        calming = CALMING,
-      } = liquid[k];
       const { depth = DEPTH } = now.rulesAt(i);
       const moved = density * part.area * depth;
       const middle = new Vec2(part.middle[0], part.middle[1]);
@@ -804,11 +847,14 @@ export const createMotion = (scene: Scene, fine = 1): Motion => {
       const up = Vec2.mul(-moved, down);
       body.applyForce(up, middle);
       lifted[i].up.add(Vec2.mul(step, up));
-      lifted[i].under += part.area / areas[i];
+      lifted[i].under += (full * part.area) / areas[i];
       // what slows takes no more of the speed than there is, however light it
       // is: as if reckoned with the speed at the end of the step
       const mass = body.getMass();
-      const speed = body.getLinearVelocityFromWorldPoint(middle);
+      const speed = Vec2.sub(
+        body.getLinearVelocityFromWorldPoint(middle),
+        new Vec2(flowX, flowY),
+      );
       const fast = speed.length();
       const holds =
         0.5 *
@@ -832,15 +878,7 @@ export const createMotion = (scene: Scene, fine = 1): Motion => {
         );
       }
     };
-    fluids.forEach(({ outline: area, box, isDented }, k) => {
-      if (
-        x + reach[i] < box[0] ||
-        y + reach[i] < box[1] ||
-        x - reach[i] > box[2] ||
-        y - reach[i] > box[3]
-      ) {
-        return;
-      }
+    const outlineNow = () => {
       if (!outline) {
         const [cos, sin] = [
           Math.cos(body.getAngle()),
@@ -855,9 +893,43 @@ export const createMotion = (scene: Scene, fine = 1): Motion => {
           ),
         );
       }
-      outline.forEach((points) =>
+      return outline;
+    };
+    flow?.besides(i).forEach(({ top, bottom, density, speed }) => {
+      const [left, right] = [x - reach[i] - 1, x + reach[i] + 1];
+      const band: Point[] = [
+        ...([
+          [left, top],
+          [right, top],
+          [right, bottom],
+          [left, bottom],
+        ] as const),
+      ];
+      const { resistance, calming } = running[0].rules;
+      outlineNow().forEach((points) =>
+        floatPart(
+          cutOut(points, band),
+          { density, resistance, calming },
+          speed,
+          Math.min(1, density / lightest),
+        ),
+      );
+    });
+    fluids.forEach(({ outline: area, box, isDented }, k) => {
+      if (
+        x + reach[i] < box[0] ||
+        y + reach[i] < box[1] ||
+        x - reach[i] > box[2] ||
+        y - reach[i] > box[3]
+      ) {
+        return;
+      }
+      outlineNow().forEach((points) =>
         // what cuts must have no dents: a body never has any
-        floatPart(isDented ? cutOut(area, points) : cutOut(points, area), k),
+        floatPart(
+          isDented ? cutOut(area, points) : cutOut(points, area),
+          liquid[k],
+        ),
       );
     });
   };
@@ -1041,7 +1113,7 @@ export const createMotion = (scene: Scene, fine = 1): Motion => {
         }
       });
     }
-    if (fluids.length) {
+    if (fluids.length || flow) {
       now.made.forEach((body, i) => body.isActive() && float(body, i));
     }
     let isFast = scene.bodies.length <= MANY;
@@ -1076,6 +1148,13 @@ export const createMotion = (scene: Scene, fine = 1): Motion => {
     now.ropes.forEach((rope, link) =>
       rope.step(step, link.rules.gravity ?? pull()),
     );
+    waited += step;
+    if (flow && waited > FLOWS - 1e-9) {
+      const down = now.world.getGravity();
+      const most = now.made[0]?.getGravityScale() ?? 1;
+      flow.tick(waited, [down.x * most, down.y * most]);
+      waited = 0;
+    }
   };
 
   const release = () => {
@@ -1450,7 +1529,9 @@ export const createMotion = (scene: Scene, fine = 1): Motion => {
       body?.setAngularVelocity(0);
       body?.setActive(false);
     },
+    flow,
     sound: () =>
+      (flow?.sound() ?? true) &&
       now.made.every((body) => {
         const { x, y } = body.getPosition();
         return (
@@ -1503,6 +1584,8 @@ export const createMotion = (scene: Scene, fine = 1): Motion => {
       ticked = 0;
       gained = scene.bodies.map(() => new Vec2());
       liquid = fluids.map(({ rules }) => ({ ...rules }));
+      flow?.reset();
+      waited = 0;
       set = zones.map(({ rules }) => ({ ...rules }));
       lifted = scene.bodies.map(() => ({ up: new Vec2(), under: 0 }));
     },

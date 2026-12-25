@@ -84,14 +84,28 @@ const PhysicsBar = ({ api }: { api: ExcalidrawImperativeAPI }) => {
     loading.current = true;
     try {
       const { createMotion } = await import("./engine");
-      const next = await openStage(api, container, scene, createMotion(scene), {
-        onEnd: close,
-        onPull: () => setPlaying(true),
-        onPick: (id) => {
-          setPicked(id);
-          setGravity(false);
+      // only a scene has a place for liquids that run
+      const standing = {
+        ...scene,
+        fluids: scene.fluids?.map((one) => ({
+          ...one,
+          rules: { ...one.rules, flows: false },
+        })),
+      };
+      const next = await openStage(
+        api,
+        container,
+        scene,
+        createMotion(standing),
+        {
+          onEnd: close,
+          onPull: () => setPlaying(true),
+          onPick: (id) => {
+            setPicked(id);
+            setGravity(false);
+          },
         },
-      });
+      );
       if (gone.current) {
         next.close();
         return null;

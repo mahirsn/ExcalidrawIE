@@ -53,6 +53,7 @@ export const drawSolutions = (
       if (area <= 0) {
         continue;
       }
+      const ground = floor;
       const drop = falling.find((one) => one.id === id);
       // it lies as wide as four times its height, unless the walls are nearer
       const wide = Math.min(
@@ -70,11 +71,11 @@ export const drawSolutions = (
         const top = Array.from({ length: steps + 1 }, (_, i): XY => {
           const u = (2 * i) / steps - 1;
           const px = middle + (u * wide) / 2;
-          return [px, bottomAt(px) - floor - high * lies * (1 - u * u)];
+          return [px, bottomAt(px) - ground - high * lies * (1 - u * u)];
         });
         for (let i = 0; i < steps; i++) {
           const [a, b] = [top[i], top[i + 1]];
-          const base = bottomAt(a[0]) - floor;
+          const base = bottomAt(a[0]) - ground;
           const up = Math.max(1, base - Math.min(a[1], b[1]));
           shapes.push({
             ...{ kind: "box", x: a[0], y: base - up },
@@ -92,7 +93,7 @@ export const drawSolutions = (
         const u = (2 * (spread - middle)) / wide;
         const rest: XY = [
           spread,
-          bottomAt(spread) - floor - high * lies * (1 - u * u) * b - 1,
+          bottomAt(spread) - ground - high * lies * (1 - u * u) * b - 1,
         ];
         const turn = time * (1 + 2 * b) * (0.5 + speed) + 6.28 * a;
         const stirred: XY = [

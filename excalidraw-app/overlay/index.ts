@@ -5,9 +5,9 @@
  */
 import { useEffect, useLayoutEffect, useRef } from "react";
 
-import type { RefObject } from "react";
-
 import { placeMenu } from "./place";
+
+import type { RefObject } from "react";
 
 type Close = () => void;
 

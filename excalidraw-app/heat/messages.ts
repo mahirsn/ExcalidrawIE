@@ -16,7 +16,11 @@ const en = {
   warmth: "At the start",
   watts: "Gives",
   weight: "Mass",
+  works: "Heater",
+  on: "On",
   off: "Off",
+  heats: "It heats",
+  nobody: "Nothing: it has to touch a body",
   conducts: "Conducts",
   make: "Make a scene",
 };
@@ -37,7 +41,11 @@ const tr: HeatMessages = {
   warmth: "Başta",
   watts: "Gücü",
   weight: "Kütlesi",
+  works: "Isıtıcı",
+  on: "Açık",
   off: "Kapalı",
+  heats: "Isıttığı",
+  nobody: "Hiçbiri: bir cisme değmeli",
   conducts: "İletimi",
   make: "Sahne yap",
 };

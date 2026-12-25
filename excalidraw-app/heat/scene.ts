@@ -64,6 +64,26 @@ const isOn = ([left, top, right, bottom]: Box, [x, y]: XY) =>
   y >= top - NEAR &&
   y <= bottom + NEAR;
 
+/** What a heater touches, each with its share of the heat. */
+export const heatedBy = (heater: Box, bodies: readonly Box[]): number[] => {
+  const along = bodies.map((body) => touching(heater, body));
+  const all = along.reduce((sum, one) => sum + one, 0);
+  return along.map((one) => (all ? one / all : 0));
+};
+/** Of drawn things at rest: the bodies that a heater heats. */
+export const targetsOf = (
+  heater: ExcalidrawElement,
+  things: readonly ExcalidrawElement[],
+) => {
+  const bodies = things
+    .filter((element) => readHeat(element)?.is === "body")
+    .slice(0, MOST);
+  const shares = heatedBy(boxOf(heater), bodies.map(boxOf));
+  return bodies.flatMap((element, i) =>
+    shares[i] ? [{ element, share: shares[i] }] : [],
+  );
+};
+
 export const createWarmth = (
   things: readonly ExcalidrawElement[],
   setOf: (id: string) => Setting | undefined,
@@ -154,16 +174,18 @@ export const createWarmth = (
   const wattsNow = () => {
     const watts = new Map<string, number>();
     for (const heater of parts) {
-      if (heater.heat.is !== "heater") {
+      if (heater.heat.is !== "heater" || now(heater, "on") < 0.5) {
         continue;
       }
       const box = boxNow(heater.id);
-      const shares = bodies.map(({ id }) => touching(box, boxNow(id)));
-      const all = shares.reduce((sum, one) => sum + one, 0);
+      const shares = heatedBy(
+        box,
+        bodies.map(({ id }) => boxNow(id)),
+      );
       shares.forEach((share, i) => {
         if (share) {
           const { id } = bodies[i];
-          const own = (now(heater, "watts") * share) / all;
+          const own = now(heater, "watts") * share;
           watts.set(id, (watts.get(id) ?? 0) + own);
         }
       });

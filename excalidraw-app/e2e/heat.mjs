@@ -30,6 +30,12 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
   await choose("Isıtıcı");
   await choose("2000 W");
   await shot("heat-panel");
+  check(
+    "it says what it heats",
+    /Isıttığı\s+Su \(2000 W\)/.test(await panel.innerText()),
+  );
+  await choose("Kapalı");
+  await choose("Açık");
   const kinds = (await scene())
     .filter((el) => !el.isDeleted)
     .map((el) => el.customData?.heat);

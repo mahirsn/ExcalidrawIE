@@ -25,13 +25,15 @@ export const LIMITS = {
   loses: [0, 1000, 0],
   /** of a heater: W; below 0 it cools */
   watts: [-100000, 100000, 1000],
+  /** of a heater: 0 is off */
+  on: [0, 1, 1],
   /** of a rod: W/K between its ends */
   conducts: [0, 10000, 50],
 } as const;
 export type Amount = keyof typeof LIMITS;
 export const AMOUNTS: Record<Role, readonly Amount[]> = {
   body: ["weight", "warmth", "loses"],
-  heater: ["watts"],
+  heater: ["watts", "on"],
   rod: ["conducts"],
   thermometer: [],
 };

@@ -219,10 +219,11 @@ export const createSolutions = (
     }
   };
   const stir = (seconds: number) => {
+    const then = places;
     const now = new Map(movers.map((one) => [one.id, whereNow(one)]));
     for (const { element } of pools) {
       const fastest = movers.reduce((most, { id }) => {
-        const [at, before] = [now.get(id)!, places.get(id)];
+        const [at, before] = [now.get(id)!, then.get(id)];
         return before && isIn(element, at)
           ? Math.max(
               most,
@@ -311,12 +312,13 @@ export const createSolutions = (
       time += seconds;
       pour();
       stir(seconds);
+      const now = parts;
       for (const pool of pools) {
         const { id } = pool.element;
         const solvent = solventOf(pool);
         for (const kind of kindsIn(id)) {
           const heaps = kind.map((solute) => {
-            const part = parts.get(solute.element.id)!;
+            const part = now.get(solute.element.id)!;
             const { dissolved, grains, given: poured } = part;
             return {
               part,

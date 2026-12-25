@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 
 import { readHeat } from "./model";
-import { AIR, TOUCH, createWarmth, touching } from "./scene";
+import { AIR, TOUCH, createWarmth, targetsOf, touching } from "./scene";
 
 const box = (
   id: string,
@@ -120,5 +120,36 @@ describe("warm things that were drawn", () => {
     expect(Math.abs(warmth.read("a")!.temperature - want)).toBeLessThan(0.01);
     warmth.tick(1 / 120, 1);
     expect(warmth.read("a")!.temperature).toBeGreaterThan(392);
+  });
+});
+
+describe("a heater", () => {
+  const heater = (more: object = {}) =>
+    box("h", [0, 100, 300, 20], { is: "heater", watts: 900, ...more });
+  const things = [
+    box("a", [0, 0, 100, 100], cold),
+    box("b", [100, 50, 200, 50], cold),
+    box("far", [900, 0, 100, 100], cold),
+  ];
+
+  it("tells whom it heats, and by which share", () => {
+    const told = targetsOf(heater(), [...things, heater()]);
+    expect(told.map(({ element, share }) => [element.id, share])).toEqual([
+      ["a", expect.closeTo(1 / 3, 6)],
+      ["b", expect.closeTo(2 / 3, 6)],
+    ]);
+    const [far] = things.slice(2);
+    expect(targetsOf(heater(), [far])).toEqual([]);
+  });
+
+  it("gives nothing when it is off, and still knows its watts", () => {
+    // 900 W for 2 s on 1 kg of copper
+    const warmth = play([things[0], heater()], 2);
+    expect(warmth.read("a")!.temperature - 293.15).toBeCloseTo(1800 / 385, 1);
+    const off = play([things[0], heater({ on: 0 })], 2);
+    expect(off.read("a")!.temperature).toBeCloseTo(293.15, 9);
+    expect(readHeat(heater({ on: 0 }))).toEqual({
+      ...{ is: "heater", watts: 900, on: 0 },
+    });
   });
 });

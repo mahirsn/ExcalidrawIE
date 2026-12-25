@@ -178,6 +178,12 @@ const physics = z
       "makes a circle a gear: two that touch, each on a hinge to the page, turn each other by their numbers of teeth",
     ),
     collides: z.boolean().optional().describe("false goes through everything"),
+    flows: z
+      .boolean()
+      .optional()
+      .describe(
+        "of a liquid: true, it runs where it can and needs walls that hold it; else it stays as it is drawn",
+      ),
     fixed: z
       .array(z.number().min(0).max(1))
       .max(8)
@@ -290,11 +296,11 @@ const wave = z
 const gas = z
   .object({
     is: z
-      .enum(["box", "gas", "wall", "meter"])
+      .enum(["box", "gas", "wall", "meter", "chamber"])
       .describe(
-        "box: a rectangle that holds it all. Drawn inside it: gas (a rectangle where its particles begin, in the color of its fill or stroke), wall (an upright line right across the box; a tap opens it), meter (a rectangle that tells temperature and number of what is in it)",
+        "box: a rectangle that holds it all. Drawn inside it: gas (a rectangle where its particles begin, in the color of its fill or stroke), wall (an upright line right across the box; a tap opens it), meter (a rectangle that tells temperature and number of what is in it). chamber: without a box, any shape or bent line that is filled with a gas and holds it; every line there is a wall where it is drawn, and gas goes through where there is none",
       ),
-    count: between(1, 300, "of a gas: particles, 80 by default"),
+    count: between(1, 300, "of a gas or chamber: particles, 80 by default"),
     temperature: between(1, 3000, "of a gas: K at the start, 300 by default"),
     mass: between(1, 200, "of a gas: u, 28 by default (nitrogen); helium 4"),
     radius: between(1, 20, "of a gas: units, 4 by default"),

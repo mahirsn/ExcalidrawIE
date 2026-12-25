@@ -487,11 +487,14 @@ export const addSceneTools = ({
       NUMBERS,
     ).join(", ")} (numbers, SI units; weight is kg/m²), behaves (${BEHAVES.join(
       ", ",
-    )}) or collides (true or false). gravity without elementId is set for all that moves. A scene that plays goes back to its start.`,
+    )}) collides or flows (true or false). gravity without elementId is set for all that moves. A scene that plays goes back to its start.`,
     {
       sceneId,
       elementId: z.string().optional(),
-      parameter: z.enum([...Object.keys(NUMBERS), "behaves", "collides"]),
+      parameter: z.enum([
+        ...Object.keys(NUMBERS),
+        ...["behaves", "collides", "flows"],
+      ]),
       value: z.union([z.number(), z.boolean(), z.string()]).nullable(),
       ifRevision,
       idempotencyKey,

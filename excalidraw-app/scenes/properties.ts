@@ -6,13 +6,15 @@
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 
 import { imagesIn, leavesAt, receivedBy, turnedBy } from "../optics/measure";
+import { areaOf, readMatter } from "../matter/model";
+import { LIMITS as SOLUTE_LIMITS, solutesOf } from "../matter/solutions";
 import {
   AMOUNTS,
   amountOf,
   LIMITS as LIGHT_LIMITS,
   readOptics,
 } from "../optics/model";
-import { LIMITS, readRules } from "../physics/rules";
+import { DEPTH, LIMITS, ownRules, readRules } from "../physics/rules";
 import {
   amountOf as circuitAmountOf,
   AMOUNTS as CIRCUIT_AMOUNTS,
@@ -31,6 +33,12 @@ import {
   LIMITS as HEAT_LIMITS,
   readHeat,
 } from "../heat/model";
+import {
+  AMOUNTS as VESSEL_AMOUNTS,
+  LIMITS as VESSEL_LIMITS,
+  readVessel,
+  volumeOf,
+} from "../vessels/model";
 import {
   AMOUNTS as WAVE_AMOUNTS,
   LIMITS as WAVE_LIMITS,
@@ -54,6 +62,13 @@ import type { GasPlay, Reading as Warm } from "../gas/scene";
 import type { State as Heated } from "../heat/heat";
 import type { Amount as HeatAmount } from "../heat/model";
 import type { HeatPlay } from "../heat/scene";
+import type {
+  Amount as SoluteAmount,
+  SolutionPlay,
+  Solved,
+} from "../matter/solutions";
+import type { Amount as VesselAmount } from "../vessels/model";
+import type { Reading as Filled, VesselPlay } from "../vessels/scene";
 import type { Amount as WaveAmount, Role as WaveRole } from "../waves/model";
 import type { Waves } from "../waves/scene";
 import type { LiveRule, Motion, Pinned, Reading } from "../physics/engine";
@@ -117,7 +132,13 @@ export type Context = {
     string,
     Partial<
       Record<
-        Amount | WaveAmount | CircuitAmount | GasAmount | HeatAmount,
+        | Amount
+        | WaveAmount
+        | CircuitAmount
+        | GasAmount
+        | HeatAmount
+        | SoluteAmount
+        | VesselAmount,
         number
       >
     >
@@ -126,7 +147,9 @@ export type Context = {
   readonly waves: Waves | null;
   readonly circuit: CircuitPlay | null;
   readonly gases: GasPlay | null;
+  readonly vessels: VesselPlay | null;
   readonly warmth: HeatPlay | null;
+  readonly solutions: SolutionPlay | null;
   act(action: Action): void;
   controlValue(id: string, axis?: "x" | "y"): Value;
   setControl(id: string, value: Value): void;
@@ -503,6 +526,65 @@ const warm = (
   read: ({ gases }, own) => gases?.read(own)?.[key] ?? NaN,
 });
 
+/** A vessel, whether somebody said so or a pipe ends at it, or a pipe. */
+const vesselOf = ({ vessels, elements }: Context, id: string) => {
+  const element = elements.get(id);
+  const part = element && vessels ? readVessel(element) : null;
+  return part ?? (vessels?.read(id) ? { is: "vessel" as const } : null);
+};
+const filling = (
+  id: string,
+  name: Name,
+  unit: string,
+  key: Exclude<VesselAmount, "open">,
+  step: number,
+  [min, max]: readonly [number, number],
+): Property => ({
+  ...named({
+    ...{ id, name, group: "physics", unit },
+    isOf: (context, own) => {
+      const part = vesselOf(context, own);
+      return !!part && VESSEL_AMOUNTS[part.is].includes(key);
+    },
+  }),
+  type: "number",
+  ...{ min, max, step, live: true, controls: DIALS },
+  usual: (context, own) => {
+    const part = vesselOf(context, own)!;
+    const said = (part as Partial<Record<VesselAmount, number>>)[key];
+    const element = context.elements.get(own)!;
+    return (
+      said ??
+      (key === "volume" && part.is === "vessel"
+        ? volumeOf(element)
+        : VESSEL_LIMITS[key][2])
+    );
+  },
+  write: ({ bent }, own, value) => {
+    const [least, most] = VESSEL_LIMITS[key];
+    bent.set(own, {
+      ...bent.get(own),
+      [key]: Math.min(most, Math.max(least, numberOf(value))),
+    });
+  },
+});
+const filled = (
+  id: string,
+  key: keyof Filled,
+  name: Name,
+  unit: string,
+  max: number,
+): Property => ({
+  ...named({
+    ...{ id, name, group: "measure", unit },
+    isOf: (context, own) => vesselOf(context, own)?.is === "vessel",
+  }),
+  type: "number",
+  ...{ min: 0, max, step: 0, live: true, controls: SHOWS },
+  usual: () => 0,
+  read: ({ vessels }, own) => vessels?.read(own)?.[key] ?? NaN,
+});
+
 const heatOf = ({ elements }: Context, id: string) => {
   const element = elements.get(id);
   return element ? readHeat(element) : null;
@@ -556,6 +638,55 @@ const warmthOf = (
     const state = warmth?.read(own);
     return state ? of(state) : NaN;
   },
+});
+
+const isLiquid = (context: Context, id: string) => {
+  const element = context.elements.get(id);
+  return (
+    !!context.solutions && !!element && readMatter(element)?.state === "liquid"
+  );
+};
+const isSolute = ({ solutions, elements }: Context, id: string) =>
+  !!solutions && solutesOf([...elements.values()]).some((one) => one.id === id);
+/** What dissolves, and the liquid it is in. */
+const dissolving = (
+  id: string,
+  name: Name,
+  unit: string,
+  key: SoluteAmount,
+  step: number,
+  [min, max]: readonly [number, number],
+  usual: (element: ExcalidrawElement) => number,
+): Property => ({
+  ...named({
+    ...{ id, name, group: "physics", unit },
+    isOf: key === "stirring" ? isLiquid : isSolute,
+  }),
+  type: "number",
+  ...{ min, max, step, live: true, controls: DIALS },
+  usual: ({ elements }, own) => usual(elements.get(own)!),
+  write: ({ bent }, own, value) => {
+    const [least, most] = SOLUTE_LIMITS[key];
+    bent.set(own, {
+      ...bent.get(own),
+      [key]: Math.min(most, Math.max(least, numberOf(value))),
+    });
+  },
+});
+const solvedOf = (
+  key: keyof Solved,
+  name: Name,
+  unit: string,
+  max: number,
+): Property => ({
+  ...named({
+    ...{ id: key, name, group: "measure", unit },
+    isOf: (context, own) => isLiquid(context, own) || isSolute(context, own),
+  }),
+  type: "number",
+  ...{ min: 0, max, step: 0, live: true, controls: SHOWS },
+  usual: () => 0,
+  read: ({ solutions }, own) => solutions?.read(own)?.[key] ?? 0,
 });
 
 const flowing = (
@@ -1411,6 +1542,21 @@ export const PROPERTIES: Property[] = [
     "reflects",
     0.01,
   ),
+  optical("passes", ["Geçirdiği pay", "Share let through"], "", "passes", 0.01),
+  {
+    ...named({
+      ...{ id: "shining", name: ["Işık açık", "Light on"] },
+      ...{ group: "physics", unit: "" },
+      isOf: (context, own) => roleOf(context, own) === "source",
+    }),
+    type: "boolean",
+    ...{ min: 0, max: 1, step: 1, live: true, controls: SWITCHES },
+    usual: ({ elements }, own) =>
+      amountOf(readOptics(elements.get(own)!)!, "on") >= 0.5,
+    write: ({ bent }, own, value) => {
+      bent.set(own, { ...bent.get(own), on: numberOf(value) ? 1 : 0 });
+    },
+  },
   lightAt(
     "objectDistance",
     ["Cismin uzaklığı", "Distance of the object"],
@@ -1681,6 +1827,62 @@ export const PROPERTIES: Property[] = [
     [0, 1000],
     ({ energy }) => energy / 1000,
   ),
+
+  // ---- vessels and pipes ----
+  filling("volume", ["Hacim", "Volume"], "l", "volume", 0.1, [0, 1000]),
+  filling(
+    ...(["fill", ["Doldurulan basınç", "Filled to"], "kPa"] as const),
+    ...(["pressure", 1, [0, 1000]] as const),
+  ),
+  filling(
+    ...(["vesselTemperature", ["Sıcaklığı", "Kept at"], "K"] as const),
+    ...(["temperature", 1, [100, 1000]] as const),
+  ),
+  filling(
+    ...(["takes", ["Eşitlenme süresi", "Evens out in"], "s"] as const),
+    ...(["takes", 0.1, [0.1, 20]] as const),
+  ),
+  {
+    ...named({
+      ...{ id: "valve", name: ["Vana açık", "Valve open"] },
+      ...{ group: "physics", unit: "" },
+      isOf: (context, id) => vesselOf(context, id)?.is === "pipe",
+    }),
+    type: "boolean",
+    ...{ min: 0, max: 1, step: 1, live: true, controls: SWITCHES },
+    usual: ({ elements }, id) =>
+      (readVessel(elements.get(id)!)?.open ?? 0) >= 0.5,
+    read: ({ vessels }, id) => !!vessels?.isOpen(id),
+    write: ({ bent }, id, value) => {
+      bent.set(id, { ...bent.get(id), open: numberOf(value) ? 1 : 0 });
+    },
+  },
+  filled("vesselPressure", "pressure", ["Basınç", "Pressure"], "kPa", 200),
+  filled("moles", "moles", ["Madde miktarı", "Amount"], "mol", 10),
+
+  // ---- what dissolves ----
+  dissolving(
+    ...(["dose", ["Miktarı", "How much of it"], "kg", "dose"] as const),
+    ...([0.01, [0, 100]] as const),
+    (element) => {
+      const { mass, depth = DEPTH } = ownRules(element);
+      return mass ?? areaOf(element) * depth * readMatter(element)!.density;
+    },
+  ),
+  dissolving(
+    ...(["grain", ["Tane boyu", "Size of a grain"], "mm", "grain"] as const),
+    ...([0.05, [0.05, 5]] as const),
+    (element) => readMatter(element)!.grain,
+  ),
+  dissolving(
+    ...(["stirring", ["Karıştırma", "Stirring"], "m/s", "stirring"] as const),
+    ...([0.05, [0, 1]] as const),
+    () => 0,
+  ),
+  solvedOf("concentration", ["Derişim", "Concentration"], "g/100 g", 100),
+  solvedOf("solubility", ["Çözünürlük", "Solubility"], "g/100 g", 100),
+  solvedOf("dissolved", ["Çözünen", "Dissolved"], "kg", 100),
+  solvedOf("sediment", ["Dipteki", "At the bottom"], "kg", 100),
 
   // ---- the whole scene ----
   {

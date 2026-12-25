@@ -5,15 +5,21 @@ import { useState } from "react";
 
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
-import { useHeatMessages } from "./messages";
-import { amountOf, NAMES, readHeat, ROLES } from "./model";
+import { NumberField } from "../physics/Amount";
 
+import { useHeatMessages } from "./messages";
+import { amountOf, LIMITS, NAMES, ownHeat, readHeat, ROLES } from "./model";
+
+import type { Scale } from "../physics/Amount";
 import type { HeatMessages } from "./messages";
 import type { Amount, HeatPart } from "./model";
 
 type Row = {
   key: Amount & keyof HeatMessages;
   choices: readonly (readonly [label: string, value: number])[];
+  scale: Scale;
+  /** what 0 of the scale is */
+  zero?: number;
 };
 
 export const HeatPanel = ({
@@ -38,6 +44,8 @@ export const HeatPanel = ({
     return null;
   }
   const now = readHeat(chosen[0]);
+  // what follows from its matter isn't written down
+  const own = ownHeat(chosen[0]);
   const set = (heat: HeatPart | null) => {
     const wanted = new Set(chosen.map(({ id }) => id));
     api.updateScene({
@@ -61,14 +69,23 @@ export const HeatPanel = ({
         choices: [-20, 20, 90, 200].map(
           (celsius) => [`${celsius} °C`, celsius + 273.15] as const,
         ),
+        scale: { unit: "°C", from: -50, to: 300, step: 1 },
+        zero: 273.15,
+      },
+      {
+        key: "weight",
+        choices: [],
+        scale: { unit: "kg", from: 0.01, to: 1000, log: true },
       },
     ],
     heater: [
       {
         key: "watts",
-        choices: [-500, 500, 1000, 2000].map(
-          (watts) => [`${watts} W`, watts] as const,
-        ),
+        choices: [
+          [m.off, 0],
+          ...[500, 1000, 2000].map((watts) => [`${watts} W`, watts] as const),
+        ],
+        scale: { unit: "W", from: -2000, to: 5000, step: 10 },
       },
     ],
     rod: [
@@ -77,6 +94,7 @@ export const HeatPanel = ({
         choices: [10, 50, 200].map(
           (conducts) => [`${conducts} W/K`, conducts] as const,
         ),
+        scale: { unit: "W/K", from: 0.1, to: 1000, log: true },
       },
     ],
     thermometer: [],
@@ -102,7 +120,7 @@ export const HeatPanel = ({
           )}
         </div>
       </div>
-      {now?.is === "body" && (
+      {now?.is === "body" && !now.matter && (
         <div role="group" aria-label={m.substance}>
           <span>{m.substance}</span>
           {NAMES.map((name) =>
@@ -113,14 +131,23 @@ export const HeatPanel = ({
         </div>
       )}
       {now &&
-        rows[now.is].map(({ key, choices }) => (
+        rows[now.is].map(({ key, choices, scale, zero = 0 }) => (
           <div key={key} role="group" aria-label={m[key]}>
             <span>{m[key]}</span>
             {choices.map(([label, value]) =>
               choice(label, amountOf(now, key) === value, () =>
-                set({ ...now, [key]: value }),
+                set({ ...own, is: now.is, [key]: value }),
               ),
             )}
+            <NumberField
+              scale={scale}
+              limits={[LIMITS[key][0] - zero, LIMITS[key][1] - zero]}
+              value={amountOf(now, key) - zero}
+              label={m[key]}
+              onChange={(value) =>
+                set({ ...own, is: now.is, [key]: value + zero })
+              }
+            />
           </div>
         ))}
       {now && onMake && (

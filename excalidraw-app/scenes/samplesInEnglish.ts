@@ -1,5 +1,21 @@
 /** What the samples say, for those who don't read Turkish. */
 export const IN_ENGLISH: Readonly<Record<string, string>> = {
+  // vessels
+  "1. kabın hacmi": "Volume of the 1st",
+  "2. kabın hacmi": "Volume of the 2nd",
+  "1. kap": "1st vessel",
+  "2. kap": "2nd vessel",
+  Vana: "Valve",
+  "Basınç (kPa) – zaman (s)": "Pressure (kPa) – time (s)",
+
+  // what dissolves
+  Karıştırma: "Stirring",
+  "Potasyum nitrat": "Potassium nitrate",
+  Derişim: "Concentration",
+  Çözünürlük: "Solubility",
+  Dipteki: "At the bottom",
+  "g/100 g su – zaman (s)": "g/100 g of water – time (s)",
+
   // heat
   "Isıtıcı gücü": "Heater power",
   "Suyun kütlesi": "Mass of the water",

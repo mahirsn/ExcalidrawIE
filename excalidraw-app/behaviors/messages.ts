@@ -1,7 +1,7 @@
 import { useI18n } from "@excalidraw/excalidraw/i18n";
 
 const en = {
-  title: "Behaviours",
+  make: "Make a scene",
   choose: "Select something in the drawing to say what it does.",
   one: "Select one thing, or a group.",
   drag: "Draggable",
@@ -39,7 +39,7 @@ const en = {
 export type Messages = typeof en;
 
 const tr: Messages = {
-  title: "Davranışlar",
+  make: "Sahne yap",
   choose: "Ne yapacağını belirlemek için çizimden bir şey seç.",
   one: "Tek bir nesne ya da bir grup seç.",
   drag: "Sürüklenebilir",

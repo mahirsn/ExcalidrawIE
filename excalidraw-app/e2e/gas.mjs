@@ -3,7 +3,7 @@
  * the sample is tapped. That the numbers are right is tested by the
  * experiments and by gas.test.ts.
  */
-import { TABLET, run } from "./run.mjs";
+import { TABLET, openPhysics, run } from "./run.mjs";
 
 await run(TABLET, async ({ page, check, open, shot, scene }) => {
   await open();
@@ -15,14 +15,11 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
     await page.mouse.up();
     await page.waitForTimeout(250);
   };
-  await page.locator(".App-toolbar__extra-tools-trigger").tap();
-  await page.getByText("Davranışlar").tap();
-  const panel = page.locator(".mms-behaviors");
-  await panel.getByText("Gaz", { exact: true }).tap();
+  await draw("r", [300, 130], [900, 400]);
+  const panel = await openPhysics(page, "Gaz");
   const choose = (name) =>
     panel.getByRole("button", { name, exact: true }).tap();
-  await draw("r", [300, 130], [900, 400]);
-  await choose("Kap");
+  await choose("Kutu");
   await draw("r", [340, 170], [560, 360]);
   await panel
     .locator(".mms-gas")

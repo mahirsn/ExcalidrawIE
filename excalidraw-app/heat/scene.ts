@@ -5,7 +5,7 @@
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 
 import { createHeat, SUBSTANCES } from "./heat";
-import { amountOf, readHeat } from "./model";
+import { amountOf, inWarmth, readHeat } from "./model";
 
 import type { Heat, Joint, State } from "./heat";
 import type { Amount, HeatPart, Role } from "./model";
@@ -38,6 +38,8 @@ export type HeatPlay = {
   reset(): void;
   view(): HeatView[];
   tick(seconds: number, steps: number): void;
+  /** J that something else than a heater gives to a body */
+  give(id: string, joules: number): void;
   /** of a body, or of the one a thermometer is on; null: there is none */
   read(id: string): State | null;
   tell(): (State & { id: string; is: Role })[];
@@ -69,7 +71,7 @@ export const createWarmth = (
   movedBy: (id: string) => XY = () => [0, 0],
 ): HeatPlay | null => {
   const byId = new Map(things.map((element) => [element.id, element]));
-  const parts = things
+  const parts = inWarmth(things)
     .flatMap((element): Part[] => {
       const heat = readHeat(element);
       if (!heat) {
@@ -104,7 +106,7 @@ export const createWarmth = (
   const settle = () => {
     const warm = bodies.map((part) => ({
       id: part.id,
-      substance: SUBSTANCES[part.heat.substance ?? "water"],
+      substance: part.heat.matter ?? SUBSTANCES[part.heat.substance ?? "water"],
       mass: now(part, "weight"),
       temperature: now(part, "warmth"),
     }));
@@ -190,10 +192,14 @@ export const createWarmth = (
       last = 0;
     },
     view: () =>
-      parts.flatMap(({ id, heat: { is, substance = "water" } }) => {
+      parts.flatMap(({ id, heat: { is, matter, substance = "water" } }) => {
+        // through what lets light in one sees its ice
+        const fluid = matter
+          ? matter.clear > 0.5 && matter.fusion > 0
+          : substance === "water";
         const state = is === "body" || is === "thermometer" ? read(id) : null;
         return state && (is === "body" || is === "thermometer")
-          ? [{ is, box: boxNow(id), state, fluid: substance === "water" }]
+          ? [{ is, box: boxNow(id), state, fluid }]
           : [];
       }),
     tick: (seconds, steps) => {
@@ -203,6 +209,7 @@ export const createWarmth = (
       last = steps;
       settle().tick(seconds, jointsNow(), wattsNow(), AIR);
     },
+    give: (id, joules) => settle().give(id, joules),
     read,
     tell: () =>
       parts.flatMap(({ id, heat: { is } }) => {

@@ -2,7 +2,7 @@
  * A drawn line becomes a string: chosen in the panel, played, and seen to
  * swing. That it swings rightly is told by the experiments.
  */
-import { TABLET, run } from "./run.mjs";
+import { TABLET, openPhysics, run } from "./run.mjs";
 
 await run(TABLET, async ({ page, check, open, shot, scene }) => {
   await open();
@@ -15,10 +15,7 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
   await page.keyboard.press("v");
   await page.keyboard.press("Control+a");
   await page.waitForTimeout(250);
-  await page.locator(".App-toolbar__extra-tools-trigger").tap();
-  await page.getByText("Davranışlar").tap();
-  const panel = page.locator(".mms-behaviors");
-  await panel.getByText("Dalga", { exact: true }).tap();
+  const panel = await openPhysics(page, "Dalga");
   const choose = (name) =>
     panel.getByRole("button", { name, exact: true }).tap();
   await choose("Tel");

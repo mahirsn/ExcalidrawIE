@@ -132,6 +132,8 @@ jobs:
               test e2e/coils.mjs
               test e2e/gas.mjs
               test e2e/heat.mjs
+              test e2e/matter.mjs
+              test e2e/vessels.mjs
               test e2e/hinges.mjs
               test e2e/tools.mjs
               test e2e/walls.mjs
@@ -143,6 +145,7 @@ jobs:
               test e2e/documents.mjs
               test e2e/pens.mjs
               test e2e/eraser.mjs
+              test e2e/eraseShapes.mjs
               test e2e/shapes.mjs
               test e2e/fullScreen.mjs
               test e2e/fullScreen.mjs phone

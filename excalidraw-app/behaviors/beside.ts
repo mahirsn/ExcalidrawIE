@@ -27,6 +27,8 @@ export const sideFor = (
   taken = 80,
   /** px */
   wide = WIDTH,
+  /** where it stands when it is in nobody's way anywhere */
+  first: Side = "right",
 ): Side => {
   const places: [Side, Box][] = [
     ["right", [width - EDGE - wide, TOP, width - EDGE, TOP + HEIGHT]],
@@ -41,6 +43,7 @@ export const sideFor = (
       ],
     ],
   ];
+  places.sort(([a], [b]) => Number(b === first) - Number(a === first));
   let best = places[0];
   for (const place of places) {
     if (shared(place[1], chosen) < shared(best[1], chosen)) {
@@ -56,10 +59,11 @@ export const sideOf = (
   ids: readonly string[],
   taken?: number,
   wide?: number,
+  first?: Side,
 ): Side => {
   const chosen = api.getSceneElements().filter(({ id }) => ids.includes(id));
   if (!chosen.length) {
-    return "right";
+    return first ?? "right";
   }
   const { scrollX, scrollY, zoom, width, height } = api.getAppState();
   const [left, top, right, bottom] = getCommonBounds(chosen);
@@ -73,5 +77,6 @@ export const sideOf = (
     { width, height },
     taken,
     wide,
+    first,
   );
 };

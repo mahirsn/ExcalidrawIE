@@ -4,7 +4,7 @@
  * tools. That the angles are right is tested in optics.test.ts and by the
  * experiments; here they are measured once more, on the screen.
  */
-import { TABLET, run } from "./run.mjs";
+import { TABLET, openPhysics, run } from "./run.mjs";
 
 const SAMPLES = ["Mercekte görüntü", "Kırılma", "Prizmada"];
 
@@ -60,10 +60,6 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
   await draw("l", [150, 250], [250, 300]);
   await page.keyboard.press("Escape");
   await page.keyboard.press("v");
-  await page.locator(".App-toolbar__extra-tools-trigger").tap();
-  await page.getByText("Davranışlar").tap();
-  const panel = page.locator(".mms-behaviors");
-  await panel.getByText("Işık", { exact: true }).tap();
   const choose = (name) =>
     panel.getByRole("button", { name, exact: true }).tap();
   const pick = async (...place) => {
@@ -72,11 +68,40 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
     await page.waitForTimeout(100);
   };
   await pick(200, 275);
+  const panel = await openPhysics(page, "Işık");
   await choose("Kaynak");
   await page.waitForTimeout(300);
   await shot("optics-source");
   const [free] = await lit(450, [320, 600]);
   check("light goes on where the line points", Math.abs(free - 400) < 2, free);
+
+  check(
+    "each kind of light has its picture",
+    (await panel
+      .getByRole("group", { name: "Işığı" })
+      .locator("button svg")
+      .count()) === 4,
+  );
+  await choose("Kapalı");
+  await page.waitForTimeout(300);
+  check("a source can be off", (await lit(450, [320, 600])).length === 0);
+  await shot("optics-off");
+  await choose("Açık");
+  await choose("Ters çevir");
+  await page.waitForTimeout(300);
+  // the line goes up to the left by one in two
+  const [turned] = await lit(110, [180, 300]);
+  check("and shine the other way", Math.abs(turned - 230) < 2, turned);
+  await choose("Ters çevir");
+  await choose("Paralel");
+  await page.waitForTimeout(300);
+  await shot("optics-beam");
+  check(
+    "a beam is many rays side by side",
+    (await lit(450, [300, 600])).length === 7,
+  );
+  await choose("Tek ışın");
+  await page.waitForTimeout(200);
 
   // ---- glass bends it ----
   await draw("r", [400, 200], [600, 600]);
@@ -98,6 +123,12 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
     out,
     wanted,
   ]);
+
+  await pick(200, 275);
+  await choose("Görünsün");
+  await page.waitForTimeout(300);
+  await shot("optics-angles");
+  await choose("Gizli");
 
   // ---- with the editor's own hand ----
   await pick(500, 250);

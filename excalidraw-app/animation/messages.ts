@@ -2,6 +2,7 @@ import { useI18n } from "@excalidraw/excalidraw/i18n";
 
 const en = {
   byHand: "Interaction",
+  byForces: "Forces",
   byItself: "Animation",
   how: "It moves",
   none: "It has no steps yet.",
@@ -37,6 +38,7 @@ export type AnimationMessages = typeof en;
 
 const tr: AnimationMessages = {
   byHand: "Etkileşim",
+  byForces: "Kuvvet",
   byItself: "Animasyon",
   how: "Hareketi",
   none: "Henüz bir adımı yok.",

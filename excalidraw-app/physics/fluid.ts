@@ -36,6 +36,15 @@ export const cutOut = (
     });
   }, shape);
 
+/** Whether an outline that goes clockwise turns the other way somewhere. */
+export const isDented = (shape: readonly Point[]) =>
+  shape.some(([ax, ay], i) => {
+    const [bx, by] = shape[(i + 1) % shape.length];
+    const [cx, cy] = shape[(i + 2) % shape.length];
+    const turn = (bx - ax) * (cy - by) - (by - ay) * (cx - bx);
+    return turn < -1e-9;
+  });
+
 export const isWithin = ([x, y]: Point, area: readonly Point[]) =>
   area.every(([ax, ay], i) => {
     const [bx, by] = area[(i + 1) % area.length];

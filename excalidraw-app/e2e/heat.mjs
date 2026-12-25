@@ -2,7 +2,7 @@
  * Heat as a person makes it: two boxes, and a few taps. That the numbers are
  * right is tested by the experiments and by heat.test.ts.
  */
-import { TABLET, run } from "./run.mjs";
+import { TABLET, openPhysics, run } from "./run.mjs";
 
 await run(TABLET, async ({ page, check, open, shot, scene }) => {
   await open();
@@ -14,13 +14,10 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
     await page.mouse.up();
     await page.waitForTimeout(250);
   };
-  await page.locator(".App-toolbar__extra-tools-trigger").tap();
-  await page.getByText("Davranışlar").tap();
-  const panel = page.locator(".mms-behaviors");
-  await panel.getByText("Isı", { exact: true }).tap();
+  await draw("r", [120, 200], [420, 360]);
+  const panel = await openPhysics(page, "Isı");
   const choose = (name) =>
     panel.getByRole("button", { name, exact: true }).tap();
-  await draw("r", [120, 200], [420, 360]);
   await choose("Cisim");
   await choose("-20 °C");
   const chosen = await panel.boundingBox();

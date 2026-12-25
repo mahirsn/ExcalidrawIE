@@ -3,7 +3,7 @@
  * battery and a lamp, and a switch that is tapped. That the numbers are right
  * is told by the experiments.
  */
-import { TABLET, run } from "./run.mjs";
+import { TABLET, openPhysics, run } from "./run.mjs";
 
 await run(TABLET, async ({ page, check, open, shot, scene }) => {
   await open();
@@ -19,13 +19,10 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
     await drag("l", from, to);
     await page.keyboard.press("Escape");
   };
-  await page.locator(".App-toolbar__extra-tools-trigger").tap();
-  await page.getByText("Davranışlar").tap();
-  const panel = page.locator(".mms-behaviors");
-  await panel.getByText("Devre", { exact: true }).tap();
+  await drag("r", [150, 180], [270, 230]);
+  const panel = await openPhysics(page, "Devre");
   const choose = (name) =>
     panel.getByRole("button", { name, exact: true }).tap();
-  await drag("r", [150, 180], [270, 230]);
   await choose("Pil");
   await choose("12 V");
   await shot("circuit-panel");

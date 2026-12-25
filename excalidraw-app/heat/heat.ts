@@ -200,6 +200,16 @@ export const createHeat = (things: readonly Warm[]) => {
         lost += ((first.away + then.away) / 2) * dt;
       }
     },
+    /** J at once, from or to something else */
+    give: (id: string, joules: number) => {
+      const i = place.get(id);
+      if (i !== undefined) {
+        // it has no more to give than it holds
+        const then = Math.max(0, energies[i] + joules);
+        given += then - energies[i];
+        energies[i] = then;
+      }
+    },
     read: (id: string): State | null => {
       const i = place.get(id);
       return i === undefined ? null : at(i);

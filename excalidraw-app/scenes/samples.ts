@@ -14,6 +14,8 @@ import { CHARGES, LORENTZ } from "./samplesOfFields";
 import { CRADLE, DENSITY, TORQUE } from "./samplesOfForces";
 import { FALLING, GENERATOR } from "./samplesOfCoils";
 import { COMPASSES, WIRE } from "./samplesOfMagnets";
+import { SATURATION } from "./sampleOfSolution";
+import { VESSELS } from "./sampleOfVessels";
 import { LENS, PRISM, REFRACTION } from "./samplesOfLight";
 import { REPLICATION, TRANSCRIPTION, TRANSLATION } from "./samplesOfLife";
 
@@ -49,8 +51,12 @@ export type SampleThing = {
   circuit?: Record<string, unknown>;
   /** see gas/model.ts */
   gas?: Record<string, unknown>;
+  /** see vessels/model.ts */
+  vessel?: Record<string, unknown>;
   /** see heat/model.ts */
   heat?: Record<string, unknown>;
+  /** see matter/model.ts */
+  matter?: Record<string, unknown>;
   /** see animation/model.ts */
   animation?: readonly Record<string, unknown>[];
   control?: Partial<Omit<Control, "bindings">> & {
@@ -636,6 +642,8 @@ export const SCENE_SAMPLES: readonly Sample[] = [
   DIFFUSION,
   BOILING,
   MIXING,
+  SATURATION,
+  VESSELS,
   LENS,
   REFRACTION,
   PRISM,

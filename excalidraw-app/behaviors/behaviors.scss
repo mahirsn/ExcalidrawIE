@@ -8,8 +8,14 @@
     flex: 1;
   }
 
+  > strong {
+    display: block;
+    padding: 0.25rem 0.5rem;
+  }
+
   &__top {
     display: flex;
+    gap: 0.25rem;
     position: sticky;
     top: -0.5rem;
     z-index: 1;
@@ -19,6 +25,17 @@
     padding-bottom: 0.25rem;
     margin-bottom: 0.25rem;
     border-bottom: 1px solid var(--default-border-color);
+
+    > strong {
+      flex: 1;
+      padding: 0 0.5rem;
+      line-height: 2.5rem;
+    }
+
+    [role="tab"] {
+      min-width: 2.25rem;
+      padding: 0;
+    }
 
     // on a phone there are more tabs than fit beside each other
     > div {
@@ -44,7 +61,7 @@
     bottom: auto;
     max-height: calc(100% - 9.5rem - var(--sat, 0px));
     // its tabs stay where they are, whatever is below them
-    width: 27rem;
+    width: 22.5rem;
     overflow-y: auto;
     transform: none;
   }
@@ -60,11 +77,108 @@
 }
 
 .excalidraw:has(.compact-shape-actions) .mms-behaviors[data-side="left"] {
-  left: 6rem;
+  left: 5rem;
 }
 
 .excalidraw:has(.sidebar--docked) .mms-behaviors[data-side="right"] {
   right: calc(var(--right-sidebar-width) + 1rem);
+}
+
+// the periodic table is as wide as it has to be
+.excalidraw:not(.excalidraw--mobile) .mms-behaviors.is-wide {
+  width: min(46rem, calc(100% - 7rem));
+}
+
+// a phone keeps half of the drawing in sight
+.excalidraw--mobile .mms-behaviors {
+  width: calc(100% - 1rem);
+  max-height: 50%;
+  overflow-y: auto;
+
+  .mms-physics__rules {
+    max-height: none;
+    overflow-y: visible;
+  }
+}
+
+.excalidraw .mms-setup {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+
+  svg {
+    width: 1.25rem !important;
+    height: 1.25rem !important;
+  }
+
+  &:empty {
+    display: none;
+  }
+
+  &.is-wide {
+    flex-direction: row;
+    margin-top: 0.5rem;
+
+    .compact-action-button {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: var(--default-button-size);
+      height: var(--default-button-size);
+      color: var(--color-on-surface);
+      cursor: pointer;
+      background: var(--color-surface-low);
+      border: 0;
+      border-radius: var(--border-radius-lg);
+
+      &.active {
+        background: var(--color-surface-primary-container);
+      }
+    }
+  }
+
+  // beside the drawing: the row of a phone's properties is full
+  &.is-phone {
+    position: absolute;
+    bottom: 7rem;
+    left: 0.5rem;
+    z-index: var(--zIndex-layerUI);
+    gap: 0;
+    pointer-events: var(--ui-pointerEvents);
+
+    .compact-action-button {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 2.5rem;
+      height: 2.5rem;
+      color: var(--color-on-surface);
+      background: var(--island-bg-color);
+      border: 0;
+      border-radius: var(--border-radius-lg);
+
+      &.active {
+        background: var(--color-surface-primary-container);
+      }
+    }
+  }
+}
+
+.excalidraw:has(.mms-behaviors) .mms-setup.is-phone {
+  bottom: auto;
+  top: 4.5rem;
+}
+
+.excalidraw .mms-hint {
+  position: absolute;
+  z-index: var(--zIndex-popup);
+  padding: 0.375rem 0.625rem;
+  font-size: 0.875rem;
+  color: var(--color-surface-lowest);
+  white-space: nowrap;
+  pointer-events: none;
+  background: var(--color-on-surface);
+  border-radius: var(--border-radius-md);
 }
 
 .excalidraw .mms-behaviors select {

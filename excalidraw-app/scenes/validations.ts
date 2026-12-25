@@ -1016,6 +1016,141 @@ const WARM = (() => {
       seconds: 8,
       expect: [2, 8].map((t) => says("iron", "celsius", t, cools(t), 0.002)),
     },
+    {
+      ...{ id: "saturated_salt", mechanism: "solution" },
+      title: { en: "Too much salt in water", tr: "Suda fazla tuz" },
+      formula: "s(20 °C) = 35.89 g/100 g",
+      parts: [
+        {
+          ...hot("water", [0, 0, 300, 200], {}),
+          customData: { matter: { of: "water" }, physics: { mass: 0.2 } },
+        },
+        {
+          ...hot("salt", [100, 50, 40, 20], {}),
+          customData: {
+            matter: { of: "salt", grain: 0.01 },
+            physics: { mass: 0.1 },
+          },
+        },
+      ],
+      seconds: 40,
+      expect: [
+        says("salt", "solubility", 1, 35.89, 1e-6),
+        says("salt", "concentration", 40, 35.89, 0.005),
+        says("water", "sediment", 40, 0.1 - 0.2 * 0.3589, 0.01),
+      ],
+    },
+    {
+      ...{ id: "cold_by_dissolving", mechanism: "solution" },
+      title: {
+        en: "Saltpetre cools the water",
+        tr: "Güherçile suyu soğutur",
+      },
+      formula: "ΔT = −m·ΔH/(m₁c₁ + m·c)",
+      parts: [
+        {
+          ...hot("water", [0, 0, 300, 200], {}),
+          customData: {
+            matter: { of: "water" },
+            heat: { is: "body", weight: 0.2, warmth: 293.15 },
+          },
+        },
+        {
+          ...hot("salt", [100, 50, 40, 20], {}),
+          customData: {
+            matter: { of: "saltpetre", grain: 0.01 },
+            physics: { mass: 0.02 },
+          },
+        },
+      ],
+      seconds: 40,
+      expect: [
+        says("salt", "dissolved", 40, 0.02, 0.005),
+        says(
+          ...(["water", "celsius", 40] as const),
+          20 - (0.02 * 345_000) / (0.2 * 4186 + 0.02 * 940),
+          0.01,
+        ),
+      ],
+    },
+    ...(
+      [
+        ["twice_the_volume", 100, 100],
+        ["three_times_less", 50, 100],
+        ["no_volume", 0, 100],
+      ] as const
+    ).map(([id, volume, pressure]) => ({
+      ...{ id, mechanism: "vessels" },
+      title: {
+        en: `A valve opens to ${volume} l more`,
+        tr: `Vana ${volume} l'lik boş kaba açılır`,
+      },
+      formula: "p = p₁·V₁/(V₁ + V₂)",
+      parts: [
+        {
+          ...thing("ellipse", "one", [0, 0, 100, 100], {}),
+          customData: {
+            matter: { of: "air" },
+            vessel: { is: "vessel", volume: 100, pressure },
+          },
+        },
+        {
+          ...thing("ellipse", "two", [200, 0, 100, 100], {}),
+          customData: { vessel: { is: "vessel", volume, pressure: 0 } },
+        },
+        {
+          ...thing("line", "pipe", [100, 50, 100, 0], {}),
+          points: [
+            [0, 0],
+            [100, 0],
+          ],
+          customData: { vessel: { is: "pipe", open: 1 } },
+        } as unknown as ExcalidrawElement,
+      ],
+      seconds: 12,
+      expect: [
+        // the difference fades as e^(−t/τ), τ = 1 s
+        ...(volume
+          ? [
+              says(
+                ...(["one", "vesselPressure", 1] as const),
+                (pressure * (100 + volume * Math.exp(-1))) / (100 + volume),
+                0.01,
+              ),
+            ]
+          : []),
+        says(
+          ...(["one", "vesselPressure", 12] as const),
+          (pressure * 100) / (100 + volume),
+          0.0001,
+        ),
+        says(
+          ...(["one", "moles", 12] as const),
+          (pressure * 100 * 100) / (100 + volume) / (8.314462618 * 293.15),
+          0.0001,
+        ),
+      ],
+    })),
+    {
+      ...{ id: "ball_of_matter", mechanism: "material" },
+      title: {
+        en: "What a matter weighs in water",
+        tr: "Maddenin sudaki ivmesi",
+      },
+      formula: "a = 0 where ρ = ρ(su)",
+      parts: [
+        {
+          ...hot("water", [0, 0, 400, 400], {}),
+          customData: { matter: { of: "water" } },
+        },
+        {
+          ...hot("block", [180, 180, 40, 40], {}),
+          customData: { matter: { name: "X", density: 1000 } },
+        },
+      ],
+      seconds: 2,
+      expect: [says("block", "awayY", 2, 0, 0, 0.01)],
+    },
   ] as Experiment[];
 })();
 

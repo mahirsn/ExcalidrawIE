@@ -11,6 +11,8 @@ import type { Scene, XY } from "../physics/scene";
 import type { Told as ToldCircuit } from "../circuits/scene";
 import type { GasPlay } from "../gas/scene";
 import type { HeatPlay } from "../heat/scene";
+import type { VesselPlay } from "../vessels/scene";
+import type { SolutionPlay } from "../matter/solutions";
 import type { Told } from "../waves/scene";
 
 /** the length of a step, in seconds */
@@ -69,6 +71,10 @@ export type SceneState = {
   gas?: ReturnType<GasPlay["tell"]>;
   /** how warm each body is, and how much of it is molten or steam */
   heat?: ReturnType<HeatPlay["tell"]>;
+  /** of each vessel: kPa, l, mol, K, and shares of its gases */
+  vessels?: ReturnType<VesselPlay["tell"]>;
+  /** what is dissolved, and what lies at the bottom: g in 100 g, and kg */
+  solutions?: ReturnType<SolutionPlay["tell"]>;
   /** what moves by steps of its own: its middle, and how it looks */
   animated?: {
     id: string;

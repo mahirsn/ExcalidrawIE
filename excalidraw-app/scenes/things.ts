@@ -5,8 +5,10 @@ import { readAnimation } from "../animation/model";
 import { readBehavior } from "../behaviors/model";
 import { readCircuit } from "../circuits/model";
 import { readGas } from "../gas/model";
-import { readHeat } from "../heat/model";
-import { readOptics } from "../optics/model";
+import { ownHeat } from "../heat/model";
+import { ownOptics } from "../optics/model";
+import { solutesOf } from "../matter/solutions";
+import { joinedIn } from "../vessels/model";
 import { readWave } from "../waves/model";
 import { unitsOf } from "../behaviors/play";
 import { isWire } from "../circuits/scene";
@@ -42,12 +44,16 @@ export const controlsOf = (elements: readonly ExcalidrawElement[]) =>
 /** Light, waves, a gas or a current meet it: no body, unless somebody says so. */
 const isForWaves = (element: ExcalidrawElement) =>
   !!(
-    readOptics(element) ||
+    ownOptics(element) ||
     readWave(element) ||
     readCircuit(element) ||
     readGas(element) ||
-    readHeat(element)
+    ownHeat(element)
   );
+
+/** Somebody said how it moves, or what it is made of. */
+const isBodily = ({ customData }: ExcalidrawElement) =>
+  !!(customData?.physics || customData?.matter);
 
 /** The parts of a scene that aren't controls. */
 export const thingsOf = (elements: readonly ExcalidrawElement[]) =>
@@ -78,23 +84,35 @@ export const animatedOf = (things: readonly ExcalidrawElement[]) => {
 };
 export const physicsOfThings = (things: readonly ExcalidrawElement[]) => {
   const animated = animatedOf(things);
+  // a vessel with pipes stands, unless somebody says how it moves
+  const { vessels, pipes } = joinedIn(things);
+  const joined = new Set(
+    [...vessels, ...pipes]
+      .map(({ element }) => element)
+      .filter(({ customData }) => !customData?.physics),
+  );
   if (
     (animated.size ||
+      joined.size ||
       things.some((element) => readBehavior(element) || isForWaves(element))) &&
-    !things.some(({ customData }) => customData?.physics)
+    !things.some(isBodily)
   ) {
     // an exercise, an animation, light: its circles are drawn, and don't fall
     return null;
   }
   const hasCircuit = things.some((element) => readCircuit(element));
+  // a heap that dissolves is no block
+  const grains = new Set(solutesOf(things));
   const falling = things.filter(
     (element) =>
+      !grains.has(element) &&
+      !joined.has(element) &&
       // a floor beside a circuit has to say that it is none of its wires
       !(hasCircuit && isWire(element)) &&
       !isOnlyDrawn(element) &&
       !animated.has(element.id) &&
       // a lens is a body only if somebody says so
-      (!!element.customData?.physics || !isForWaves(element)),
+      (isBodily(element) || !isForWaves(element)),
   );
   return findScene(
     falling,
@@ -102,3 +120,8 @@ export const physicsOfThings = (things: readonly ExcalidrawElement[]) => {
     falling.length + 1,
   );
 };
+
+/** a scene may have as many parts */
+const MOST_PARTS = 1000;
+export const physicsOf = (parts: readonly ExcalidrawElement[]) =>
+  parts.length > MOST_PARTS ? null : physicsOfThings(thingsOf(parts));

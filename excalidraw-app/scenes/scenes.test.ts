@@ -12,12 +12,12 @@ import {
   detach,
   isPart,
   partsOf,
-  physicsOf,
   readDefinition,
   setParts,
 } from "./model";
 import { createPlayer, TICK } from "./player";
 import { SCENE_SAMPLES } from "./samples";
+import { physicsOf } from "./things";
 import { IN_ENGLISH } from "./samplesInEnglish";
 import { createSession } from "./session";
 

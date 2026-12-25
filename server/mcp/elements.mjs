@@ -315,6 +315,65 @@ const gas = z
   .describe(
     "a part of a gas of particles in a scene, 100 units are 10 nm; null takes it away",
   );
+/** the limits are the app's own: see vessels/model.ts there */
+const vessel = z
+  .object({
+    is: z
+      .enum(["vessel", "pipe"])
+      .describe(
+        "pipe: a line or an arrow whose two ends are at closed shapes, which are vessels by that; it has a valve that a tap opens. vessel: only to say what follows for a closed shape. What gas it holds is its `matter`; without one, and without `vessel`, it is empty",
+      ),
+    volume: between(
+      0,
+      1000000,
+      "l; of a vessel by its size if left out, of a pipe 0",
+    ),
+    pressure: between(0, 100000, "of a vessel: kPa at the start, 101.325"),
+    temperature: between(1, 5000, "of a vessel: K it is kept at, 293.15"),
+    takes: between(0.01, 1000, "of a pipe: s to even out pressures, 1"),
+    open: z.boolean().optional().describe("of a pipe, false by default"),
+  })
+  .nullable()
+  .optional()
+  .describe("gases in vessels that pipes join; null takes it away");
+/** the limits are the app's own: see matter/presets.ts there */
+const matter = z
+  .object({
+    of: z
+      .string()
+      .max(20)
+      .optional()
+      .describe(
+        "a preset: water, oil, alcohol, glycerin, mercury, ice, glass, diamond, wood, rubber, stone, aluminium, iron, copper, air, carbonDioxide; that dissolve in water: salt, saltpetre, sodiumNitrate, sugar, blueVitriol, permanganate, dichromate, lime; or the symbol of an element, like Fe. Left out: a matter of one's own",
+      ),
+    name: z.string().max(40).optional(),
+    state: z.enum(["solid", "liquid", "gas"]).optional(),
+    density: between(0.01, 25000, "kg/m³"),
+    clear: between(0, 1, "1: light goes through it, 0: it ends there"),
+    index: between(1, 4, "refractive index"),
+    abbe: between(0, 100, "the smaller, the more colors part; 0: they don't"),
+    absorbs: between(0, 1, "share of the light lost in each metre"),
+    friction: between(0, 2, "of a solid"),
+    bounce: between(0, 1, "of a solid"),
+    melts: between(0, 10000, "K"),
+    boils: between(0, 10000, "K"),
+    solid: between(1, 100000, "J/(kg·K) as a solid"),
+    liquid: between(1, 100000, "J/(kg·K) as a liquid"),
+    steam: between(1, 100000, "J/(kg·K) as a gas"),
+    fusion: between(0, 1e8, "J/kg to melt it"),
+    vapor: between(0, 1e8, "J/kg to boil it"),
+    polar: between(0, 1, "of a liquid: 1, salts dissolve in it; 0, they don't"),
+    cold: between(0, 1000, "g that dissolve in 100 g at 0 °C"),
+    hot: between(0, 1000, "g that dissolve in 100 g at 100 °C"),
+    cools: between(-1e7, 1e7, "J/kg it takes from the liquid to dissolve"),
+    grain: between(0.01, 50, "mm across a grain of what dissolves"),
+    molar: between(1, 1000, "g/mol of a gas"),
+  })
+  .nullable()
+  .optional()
+  .describe(
+    "what a shape is made of, for motion, light and heat alike; null takes it away",
+  );
 /** the limits are the app's own: see heat/model.ts there */
 const heat = z
   .object({
@@ -424,6 +483,32 @@ const optics = z
       .optional()
       .describe("nm, e.g. 650 red; 0 is white, which parts in glass with abbe"),
     intensity: z.number().min(0).max(1).optional(),
+    on: z.number().min(0).max(1).optional().describe("of a source: 0 is off"),
+    tells: z
+      .number()
+      .min(0)
+      .max(1)
+      .optional()
+      .describe(
+        "of a source: 1 shows the normal, the angles and the indices where its middle ray meets things, and tells them in the state",
+      ),
+    passes: z
+      .number()
+      .min(0)
+      .max(1)
+      .optional()
+      .describe(
+        "of a mirror: share of what it doesn't give back that goes on behind it; the rest is lost",
+      ),
+    side: z
+      .number()
+      .int()
+      .min(-1)
+      .max(1)
+      .optional()
+      .describe(
+        "of a mirror: 0 both sides; 1 only that on the left of its line as it was drawn; -1 only that on its right",
+      ),
     index: z
       .number()
       .min(1)
@@ -574,6 +659,8 @@ export const addShape = {
   circuit,
   gas,
   heat,
+  matter,
+  vessel,
   data,
   x: number().optional(),
   y: number().optional(),
@@ -597,6 +684,8 @@ export const updateShape = {
   circuit,
   gas,
   heat,
+  matter,
+  vessel,
   data,
   locked: z
     .boolean()
@@ -733,7 +822,9 @@ export const createElements = (shape) => {
     shape.wave ||
     shape.circuit ||
     shape.gas ||
-    shape.heat
+    shape.heat ||
+    shape.matter ||
+    shape.vessel
       ? {
           customData: defined({
             data: shape.data,
@@ -745,6 +836,8 @@ export const createElements = (shape) => {
             circuit: shape.circuit ?? undefined,
             gas: shape.gas ?? undefined,
             heat: shape.heat ?? undefined,
+            matter: shape.matter ?? undefined,
+            vessel: shape.vessel ?? undefined,
           }),
         }
       : {}),
@@ -855,7 +948,9 @@ export const changeElement = (note, { id, ...shape }) => {
     shape.wave !== undefined ||
     shape.circuit !== undefined ||
     shape.gas !== undefined ||
-    shape.heat !== undefined
+    shape.heat !== undefined ||
+    shape.matter !== undefined ||
+    shape.vessel !== undefined
   ) {
     const { customData } = element;
     props.customData = defined({
@@ -885,6 +980,14 @@ export const changeElement = (note, { id, ...shape }) => {
       gas: shape.gas === undefined ? customData?.gas : shape.gas ?? undefined,
       heat:
         shape.heat === undefined ? customData?.heat : shape.heat ?? undefined,
+      matter:
+        shape.matter === undefined
+          ? customData?.matter
+          : shape.matter ?? undefined,
+      vessel:
+        shape.vessel === undefined
+          ? customData?.vessel
+          : shape.vessel ?? undefined,
     });
   }
   if (shape.name !== undefined) {
@@ -1090,6 +1193,8 @@ export const describe = (element) => {
     circuit: element.customData?.circuit,
     gas: element.customData?.gas,
     heat: element.customData?.heat,
+    matter: element.customData?.matter,
+    vessel: element.customData?.vessel,
     running: simulation ? !simulation.paused : undefined,
     strokeColor:
       element.strokeColor === "transparent" ? undefined : element.strokeColor,

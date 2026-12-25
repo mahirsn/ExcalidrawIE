@@ -11,11 +11,13 @@ import { createTimeline } from "../animation/timeline";
 import { readBehavior } from "../behaviors/model";
 import { createPlay } from "../behaviors/play";
 import { tellLight } from "../optics/measure";
-import { readOptics } from "../optics/model";
+import { createSolutions, solutesOf } from "../matter/solutions";
+import { inLight, ownOptics, readOptics } from "../optics/model";
 import { thingsOf as thingsOfLight, trace } from "../optics/trace";
 import { createCircuit } from "../circuits/scene";
 import { createGases } from "../gas/scene";
 import { createWarmth } from "../heat/scene";
+import { createVessels } from "../vessels/scene";
 import { readWave } from "../waves/model";
 import { createWaves } from "../waves/scene";
 import { readRules } from "../physics/rules";
@@ -38,6 +40,9 @@ import type { Amount as GasAmount } from "../gas/model";
 import type { GasPlay } from "../gas/scene";
 import type { Amount as HeatAmount } from "../heat/model";
 import type { HeatPlay } from "../heat/scene";
+import type { Amount as SoluteAmount, SolutionPlay } from "../matter/solutions";
+import type { Amount as VesselAmount } from "../vessels/model";
+import type { VesselPlay } from "../vessels/scene";
 import type { Amount as WaveAmount } from "../waves/model";
 import type { Waves } from "../waves/scene";
 import type { Light, Thing } from "../optics/trace";
@@ -106,7 +111,9 @@ export type Session = {
   readonly waves: Waves | null;
   readonly circuit: CircuitPlay | null;
   readonly gases: GasPlay | null;
+  readonly vessels: VesselPlay | null;
   readonly warmth: HeatPlay | null;
+  readonly solutions: SolutionPlay | null;
   opacityOf(id: string): number;
   lookOf(id: string): Look | null;
   /** Goes to a moment, forward or back. */
@@ -183,9 +190,11 @@ export const createSession = (
   ]);
   const timeline = createTimeline(things);
   const animated = new Set(timeline?.moving.flatMap(({ ids }) => ids));
-  const optical = things.filter((element) => readOptics(element));
+  const optical = inLight(things);
+  const grains = new Set(solutesOf(things));
   const isLoose = (element: ExcalidrawElement) =>
-    (optical.includes(element) ||
+    (!!ownOptics(element) ||
+      grains.has(element) ||
       ![undefined, "tank", "medium", "string"].includes(
         readWave(element)?.is,
       )) &&
@@ -288,7 +297,13 @@ export const createSession = (
     string,
     Partial<
       Record<
-        Amount | WaveAmount | CircuitAmount | GasAmount | HeatAmount,
+        | Amount
+        | WaveAmount
+        | CircuitAmount
+        | GasAmount
+        | HeatAmount
+        | SoluteAmount
+        | VesselAmount,
         number
       >
     >
@@ -302,28 +317,37 @@ export const createSession = (
     },
   );
   const gases = createGases(things, (id) => bent.get(id));
+  const vessels = createVessels(things, (id) => bent.get(id));
   /** where things are, for heat: found once in a step */
   let stand: { at: number; places: Map<string, Matrix> } | null = null;
-  const warmth = createWarmth(
-    things,
-    (id) => bent.get(id),
-    (id) => {
-      if (!player) {
-        return [0, 0];
-      }
-      if (stand?.at !== player.steps()) {
-        stand = { at: player.steps(), places: placesNow() };
-      }
-      const place = stand.places.get(id);
-      const own = context.elements.get(id);
-      if (!place || !own) {
-        return [0, 0];
-      }
-      const [x, y] = [own.x + own.width / 2, own.y + own.height / 2];
-      const [toX, toY] = moved(place, [x, y]);
-      return [toX - x, toY - y];
+  const movedBy = (id: string): XY => {
+    if (!player) {
+      return [0, 0];
+    }
+    if (stand?.at !== player.steps()) {
+      stand = { at: player.steps(), places: placesNow() };
+    }
+    const place = stand.places.get(id);
+    const own = context.elements.get(id);
+    if (!place || !own) {
+      return [0, 0];
+    }
+    const [x, y] = [own.x + own.width / 2, own.y + own.height / 2];
+    const [toX, toY] = moved(place, [x, y]);
+    return [toX - x, toY - y];
+  };
+  const warmth = createWarmth(things, (id) => bent.get(id), movedBy);
+  const solutions = createSolutions(things, {
+    setOf: (id) => bent.get(id),
+    movedBy: (id) => (player ? movedBy(id) : [0, 0]),
+    warmthOf: (id) => {
+      const state = warmth?.read(id);
+      return state
+        ? { temperature: state.temperature, liquid: state.molten }
+        : null;
     },
-  );
+    onHeat: (id, joules) => warmth?.give(id, joules),
+  });
   let isDirty = true;
   let isRestarted = false;
 
@@ -396,7 +420,9 @@ export const createSession = (
     light: () => lightNow(),
     circuit,
     gases,
+    vessels,
     warmth,
+    solutions,
     get waves() {
       return waves;
     },
@@ -411,6 +437,7 @@ export const createSession = (
   const opacityOf = (id: string) =>
     // what flies about isn't where it was drawn any more
     (gases?.shareOf(id) ?? 1) *
+    (solutions?.shareOf(id) ?? 1) *
     (opacity.get(id) ?? 1) *
     (timeline?.pose(id, player.time())?.opacity ?? 1);
   const placesNow = () => {
@@ -449,14 +476,29 @@ export const createSession = (
     }
     const places = placesNow();
     const seen = optical.filter(({ id }) => opacityOf(id) > 0);
+    // what is dissolved bends light, too; finer than this nobody sees it
+    const strong = new Map(
+      solutions
+        ?.changed()
+        .map(({ id, index }) => [
+          id,
+          { index: Math.round(index * 10_000) / 10_000 },
+        ]),
+    );
     const key = JSON.stringify(
-      seen.map(({ id }) => [id, places.get(id), bent.get(id)]),
+      seen.map(({ id }) => [
+        ...[id, places.get(id), bent.get(id), strong.get(id)],
+      ]),
     );
     if (shone?.key !== key) {
       const all = thingsOfLight(
         seen,
         (id) => places.get(id),
-        (element) => ({ ...readOptics(element)!, ...bent.get(element.id) }),
+        (element) => ({
+          ...readOptics(element)!,
+          ...(!ownOptics(element) && strong.get(element.id)),
+          ...bent.get(element.id),
+        }),
       );
       shone = { key, things: all, light: trace(all) };
     }
@@ -1011,7 +1053,17 @@ export const createSession = (
       player.motion?.setCoils(circuit.coils());
     }
     gases?.tick(TICK, player.steps());
+    vessels?.tick(TICK, player.steps());
     warmth?.tick(TICK, player.steps());
+    solutions?.tick(TICK, player.steps());
+    if (solutions && player.motion && player.steps() % EVERY === 0) {
+      for (const { id, density } of solutions.changed()) {
+        // what somebody set has the last word
+        if (physical.has(id) && !live.has(`${id} density`)) {
+          player.motion.change(id, "density", density);
+        }
+      }
+    }
     if (player.steps() % EVERY === 0) {
       takePoints();
     }
@@ -1100,7 +1152,9 @@ export const createSession = (
     player.motion?.setCoils([]);
     stand = null;
     gases?.reset();
+    vessels?.reset();
     warmth?.reset();
+    solutions?.reset();
     play.reset();
     remember();
     graphs.clear();
@@ -1116,7 +1170,9 @@ export const createSession = (
     waves,
     circuit,
     gases,
+    vessels,
     warmth,
+    solutions,
     timeline,
     end:
       timeline && !timeline.endless && !drawn?.bodies.length && !controls.size
@@ -1310,7 +1366,9 @@ export const createSession = (
         ...(waves && { waves: waves.tell() }),
         ...(circuit && { circuit: circuit.tell() }),
         ...(gases && { gas: gases.tell() }),
+        ...(vessels && { vessels: vessels.tell() }),
         ...(warmth && { heat: warmth.tell() }),
+        ...(solutions && { solutions: solutions.tell() }),
         ...(timeline && {
           animated: timeline.moving.map(({ id }) => {
             const pose = timeline.pose(id, player.time())!;

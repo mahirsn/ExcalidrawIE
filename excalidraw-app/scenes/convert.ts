@@ -11,11 +11,12 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
 import { readAnimation } from "../animation/model";
 import { readBehavior } from "../behaviors/model";
-import { readOptics } from "../optics/model";
+import { ownOptics } from "../optics/model";
 import { areStacked } from "../physics/scene";
 import { readCircuit } from "../circuits/model";
 import { readGas } from "../gas/model";
-import { readHeat } from "../heat/model";
+import { ownHeat } from "../heat/model";
+import { readVessel } from "../vessels/model";
 import { amountOf, readWave } from "../waves/model";
 
 import { readControl } from "./controls";
@@ -26,10 +27,11 @@ import {
   isPart,
   isScene,
   partsOf,
-  physicsOf,
   readDefinition,
   setParts,
 } from "./model";
+
+import { physicsOf } from "./things";
 
 import type { Definition } from "./model";
 
@@ -93,13 +95,15 @@ export const canConvert = (elements: Elements, selected: Selection) => {
     // nothing has to fall: things to put in their places are one, too
     !!chosen?.parts.some(
       (part) =>
+        (chosen.parts.length > 1 && part.customData?.matter) ||
         readBehavior(part) ||
         readControl(part.customData) ||
-        readOptics(part) ||
+        ownOptics(part) ||
         readWave(part) ||
         readCircuit(part) ||
         readGas(part) ||
-        readHeat(part) ||
+        readVessel(part) ||
+        ownHeat(part) ||
         readAnimation(part).length > 0,
     )
   );

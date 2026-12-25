@@ -28,7 +28,14 @@ import {
   storedIn,
 } from "../fields/magnets";
 
-import { across, cutOut, isWithin, middleOf, roundOutline } from "./fluid";
+import {
+  across,
+  cutOut,
+  isDented,
+  isWithin,
+  middleOf,
+  roundOutline,
+} from "./fluid";
 import { between } from "./mutual";
 import { DENSITY } from "./materials";
 import { DEPTH } from "./rules";
@@ -743,6 +750,7 @@ export const createMotion = (scene: Scene, fine = 1): Motion => {
     const [xs, ys] = [0, 1].map((i) => outline.map((point) => point[i]));
     return {
       ...{ id, outline, rules },
+      isDented: isDented(outline),
       box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)],
     };
   });
@@ -817,7 +825,7 @@ export const createMotion = (scene: Scene, fine = 1): Motion => {
         );
       }
     };
-    fluids.forEach(({ outline: area, box }, k) => {
+    fluids.forEach(({ outline: area, box, isDented }, k) => {
       if (
         x + reach[i] < box[0] ||
         y + reach[i] < box[1] ||
@@ -840,7 +848,10 @@ export const createMotion = (scene: Scene, fine = 1): Motion => {
           ),
         );
       }
-      outline.forEach((points) => floatPart(cutOut(points, area), k));
+      outline.forEach((points) =>
+        // what cuts must have no dents: a body never has any
+        floatPart(isDented ? cutOut(area, points) : cutOut(points, area), k),
+      );
     });
   };
 

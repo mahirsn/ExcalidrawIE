@@ -21,7 +21,9 @@ import { setLit } from "../optics/lit";
 import { drawCircuit } from "../circuits/draw";
 import { createFieldDrawer } from "../fields/draw";
 import { drawGas } from "../gas/draw";
+import { drawVessels } from "../vessels/draw";
 import { drawHeat } from "../heat/draw";
+import { drawSolutions } from "../matter/draw";
 import { AIR } from "../heat/scene";
 import { paintLight } from "../optics/paint";
 import { thingsOf as thingsOfLight, trace } from "../optics/trace";
@@ -799,6 +801,24 @@ export const openHost = (
     if (session.warmth) {
       paintShapes(painter, drawHeat(session.warmth.view(), AIR), dark);
     }
+    if (session.solutions) {
+      paintShapes(
+        painter,
+        drawSolutions(
+          session.solutions.view(),
+          (id) => session.context.elements.get(id),
+          session.context.time(),
+        ),
+        dark,
+      );
+    }
+    if (session.vessels) {
+      paintShapes(
+        painter,
+        drawVessels(session.vessels.view(), session.context.time()),
+        dark,
+      );
+    }
     if (session.gases) {
       paintShapes(painter, drawGas(session.gases.view()), dark);
     }
@@ -1085,7 +1105,12 @@ export const openHost = (
           !hand && scene.session.circuit?.switchAt(at, MISS / zoom.value);
         const wall =
           !hand && !lever && scene.session.gases?.wallAt(at, MISS / zoom.value);
-        if (lever || wall) {
+        const valve =
+          !hand &&
+          !lever &&
+          !wall &&
+          scene.session.vessels?.valveAt(at, MISS / zoom.value);
+        if (lever || wall || valve) {
           endTrial(scene, "person");
           keepEvent(event);
           list = null;
@@ -1093,6 +1118,8 @@ export const openHost = (
             scene.session.circuit!.flip(lever);
           } else if (wall) {
             scene.session.gases!.flip(wall);
+          } else if (valve) {
+            scene.session.vessels!.flip(valve);
           }
           scene.session.played();
           scene.begun = true;

@@ -5,16 +5,20 @@ import { LIMITS } from "./rules";
 
 export type Numeric = keyof typeof LIMITS;
 
+export type Scale = {
+  unit?: string;
+  /** how far the slider goes */
+  from: number;
+  to: number;
+  step?: number;
+  log?: true;
+};
+
 /**
  * The unit of each number that can be set by hand, and how far its slider
  * goes: what is of use in a drawing. The number itself goes as far as LIMITS.
  */
-const SCALES: Partial<
-  Record<
-    Numeric,
-    { unit?: string; from: number; to: number; step?: number; log?: true }
-  >
-> = {
+const SCALES: Partial<Record<Numeric, Scale>> = {
   mass: { unit: "kg", from: 0.01, to: 1000, log: true },
   density: { unit: "kg/m³", from: 1, to: 20_000, log: true },
   bounce: { from: 0, to: 1, step: 0.01 },
@@ -36,20 +40,24 @@ export const isNumeric = (rule: string): rule is Numeric => rule in SCALES;
 /** as people read it: no more digits than are worth something */
 const written = (value: number) => String(Number(value.toPrecision(3)));
 
-export const Amount = ({
-  rule,
+export const NumberField = ({
+  scale: { unit, from, to, step, log },
+  limits: [least, most],
+  isWhole,
+  hasSlider = true,
   value,
   label,
   onChange,
 }: {
-  rule: Numeric;
+  scale: Scale;
+  limits: readonly [least: number, most: number];
+  isWhole?: boolean;
+  hasSlider?: boolean;
   /** none is set: nothing is claimed */
   value: number | undefined;
   label: string;
   onChange: (value: number) => void;
 }) => {
-  const { unit, from, to, step, log } = SCALES[rule]!;
-  const [least, most] = LIMITS[rule];
   const shown = value === undefined ? "" : written(value);
   const [text, setText] = useState(shown);
   useEffect(() => setText(shown), [shown]);
@@ -60,7 +68,7 @@ export const Amount = ({
     if (!isGood) {
       setText(shown);
     } else if (text !== shown) {
-      onChange(rule === "teeth" ? Math.round(number) : number);
+      onChange(isWhole ? Math.round(number) : number);
     }
   };
   const [start, end] = log ? [Math.log10(from), Math.log10(to)] : [from, to];
@@ -68,7 +76,7 @@ export const Amount = ({
 
   return (
     <>
-      {value !== undefined && (
+      {hasSlider && value !== undefined && (
         <input
           type="range"
           className="mms-physics__slider"
@@ -109,3 +117,20 @@ export const Amount = ({
     </>
   );
 };
+
+export const Amount = ({
+  rule,
+  ...rest
+}: {
+  rule: Numeric;
+  value: number | undefined;
+  label: string;
+  onChange: (value: number) => void;
+}) => (
+  <NumberField
+    scale={SCALES[rule]!}
+    limits={LIMITS[rule]}
+    isWhole={rule === "teeth"}
+    {...rest}
+  />
+);

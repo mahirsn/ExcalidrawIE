@@ -4,8 +4,12 @@
  */
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 
+import { areaOf, readMatter } from "../matter/model";
+import { ownRules, DEPTH } from "../physics/rules";
+
 import { SUBSTANCES } from "./heat";
 
+import type { Matter } from "../matter/model";
 import type { SubstanceName } from "./heat";
 
 export const ROLES = ["body", "heater", "rod", "thermometer"] as const;
@@ -14,7 +18,7 @@ export type Role = typeof ROLES[number];
 /** the least, the most, and what it is when nobody says it */
 export const LIMITS = {
   /** of a body: kg */
-  weight: [0.001, 1000, 0.1],
+  weight: [0.001, 100_000, 0.1],
   /** of a body: K at the start */
   warmth: [1, 5000, 293.15],
   /** of a body: W/K that it gives to the air */
@@ -31,12 +35,16 @@ export const AMOUNTS: Record<Role, readonly Amount[]> = {
   rod: ["conducts"],
   thermometer: [],
 };
-export type HeatPart = { is: Role; substance?: SubstanceName } & Partial<
-  Record<Amount, number>
->;
+export type HeatPart = {
+  is: Role;
+  substance?: SubstanceName;
+  /** counts before `substance` */
+  matter?: Matter;
+} & Partial<Record<Amount, number>>;
 export const NAMES = Object.keys(SUBSTANCES) as SubstanceName[];
 
-export const readHeat = ({
+/** What somebody said that it is for heat. */
+export const ownHeat = ({
   customData,
 }: Pick<ExcalidrawElement, "customData">): HeatPart | null => {
   const given = customData?.heat;
@@ -61,6 +69,55 @@ export const readHeat = ({
   }
   return part;
 };
+
+/** K of a room */
+const ROOM = 293.15;
+
+/** What it holds by its matter: as warm as a room, or solid if it is ice. */
+const fromMatter = (element: ExcalidrawElement): HeatPart | null => {
+  const matter = readMatter(element);
+  if (!matter) {
+    return null;
+  }
+  const { mass, depth = DEPTH, density } = ownRules(element);
+  const weight = mass ?? areaOf(element) * depth * (density ?? matter.density);
+  const [least, most] = LIMITS.weight;
+  const { state, melts, boils, fusion, vapor } = matter;
+  const warmth =
+    state === "solid" && fusion
+      ? Math.min(ROOM, Math.max(1, melts - 10))
+      : state === "gas" && vapor
+      ? Math.max(ROOM, boils + 10)
+      : ROOM;
+  return {
+    ...{ is: "body", matter, warmth },
+    weight: Math.min(most, Math.max(least, weight)),
+  };
+};
+
+/** What it is for heat: as somebody said, or else by its matter. */
+export const readHeat = (
+  element: Pick<ExcalidrawElement, "customData">,
+): HeatPart | null => {
+  if (!element.customData) {
+    return null;
+  }
+  const own = ownHeat(element);
+  if (own && own.is !== "body") {
+    return own;
+  }
+  const by = fromMatter(element as ExcalidrawElement);
+  if (own && by && !element.customData.matter) {
+    // older bodies said for themselves what they are of
+    return own;
+  }
+  return own || by ? { ...by, ...own, is: "body" } : null;
+};
+
+/** All that is warm; where nobody spoke of heat, nothing is. */
+export const inWarmth = <T extends ExcalidrawElement>(
+  things: readonly T[],
+): T[] => (things.some(ownHeat) ? things.filter(readHeat) : []);
 
 export const amountOf = (part: HeatPart, key: Amount) =>
   part[key] ?? LIMITS[key][2];

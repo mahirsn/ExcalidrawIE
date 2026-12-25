@@ -13,6 +13,17 @@ export const TABLET = {
   hasTouch: true,
 };
 
+/** Opens what the selected thing does, and what kind of simulation it is. */
+export const openPhysics = async (page, kind) => {
+  const panel = page.locator(".mms-behaviors");
+  // the other button of the two opens it too
+  if (!(await panel.getByRole("tab", { name: kind }).isVisible())) {
+    await page.locator('.mms-setup button[title="Fizik"]').tap();
+  }
+  await panel.getByRole("tab", { name: kind }).tap();
+  return panel;
+};
+
 /** Runs checks on the app in a browser: `node <file> [url] [outDir]`. */
 export const run = async (options, test) => {
   const url = process.argv[2] ?? "http://127.0.0.1:3001/";

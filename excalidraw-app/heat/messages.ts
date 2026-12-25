@@ -15,6 +15,8 @@ const en = {
   copper: "Copper",
   warmth: "At the start",
   watts: "Gives",
+  weight: "Mass",
+  off: "Off",
   conducts: "Conducts",
   make: "Make a scene",
 };
@@ -34,6 +36,8 @@ const tr: HeatMessages = {
   copper: "Bakır",
   warmth: "Başta",
   watts: "Gücü",
+  weight: "Kütlesi",
+  off: "Kapalı",
   conducts: "İletimi",
   make: "Sahne yap",
 };

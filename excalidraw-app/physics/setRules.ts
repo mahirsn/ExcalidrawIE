@@ -4,7 +4,7 @@ import { newElementWith } from "@excalidraw/excalidraw";
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 
 import { DENSITY } from "./materials";
-import { readRules } from "./rules";
+import { ownRules, readRules } from "./rules";
 
 import type { Rules } from "./rules";
 
@@ -85,7 +85,8 @@ export const setRules = <T extends ExcalidrawElement>(
   element: T,
   given: Rules,
 ): T => {
-  const rules = { ...readRules(element), ...given };
+  // what follows from its matter isn't written down: it may become another
+  const rules = { ...ownRules(element), ...given };
   if (given.weight !== undefined || given.density !== undefined) {
     // a mass that was said would count before it
     delete rules.mass;

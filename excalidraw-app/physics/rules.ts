@@ -4,6 +4,11 @@
  */
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 
+import { readGiven } from "../matter/model";
+import { presetOf } from "../matter/presets";
+
+import type { Preset } from "../matter/presets";
+
 const BEHAVIOURS = [
   "moves",
   "stays",
@@ -112,7 +117,8 @@ export type Rules = {
   fixed?: number[];
 } & { -readonly [Rule in keyof typeof LIMITS]?: number };
 
-export const readRules = ({
+/** Those that are kept with it, without what its matter says. */
+export const ownRules = ({
   customData,
 }: Pick<ExcalidrawElement, "customData">): Rules => {
   const given = customData?.physics;
@@ -141,4 +147,33 @@ export const readRules = ({
     }
   }
   return rules;
+};
+
+/** What follows from what it is made of; what was said of itself counts first. */
+const fromMatter = (element: Pick<ExcalidrawElement, "customData">): Rules => {
+  const given = readGiven(element);
+  if (!given) {
+    return {};
+  }
+  const preset: Partial<Preset> = presetOf(given.of) ?? {};
+  const rules: Rules = {};
+  if ((given.state ?? preset.state ?? "solid") !== "solid") {
+    rules.behaves = "fluid";
+  }
+  for (const key of ["density", "friction", "bounce"] as const) {
+    const value = given[key] ?? preset[key];
+    if (value !== undefined) {
+      rules[key] = value;
+    }
+  }
+  return rules;
+};
+
+export const readRules = (
+  element: Pick<ExcalidrawElement, "customData">,
+): Rules => {
+  const { customData } = element;
+  return customData
+    ? { ...(customData.matter && fromMatter(element)), ...ownRules(element) }
+    : {};
 };

@@ -62,7 +62,7 @@ export type Ground = {
   round?: { middle: XY; radius: number };
   rules: Rules;
 };
-/** A liquid or a gas: it fills a shape without dents. */
+/** A liquid or a gas: it fills a shape, clockwise on the screen. */
 export type Fluid = { id: string; points: XY[]; rules: Rules };
 /** Holds a body at a point of the page, or of the body below it. */
 export type Pin = {
@@ -155,7 +155,147 @@ const isClosed = (path: readonly XY[]) => {
   );
 };
 
-const bodyOf = (element: ExcalidrawElement): Shape | null => {
+/** A closed path as an outline, whichever way round it was drawn. */
+const clockwise = (path: readonly XY[]): XY[] => {
+  const points = path.filter(
+    (point, i) => between(point, path[(i + 1) % path.length]) > 0.5,
+  );
+  const twice = points.reduce((sum, [x, y], i) => {
+    const next = points[(i + 1) % points.length];
+    return sum + x * next[1] - y * next[0];
+  }, 0);
+  return twice < 0 ? points.reverse() : points;
+};
+
+const areaOf = ({ radius, corners }: Shape) =>
+  radius !== null
+    ? Math.PI * radius ** 2
+    : Math.abs(
+        corners.reduce((sum, [x, y], i) => {
+          const next = corners[(i + 1) % corners.length];
+          return sum + x * next[1] - y * next[0];
+        }, 0),
+      ) / 2;
+
+/** Its outline where it was drawn. */
+const edgeOf = ({ middle, radius, corners }: Shape): XY[] =>
+  (radius === null
+    ? corners
+    : Array.from({ length: 24 }, (_, i): XY => {
+        const at = (i / 24) * 2 * Math.PI;
+        return [radius * Math.cos(at), radius * Math.sin(at)];
+      })
+  ).map(([x, y]) => [middle[0] + x, middle[1] + y]);
+
+const wholeOf = (parts: Shape[]): Shape & Pick<Body, "parts"> => {
+  if (parts.length === 1) {
+    return parts[0];
+  }
+  const all = parts.reduce((sum, part) => sum + areaOf(part), 0);
+  const middle = [0, 1].map(
+    (i) =>
+      parts.reduce((sum, part) => sum + part.middle[i] * areaOf(part), 0) / all,
+  ) as [number, number];
+  const box = boxOf(parts.flatMap(edgeOf));
+  const [x, y] = [box.middle[0] - middle[0], box.middle[1] - middle[1]];
+  const [a, b] = [box.width / 2, box.height / 2];
+  return {
+    middle,
+    radius: null,
+    corners: [
+      [x - a, y - b],
+      [x + a, y - b],
+      [x + a, y + b],
+      [x - a, y + b],
+    ],
+    parts,
+  };
+};
+
+/** What the eraser left of a filled shape is as solid as that was. */
+const isSolid = (element: ExcalidrawElement) =>
+  element.type === "line" &&
+  element.customData?.solid === true &&
+  element.points.length > 3;
+
+/** units that an outline may be off, for fewer parts */
+const COARSE = 0.75;
+/** Without the points that lie on a straight line between others. */
+const fewer = (points: readonly XY[]): XY[] => {
+  if (points.length < 3) {
+    return [...points];
+  }
+  const [a, b] = [points[0], points[points.length - 1]];
+  const long = between(a, b);
+  let [most, at] = [0, 0];
+  points.forEach((point, i) => {
+    const away = long
+      ? Math.abs(
+          (point[0] - a[0]) * (b[1] - a[1]) - (point[1] - a[1]) * (b[0] - a[0]),
+        ) / long
+      : between(point, a);
+    if (away > most) {
+      [most, at] = [away, i];
+    }
+  });
+  return most > COARSE
+    ? [
+        ...fewer(points.slice(0, at + 1)).slice(0, -1),
+        ...fewer(points.slice(at)),
+      ]
+    : [a, b];
+};
+const crossed = (a: XY, b: XY, c: XY) =>
+  (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+
+/** Triangles that fill an outline, by cutting off one ear after another. */
+const trianglesOf = (path: readonly XY[]): Shape[] => {
+  const left = clockwise(fewer(path));
+  const found: Shape[] = [];
+  while (left.length > 2) {
+    const ear = left.findIndex((b, i) => {
+      const a = left[(i + left.length - 1) % left.length];
+      const c = left[(i + 1) % left.length];
+      return (
+        crossed(a, b, c) > 0 &&
+        !left.some(
+          (point) =>
+            // corners at one place are those of a cut to a hole
+            ![a, b, c].some((corner) => between(corner, point) < 0.1) &&
+            crossed(a, b, point) >= 0 &&
+            crossed(b, c, point) >= 0 &&
+            crossed(c, a, point) >= 0,
+        )
+      );
+    });
+    const i = Math.max(0, ear);
+    const three = [
+      left[(i + left.length - 1) % left.length],
+      left[i],
+      left[(i + 1) % left.length],
+    ];
+    left.splice(i, 1);
+    // slips have no weight, and the engine can't have them
+    if (crossed(three[0], three[1], three[2]) > 8) {
+      const middle = [0, 1].map(
+        (axis) => three.reduce((sum, point) => sum + point[axis], 0) / 3,
+      ) as unknown as XY;
+      found.push({
+        ...{ middle, radius: null },
+        corners: three.map(([x, y]): XY => [x - middle[0], y - middle[1]]),
+      });
+    }
+  }
+  return found;
+};
+
+const bodyOf = (
+  element: ExcalidrawElement,
+): (Shape & Pick<Body, "parts">) | null => {
+  if (isSolid(element)) {
+    const parts = trianglesOf(pathOf(element)!);
+    return parts.length ? wholeOf(parts) : null;
+  }
   const { type, x, y, width, height, angle } = element;
   const middle: XY = [x + width / 2, y + height / 2];
   const [a, b] = [width / 2, height / 2];
@@ -207,18 +347,10 @@ const bodyOf = (element: ExcalidrawElement): Shape | null => {
   return null;
 };
 
-/** Its outline where it was drawn. */
-const edgeOf = ({ middle, radius, corners }: Shape): XY[] =>
-  (radius === null
-    ? corners
-    : Array.from({ length: 24 }, (_, i): XY => {
-        const at = (i / 24) * 2 * Math.PI;
-        return [radius * Math.cos(at), radius * Math.sin(at)];
-      })
-  ).map(([x, y]) => [middle[0] + x, middle[1] + y]);
-
-const isFlat = ({ width, height }: ExcalidrawElement) =>
-  Math.max(width, height) > FLAT * Math.min(width, height);
+const isFlat = (element: ExcalidrawElement) =>
+  !isSolid(element) &&
+  Math.max(element.width, element.height) >
+    FLAT * Math.min(element.width, element.height);
 
 /** What a body is made of. */
 export const partsOf = (body: Shape & Pick<Body, "parts">): readonly Shape[] =>
@@ -489,16 +621,6 @@ const strokesOf = (path: readonly XY[], thick: number): Shape[] => {
   });
 };
 
-const areaOf = ({ radius, corners }: Shape) =>
-  radius !== null
-    ? Math.PI * radius ** 2
-    : Math.abs(
-        corners.reduce((sum, [x, y], i) => {
-          const next = corners[(i + 1) % corners.length];
-          return sum + x * next[1] - y * next[0];
-        }, 0),
-      ) / 2;
-
 /** One body of many shapes; what lies in another one adds nothing to it. */
 const joined = (shapes: readonly Shape[]): Shape & Pick<Body, "parts"> => {
   const parts = shapes.filter(
@@ -512,28 +634,7 @@ const joined = (shapes: readonly Shape[]): Shape & Pick<Body, "parts"> => {
             (areaOf(other) === areaOf(one) && k < i)),
       ),
   );
-  if (parts.length === 1) {
-    return parts[0];
-  }
-  const all = parts.reduce((sum, part) => sum + areaOf(part), 0);
-  const middle = [0, 1].map(
-    (i) =>
-      parts.reduce((sum, part) => sum + part.middle[i] * areaOf(part), 0) / all,
-  ) as [number, number];
-  const box = boxOf(parts.flatMap(edgeOf));
-  const [x, y] = [box.middle[0] - middle[0], box.middle[1] - middle[1]];
-  const [a, b] = [box.width / 2, box.height / 2];
-  return {
-    middle,
-    radius: null,
-    corners: [
-      [x - a, y - b],
-      [x + a, y - b],
-      [x + a, y + b],
-      [x - a, y + b],
-    ],
-    parts,
-  };
+  return wholeOf(parts);
 };
 
 /** kg: what was said, or as it was drawn. */
@@ -597,7 +698,7 @@ const gluedOf = (
     const shapes = told.flatMap(({ element, rules, shape }) => {
       const path = pathOf(element);
       return shape
-        ? [shape]
+        ? partsOf(shape)
         : path && path.length > 1 && rules.collides !== false
         ? strokesOf(path, element.strokeWidth ?? 0)
         : [];
@@ -706,6 +807,11 @@ export const findScene = (
       continue;
     }
     const body = bodyOf(element);
+    const edge = body?.parts
+      ? clockwise(pathOf(element)!)
+      : body
+      ? edgeOf(body)
+      : [];
     const rules = readRules(element);
     const { behaves } = rules;
     const stays =
@@ -715,9 +821,9 @@ export const findScene = (
     if (body && behaves === "hinge") {
       hinges.push({ id: element.id, at: body.middle, rules });
     } else if (body && behaves === "fluid") {
-      fluids.push({ id: element.id, points: edgeOf(body), rules });
+      fluids.push({ id: element.id, points: edge, rules });
     } else if (body && behaves === "field") {
-      fields.push({ id: element.id, points: edgeOf(body), rules });
+      fields.push({ id: element.id, points: edge, rules });
     } else if (
       body &&
       (stays || (behaves !== "moves" && isFlat(element) && !arms.has(element)))
@@ -727,7 +833,7 @@ export const findScene = (
         id: element.id,
         rules,
         shape: true,
-        points: edgeOf(body),
+        points: edge,
         closed: true,
         ...(radius !== null && { round: { middle, radius } }),
       });
@@ -739,7 +845,9 @@ export const findScene = (
       });
     } else {
       const path = pathOf(element);
-      if (path && path.length > 1) {
+      if (path && behaves === "fluid" && isClosed(path)) {
+        fluids.push({ id: element.id, points: clockwise(path), rules });
+      } else if (path && path.length > 1) {
         paths.push({ id: element.id, path, stays, rules });
       }
     }

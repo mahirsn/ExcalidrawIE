@@ -25,7 +25,7 @@ const tr: GasMessages = {
   gas: "Gaz",
   is: "Gaz için",
   nothing: "Hiçbiri",
-  role_box: "Kap",
+  role_box: "Kutu",
   role_gas: "Gaz",
   role_wall: "Bölme",
   role_meter: "Ölçer",

@@ -14,7 +14,7 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
 import { Agents, agentsDialogOpenAtom, useAgentMessages } from "./agents";
 import { useSetAtom } from "./app-jotai";
-import { BehaviorMenuItem, Behaviors } from "./behaviors";
+import { Behaviors } from "./behaviors";
 import { DocumentBar } from "./documents";
 import { Eraser } from "./eraser";
 import { Ergonomics, ErgonomicsItems } from "./ergonomics";
@@ -59,7 +59,6 @@ const TOOLS = (
     <SimulationItem />
     <VoiceMenuItem />
     <WritingPadMenuItem />
-    <BehaviorMenuItem />
     <FullScreenItem />
   </>
 );

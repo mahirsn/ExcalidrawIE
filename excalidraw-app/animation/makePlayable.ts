@@ -1,6 +1,7 @@
 /** Makes a scene of a thing that moves and of all that moves with it. */
 import { getCommonBounds } from "@excalidraw/element";
 
+import type { ExcalidrawElement } from "@excalidraw/element/types";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
 import { unitsOf } from "../behaviors/play";
@@ -11,7 +12,8 @@ import {
 } from "../simulations/interactTool";
 import { readCircuit } from "../circuits/model";
 import { readGas } from "../gas/model";
-import { readHeat } from "../heat/model";
+import { ownHeat, readHeat } from "../heat/model";
+import { joinedIn } from "../vessels/model";
 import { readWave } from "../waves/model";
 
 import { namesIn, readAnimation } from "./model";
@@ -61,13 +63,31 @@ export const makePlayable = (
         )
       : [];
   // all that heat goes through: one is close to another
-  const warm = own && readHeat(own) ? [own] : [];
+  // or that is in one liquid, or is about to fall into it
+  // or all vessels that pipes join
+  const { vessels, pipes } = joinedIn(beside);
+  const joined = new Set([...vessels, ...pipes].map(({ element }) => element));
+  const isVessel = !!own && joined.has(own);
+  const isMatter = !isVessel && !!own?.customData?.matter;
+  const near = isMatter ? 150 : isVessel ? 20 : 12;
+  const isOne = (element: ExcalidrawElement) =>
+    isVessel
+      ? joined.has(element)
+      : !!readHeat(element) ||
+        (isMatter &&
+          !!(element.customData?.physics ?? element.customData?.optics));
+  const warm = own && (ownHeat(own) || isMatter || isVessel) ? [own] : [];
   for (const one of warm) {
     const [x1, y1, x2, y2] = getCommonBounds([one]);
     for (const other of beside) {
-      if (!warm.includes(other) && readHeat(other)) {
+      if (!warm.includes(other) && isOne(other)) {
         const [a1, b1, a2, b2] = getCommonBounds([other]);
-        if (a1 <= x2 + 12 && a2 >= x1 - 12 && b1 <= y2 + 12 && b2 >= y1 - 12) {
+        if (
+          a1 <= x2 + near &&
+          a2 >= x1 - near &&
+          b1 <= y2 + near &&
+          b2 >= y1 - near
+        ) {
           warm.push(other);
         }
       }

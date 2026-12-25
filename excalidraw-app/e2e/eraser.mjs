@@ -35,14 +35,14 @@ await run(
     check("a stroke to begin with", !!whole);
 
     await page.keyboard.press("e");
-    await button("Yalnızca dokunduğu mürekkebi sil").waitFor();
+    await button("Yalnızca dokunduğu yeri sil").waitFor();
     check(
       "whole strokes are erased unless asked otherwise",
       (await button("Çizgiyi ve şekli bütün sil").getAttribute(
         "aria-pressed",
       )) === "true",
     );
-    await button("Yalnızca dokunduğu mürekkebi sil").tap();
+    await button("Yalnızca dokunduğu yeri sil").tap();
     const size = page.locator(".mms-eraser input[type=range]");
     await size.fill("96");
     await shot("eraser-bar");
@@ -69,8 +69,14 @@ await run(
       ),
     );
     check(
-      "a shape isn't ink",
-      (await scene()).some((el) => el.type === "rectangle" && !el.isDeleted),
+      "the rectangle is cut, too, and nothing is painted over it",
+      (await scene()).every(
+        (el) =>
+          el.isDeleted ||
+          ["freedraw", "line"].includes(el.type) ||
+          el.type === "ellipse",
+      ),
+      (await scene()).filter((el) => !el.isDeleted).map(({ type }) => type),
     );
     await shot("eraser-cut");
 

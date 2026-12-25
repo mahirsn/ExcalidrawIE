@@ -1,5 +1,5 @@
 /** Somebody shows a drawing how to move, and plays it. */
-import { TABLET, run } from "./run.mjs";
+import { TABLET, openPhysics, run } from "./run.mjs";
 
 await run(TABLET, async ({ page, check, open, shot, scene }) => {
   await open();
@@ -20,10 +20,8 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
   const stepsOf = async (id) => (await of(id)).customData?.animation;
   const panel = page.locator(".mms-behaviors");
 
-  await page.locator(".App-toolbar__extra-tools-trigger").tap();
-  await page.getByText("Davranışlar").tap();
-  await panel.getByRole("tab", { name: "Animasyon" }).tap();
   await page.mouse.click(300, 230);
+  await openPhysics(page, "Animasyon");
   await panel.getByText("Henüz bir adımı yok.").waitFor();
   await panel.getByText("Adım ekle").tap();
   await shot("animation-panel-add");

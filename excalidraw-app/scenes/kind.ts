@@ -9,8 +9,10 @@ import type { ExcalidrawElement } from "@excalidraw/element/types";
 import { readBehavior } from "../behaviors/model";
 import { readCircuit } from "../circuits/model";
 import { readGas } from "../gas/model";
-import { readHeat } from "../heat/model";
-import { readOptics } from "../optics/model";
+import { inWarmth } from "../heat/model";
+import { inLight } from "../optics/model";
+import { joinedIn } from "../vessels/model";
+import { solutesOf } from "../matter/solutions";
 import { readRules } from "../physics/rules";
 import { readWave } from "../waves/model";
 
@@ -23,7 +25,9 @@ export const MECHANISMS = [
   "native_waves",
   "native_circuit",
   "native_gas",
+  "native_vessels",
   "native_heat",
+  "native_solution",
   "interactive_exercise",
   "analytical_visualization",
   "html_simulation",
@@ -51,6 +55,10 @@ export type Mechanism = {
   gas: string[];
   /** bodies, heaters, what conducts, and thermometers */
   heat: string[];
+  /** what gases go to and from by pipes */
+  vessels: string[];
+  /** what a liquid of it can take */
+  solutes: string[];
   /** what can be dragged or tapped */
   exercise: string[];
   controls: number;
@@ -68,16 +76,14 @@ export const mechanismOf = (parts: readonly ExcalidrawElement[]): Mechanism => {
   const isRope = !!physics?.links.some(({ type }) => type === "rope");
   const bodies = (physics?.bodies ?? []).map(({ ids: [id] }) => id);
   const animated = [...animatedOf(things)];
-  const optics = things
-    .filter((element) => readOptics(element))
-    .map(({ id }) => id);
+  const optics = inLight(things).map(({ id }) => id);
   const waves = things
     .filter((element) => readWave(element))
     .map(({ id }) => id);
   const gas = things.filter((element) => readGas(element)).map(({ id }) => id);
-  const heat = things
-    .filter((element) => readHeat(element))
-    .map(({ id }) => id);
+  const vessels = joinedIn(things).vessels.map(({ element }) => element.id);
+  const heat = inWarmth(things).map(({ id }) => id);
+  const solutes = solutesOf(things).map(({ id }) => id);
   const circuit = things
     .filter((element) => readCircuit(element))
     .map(({ id }) => id);
@@ -93,7 +99,9 @@ export const mechanismOf = (parts: readonly ExcalidrawElement[]): Mechanism => {
     waves.length && "native_waves",
     circuit.length && "native_circuit",
     gas.length && "native_gas",
+    vessels.length && "native_vessels",
     heat.length && "native_heat",
+    solutes.length && "native_solution",
     exercise.length && "interactive_exercise",
     html.length && "html_simulation",
   ].filter((kind): kind is Mechanism["kind"] => !!kind);
@@ -118,7 +126,9 @@ export const mechanismOf = (parts: readonly ExcalidrawElement[]): Mechanism => {
     waves,
     circuit,
     gas,
+    vessels,
     heat,
+    solutes,
     exercise,
     controls: controls.length,
   };

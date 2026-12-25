@@ -11,13 +11,7 @@ import type {
   ExcalidrawFrameElement,
 } from "@excalidraw/element/types";
 
-import { physicsOfThings, thingsOf } from "./things";
-
-import type { Scene } from "../physics/scene";
-
 export const SPEEDS = [0.1, 0.25, 0.5, 1, 2] as const;
-/** a scene may have as many parts */
-export const MOST_PARTS = 1000;
 
 /** A part of an animation with a name. */
 export type Stage = {
@@ -133,9 +127,6 @@ export const partsOf = (
   frame: string,
 ) => childrenOf(elements, frame).filter(isPart);
 
-export const physicsOf = (parts: readonly ExcalidrawElement[]): Scene | null =>
-  parts.length > MOST_PARTS ? null : physicsOfThings(thingsOf(parts));
-
 // ---- changes: each gives all elements anew, for one step of the history ----
 
 const withData = <T extends ExcalidrawElement>(
@@ -207,6 +198,18 @@ const renamed = (value: unknown, names: ReadonlyMap<string, string>): unknown =>
     : value;
 
 const REFERRING = ["scene", "behavior", "control", "animation"] as const;
+/** What a thing says of others, where those have other ids by now. */
+export const withNames = (
+  customData: Record<string, unknown>,
+  names: ReadonlyMap<string, string>,
+) => ({
+  ...customData,
+  ...Object.fromEntries(
+    REFERRING.flatMap((key) =>
+      key in customData ? [[key, renamed(customData[key], names)]] : [],
+    ),
+  ),
+});
 
 /**
  * A copy of a scene is a scene of its own: what its parts say of each other
@@ -238,11 +241,7 @@ export const adoptCopies = (
     }
     const { customData = {} } = element;
     return withData(element, {
-      ...Object.fromEntries(
-        REFERRING.flatMap((key) =>
-          key in customData ? [[key, renamed(customData[key], own)]] : [],
-        ),
-      ),
+      ...withNames(customData, own),
       ...("scenePart" in customData && { scenePart: element.id }),
     });
   });

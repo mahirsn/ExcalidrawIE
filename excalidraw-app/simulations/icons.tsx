@@ -1,4 +1,4 @@
-const icon = (children: React.ReactNode) => (
+export const icon = (children: React.ReactNode) => (
   <svg
     aria-hidden="true"
     viewBox="0 0 24 24"

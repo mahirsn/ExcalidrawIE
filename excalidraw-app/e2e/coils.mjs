@@ -3,7 +3,7 @@
  * lights a lamp, and a magnet that is slowed until the switch is opened. That
  * the numbers are right is tested by the experiments.
  */
-import { TABLET, run } from "./run.mjs";
+import { TABLET, openPhysics, run } from "./run.mjs";
 
 await run(TABLET, async ({ page, check, open, shot, scene }) => {
   await open();
@@ -15,10 +15,7 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
   await page.mouse.up();
   await page.waitForTimeout(300);
   await page.keyboard.press("v");
-  await page.locator(".App-toolbar__extra-tools-trigger").tap();
-  await page.getByText("Davranışlar").tap();
-  const panel = page.locator(".mms-behaviors");
-  await panel.getByText("Devre", { exact: true }).tap();
+  const panel = await openPhysics(page, "Devre");
   await panel.getByRole("button", { name: "Bobin", exact: true }).tap();
   await panel.getByRole("button", { name: "2000", exact: true }).tap();
   await shot("coils-panel");

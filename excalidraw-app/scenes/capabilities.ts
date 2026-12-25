@@ -332,6 +332,7 @@ export const CAPABILITIES: readonly Capability[] = [
       properties: [
         ...["rays", "spread", "aim", "beam", "wavelength", "lightIntensity"],
         ...["refractiveIndex", "abbe", "absorbs", "focal", "reflects"],
+        ...["passes", "shining"],
       ],
       measurements: [
         ...["objectDistance", "imageDistance", "magnification", "imageBlur"],
@@ -436,7 +437,7 @@ export const CAPABILITIES: readonly Capability[] = [
         "A body is as warm in its middle as at its edge: no warmth spreads within it. A chain of bodies that touch shows that.",
         "Bodies that touch, by the boxes around them, exchange 100 W/K for each metre along which they do; 100 units are 1 m.",
         "What melts or boils keeps its size and its place, and steam stays with its body: it goes on being warmed and can turn back. All at the pressure of the sea's air.",
-        "Heat capacities don't change with warmth. Water, aluminium, iron and copper are known.",
+        "Heat capacities don't change with warmth. They are those of its `matter`, or of a `substance`: water, aluminium, iron or copper.",
         "The air is at 20 °C and stays so. Nothing glows heat away, and nothing flows.",
         "Colors, bubbles and floating ice are drawn for the eye: only the numbers are reckoned. The column of a thermometer goes from −20 to 120 °C.",
       ],
@@ -580,11 +581,72 @@ export const CAPABILITIES: readonly Capability[] = [
       ],
     },
   ),
-  planned(
+  there(
     "material",
-    "Materials that know their optics and heat",
-    "Işık ve ısı özellikleri olan malzemeler",
-    "A material is its density, friction and bounce; what heat does to it is told by `heat`.",
+    {
+      en: "One matter for all kinds of simulation",
+      tr: "Bütün simülasyonlar için tek madde",
+    },
+    {
+      elements: [
+        "shapes with `matter`: `of` a preset (water, oil, alcohol, glycerin, mercury, ice, glass, diamond, wood, rubber, stone, aluminium, iron, copper, salt, saltpetre, sodiumNitrate, sugar, blueVitriol, permanganate, dichromate, lime) or an element by its symbol; any of its numbers may be another, and one without `of` has only its own",
+      ],
+      interactions: [],
+      limitations: [
+        "It says density, friction and bounce for motion, index and what is lost of light for light, and heat capacities, melting and boiling for heat. What is said in `physics`, `optics` or `heat` of an element counts before it.",
+        "Its numbers don't change with warmth, but for what dissolves.",
+        "Elements have the values of PubChem; their heat capacities are 3·R for each mole, or those of a gas, and their heats of melting and boiling are left out. Nothing reacts.",
+      ],
+    },
+  ),
+  there(
+    "solution",
+    { en: "Dissolving and crystals", tr: "Çözünme ve çökelme" },
+    {
+      solver: "formula",
+      elements: [
+        "a shape whose `matter` is a liquid like water (`polar`), and solids that dissolve: by a preset's table, or `cold` and `hot`, g in 100 g at 0 and 100 °C. They go in when they lie in it or are moved into it",
+      ],
+      properties: ["dose", "grain", "stirring"],
+      measurements: ["concentration", "solubility", "dissolved", "sediment"],
+      limitations: [
+        "By Noyes and Whitney: as fast as what is missing, and the surface of round grains. How fast a liquid at rest takes is a rough number; how much it takes at last is that of the tables.",
+        "It is as strong at its top as at its bottom. Crystals come at once when it holds too much: nothing stays supersaturated.",
+        "Several things in one liquid don't hinder each other, and nothing reacts. Its boiling point stays that of the liquid alone.",
+        "Its density and refractive index follow from what is in it. The falling and whirling grains are drawn for the eye; the heap has the size that it would have.",
+      ],
+    },
+  ),
+  planned(
+    "free_surface",
+    "Liquids that are poured",
+    "Dökülen sıvılar",
+    "A liquid has the shape that was drawn: it carries bodies, but doesn't flow, splash or find its level.",
+  ),
+  there(
+    "vessels",
+    { en: "Vessels, pipes and valves", tr: "Kaplar, borular ve vanalar" },
+    {
+      solver: "formula",
+      elements: [
+        "a line or an arrow with `vessel` pipe, whose ends are at closed shapes: it makes vessels of them. One of a gas `matter` is full of it at 101.325 kPa, others are empty; with `vessel` vessel they have a volume in l, a pressure in kPa and a temperature in K of their own",
+      ],
+      properties: ["volume", "fill", "vesselTemperature", "takes", "valve"],
+      measurements: ["vesselPressure", "moles"],
+      interactions: ["tap the valve of a pipe"],
+      limitations: [
+        "p·V = n·R·T for all gases, and the sides of a vessel keep its temperature. A volume follows from what is drawn, 0.1 m deep, unless it is said; it may be 0, also that of a pipe.",
+        "How fast pressures get even is `takes`, not the width of the pipe; gases mix four times slower than that. What there is at last, and that no mol is lost, doesn't depend on it.",
+        "Gases only: a liquid doesn't flow from one vessel to another. Vessels stand still, and nothing presses on their sides.",
+        "The dots are drawn for the eye: as many as the gas is dense.",
+      ],
+    },
+  ),
+  planned(
+    "steam_flow",
+    "Steam that rises and condenses elsewhere",
+    "Yükselen ve başka yerde yoğuşan buhar",
+    "Steam stays with the body that it came from.",
   ),
 ];
 

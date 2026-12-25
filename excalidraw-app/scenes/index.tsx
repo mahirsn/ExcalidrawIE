@@ -55,7 +55,8 @@ import { Scrubber } from "./Scrubber";
 import { useTies } from "./ties";
 import { useSceneMessages } from "./messages";
 import { HIGH, toolsHigh } from "./place";
-import { adoptCopies, partsOf, physicsOf, SPEEDS } from "./model";
+import { adoptCopies, partsOf, SPEEDS } from "./model";
+import { physicsOf } from "./things";
 
 import "./scenes.scss";
 

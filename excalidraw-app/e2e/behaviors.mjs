@@ -1,5 +1,5 @@
 /** A drawing that can be used: set up in the panel, then dragged and tapped. */
-import { TABLET, run } from "./run.mjs";
+import { TABLET, openPhysics, run } from "./run.mjs";
 
 // between the editor's panel on the left and the one below
 const PIECE = [300, 150];
@@ -30,16 +30,15 @@ await run(TABLET, async ({ page, check, open, shot, scene, fingers }) => {
 
   await page.keyboard.press("Escape");
   await page.keyboard.press("v");
-  await page.locator(".App-toolbar__extra-tools-trigger").tap();
-  await page.getByText("Davranışlar").tap();
-  await panel.waitFor();
+  await page.keyboard.press("Escape");
   check(
     "nothing to set up without a selection",
-    (await row("drag").count()) === 0,
+    (await page.locator(".mms-setup button").count()) === 0,
   );
 
   // ---- a piece that belongs somewhere ----
   await edge(PIECE);
+  await openPhysics(page, "Etkileşim");
   await row("drag").getByText("Evet").tap();
   await row("target").getByText("Seç…").tap();
   await edge(PLACE);

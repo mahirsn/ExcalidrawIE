@@ -275,6 +275,8 @@ export const addSceneTools = ({
             circuit: rest.customData?.circuit,
             gas: rest.customData?.gas,
             heat: rest.customData?.heat,
+            matter: rest.customData?.matter,
+            vessel: rest.customData?.vessel,
             control: rest.customData?.control,
           })),
         others: all.filter((element) => !isPart(element)).map(({ id }) => id),

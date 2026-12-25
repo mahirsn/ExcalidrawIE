@@ -524,6 +524,8 @@ describe("the samples", () => {
         circuit,
         gas,
         heat,
+        matter,
+        vessel,
         group,
         control: own,
         angle = 0,
@@ -541,6 +543,8 @@ describe("the samples", () => {
             ...(circuit && { circuit }),
             ...(gas && { gas }),
             ...(heat && { heat }),
+            ...(matter && { matter }),
+            ...(vessel && { vessel }),
             control: own,
           },
         }),
@@ -550,8 +554,8 @@ describe("the samples", () => {
     for (const sample of SCENE_SAMPLES) {
       const session = createSession(partsOf(sample));
       const told = () => {
-        const { gas, heat } = session.state();
-        return JSON.stringify({ gas, heat });
+        const { gas, heat, solutions, vessels } = session.state();
+        return JSON.stringify({ gas, heat, solutions, vessels });
       };
       const first = told();
       session.seek(0.5);

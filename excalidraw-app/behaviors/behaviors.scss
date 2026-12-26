@@ -76,11 +76,13 @@
   }
 }
 
-.excalidraw:has(.compact-shape-actions) .mms-behaviors[data-side="left"] {
+.excalidraw:not(.excalidraw--mobile):has(.compact-shape-actions)
+  .mms-behaviors[data-side="left"] {
   left: 5rem;
 }
 
-.excalidraw:has(.sidebar--docked) .mms-behaviors[data-side="right"] {
+.excalidraw:not(.excalidraw--mobile):has(.sidebar--docked)
+  .mms-behaviors[data-side="right"] {
   right: calc(var(--right-sidebar-width) + 1rem);
 }
 

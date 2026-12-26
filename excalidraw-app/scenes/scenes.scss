@@ -192,7 +192,7 @@
 .excalidraw:not(.excalidraw--mobile)
   [data-narrow]
   > .mms-scene-bar:not(.mms-scene-bar--editing, .mms-scene-bar--testing, :has([aria-expanded="true"]))
-  > :not(:first-child) {
+  > :not([data-main]) {
   display: none;
 }
 

@@ -128,7 +128,9 @@ const SceneBar = ({
     label: string,
     icon: React.ReactNode,
     onClick: () => void,
-    more: React.ButtonHTMLAttributes<HTMLButtonElement> = {},
+    more: React.ButtonHTMLAttributes<HTMLButtonElement> & {
+      "data-main"?: string;
+    } = {},
   ) => (
     <button
       type="button"
@@ -179,6 +181,13 @@ const SceneBar = ({
       </div>
     );
   }
+  /** It stands at its start again, and can be taken by hand. */
+  const endEdit = () => {
+    onEdit(null);
+    if (!isInteractTool(api.getAppState().activeTool)) {
+      toggleInteractTool(api);
+    }
+  };
   if (editing) {
     return (
       <div
@@ -219,7 +228,7 @@ const SceneBar = ({
           type="button"
           onClick={() => {
             cancelEdit(api, editing);
-            onEdit(null);
+            endEdit();
           }}
         >
           {m.cancel}
@@ -229,7 +238,7 @@ const SceneBar = ({
           className="is-main"
           onClick={() => {
             saveEdit(api, editing);
-            onEdit(null);
+            endEdit();
           }}
         >
           {checkIcon}
@@ -245,14 +254,14 @@ const SceneBar = ({
       role="toolbar"
       aria-label={m.scene}
     >
-      {status === "playing"
-        ? button(m.pause, pauseIcon, () => host.pause(id))
-        : button(m.play, playIcon, start)}
-      {info.length > 0 && <Scrubber host={host} info={info} />}
+      {
+        // the bar grows to the left: what comes and goes is there, so that
+        // a second tap at the same place never does something else
+        status !== "ready" && button(m.reset, startIcon, () => host.reset(id))
+      }
       {status === "paused" &&
         !info.length &&
         button(m.step, stepIcon, () => void host.step(id))}
-      {status !== "ready" && button(m.reset, startIcon, () => host.reset(id))}
       {info.lost > 0 &&
         !definition.walls &&
         !api.getAppState().viewModeEnabled && (
@@ -265,6 +274,10 @@ const SceneBar = ({
             {m.lost}
           </button>
         )}
+      {status === "playing"
+        ? button(m.pause, pauseIcon, () => host.pause(id), { "data-main": "" })
+        : button(m.play, playIcon, start, { "data-main": "" })}
+      {info.length > 0 && <Scrubber host={host} info={info} />}
       {isPhone && (
         <button
           type="button"

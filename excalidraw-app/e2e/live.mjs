@@ -160,6 +160,20 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
   await page.keyboard.press("Control+z");
   await lit("and once more", true);
 
+  // what swings is taken where it is seen, not where it was drawn
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("v");
+  const [, x, y] = await page.evaluate(() => window.seen.at(-1));
+  const scale = await page.evaluate(() => devicePixelRatio);
+  await page.mouse.click(x / scale, y / scale);
+  await page.waitForTimeout(300);
+  check(
+    "a tap on what swings selects it",
+    await page.locator('.mms-setup button[title="Fizik"]').isVisible(),
+  );
+  await shot("live-selected");
+  await page.keyboard.press("Escape");
+
   // a note stays a note
   const before = (await parts()).length;
   await page.keyboard.press("p");

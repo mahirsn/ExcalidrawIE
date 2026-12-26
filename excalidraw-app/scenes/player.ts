@@ -109,7 +109,11 @@ export type Player = {
   reset(): void;
   hold(): HeldPlayer;
   /** Goes on at the same moment, with what is still the same. */
-  takeOver(held: HeldPlayer, same: Same): void;
+  takeOver(
+    held: HeldPlayer,
+    same: Same,
+    drawn: ReadonlyMap<string, readonly XY[]>,
+  ): void;
   state(): SceneState;
 };
 
@@ -219,9 +223,9 @@ export const createPlayer = (physics: Scene | null, fine = 1): Player => {
       ...{ steps, rest, gone: new Set(gone) },
       motion: motion?.hold() ?? null,
     }),
-    takeOver: (held, same) => {
+    takeOver: (held, same, drawn) => {
       if (held.motion) {
-        motion?.takeOver(held.motion, same);
+        motion?.takeOver(held.motion, same, drawn);
       }
       gone = new Set([...held.gone].filter(same.placed));
       ({ steps, rest } = held);

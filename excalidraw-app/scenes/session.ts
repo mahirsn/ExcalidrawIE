@@ -164,7 +164,11 @@ export type Session = {
   /** All that has happened in it so far, */
   hold(): HeldSession;
   /** which one of a drawing goes on with that was changed meanwhile. */
-  takeOver(held: HeldSession): void;
+  takeOver(
+    held: HeldSession,
+    /** where lines were drawn that hold what has moved since the start */
+    drawn?: ReadonlyMap<string, readonly XY[]>,
+  ): void;
   /** The controls as the document has them. */
   defaults(): void;
   /** Whether all that moves leaves a trail, when no control says so. */
@@ -1451,7 +1455,7 @@ export const createSession = (
         solutions: solutions?.hold(),
       };
     },
-    takeOver: (held) => {
+    takeOver: (held, drawn = new Map()) => {
       const same = sameIn(held.elements, elements);
       const { placed, whole } = same;
       setAll(held.values);
@@ -1461,7 +1465,9 @@ export const createSession = (
       // the numbers at the controls come first: they decide how it began
       settle();
       play.takeOver(held.play, placed);
-      player.takeOver(held.player, same);
+      player.takeOver(held.player, same, drawn);
+      // what controls set is set once more
+      applied = new Map();
       const { steps } = held.player;
       only(held.ways, placed).forEach((way, id) => ways.set(id, way));
       only(held.lastAt, placed).forEach((at, id) => lastAt.set(id, at));

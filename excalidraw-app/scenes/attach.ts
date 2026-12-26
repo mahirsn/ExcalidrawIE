@@ -1,0 +1,122 @@
+/**
+ * What is drawn while a scene plays is drawn where things are by then; the
+ * document says how it begins. A line to a body that has moved is written
+ * there as it would hold it at the start.
+ */
+import { newElementWith } from "@excalidraw/excalidraw";
+
+import type { ExcalidrawElement } from "@excalidraw/element/types";
+
+import { isAt } from "../physics/scene";
+
+import type { Matrix } from "../physics/engine";
+import type { Scene, XY } from "../physics/scene";
+
+type Places = ReadonlyMap<string, Matrix>;
+
+export const placed = ([a, b, c, d, e, f]: Matrix, [x, y]: XY): XY => [
+  a * x + c * y + e,
+  b * x + d * y + f,
+];
+/** Where on the drawing something is that is at this place by now. */
+export const drawnFrom = ([a, b, c, d, e, f]: Matrix, [x, y]: XY): XY => {
+  const all = a * d - b * c || 1;
+  const [px, py] = [x - e, y - f];
+  return [(d * px - c * py) / all, (a * py - b * px) / all];
+};
+/** It isn't any more where it was drawn, by more than half a unit. */
+export const isAway = (
+  matrix: Matrix | undefined,
+  { x, y, width, height }: ExcalidrawElement,
+) =>
+  !!matrix &&
+  [
+    [x, y],
+    [x + width, y + height],
+  ].some(([px, py]) => {
+    const [nx, ny] = placed(matrix, [px, py]);
+    return Math.hypot(nx - px, ny - py) > 0.5;
+  });
+
+/** Whether it is there by now, as large as the box that it was drawn in. */
+export const isOver = (
+  matrix: Matrix | undefined,
+  { x, y, width, height, angle }: ExcalidrawElement,
+  at: XY,
+  miss: number,
+) => {
+  const [px, py] = matrix ? drawnFrom(matrix, at) : at;
+  const [dx, dy] = [px - x - width / 2, py - y - height / 2];
+  const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+  return (
+    Math.abs(dx * cos + dy * sin) <= width / 2 + miss &&
+    Math.abs(dy * cos - dx * sin) <= height / 2 + miss
+  );
+};
+
+/**
+ * The line as the document is to have it, and where it was drawn. Null if it
+ * doesn't end at anything that has moved.
+ */
+export const attached = (
+  element: ExcalidrawElement,
+  physics: Scene | null,
+  places: Places,
+  [dx, dy]: XY,
+): { element: ExcalidrawElement; path: XY[] } | null => {
+  if (!("points" in element) || element.points.length < 2 || element.angle) {
+    return null;
+  }
+  const path = element.points.map(
+    ([x, y]): XY => [element.x + x - dx, element.y + y - dy],
+  );
+  const last = path.length - 1;
+  const ends = [path[0], path[last]].map((end) => {
+    for (const body of [...(physics?.bodies ?? [])].reverse()) {
+      const matrix = places.get(body.ids[0]);
+      if (matrix) {
+        const at = drawnFrom(matrix, end);
+        if (
+          Math.hypot(at[0] - end[0], at[1] - end[1]) > 0.5 &&
+          isAt(at, body)
+        ) {
+          return { at, middle: body.middle as XY | null };
+        }
+      }
+    }
+    return { at: end, middle: null };
+  });
+  if (!ends.some(({ middle }) => middle)) {
+    return null;
+  }
+  const [from, to] = ends.map(({ at, middle }, i): XY => {
+    if (!middle) {
+      return at;
+    }
+    // the body was turned otherwise at the start: it points at its middle
+    const other = ends[1 - i].middle ?? ends[1 - i].at;
+    const [x, y] = [other[0] - middle[0], other[1] - middle[1]];
+    const far = Math.hypot(at[0] - middle[0], at[1] - middle[1]);
+    const long = Math.hypot(x, y) || 1;
+    return [middle[0] + (x / long) * far, middle[1] + (y / long) * far];
+  });
+  const points = path.map(([x, y], i): XY => {
+    const share = i / last;
+    const by = [0, 1].map(
+      (k) =>
+        (from[k] - path[0][k]) * (1 - share) + (to[k] - path[last][k]) * share,
+    );
+    return [x + by[0], y + by[1]];
+  });
+  const [xs, ys] = [0, 1].map((k) => points.map((point) => point[k]));
+  return {
+    path,
+    element: newElementWith(element, {
+      ...{ x: from[0] + dx, y: from[1] + dy },
+      width: Math.max(...xs) - Math.min(...xs),
+      height: Math.max(...ys) - Math.min(...ys),
+      points: points.map(([x, y]) => [x - from[0], y - from[1]]),
+      ...{ startBinding: null, endBinding: null },
+    } as any),
+  };
+};

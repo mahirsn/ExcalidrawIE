@@ -230,14 +230,23 @@ export type Motion = {
   reset(): void;
   /** How all of it moves just now, */
   hold(): HeldMotion;
-  /** which another goes on with that has the same things in it. */
-  takeOver(held: HeldMotion, same: Same): void;
+  /**
+   * which another goes on with that has the same things in it. `drawn`: where
+   * a link was drawn that holds what isn't where it began.
+   */
+  takeOver(
+    held: HeldMotion,
+    same: Same,
+    drawn: ReadonlyMap<string, readonly XY[]>,
+  ): void;
 };
 export type HeldMotion = {
   bodies: ReadonlyMap<
     string,
     { at: Vec2; angle: number; speed: Vec2; spin: number; active: boolean }
   >;
+  /** those that were added on the way: how they lie, and how long they are */
+  links: ReadonlyMap<string, { path: XY[]; length: number } | null>;
   ropes: ReadonlyMap<string, ReturnType<Rope["hold"]>>;
   /** s since the liquids went on */
   waited: number;
@@ -276,6 +285,8 @@ const loose = ({ from, to }: Link) => !!(from.free || to.free);
 const build = (
   { bodies, links, grounds, fluids, pins = [], gears = [] }: Scene,
   step: number,
+  /** these are joined later, where they are by then */
+  later: ReadonlySet<Link> = new Set(),
 ) => {
   const world = new World({ gravity: new Vec2(0, GRAVITY), allowSleep: false });
   const ground = world.createBody();
@@ -385,7 +396,9 @@ const build = (
   const carriers = new Map<Link, PlanckBody>();
   const hinges: RevoluteJoint[] = [];
   const held = new Set<number>();
-  const rods = new Set(links.filter(({ type }) => type === "rod"));
+  const rods = new Set(
+    links.filter((link) => link.type === "rod" && !later.has(link)),
+  );
   const hang = (link: Link, below: number, top: Link["from"]) => {
     rods.delete(link);
     held.add(below);
@@ -402,7 +415,12 @@ const build = (
   // with nothing at its other end, it goes along with what is on it
   for (const link of links) {
     const body = link.from.body ?? link.to.body;
-    if (link.type !== "rope" && loose(link) && body !== null) {
+    if (
+      link.type !== "rope" &&
+      loose(link) &&
+      body !== null &&
+      !later.has(link)
+    ) {
       rods.delete(link);
       carriers.set(link, made[body]);
     }
@@ -514,7 +532,7 @@ const build = (
       }
       return found;
     };
-  const tie = (link: Link) => {
+  const tie = (link: Link, key: Link) => {
     const path = link.path.map(([x, y]): Spot => [x / METRE, y / METRE]);
     const long = lengthOf(path);
     const holds = [
@@ -555,10 +573,10 @@ const build = (
         collideConnected: true,
       });
       world.createJoint(joint);
-      if (joints.has(link)) {
+      if (joints.has(key)) {
         moreJoints.push(joint);
       } else {
-        joints.set(link, joint);
+        joints.set(key, joint);
       }
     });
     const rope = createRope(
@@ -566,21 +584,19 @@ const build = (
       holds,
       stopsFor(holds.flatMap(({ body, on }) => (body === null ? [] : [on]))),
     );
-    ropes.set(link, rope);
-    ends.set(link, () => {
+    ropes.set(key, rope);
+    ends.set(key, () => {
       const all = rope.path();
       return [all[0], all[all.length - 1]].map(
         ([x, y]): XY => [x * METRE, y * METRE],
       ) as [XY, XY];
     });
   };
-  for (const link of links) {
-    if (carriers.has(link)) {
-      continue;
-    }
+  /** `key` is the link as it was drawn, if it isn't there any more. */
+  const join = (link: Link, key = link) => {
     if (link.type === "rope" && !link.over) {
-      tie(link);
-      continue;
+      tie(link, key);
+      return;
     }
     const spring = link.type === "spring";
     const [a, b] = [bodyAt(link.from.body), bodyAt(link.to.body)];
@@ -608,17 +624,22 @@ const build = (
           to,
         );
     world.createJoint(joint);
-    joints.set(link, joint);
-    springRules.set(link, { ...link.rules });
-    tune(link);
+    joints.set(key, joint);
+    springRules.set(key, { ...link.rules });
+    tune(key);
     const [localA, localB] = [
       a.getLocalPoint(toWorld(link.from.at)),
       b.getLocalPoint(toWorld(link.to.at)),
     ];
-    ends.set(link, () => [
+    ends.set(key, () => [
       toDrawing(a.getWorldPoint(localA)),
       toDrawing(b.getWorldPoint(localB)),
     ]);
+  };
+  for (const link of links) {
+    if (!carriers.has(link) && !later.has(link)) {
+      join(link);
+    }
   }
 
   // ---- what surfaces do ----
@@ -700,6 +721,7 @@ const build = (
     groundOf,
     weigh,
     tune,
+    join,
     pinned,
     drive,
   };
@@ -755,6 +777,8 @@ const stretched = (a: XY, b: XY, nowA: XY, nowB: XY): Matrix => {
 export const createMotion = (scene: Scene, fine = 1): Motion => {
   const step = (scene.bodies.length > MANY ? 2 * STEP : STEP) / fine;
   let now = build(scene, step);
+  /** links that didn't begin as they were drawn */
+  let added = new Set<Link>();
   let rest = 0;
   /** the changes of speed over the last tick */
   let gained: Vec2[] = scene.bodies.map(() => new Vec2());
@@ -1608,20 +1632,102 @@ export const createMotion = (scene: Scene, fine = 1): Motion => {
           ];
         }),
       ),
+      links: new Map(
+        scene.links.map((link) => {
+          const joint = now.joints.get(link);
+          return [
+            link.id,
+            added.has(link)
+              ? {
+                  path:
+                    now.ropes
+                      .get(link)
+                      ?.path()
+                      .map(([x, y]): XY => [x * METRE, y * METRE]) ??
+                    now.ends.get(link)!(),
+                  length:
+                    joint instanceof RopeJoint
+                      ? joint.getMaxLength()
+                      : joint instanceof DistanceJoint
+                      ? joint.getLength()
+                      : 0,
+                }
+              : null,
+          ];
+        }),
+      ),
       ropes: new Map([...now.ropes].map(([{ id }, rope]) => [id, rope.hold()])),
       waited,
       flow: flow?.hold() ?? null,
     }),
-    takeOver: (held, same) => {
+    takeOver: (held, same, drawn) => {
       release();
-      scene.bodies.forEach(({ ids }, i) => {
-        const was = held.bodies.get(ids.join());
-        if (was && ids.every(same.placed)) {
+      const places = scene.bodies.map(({ ids }) =>
+        ids.every(same.placed) ? held.bodies.get(ids.join()) : undefined,
+      );
+      /** where a place of a body is by now that was there at the start */
+      const placeNow = (at: XY, index: number | null): XY => {
+        const was = index === null ? null : places[index];
+        if (!was) {
+          return at;
+        }
+        const from = Vec2.sub(toWorld(at), now.made[index!].getPosition());
+        const [cos, sin] = [Math.cos(was.angle), Math.sin(was.angle)];
+        return toDrawing({
+          x: was.at.x + cos * from.x - sin * from.y,
+          y: was.at.y + sin * from.x + cos * from.y,
+        });
+      };
+      const ways = new Map<Link, { path: readonly XY[]; length: number }>();
+      for (const link of scene.links) {
+        const { id, from, to, path } = link;
+        const isOld = same.placed(id) && held.links.has(id);
+        const was = isOld ? held.links.get(id) : null;
+        if (was) {
+          ways.set(link, was);
+        } else if (!isOld && !link.over) {
+          const [a, b] = [from, to].map(({ at, body }) => placeNow(at, body));
+          if (
+            [from.at, to.at].some(
+              ([x, y], i) => Math.hypot([a, b][i][0] - x, [a, b][i][1] - y) > 1,
+            )
+          ) {
+            ways.set(link, {
+              path: drawn.get(id) ?? [a, ...path.slice(1, -1), b],
+              length: 0,
+            });
+          }
+        }
+      }
+      added = new Set(ways.keys());
+      if (added.size) {
+        now = build(scene, step, added);
+      }
+      scene.bodies.forEach((_, i) => {
+        const was = places[i];
+        if (was) {
           const body = now.made[i];
           body.setTransform(was.at, was.angle);
           body.setLinearVelocity(was.speed);
           body.setAngularVelocity(was.spin);
           body.setActive(was.active);
+        }
+      });
+      ways.forEach(({ path, length }, link) => {
+        const { from, to } = link;
+        now.join(
+          {
+            ...{ ...link, path: [...path] },
+            from: { ...from, at: path[0] },
+            to: { ...to, at: path[path.length - 1] },
+          },
+          link,
+        );
+        const joint = now.joints.get(link);
+        if (length && joint instanceof RopeJoint) {
+          joint.setMaxLength(length);
+        } else if (length && joint instanceof DistanceJoint) {
+          joint.setLength(length);
         }
       });
       for (const [{ id }, rope] of now.ropes) {
@@ -1637,6 +1743,7 @@ export const createMotion = (scene: Scene, fine = 1): Motion => {
     },
     reset: () => {
       release();
+      added = new Set();
       now = build(scene, step);
       rest = 0;
       ticked = 0;

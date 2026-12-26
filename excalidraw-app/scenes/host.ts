@@ -7,6 +7,7 @@
 import {
   applyDarkModeFilter,
   CaptureUpdateAction,
+  newElementWith,
 } from "@excalidraw/excalidraw";
 
 import type {
@@ -36,6 +37,7 @@ import { thingsOf as thingsOfLight, trace } from "../optics/trace";
 import { overrideRender } from "../renderOverrides";
 import { isInteractTool } from "../simulations/interactTool";
 
+import { attached, isAway, isOver } from "./attach";
 import { isLostFrom, reachOf } from "./bounds";
 import { fieldOf, layOut } from "./controls";
 import { joining } from "./convert";
@@ -95,6 +97,12 @@ const VECTOR: Record<Vector, readonly [string, string]> = {
 const LONGEST_TURN = 12;
 /** with these one writes on a scene, also while it plays */
 const WRITING = ["freedraw", "laser", "text", "eraser", "image"];
+/** and with these one adds something to it */
+const ADDING = [
+  ...["rectangle", "diamond", "ellipse", "line", "arrow"],
+  ...["frame", "magicframe", "embeddable"],
+];
+const CHOOSING = ["selection", "lasso"];
 
 /**
  * `ready`: as it was drawn, nothing has happened yet. `asleep` it plays, but
@@ -158,6 +166,8 @@ type Running = {
   known: ReadonlySet<string>;
   /** another drawing of it is made ready, to go on with */
   renewing: boolean;
+  /** where lines were drawn to what has moved: for when it goes on */
+  drawn: Map<string, XY[]>;
 };
 
 /** `person` took it into their hands, `changed`: the drawing did. */
@@ -296,6 +306,7 @@ export const openHost = (
     hand: Hand | null;
     /** a thing that is dragged to its place or tapped, or else a body */
     unit: { unit: Unit; dx: number; dy: number; at: XY } | null;
+    body: number | null;
   } | null = null;
   /** what was set at the controls of a scene, for when it is opened again */
   const kept = new Map<string, ReturnType<Session["values"]>>();
@@ -474,6 +485,7 @@ export const openHost = (
           .map((element) => element.id),
       ),
       renewing: false,
+      drawn: new Map(),
     };
   };
 
@@ -563,7 +575,7 @@ export const openHost = (
         ) {
           continue;
         }
-        next.session.takeOver(scene.session.hold());
+        next.session.takeOver(scene.session.hold(), scene.drawn);
         if (list?.scene === scene.id && !next.boxes.has(list.control)) {
           list = null;
         }
@@ -1221,6 +1233,41 @@ export const openHost = (
     tell();
   };
 
+  /** those of its things that are there by now, in front first */
+  const thingsAt = ({ session, elements }: Running, at: XY, miss: number) => {
+    const places = session.places();
+    return elements
+      .filter(
+        (element) =>
+          !session.controls.has(element.id) &&
+          isAway(places.get(element.id), element) &&
+          isOver(places.get(element.id), element, at, miss),
+      )
+      .map(({ id }) => id)
+      .reverse();
+  };
+  /** something was drawn there that is elsewhere by now */
+  const isLeft = ({ session, elements }: Running, at: XY) => {
+    const places = session.places();
+    return elements.some(
+      (element) =>
+        isAway(places.get(element.id), element) &&
+        isOver(undefined, element, at, 0),
+    );
+  };
+  const choose = (ids: readonly string[]) =>
+    api.updateScene({
+      appState: {
+        selectedElementIds: Object.fromEntries(ids.map((id) => [id, true])),
+        selectedGroupIds: {},
+      },
+      captureUpdate: CaptureUpdateAction.NEVER,
+    });
+  /** What is a body together, or else only that. */
+  const wholeOf = ({ session }: Running, id: string) =>
+    session.player().physics?.bodies.find(({ ids }) => ids.includes(id))
+      ?.ids ?? [id];
+
   const unhear = hearPointersFirst({
     onDown: (event) => {
       if (
@@ -1236,7 +1283,11 @@ export const openHost = (
         return;
       }
       const { activeTool, zoom } = api.getAppState();
-      if (event.button !== 0 || WRITING.includes(activeTool.type)) {
+      const isErasing = activeTool.type === "eraser";
+      if (
+        event.button !== 0 ||
+        (WRITING.includes(activeTool.type) && !isErasing)
+      ) {
         return;
       }
       const point = pointOf(event);
@@ -1251,6 +1302,30 @@ export const openHost = (
           point[1] > own.y + own.height
         ) {
           continue;
+        }
+        if (isErasing) {
+          const [there] = scene.begun
+            ? thingsAt(scene, inScene(scene, point), MISS / zoom.value / 2)
+            : [];
+          if (there) {
+            // the editor would look for it where it began
+            keepEvent(event);
+            const ids = wholeOf(scene, there);
+            api.updateScene({
+              elements: api
+                .getSceneElementsIncludingDeleted()
+                .map((element) =>
+                  ids.includes(element.id)
+                    ? newElementWith(element, { isDeleted: true })
+                    : element,
+                ),
+              captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+            });
+          }
+          return;
+        }
+        if (scene.begun && ADDING.includes(activeTool.type)) {
+          return;
         }
         if (!scene.begun && !using) {
           // it stands there for the values that were set: it is drawn again
@@ -1301,12 +1376,19 @@ export const openHost = (
             moved: false,
             hand,
             unit: unit && { unit, dx: unit.dx, dy: unit.dy, at },
+            body: typeof body === "number" ? body : null,
           };
           if (hand) {
             const first = hand.down?.(at);
             if (first) {
               did(scene, hand.control, first);
             }
+          }
+        } else if (scene.begun && CHOOSING.includes(activeTool.type)) {
+          const [there] = thingsAt(scene, at, MISS / zoom.value / 2);
+          if (there || isLeft(scene, at)) {
+            keepEvent(event);
+            choose(there ? wholeOf(scene, there) : []);
           }
         } else if (scene.begun && activeTool.type !== "hand") {
           // what the editor would find there is where it was at the start
@@ -1357,7 +1439,7 @@ export const openHost = (
     onUp: (event) => {
       if (held?.pointer === event.pointerId) {
         keepEvent(event);
-        const { scene, hand, unit, moved } = held;
+        const { scene, hand, unit, body, moved } = held;
         held = null;
         if (hand) {
           const last =
@@ -1373,6 +1455,14 @@ export const openHost = (
           putDown(scene, unit, moved, event.type === "pointercancel");
         } else {
           scene.session.player().motion?.release();
+          const { activeTool, zoom } = api.getAppState();
+          if (!moved && CHOOSING.includes(activeTool.type)) {
+            const at = inScene(scene, pointOf(event));
+            const [there] = thingsAt(scene, at, MISS / zoom.value);
+            const own = scene.session.player().physics?.bodies[body!]?.ids;
+            const ids = own ?? (there ? wholeOf(scene, there) : []);
+            choose(ids);
+          }
         }
         // the drawing may have been changed meanwhile
         follow();
@@ -1487,9 +1577,20 @@ export const openHost = (
       const all = api.getSceneElementsIncludingDeleted();
       const wanted = joining(all, scene.id, scene.known);
       if (wanted.size) {
+        const { session, offset } = scene;
+        const { physics } = session.player();
+        const places = session.places();
         api.updateScene({
           elements: setParts(
-            all,
+            all.map((element) => {
+              const own = wanted.has(element.id)
+                ? attached(element, physics, places, offset)
+                : null;
+              if (own) {
+                scene.drawn.set(element.id, own.path);
+              }
+              return own?.element ?? element;
+            }),
             scene.id,
             (element) => isPart(element) || wanted.has(element.id),
           ),

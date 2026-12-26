@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 
+import { attached } from "./attach";
 import { createSession } from "./session";
 
 import type { Session } from "./session";
@@ -96,6 +97,61 @@ describe("a scene that is changed while it plays", () => {
     }
     // it did swing
     expect(Math.abs(bodyOf(own, "ball").x - 565)).toBeGreaterThan(1);
+  });
+
+  it("ties a line to a ball that has fallen already", () => {
+    const ball = drawn("ball", [100, 0, 40, 40], {}, { type: "ellipse" });
+    const floor = line(
+      "floor",
+      [
+        [0, 2000],
+        [900, 2000],
+      ],
+      { physics: { behaves: "stays" } },
+    );
+    for (const behaves of ["rod", "rope", "spring"]) {
+      const own = run(createSession([floor, ball]), 60);
+      const now = bodyOf(own, "ball");
+      // drawn from a nail beside it to its edge, where it is by now
+      const far = Math.hypot(200, 100);
+      const nail = [now.x + 200, now.y - 100] as const;
+      const edge = [
+        now.x + (200 / far) * 20,
+        now.y - (100 / far) * 20,
+      ] as const;
+      const made = attached(
+        line("tie", [nail, edge], {
+          physics: { behaves, ...(behaves === "spring" && { damping: 8 }) },
+        }),
+        own.player().physics,
+        own.places(),
+        [0, 0],
+      )!;
+      const next = createSession([floor, ball, made.element]);
+      next.takeOver(own.hold(), new Map([["tie", made.path]]));
+      const after = bodyOf(next, "ball");
+      expect(after.y).toBeCloseTo(now.y, 6);
+      expect(after.vy).toBeCloseTo(now.vy, 6);
+      const long = (session: Session) => {
+        const { x, y } = bodyOf(session, "ball");
+        return Math.hypot(x - nail[0], y - nail[1]);
+      };
+      const lengths = Array.from({ length: 24 }, () => long(run(next, 10)));
+      // units: it hangs on it from now on, as long as it was drawn
+      const most = behaves === "spring" ? Infinity : far + 3;
+      expect(Math.max(...lengths)).toBeLessThan(most);
+      if (behaves === "rod") {
+        expect(Math.min(...lengths)).toBeGreaterThan(far - 25);
+      }
+      expect(bodyOf(next, "ball").y).toBeLessThan(1500);
+      // and also after the next change
+      const later = changed(next, [
+        ...[floor, ball, made.element],
+        copper("plate", 700),
+      ]);
+      expect(Math.abs(long(later) - long(next))).toBeLessThan(1e-6);
+      expect(long(run(later, 60))).toBeLessThan(most);
+    }
   });
 
   it("leaves nothing behind after fifty times", () => {

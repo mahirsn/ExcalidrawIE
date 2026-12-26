@@ -124,12 +124,19 @@ try {
   await frame.waitFor();
   await page.keyboard.press("p");
   await page.waitForTimeout(300);
-  await stroke([450, 260], [450, 340], true);
+  // it was put beside the ink: some more is drawn on it
+  const { x, y, width, height } = await frame.boundingBox();
+  const middle = [x + width / 2, y + height / 2];
+  await stroke([middle[0] - 80, middle[1]], [middle[0] + 80, middle[1]]);
+  const drawn = (await state()).count;
+  await stroke([middle[0], middle[1] - 40], [middle[0], middle[1] + 40], true);
   s = await state();
   check(
     "erases the ink on a simulation, not the simulation",
-    s.count === 1 && (await frame.count()) === 1 && s.tool === "freedraw",
-    text(s),
+    s.count === drawn - 1 &&
+      (await frame.count()) === 1 &&
+      s.tool === "freedraw",
+    `${drawn}, then ${text(s)}`,
   );
 } finally {
   await browser.close();

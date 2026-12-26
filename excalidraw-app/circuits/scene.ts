@@ -8,11 +8,21 @@ import type { ExcalidrawElement } from "@excalidraw/element/types";
 import { coilOf, fluxThrough, inductanceOf } from "../fields/coil";
 import { pointsOf } from "../optics/surfaces";
 
+import {
+  conductorFrom,
+  conducts,
+  isClosed,
+  meet,
+  meets,
+  resistivityOf,
+} from "./conductors";
 import { amountOf, readCircuit } from "./model";
 import { solve } from "./solve";
 
 import type { Coil, LiveCoil } from "../fields/coil";
 import type { Pole } from "../fields/magnets";
+import type { Edge } from "../gas/edges";
+import type { Matrix } from "../optics/surfaces";
 import type { Amount, Circuit, PartKind } from "./model";
 import type { Branch } from "./solve";
 
@@ -26,6 +36,12 @@ const METRE = 100;
 const MOMENT = 1 / 120;
 /** how far from a part, or from the end of another wire, a wire may end */
 const NEAR = 14;
+/** units between bare metal and the end of a part, and between two metals */
+const TOUCHES = 8;
+const MEETS = 2;
+/** what touched is let go only so much farther off, or it would flicker */
+const HOLDS = 2;
+const MOST_CONDUCTORS = 60;
 /** Ω: a wire has some, so that one can tell what goes through each */
 const WIRE = 1e-5;
 /** A, from which on a battery is said to be shorted */
@@ -55,6 +71,12 @@ export type Told = {
   parts: ToldPart[];
   /** ends of wires that touch nothing */
   loose: { id: string; at: XY }[];
+  /** matter that conducts: which ends of which parts it touches, and what else */
+  conductors?: {
+    id: string;
+    ends: [id: string, end: 0 | 1][];
+    others: string[];
+  }[];
 };
 /** what is painted of it */
 export type View = {
@@ -94,6 +116,8 @@ type Part = {
   ends: [XY, XY];
   middle: XY;
   wires: [number, number];
+  /** units across it: metal may touch the middle half of its end */
+  wide: number;
   /** V at a capacitor and A into it, one step ago */
   held: number;
   into: number;
@@ -103,17 +127,42 @@ type Part = {
   /** Wb through it, now and in the last steps */
   fluxes: number[];
 };
-type Way = { from: number; to: number; points: XY[]; shift: number };
+type Way = {
+  from: number;
+  to: number;
+  points: XY[];
+  shift: number;
+  /** of matter; a wire has next to none */
+  ohms: number;
+};
+
+/** The bare end of a part: half of that side, or only a point of a line. */
+const faceOf = (ends: readonly [XY, XY], end: 0 | 1, wide: number): Edge => {
+  const [a, b] = ends;
+  const long = farOf(a, b) || 1;
+  const [x, y] = ends[end];
+  const [dx, dy] = [
+    (-(b[1] - a[1]) / long) * (wide / 4),
+    ((b[0] - a[0]) / long) * (wide / 4),
+  ];
+  return [x - dx, y - dy, x + dx, y + dy];
+};
 
 const SAME = [1, 0, 0, 1, 0, 0] as const;
 const farOf = ([ax, ay]: XY, [bx, by]: XY) => Math.hypot(bx - ax, by - ay);
 
-export const isWire = ({ type, customData }: ExcalidrawElement) =>
-  (type === "line" || type === "arrow") &&
+export const isWire = (element: ExcalidrawElement) =>
+  (element.type === "line" || element.type === "arrow") &&
+  isWirelike(element) &&
+  // a line of rubber is none, and what is cut out of copper is a plate
+  !(
+    element.customData?.matter &&
+    (isClosed(element) || !conducts(resistivityOf(element)))
+  );
+const isWirelike = ({ customData }: ExcalidrawElement) =>
   !["circuit", "wave", "optics", "physics", "animation", "behavior"].some(
     (key) => customData?.[key],
-  ) &&
-  !customData?.controlShape;
+  ) && !customData?.controlShape;
 
 /** The nearest place on a line: how far off, and how far along it. */
 const nearestOn = (points: readonly XY[], [x, y]: XY) => {
@@ -168,11 +217,30 @@ const cut = (points: readonly XY[], from: number, to: number): XY[] => {
   return piece;
 };
 
+/** What conducts and is joined to a part, by way of others too. */
+export const metalsOf = (things: readonly ExcalidrawElement[]) => {
+  const all = createCircuit(things, () => undefined)?.tell().conductors ?? [];
+  const found = new Set(
+    all.filter(({ ends }) => ends.length).map(({ id }) => id),
+  );
+  for (let size = 0; size !== found.size; ) {
+    size = found.size;
+    for (const { id, others } of all) {
+      if (others.some((other) => found.has(other))) {
+        found.add(id);
+      }
+    }
+  }
+  return found;
+};
+
 export const createCircuit = (
   things: readonly ExcalidrawElement[],
   /** what was set of it since it was drawn */
   setOf: (id: string) => Partial<Record<Amount, number>> | undefined,
   outside: () => Outside | null = () => null,
+  /** where matter is now that was drawn elsewhere */
+  placeOf: (id: string) => Matrix | undefined = () => undefined,
 ): CircuitPlay | null => {
   const given = things
     .flatMap((element) => {
@@ -195,8 +263,23 @@ export const createCircuit = (
     }))
     .filter(({ points }) => points.length > 1);
   type Touch = { line: number; end: 0 | 1 };
-  const touches: { part: number; at: XY; touch: Touch }[] = [];
-  const isTaken = new Set<string>();
+  const metals = things
+    .filter(
+      (element) =>
+        !readCircuit(element) &&
+        !isWire(element) &&
+        isClosed(element) &&
+        resistivityOf(element) !== null,
+    )
+    .slice(0, MOST_CONDUCTORS);
+  /** what conducts now, and where it is */
+  const metalsNow = () =>
+    metals.flatMap((element) => {
+      const ohms = resistivityOf(element, setOf(element.id) as any);
+      return conducts(ohms)
+        ? [{ element, ohms: ohms!, place: placeOf(element.id) }]
+        : [];
+    });
   const inside = ({ element }: { element: ExcalidrawElement }, [x, y]: XY) => {
     const { angle, width, height } = element;
     const [dx, dy] = [x - element.x - width / 2, y - element.y - height / 2];
@@ -209,176 +292,293 @@ export const createCircuit = (
     const points = pointsOf(element, SAME as any) as XY[];
     return [points[0], points[points.length - 1]] as [XY, XY];
   };
-  lines.forEach(({ points }, line) => {
-    ([0, 1] as const).forEach((end) => {
-      const at = end ? points[points.length - 1] : points[0];
-      let best = { part: -1, off: Infinity };
-      given.forEach((one, part) => {
-        const { element } = one;
-        let off: number;
-        if ("points" in element) {
-          off = Math.min(...endsOfLine(element).map((own) => farOf(own, at)));
-        } else {
-          const [x, y] = inside(one, at);
-          off = Math.hypot(
-            Math.max(0, Math.abs(x) - element.width / 2),
-            Math.max(0, Math.abs(y) - element.height / 2),
-          );
-        }
-        if (off <= NEAR && off < best.off) {
-          best = { part, off };
+  /** contacts that there were, so that they don't flicker */
+  let held = new Set<string>();
+  /** All of the above again, for what conducts where it is now. */
+  const connect = () => {
+    const touches: { part: number; at: XY; touch: Touch }[] = [];
+    const isTaken = new Set<string>();
+    const conductors = metalsNow().map(({ element, ohms, place }) =>
+      conductorFrom(element, ohms, place),
+    );
+    const contacts = new Set<string>();
+    const touchesNow = (key: string, off: number, most: number) => {
+      const is = off <= most + (held.has(key) ? HOLDS : 0);
+      if (is) {
+        contacts.add(key);
+      }
+      return is;
+    };
+    lines.forEach(({ points }, line) => {
+      ([0, 1] as const).forEach((end) => {
+        const at = end ? points[points.length - 1] : points[0];
+        let best = { part: -1, off: Infinity };
+        given.forEach((one, part) => {
+          const { element } = one;
+          let off: number;
+          if ("points" in element) {
+            off = Math.min(...endsOfLine(element).map((own) => farOf(own, at)));
+          } else {
+            const [x, y] = inside(one, at);
+            off = Math.hypot(
+              Math.max(0, Math.abs(x) - element.width / 2),
+              Math.max(0, Math.abs(y) - element.height / 2),
+            );
+          }
+          if (off <= NEAR && off < best.off) {
+            best = { part, off };
+          }
+        });
+        if (best.part >= 0) {
+          touches.push({ part: best.part, at, touch: { line, end } });
+          isTaken.add(`${line}:${end}`);
         }
       });
-      if (best.part >= 0) {
-        touches.push({ part: best.part, at, touch: { line, end } });
-        isTaken.add(`${line}:${end}`);
-      }
     });
-  });
-  /** `wide`: across its axis, in units */
-  const wound = (is: PartKind, ends: [XY, XY], wide: number) => {
-    if (is !== "coil") {
-      return null;
-    }
-    const [a, b] = ends.map(([x, y]): XY => [x / METRE, y / METRE]);
-    const long = farOf(a, b);
-    return { ...coilOf([a, b], wide / 2 / METRE), long };
-  };
-  const parts: Part[] = given.map((one, i) => {
-    const { element, circuit } = one;
-    const rest = { circuit, element, held: 0, into: 0, before: 0, fluxes: [] };
-    if ("points" in element) {
-      const ends = endsOfLine(element);
-      const middle: XY = [
-        (ends[0][0] + ends[1][0]) / 2,
-        (ends[0][1] + ends[1][1]) / 2,
-      ];
-      const coil = wound(circuit.is, ends, farOf(...ends) / 2);
-      return { ...rest, ends, middle, coil, wires: [0, 0] };
-    }
-    const { x, y, width, height, angle } = element;
-    const own = touches
-      .filter(({ part }) => part === i)
-      .map(({ at }) => inside(one, at));
-    const spread = (axis: 0 | 1) =>
-      own.length > 1
-        ? (Math.max(...own.map((at) => at[axis])) -
-            Math.min(...own.map((at) => at[axis]))) /
-          (axis ? height : width)
-        : 0;
-    const isUpright =
-      Math.max(width, height) > 1.6 * Math.min(width, height)
-        ? height > width
-        : spread(1) > spread(0);
-    const middle: XY = [x + width / 2, y + height / 2];
-    // from left to right, or from below to above
-    const [dx, dy] = isUpright ? [0, -height / 2] : [width / 2, 0];
-    const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
-    const far: XY = [dx * cos - dy * sin, dx * sin + dy * cos];
-    const ends: [XY, XY] = [
-      [middle[0] - far[0], middle[1] - far[1]],
-      [middle[0] + far[0], middle[1] + far[1]],
-    ];
-    const coil = wound(circuit.is, ends, isUpright ? width : height);
-    return { ...rest, middle, ends, coil, wires: [0, 0] };
-  });
+    /** `wide`: across its axis, in units */
+    const wound = (is: PartKind, ends: [XY, XY], wide: number) => {
+      if (is !== "coil") {
+        return null;
+      }
+      const [a, b] = ends.map(([x, y]): XY => [x / METRE, y / METRE]);
+      const long = farOf(a, b);
+      return { ...coilOf([a, b], wide / 2 / METRE), long };
+    };
+    const parts: Part[] = given.map((one, i) => {
+      const { element, circuit } = one;
+      const rest = {
+        circuit,
+        element,
+        held: 0,
+        into: 0,
+        before: 0,
+        fluxes: [],
+      };
+      if ("points" in element) {
+        const ends = endsOfLine(element);
+        const middle: XY = [
+          (ends[0][0] + ends[1][0]) / 2,
+          (ends[0][1] + ends[1][1]) / 2,
+        ];
+        const coil = wound(circuit.is, ends, farOf(...ends) / 2);
+        return { ...rest, ends, middle, coil, wires: [0, 0], wide: 0 };
+      }
+      const { x, y, width, height, angle } = element;
+      const own = touches
+        .filter(({ part }) => part === i)
+        .map(({ at }) => inside(one, at));
+      const spread = (axis: 0 | 1) =>
+        own.length > 1
+          ? (Math.max(...own.map((at) => at[axis])) -
+              Math.min(...own.map((at) => at[axis]))) /
+            (axis ? height : width)
+          : 0;
+      const middle: XY = [x + width / 2, y + height / 2];
+      const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+      const endsBy = (isUpright: boolean): [XY, XY] => {
+        // from left to right, or from below to above
+        const [dx, dy] = isUpright ? [0, -height / 2] : [width / 2, 0];
+        const far: XY = [dx * cos - dy * sin, dx * sin + dy * cos];
+        return [
+          [middle[0] - far[0], middle[1] - far[1]],
+          [middle[0] + far[0], middle[1] + far[1]],
+        ];
+      };
+      /** how many of its ends metal touches, if it lies like that */
+      const touched = (isUpright: boolean) => {
+        const own = endsBy(isUpright);
+        const wide = isUpright ? width : height;
+        return own.filter((_, end) =>
+          conductors.some(
+            (metal) =>
+              meets(metal, faceOf(own, end as 0 | 1, wide)).off <=
+              Math.min(TOUCHES, wide / 5),
+          ),
+        ).length;
+      };
+      const isUpright =
+        Math.max(width, height) > 1.6 * Math.min(width, height)
+          ? height > width
+          : spread(1) === spread(0)
+          ? touched(true) > touched(false)
+          : spread(1) > spread(0);
+      const ends = endsBy(isUpright);
+      const coil = wound(circuit.is, ends, isUpright ? width : height);
+      return {
+        ...{ ...rest, middle, ends, coil, wires: [0, 0] },
+        wide: isUpright ? width : height,
+      };
+    });
 
-  // ---- places that are one ----
+    // ---- places that are one ----
 
-  let count = 2 * parts.length;
-  const same: number[] = Array.from({ length: count }, (_, i) => i);
-  const one = (i: number): number => (same[i] === i ? i : one(same[i]));
-  const ends: [number, number][] = lines.map(() => [-1, -1]);
-  for (const { part, at, touch } of touches) {
-    const [first, second] = parts[part].ends;
-    const end = farOf(at, first) <= farOf(at, second) ? 0 : 1;
-    parts[part].wires[end]++;
-    ends[touch.line][touch.end] = 2 * part + end;
-  }
-  const endOf = (line: number, end: 0 | 1) => {
-    const { points } = lines[line];
-    return end ? points[points.length - 1] : points[0];
-  };
-  const free: { line: number; end: 0 | 1; place: number }[] = [];
-  lines.forEach((_, line) => {
-    ([0, 1] as const).forEach((end) => {
-      if (!isTaken.has(`${line}:${end}`)) {
-        same.push(count);
-        ends[line][end] = count;
-        free.push({ line, end, place: count });
-        count++;
-      }
+    let count = 2 * parts.length;
+    const same: number[] = Array.from({ length: count }, (_, i) => i);
+    const one = (i: number): number => (same[i] === i ? i : one(same[i]));
+    const ends: [number, number][] = lines.map(() => [-1, -1]);
+    for (const { part, at, touch } of touches) {
+      const [first, second] = parts[part].ends;
+      const end = farOf(at, first) <= farOf(at, second) ? 0 : 1;
+      parts[part].wires[end]++;
+      ends[touch.line][touch.end] = 2 * part + end;
+    }
+    const endOf = (line: number, end: 0 | 1) => {
+      const { points } = lines[line];
+      return end ? points[points.length - 1] : points[0];
+    };
+    const free: { line: number; end: 0 | 1; place: number }[] = [];
+    lines.forEach((_, line) => {
+      ([0, 1] as const).forEach((end) => {
+        if (!isTaken.has(`${line}:${end}`)) {
+          same.push(count);
+          ends[line][end] = count;
+          free.push({ line, end, place: count });
+          count++;
+        }
+      });
     });
-  });
-  const joined = new Set<number>();
-  /** places in the middle of a wire where another one ends */
-  const stops = lines.map(({ points }, line) => [
-    { along: 0, place: ends[line][0] },
-    {
-      along: points.reduce(
-        (sum, point, i) => sum + (i ? farOf(points[i - 1], point) : 0),
-        0,
-      ),
-      place: ends[line][1],
-    },
-  ]);
-  /** Joins a place to every wire that goes by there. */
-  const join = (at: XY, place: number, line = -1) => {
-    let isMet = false;
-    lines.forEach(({ points }, other) => {
-      if (other === line) {
-        return;
-      }
-      const last = stops[other][1].along;
-      const { far, along } = nearestOn(points, at);
-      if (far > NEAR) {
-        return;
-      }
-      isMet = true;
-      joined.add(place);
-      if (along < NEAR || along > last - NEAR) {
-        const met = ends[other][along < NEAR ? 0 : 1];
-        joined.add(met);
-        same[one(place)] = one(met);
-      } else {
-        stops[other].push({ along, place });
-      }
+    const joined = new Set<number>();
+    /** places in the middle of a wire where another one ends */
+    const stops = lines.map(({ points }, line) => [
+      { along: 0, place: ends[line][0] },
+      {
+        along: points.reduce(
+          (sum, point, i) => sum + (i ? farOf(points[i - 1], point) : 0),
+          0,
+        ),
+        place: ends[line][1],
+      },
+    ]);
+    /** Joins a place to every wire that goes by there. */
+    const join = (at: XY, place: number, line = -1) => {
+      let isMet = false;
+      lines.forEach(({ points }, other) => {
+        if (other === line) {
+          return;
+        }
+        const last = stops[other][1].along;
+        const { far, along } = nearestOn(points, at);
+        if (far > NEAR) {
+          return;
+        }
+        isMet = true;
+        joined.add(place);
+        if (along < NEAR || along > last - NEAR) {
+          const met = ends[other][along < NEAR ? 0 : 1];
+          joined.add(met);
+          same[one(place)] = one(met);
+        } else {
+          stops[other].push({ along, place });
+        }
+      });
+      return isMet;
+    };
+    for (const { line, end, place } of free) {
+      join(endOf(line, end), place, line);
+    }
+    // a part may end on the middle of a wire, too
+    parts.forEach((part, i) => {
+      ([0, 1] as const).forEach((end) => {
+        if (!part.wires[end] && join(part.ends[end], 2 * i + end)) {
+          part.wires[end]++;
+        }
+      });
     });
-    return isMet;
-  };
-  for (const { line, end, place } of free) {
-    join(endOf(line, end), place, line);
-  }
-  // a part may end on the middle of a wire, too
-  parts.forEach((part, i) => {
-    ([0, 1] as const).forEach((end) => {
-      if (!part.wires[end] && join(part.ends[end], 2 * i + end)) {
-        part.wires[end]++;
-      }
-    });
-  });
-  // parts that touch each other need no wire between them
-  parts.forEach((part, i) => {
-    parts.slice(0, i).forEach((other, k) => {
-      ([0, 1] as const).forEach((a) => {
-        ([0, 1] as const).forEach((b) => {
-          if (farOf(part.ends[a], other.ends[b]) <= NEAR) {
-            same[one(2 * i + a)] = one(2 * k + b);
-            part.wires[a]++;
-            other.wires[b]++;
-          }
+    // parts that touch each other need no wire between them
+    parts.forEach((part, i) => {
+      parts.slice(0, i).forEach((other, k) => {
+        ([0, 1] as const).forEach((a) => {
+          ([0, 1] as const).forEach((b) => {
+            if (farOf(part.ends[a], other.ends[b]) <= NEAR) {
+              same[one(2 * i + a)] = one(2 * k + b);
+              part.wires[a]++;
+              other.wires[b]++;
+            }
+          });
         });
       });
     });
-  });
-  const ways: Way[] = stops.flatMap((all, line) => {
-    const sorted = [...all].sort((a, b) => a.along - b.along);
-    return sorted.slice(1).flatMap(({ along, place }, i): Way[] => {
-      const [from, to] = [one(sorted[i].place), one(place)];
-      const points = cut(lines[line].points, sorted[i].along, along);
-      return from === to ? [] : [{ from, to, points, shift: 0 }];
+    // bare metal joins what it touches: each contact has a way to its middle
+    const veins: { from: number; to: number; points: XY[]; ohms: number }[] =
+      [];
+    const told = conductors.map(({ id }) => ({
+      id,
+      ends: [] as [string, 0 | 1][],
+      others: [] as string[],
+    }));
+    const placeNew = () => {
+      same.push(count);
+      return count++;
+    };
+    const middles = conductors.map(placeNew);
+    const lead = (i: number, place: number, at: XY) =>
+      veins.push({
+        ...{ from: place, to: middles[i], points: [at, conductors[i].middle] },
+        ohms: conductors[i].ohms * farOf(at, conductors[i].middle),
+      });
+    conductors.forEach((metal, i) => {
+      parts.forEach((part, k) => {
+        ([0, 1] as const).forEach((end) => {
+          const { off, at } = meets(metal, faceOf(part.ends, end, part.wide));
+          const most = part.wide ? Math.min(TOUCHES, part.wide / 5) : TOUCHES;
+          if (touchesNow(`${metal.id} ${part.element.id} ${end}`, off, most)) {
+            part.wires[end]++;
+            told[i].ends.push([part.element.id, end]);
+            lead(i, 2 * k + end, at);
+          }
+        });
+      });
+      for (const { line, end, place } of free) {
+        const [x, y] = endOf(line, end);
+        const { off } = meets(metal, [x, y, x, y]);
+        if (
+          touchesNow(
+            `${metal.id} ${lines[line].element.id} ${end}`,
+            off,
+            TOUCHES,
+          )
+        ) {
+          joined.add(place);
+          told[i].others.push(lines[line].element.id);
+          lead(i, place, [x, y]);
+        }
+      }
+      conductors.slice(0, i).forEach((other, k) => {
+        const { off, at } = meet(metal, other);
+        if (touchesNow(`${metal.id} ${other.id}`, off, MEETS)) {
+          told[i].others.push(other.id);
+          told[k].others.push(metal.id);
+          const place = placeNew();
+          lead(i, place, at);
+          lead(k, place, at);
+        }
+      });
     });
-  });
+    const ways: Way[] = stops.flatMap((all, line) => {
+      const sorted = [...all].sort((a, b) => a.along - b.along);
+      return sorted.slice(1).flatMap(({ along, place }, i): Way[] => {
+        const [from, to] = [one(sorted[i].place), one(place)];
+        const points = cut(lines[line].points, sorted[i].along, along);
+        return from === to ? [] : [{ from, to, points, shift: 0, ohms: 0 }];
+      });
+    });
+    ways.push(
+      ...veins.map((vein) => ({
+        ...vein,
+        ...{ from: one(vein.from), to: one(vein.to), shift: 0 },
+      })),
+    );
+    held = contacts;
+    return {
+      parts,
+      ways,
+      count,
+      one,
+      loose: free.filter(({ place }) => !joined.has(place)),
+      told,
+    };
+  };
+  let { parts, ways, count, one, loose, told } = connect();
 
   // ---- what flows ----
 
@@ -391,6 +591,35 @@ export const createCircuit = (
   let last = 0;
   /** steps since something was changed: the first ones are careful */
   let calm = 0;
+  const stand = () =>
+    JSON.stringify(
+      metalsNow().map(({ element, ohms, place }) => [
+        ...[element.id, ohms],
+        place?.map((n, i) => Math.round(n * (i < 4 ? 1000 : 2))),
+      ]),
+    );
+  let stood = metals.length ? stand() : "";
+  /** Joins anew what has moved, or is of something else now. */
+  const follow = () => {
+    if (!metals.length) {
+      return;
+    }
+    const now = stand();
+    if (now === stood) {
+      return;
+    }
+    stood = now;
+    const before = { parts, ways };
+    ({ parts, ways, count, one, loose, told } = connect());
+    parts.forEach((part, i) => {
+      const { held: volts, into, before: earlier, fluxes } = before.parts[i];
+      Object.assign(part, { held: volts, into, before: earlier, fluxes });
+    });
+    ways.forEach((way, i) => {
+      way.shift = before.ways[i]?.shift ?? 0;
+    });
+    known = "";
+  };
   const nowOf = (part: Part): Circuit => ({
     ...part.circuit,
     ...(flipped.has(part.element.id) && {
@@ -487,8 +716,8 @@ export const createCircuit = (
           }
         }
       }),
-      ...ways.map(({ from, to }) => ({
-        ...{ from, to, conductance: 1 / WIRE, drive: 0 },
+      ...ways.map(({ from, to, ohms }) => ({
+        ...{ from, to, conductance: 1 / (WIRE + ohms), drive: 0 },
       })),
     ];
     ({ volts, islands } = solve(count, branches));
@@ -496,6 +725,7 @@ export const createCircuit = (
   const flowOf = ({ from, to, conductance, drive }: Branch) =>
     conductance * (volts[from] - volts[to]) + drive;
   const settle = () => {
+    follow();
     const key = JSON.stringify(parts.map(nowOf));
     if (key !== known) {
       known = key;
@@ -662,12 +892,14 @@ export const createCircuit = (
           ...readingOf(i),
           ...(isShorted(i) && { shorted: true as const }),
         })),
-        loose: free
-          .filter(({ place }) => !joined.has(place))
-          .map(({ line, end }) => ({
-            id: lines[line].element.id,
-            at: endOf(line, end),
-          })),
+        loose: loose.map(({ line, end }) => {
+          const { element, points } = lines[line];
+          return {
+            id: element.id,
+            at: points[end ? points.length - 1 : 0],
+          };
+        }),
+        ...(told.length && { conductors: told }),
       };
     },
   };

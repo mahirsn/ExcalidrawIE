@@ -384,6 +384,11 @@ const matter = z
     ),
     grain: between(0.01, 50, "mm across a grain of what dissolves"),
     molar: between(1, 1000, "g/mol of a gas"),
+    resists: between(
+      1e-9,
+      1e18,
+      "Ω·m; a closed shape below 1e6 conducts in a `circuit` where it touches the end of a part, of a wire, or another such shape",
+    ),
   })
   .nullable()
   .optional()

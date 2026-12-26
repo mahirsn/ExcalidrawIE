@@ -85,6 +85,43 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
   await page.keyboard.press("Control+a");
   await page.keyboard.press("Delete");
 
+  // ---- two plates of copper instead of wires ----
+  await page.keyboard.press("Escape");
+  await drag("r", [400, 480], [520, 530]);
+  await openPhysics(page, "Devre");
+  await choose("Pil");
+  await choose("12 V");
+  await drag("r", [400, 200], [520, 250]);
+  await choose("Lamba");
+  for (const x of [370, 520]) {
+    await drag("r", [x, 205], [x + 30, 525]);
+    const copper = page
+      .locator(".mms-behaviors")
+      .getByRole("button", { name: "Bakır", exact: true });
+    // what is open stays so for the next shape
+    if (!(await copper.isVisible())) {
+      await page.locator('.mms-setup button[title="Madde"]').tap();
+    }
+    await copper.tap();
+    await page.waitForTimeout(200);
+  }
+  await page.keyboard.press("v");
+  // the battery isn't filled: it is taken by its edge
+  await page.mouse.click(460, 530);
+  await page.waitForTimeout(300);
+  await openPhysics(page, "Devre");
+  await choose("Sahne yap");
+  await bar.waitFor();
+  await bar.getByRole("button", { name: "Oynat" }).tap();
+  await page.waitForTimeout(1500);
+  await shot("circuit-copper");
+  const taken = (await scene()).filter((el) => !el.isDeleted && el.frameId);
+  check("the plates are in the scene too", taken.length === 4, taken.length);
+  const through = await painted(DOTS);
+  check("current flows through plates of copper", through > 300, through);
+  await page.keyboard.press("Control+a");
+  await page.keyboard.press("Delete");
+
   // ---- the sample, and a finger on its switch ----
   await page.locator(".App-toolbar__extra-tools-trigger").click();
   await page.getByRole("menuitem", { name: "Simülasyon ekle" }).click();

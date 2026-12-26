@@ -15,6 +15,10 @@
  * solution are those of NSRDS-NBS 2 (1965), without end thinned. Brine at
  * 20 °C by the CRC Handbook, 86th edition, 8-71.
  *
+ * Resistivities at 20 °C are those of OpenStax, volume 2, table 9.1; of water,
+ * wood and glass a round one of what is usual. Of the elements only those in
+ * that table are known here.
+ *
  * Elements have the values of PubChem (see elements.ts). It has no heat
  * capacities: for solids and liquids Dulong and Petit's 3·R for each mole
  * stands in, and for gases what one or two atoms take. Their heats of melting
@@ -63,6 +67,8 @@ export const LIMITS = {
   bends: [-1, 1, 0],
   /** mm across a grain */
   grain: [0.01, 50, 0.4],
+  /** Ω·m; what nobody said more about keeps a current off */
+  resists: [1e-9, 1e18, 1e16],
   /** g/mol, by which a gas is counted */
   molar: [1, 1000, 28.96],
 } as const;
@@ -107,6 +113,7 @@ export const PRESETS = known({
   mercury: {
     ...{ state: "liquid", color: "#ced4da", density: 13_600 },
     ...{ clear: 0, polar: 0, melts: 234.3, boils: 629.9 },
+    resists: 9.8e-7,
     ...{
       solid: 140,
       liquid: 139,
@@ -145,18 +152,21 @@ export const PRESETS = known({
   aluminium: {
     ...{ state: "solid", color: "#dee2e6", density: 2700 },
     ...{ clear: 0, bounce: 0.2, melts: 933.5, boils: 2743 },
+    resists: 2.65e-8,
     ...{ solid: 897, liquid: 1180, steam: 770 },
     ...{ fusion: 397_000, vapor: 10_900_000 },
   },
   iron: {
     ...{ state: "solid", color: "#ced4da", density: 7860 },
     ...{ clear: 0, bounce: 0.2, melts: 1811, boils: 3134 },
+    resists: 9.71e-8,
     ...{ solid: 449, liquid: 820, steam: 450 },
     ...{ fusion: 247_000, vapor: 6_090_000 },
   },
   copper: {
     ...{ state: "solid", color: "#e8a87c", density: 8920 },
     ...{ clear: 0, bounce: 0.2, melts: 1357.8, boils: 2835 },
+    resists: 1.68e-8,
     ...{ solid: 385, liquid: 490, steam: 330 },
     ...{ fusion: 205_000, vapor: 4_730_000 },
   },
@@ -278,6 +288,16 @@ export const PRESETS = known({
 });
 /** R in J/(mol·K) */
 const R = 8.314;
+/** Ω·m */
+const RESISTS: Partial<Record<string, number>> = {
+  ...{ Ag: 1.59e-8, Cu: 1.68e-8, Au: 2.44e-8, Al: 2.65e-8, W: 5.6e-8 },
+  ...{ Fe: 9.71e-8, Pt: 1.06e-7, Pb: 2.2e-7, Hg: 9.8e-7 },
+  ...{ C: 3.5e-5, Ge: 0.6, Si: 2300, S: 1e15 },
+};
+/** metals that aren't grey */
+const COLORED: Partial<Record<string, string>> = {
+  ...{ Cu: "#e8a87c", Au: "#fcc419" },
+};
 const TWO = ["H", "N", "O", "F", "Cl"];
 const FILLED = {
   ...{ nonmetal: "#ffec99", noble: "#d0bfff", alkali: "#ffc9c9" },
@@ -297,10 +317,11 @@ const elements = new Map(
     return [
       symbol,
       {
-        ...{ state, color: FILLED[block], formula: symbol },
+        ...{ state, color: COLORED[symbol] ?? FILLED[block], formula: symbol },
         ...{ clear: isGas ? 1 : 0, index: 1, polar: 0 },
         ...{ solid, liquid: solid, steam },
         molar,
+        ...(RESISTS[symbol] && { resists: RESISTS[symbol] }),
         ...(density !== undefined && { density }),
         ...(melts !== undefined && { melts }),
         ...(boils !== undefined && { boils }),
@@ -321,6 +342,7 @@ export const presetOf = (name: unknown): Preset | null =>
 
 const COLORS = new Set([
   ...Object.values(FILLED),
+  ...(Object.values(COLORED) as string[]),
   ...PRESET_NAMES.map((name) => PRESETS[name].color),
 ]) as ReadonlySet<string>;
 export const isColorOfMatter = (color: string) => COLORS.has(color);

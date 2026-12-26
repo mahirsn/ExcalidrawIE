@@ -309,6 +309,8 @@ export const createSession = (
       >
     >
   >();
+  /** known once all that moves things is there */
+  let placesOnce: (() => Map<string, Matrix>) | null = null;
   const circuit = createCircuit(
     things,
     (id) => bent.get(id),
@@ -316,19 +318,28 @@ export const createSession = (
       const now = player?.motion?.fields();
       return now ? { poles: now.magnets.poles, zoneAt: now.zoneAt } : null;
     },
+    (id) => placesOnce?.().get(id),
   );
   const gases = createGases(things, (id) => bent.get(id));
   const vessels = createVessels(things, (id) => bent.get(id));
   /** where things are, for heat: found once in a step */
   let stand: { at: number; places: Map<string, Matrix> } | null = null;
+  let isLooking = false;
+  placesOnce = () => {
+    // what is bound to a current asks for it while places are looked for
+    if (stand?.at !== player.steps() && !isLooking) {
+      isLooking = true;
+      const places = placesNow();
+      isLooking = false;
+      stand = { at: player.steps(), places };
+    }
+    return stand?.places ?? (begun.matrices as Map<string, Matrix>);
+  };
   const movedBy = (id: string): XY => {
     if (!player) {
       return [0, 0];
     }
-    if (stand?.at !== player.steps()) {
-      stand = { at: player.steps(), places: placesNow() };
-    }
-    const place = stand.places.get(id);
+    const place = placesOnce!().get(id);
     const own = context.elements.get(id);
     if (!place || !own) {
       return [0, 0];
@@ -337,7 +348,12 @@ export const createSession = (
     const [toX, toY] = moved(place, [x, y]);
     return [toX - x, toY - y];
   };
-  const warmth = createWarmth(things, (id) => bent.get(id), movedBy);
+  const warmth = createWarmth(
+    things,
+    (id) => bent.get(id),
+    movedBy,
+    () => player?.motion?.flow?.touch ?? null,
+  );
   const solutions = createSolutions(things, {
     setOf: (id) => bent.get(id),
     movedBy: (id) => (player ? movedBy(id) : [0, 0]),
@@ -362,6 +378,7 @@ export const createSession = (
         : null;
     },
     onHeat: (id, joules) => warmth?.give(id, joules),
+    flowing: () => player?.motion?.flow?.touch ?? null,
   });
   let isDirty = true;
   let isRestarted = false;

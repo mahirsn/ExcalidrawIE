@@ -47,6 +47,7 @@ const SECTIONS: Record<Section, readonly Quantity[]> = {
     ...(["polar", "cold", "hot", "grain", "cools"] as const),
     ...(["dissolved", "bends"] as const),
   ],
+  current: ["resists"],
 };
 /** Whether it says something about such a matter. */
 const counts = (key: Quantity, { state }: Matter) =>
@@ -69,6 +70,7 @@ const SCALES: Partial<Record<Quantity, Scale>> = {
   cold: { unit: "g/100 g", from: 0, to: 200, step: 0.1 },
   hot: { unit: "g/100 g", from: 0, to: 200, step: 0.1 },
   grain: { unit: "mm", from: 0.05, to: 10, log: true },
+  resists: { unit: "Ω·m", from: 1e-8, to: 1e16, log: true },
 };
 const UNITS: Partial<Record<Quantity, string>> = {
   ...{ melts: "°C", boils: "°C", fusion: "J/kg", vapor: "J/kg" },

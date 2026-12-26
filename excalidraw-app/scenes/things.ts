@@ -11,7 +11,7 @@ import { solutesOf } from "../matter/solutions";
 import { joinedIn } from "../vessels/model";
 import { readWave } from "../waves/model";
 import { unitsOf } from "../behaviors/play";
-import { isWire } from "../circuits/scene";
+import { isWire, metalsOf } from "../circuits/scene";
 import { readRules } from "../physics/rules";
 import { findScene } from "../physics/scene";
 
@@ -114,8 +114,22 @@ export const physicsOfThings = (things: readonly ExcalidrawElement[]) => {
       // a lens is a body only if somebody says so
       (isBodily(element) || !isForWaves(element)),
   );
+  // what was put between the parts of a circuit is held by them, unless
+  // somebody says how it moves
+  const metals = hasCircuit ? metalsOf(things) : new Set<string>();
+  const bodies = falling.map((element) =>
+    metals.has(element.id) && !readRules(element).behaves
+      ? {
+          ...element,
+          customData: {
+            ...element.customData,
+            physics: { ...element.customData?.physics, behaves: "stays" },
+          },
+        }
+      : element,
+  );
   return findScene(
-    falling,
+    bodies,
     Object.fromEntries(falling.map(({ id }) => [id, true])),
     falling.length + 1,
   );

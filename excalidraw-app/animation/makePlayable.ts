@@ -18,6 +18,9 @@ import { readWave } from "../waves/model";
 
 import { namesIn, readAnimation } from "./model";
 
+/** units: as near as matter has to be to conduct, and a little more */
+const TOUCHES = 10;
+
 export const makePlayable = (
   api: ExcalidrawImperativeAPI,
   id: string,
@@ -52,15 +55,43 @@ export const makePlayable = (
         );
       })
     : [];
-  // all of a circuit: its parts, and every line that may be a wire
+  // all of a circuit: its parts, every line that may be a wire, and what is
+  // of some matter and touches one of them, or another such thing
+  const isJoined = (a: ExcalidrawElement, b: ExcalidrawElement) => {
+    const [x1, y1, x2, y2] = getCommonBounds([a]);
+    const [u1, v1, u2, v2] = getCommonBounds([b]);
+    return (
+      u1 <= x2 + TOUCHES &&
+      u2 >= x1 - TOUCHES &&
+      v1 <= y2 + TOUCHES &&
+      v2 >= y1 - TOUCHES
+    );
+  };
+  const parts = beside.filter((element) => readCircuit(element));
+  const wired = [
+    ...parts,
+    ...beside.filter(
+      (element) =>
+        !readCircuit(element) && ["line", "arrow"].includes(element.type),
+    ),
+  ];
+  // the list grows while it is gone through
+  for (const one of parts.length ? wired : []) {
+    for (const other of beside) {
+      if (
+        other.customData?.matter &&
+        !wired.includes(other) &&
+        isJoined(one, other)
+      ) {
+        wired.push(other);
+      }
+    }
+  }
   const inCircuit =
-    own && readCircuit(own)
-      ? beside.filter(
-          (element) =>
-            readCircuit(element) ||
-            element.type === "line" ||
-            element.type === "arrow",
-        )
+    own &&
+    parts.length &&
+    (readCircuit(own) || (own.customData?.matter && wired.includes(own)))
+      ? wired
       : [];
   // all that heat goes through: one is close to another
   // or that is in one liquid, or is about to fall into it

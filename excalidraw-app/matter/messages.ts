@@ -25,6 +25,7 @@ const en = {
     touch: "Contact",
     heat: "Heat",
     dissolving: "Dissolving",
+    current: "Electricity",
   },
   make: "Make a scene",
   presets: {
@@ -49,7 +50,7 @@ const en = {
     ...{ cold: "Solubility at 0 °C", hot: "Solubility at 100 °C" },
     ...{ cools: "Heat it takes", dissolved: "Density once dissolved" },
     ...{ bends: "Adds to the index", grain: "Size of a grain" },
-    molar: "Molar mass",
+    ...{ molar: "Molar mass", resists: "Resistivity" },
   } as Record<Quantity, string>,
 };
 export type MatterMessages = typeof en;
@@ -74,6 +75,7 @@ const tr: MatterMessages = {
     touch: "Temas",
     heat: "Isı",
     dissolving: "Çözünme",
+    current: "Elektrik",
   },
   make: "Sahne yap",
   presets: {
@@ -102,7 +104,7 @@ const tr: MatterMessages = {
     ...{ cold: "0 °C'de çözünürlük", hot: "100 °C'de çözünürlük" },
     ...{ cools: "Çözünme ısısı", dissolved: "Çözünmüş hâlde yoğunluk" },
     ...{ bends: "Kırılma indisine katkı", grain: "Tane çapı" },
-    molar: "Mol kütlesi",
+    ...{ molar: "Mol kütlesi", resists: "Özdirenç" },
   },
 };
 

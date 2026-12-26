@@ -10,16 +10,47 @@ const BUDGET = 5;
 /** units of the drawing between two spots */
 const FINEST = 3;
 const COARSEST = 16;
-/** low, middle, high */
-const LOW = [25, 113, 194];
-const HIGH = [224, 49, 49];
+/** what has no color of its own is painted as water */
+export const WATER = "#a5d8ff";
+/** how much of its shade the highest and the lowest place have */
+const DEEP = 0.75;
+
+type Color = readonly number[];
+/**
+ * The same hue, only deeper: as much is taken away from each, but the
+ * strongest keeps most of it, so that a pale color doesn't turn grey.
+ */
+const darker = (base: Color): Color => {
+  const most = Math.max(...base);
+  const least = Math.min(...base);
+  // pale colors have room to become fuller, greys stay greys
+  const fuller = most - least > 8 ? 1.9 : 1;
+  return base.map((part) =>
+    Math.max(0, (most - (most - part) * fuller) * 0.72),
+  );
+};
+/**
+ * What is low is its own color, darker, and what is high the same, lighter:
+ * so it is seen what it is, however it moves.
+ */
+export const shadesOf = (color: string) => {
+  const [, hex] = /^#([0-9a-f]{6})/i.exec(color) ?? [...["", WATER.slice(1)]];
+  const base = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  return {
+    low: darker(base),
+    high: base.map((part) => part + (255 - part) * 0.8) as Color,
+  };
+};
 
 export type FieldPainter = {
   paint(
     painter: CanvasRenderingContext2D,
     box: Box,
     reckon: (columns: number, rows: number) => Float32Array,
-    isDark: boolean,
+    /** its own color, as it is seen on this paper */
+    color: string,
+    /** nothing is painted below yet */
+    isBare: boolean,
   ): void;
   /** units between two spots, as it is now */
   spacing(): number;
@@ -32,7 +63,7 @@ export const createFieldPainter = (): FieldPainter => {
   let spent = 0;
   return {
     spacing: () => spacing,
-    paint: (painter, box, reckon, isDark) => {
+    paint: (painter, box, reckon, color, isBare) => {
       if (!context) {
         return;
       }
@@ -46,14 +77,13 @@ export const createFieldPainter = (): FieldPainter => {
       const spots = reckon(columns, rows);
       const image = context.createImageData(columns, rows);
       const { data } = image;
-      const paper = isDark ? 18 : 255;
+      const { low, high } = shadesOf(color);
       for (let i = 0; i < spots.length; i++) {
-        const share = Math.abs(spots[i]);
-        const color = spots[i] < 0 ? LOW : HIGH;
+        const shade = spots[i] < 0 ? low : high;
         for (let k = 0; k < 3; k++) {
-          data[4 * i + k] = paper + (color[k] - paper) * share;
+          data[4 * i + k] = shade[k];
         }
-        data[4 * i + 3] = 255;
+        data[4 * i + 3] = 255 * DEEP * Math.abs(spots[i]);
       }
       context.putImageData(image, 0, 0);
       const now = performance.now() - before;
@@ -67,6 +97,10 @@ export const createFieldPainter = (): FieldPainter => {
         spent = 0;
       }
       painter.save();
+      if (isBare) {
+        painter.fillStyle = color;
+        painter.fillRect(box.x, box.y, box.width, box.height);
+      }
       painter.imageSmoothingEnabled = true;
       painter.drawImage(canvas, box.x, box.y, box.width, box.height);
       painter.restore();

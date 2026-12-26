@@ -23,8 +23,10 @@ import { createFieldDrawer } from "../fields/draw";
 import { drawGas } from "../gas/draw";
 import { drawVessels } from "../vessels/draw";
 import { paintFlow } from "../flow/paint";
-import { drawHeat } from "../heat/draw";
+import { drawHeat, tintOf } from "../heat/draw";
 import { drawSolutions } from "../matter/draw";
+import { readMatter } from "../matter/model";
+import { presetOf } from "../matter/presets";
 import { AIR } from "../heat/scene";
 import { paintLight } from "../optics/paint";
 import { thingsOf as thingsOfLight, trace } from "../optics/trace";
@@ -33,7 +35,7 @@ import { isInteractTool } from "../simulations/interactTool";
 
 import { isLostFrom, reachOf } from "./bounds";
 import { fieldOf, layOut } from "./controls";
-import { createFieldPainter } from "./field";
+import { createFieldPainter, WATER } from "./field";
 import { handOf } from "./hands";
 import { isHtml } from "./kind";
 import { paintShapes } from "./look";
@@ -691,6 +693,16 @@ export const openHost = (
   ) => {
     const { session, order, taken } = scene;
     const places = session.places();
+    /** what it is filled with, or else what its matter looks like */
+    const colorOf = (element: ExcalidrawElement) => {
+      const { backgroundColor: own } = element;
+      // the paper of a control is no color of what is shown on it
+      const isPlain = own === "transparent" || /^#fff(fff)?$/i.test(own);
+      const color = !isPlain
+        ? own
+        : presetOf(readMatter(element)?.of)?.color ?? WATER;
+      return dark ? applyDarkModeFilter(color) : color;
+    };
     toView();
     for (const [id, box] of scene.boxes) {
       const control = session.controls.get(id)!;
@@ -703,7 +715,8 @@ export const openHost = (
           painter,
           place,
           (columns, rows) => session.paintField(id, place, columns, rows),
-          dark,
+          colorOf(box),
+          true,
         );
       }
     }
@@ -730,6 +743,18 @@ export const openHost = (
             flow,
             (id) => session.context.elements.get(id),
             (color) => (dark ? applyDarkModeFilter(color) : color),
+            (id) => {
+              const state = session.warmth?.read(id);
+              const held = session.solutions
+                ?.view()
+                .find(({ pool }) => pool === id);
+              return [
+                ...(held?.tints ?? []).map(({ color, share }) => ({
+                  ...{ color, opacity: 75 * share },
+                })),
+                ...(state ? [tintOf(state.temperature, AIR)] : []),
+              ];
+            },
           );
         }
         return;
@@ -780,7 +805,7 @@ export const openHost = (
             painter.rect(x, y, width, height);
           }
           painter.clip();
-          own.paint(painter, tank.box, tank.paint, dark);
+          own.paint(painter, tank.box, tank.paint, colorOf(element), isClear);
           painter.restore();
         }
         if (isClear) {
@@ -827,8 +852,20 @@ export const openHost = (
         painter,
         drawSolutions(
           session.solutions.view(),
-          (id) => session.context.elements.get(id),
+          (id) => {
+            const element = session.context.elements.get(id);
+            const touch = session.player().motion?.flow?.touch;
+            const box = touch?.has(id) && touch.bounds(id);
+            return element && box
+              ? {
+                  ...element,
+                  ...{ type: "rectangle" as const, x: box[0], y: box[1] },
+                  ...{ width: box[2] - box[0], height: box[3] - box[1] },
+                }
+              : element;
+          },
           session.context.time(),
+          (id) => !!session.player().motion?.flow?.ids.includes(id),
         ),
         dark,
       );

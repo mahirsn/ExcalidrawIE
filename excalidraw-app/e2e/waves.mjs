@@ -18,7 +18,7 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
     await page.keyboard.press(key);
     await drag(from, to);
   };
-  /** How much of a part of the scene's canvas is red, and how much blue. */
+  /** What part of it is darker and lighter than still water, and not blue. */
   const colors = (x, y, width, height) =>
     page.evaluate(([x, y, width, height]) => {
       const canvas = document.querySelector(".mms-scene-stage");
@@ -27,12 +27,14 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
         .getImageData(
           ...[x, y, width, height].map((v) => v * devicePixelRatio),
         );
-      let [red, blue] = [0, 0];
+      let [low, high, other] = [0, 0, 0];
       for (let i = 0; i < data.length; i += 4) {
-        red += data[i] > data[i + 2] + 40 ? 1 : 0;
-        blue += data[i + 2] > data[i] + 40 ? 1 : 0;
+        // still water is #a5d8ff
+        low += data[i] < 0xa5 - 12 ? 1 : 0;
+        high += data[i] > 0xa5 + 8 ? 1 : 0;
+        other += data[i] > data[i + 2] + 5 ? 1 : 0;
       }
-      return [red, blue].map((n) => n / (data.length / 4));
+      return [low, high, other].map((n) => n / (data.length / 4));
     }, [x, y, width, height].map(Math.round));
 
   // ---- a box and a circle ----
@@ -54,6 +56,11 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
     );
   check("the box is water", (await wave("rectangle"))?.is === "tank");
   check(
+    "and looks like it",
+    (await scene()).find((el) => !el.isDeleted && el.type === "rectangle")
+      .backgroundColor === "#a5d8ff",
+  );
+  check(
     "the circle sends waves",
     JSON.stringify(await wave("ellipse")) ===
       JSON.stringify({ is: "source", frequency: 4 }),
@@ -71,8 +78,9 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
   await page.waitForTimeout(3500);
   await bar.getByRole("button", { name: "Duraklat" }).tap();
   await shot("waves-run");
-  const [red, blue] = await colors(450, 200, 300, 180);
-  check("waves came to the other side", red > 0.03 && blue > 0.03, [red, blue]);
+  const [low, high, other] = await colors(450, 200, 300, 180);
+  check("waves came to the other side", low > 0.03 && high > 0.03, [low, high]);
+  check("they have the color of the water", other === 0, other);
   check(
     "the document hears nothing of it",
     JSON.stringify(await scene()) === document,

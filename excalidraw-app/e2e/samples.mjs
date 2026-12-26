@@ -158,7 +158,8 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
   }
 
   if (number === 2) {
-    const RED = [224, 49, 49];
+    /** water that is still */
+    const STILL = [165, 216, 255];
     /** how much of a strip on the line between the sources is strong */
     const painted = () =>
       page.evaluate(
@@ -166,7 +167,7 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
           const canvas = document.querySelector(".mms-scene-stage");
           const ratio = devicePixelRatio;
           const [x, y] = from.map((v) => Math.round(v * ratio));
-          // red less blue, over the whole width: what is left of the wave
+          // darker or lighter than still water, over the whole width: what is left of the wave
           // there, however fine the device paints it
           const { data, width } = canvas
             .getContext("2d")
@@ -180,7 +181,7 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
           for (let row = 0; row < data.length; row += 4 * width) {
             let sum = 0;
             for (let i = row; i < row + 4 * width; i += 4) {
-              sum += data[i] - data[i + 2];
+              sum += data[i] - 165;
             }
             most = Math.max(most, Math.abs(sum / width));
           }
@@ -189,8 +190,11 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
         { from: at(323, 330), to: at(327, 520) },
       );
     const together = await painted();
-    check("the waves are painted", together > 70, together);
-    check("in their colours", (await look(RED, [20, 60, 600, 460])) !== null);
+    check("the waves are painted", together > 25, together);
+    check(
+      "in the colour of water",
+      (await look(STILL, [20, 60, 600, 460])).found > 100,
+    );
     // the fourth slider is the phase between them
     const { x, y, width, height } = all.find(
       (el) => el.customData?.control?.name === "shift",

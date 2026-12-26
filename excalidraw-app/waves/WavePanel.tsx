@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
+import { PRESETS } from "../matter/presets";
 import { surfaceOf } from "../optics/surfaces";
 
 import { useWaveMessages } from "./messages";
@@ -54,6 +55,13 @@ export const WavePanel = ({
         }
         const { wave: _, ...rest } = element.customData ?? {};
         return newElementWith(element, {
+          // water is seen to be water, unless it has a color of its own
+          ...(wave?.is === "tank" &&
+            now?.is !== "tank" &&
+            element.backgroundColor === "transparent" && {
+              ...{ backgroundColor: PRESETS.water.color },
+              fillStyle: "solid" as const,
+            }),
           customData: wave ? { ...rest, wave } : rest,
         });
       }),

@@ -33,7 +33,7 @@ export const SLITS: Sample = {
   things: [
     {
       ...{ id: "water", type: "rectangle", x: 30, y: 30 },
-      ...{ width: 840, height: 480, stroke: "#1971c2" },
+      ...{ width: 840, height: 480, stroke: "#1971c2", fill: "#a5d8ff" },
       wave: { is: "tank", speed: 2 },
     },
     {

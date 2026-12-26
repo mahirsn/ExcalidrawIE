@@ -132,6 +132,8 @@ jobs:
               test e2e/coils.mjs
               test e2e/gas.mjs
               test e2e/heat.mjs
+              test e2e/fills.mjs
+              test e2e/visitor.mjs
               test e2e/flow.mjs
               test e2e/matter.mjs
               test e2e/vessels.mjs

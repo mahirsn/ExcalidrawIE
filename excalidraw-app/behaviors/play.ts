@@ -37,7 +37,13 @@ export type Play = {
   /** the steps whose things are all in their places */
   done(): number[];
   reset(): void;
+  hold(): HeldPlay;
+  takeOver(held: HeldPlay, isSame: (id: string) => boolean): void;
 };
+export type HeldPlay = ReadonlyMap<
+  string,
+  Pick<Unit, "dx" | "dy" | "shown" | "placed">
+>;
 
 /** nearer to the middle of its place than this, it goes there */
 const NEAR = 30;
@@ -225,5 +231,19 @@ export const createPlay = (
     tap: (unit) => unit.behavior?.click.forEach(act),
     done,
     reset,
+    hold: () =>
+      new Map(
+        units.map(({ ids, dx, dy, shown, placed }) => [
+          ids.join(),
+          { dx, dy, shown, placed },
+        ]),
+      ),
+    takeOver: (held, isSame) => {
+      for (const unit of units) {
+        if (unit.ids.every(isSame)) {
+          Object.assign(unit, held.get(unit.ids.join()));
+        }
+      }
+    },
   };
 };

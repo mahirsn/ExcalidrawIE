@@ -17,6 +17,7 @@ import type { Vapor, Ways } from "./vapor";
 
 type Box = readonly [left: number, top: number, right: number, bottom: number];
 type Setting = Partial<Record<Amount, number>>;
+type Is = (id: string) => boolean;
 type Part = { id: string; heat: HeatPart; ends: readonly XY[] | null };
 type XY = readonly [x: number, y: number];
 
@@ -55,9 +56,15 @@ export type HeatView = {
 /** kg: what there is of a body, what it gave off as steam, what became water
  * again on it, and the steam within it */
 export type Amounts = Record<"mass" | "gave" | "wet" | "within", number>;
+export type HeldHeat = {
+  heat: ReturnType<Heat["hold"]>;
+  vapor: ReturnType<Vapor["hold"]> | null;
+};
 export type HeatPlay = {
   /** as at the start */
   reset(): void;
+  hold(): HeldHeat;
+  takeOver(held: HeldHeat, isSame: Is, steps: number): void;
   view(): HeatView[];
   tick(seconds: number, steps: number): void;
   /** J that something else than a heater gives to a body */
@@ -350,6 +357,15 @@ export const createWarmth = (
   };
 
   return {
+    hold: () => ({ heat: settle().hold(), vapor: vapor?.hold() ?? null }),
+    takeOver: (held, isSame, steps) => {
+      looked = { at: -1, told: new Map() };
+      last = steps;
+      settle().takeOver(held.heat, isSame);
+      if (held.vapor) {
+        vapor?.takeOver(held.vapor, isSame);
+      }
+    },
     reset: () => {
       looked = { at: -1, told: new Map() };
       heat = null;

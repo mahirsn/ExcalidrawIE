@@ -17,6 +17,8 @@ import { findScene } from "../physics/scene";
 
 import { readControl } from "./controls";
 
+import type { Rules } from "../physics/rules";
+
 const isControlShape = ({ customData }: ExcalidrawElement) =>
   customData?.controlShape === true;
 /**
@@ -133,6 +135,55 @@ export const physicsOfThings = (things: readonly ExcalidrawElement[]) => {
     Object.fromEntries(falling.map(({ id }) => [id, true])),
     falling.length + 1,
   );
+};
+
+/**
+ * A lamp or a lens that is put beside things makes them mere drawings, if
+ * nobody said that they are bodies: `isBodily`. While they already move that
+ * would freeze them, so it is said then, of those that this happened to.
+ */
+export const toldToMove = (
+  before: readonly ExcalidrawElement[],
+  now: readonly ExcalidrawElement[],
+): ReadonlyMap<string, NonNullable<Rules["behaves"]>> => {
+  const told = new Map<string, NonNullable<Rules["behaves"]>>();
+  const things = thingsOf(now);
+  const was = physicsOfThings(thingsOf(before));
+  if (!was) {
+    return told;
+  }
+  const is = physicsOfThings(things);
+  const still = new Set([
+    ...(is?.bodies ?? []).flatMap(({ ids }) => ids),
+    ...[...(is?.grounds ?? []), ...(is?.links ?? [])].map(({ id }) => id),
+  ]);
+  // they have something else to do by now
+  const { vessels, pipes } = joinedIn(things);
+  const others = new Set([
+    ...solutesOf(things),
+    ...[...vessels, ...pipes].map(({ element }) => element),
+  ]);
+  const free = new Map(
+    things
+      .filter(
+        (element) =>
+          !still.has(element.id) &&
+          !others.has(element) &&
+          !isForWaves(element) &&
+          !readAnimation(element).length &&
+          !readBehavior(element) &&
+          !readRules(element).behaves,
+      )
+      .map((element) => [element.id, element]),
+  );
+  for (const { ids } of was.bodies) {
+    ids
+      .filter((id) => free.has(id) && free.get(id)!.type !== "text")
+      .forEach((id) => told.set(id, "moves"));
+  }
+  was.grounds.forEach(({ id }) => free.has(id) && told.set(id, "stays"));
+  was.links.forEach(({ id, type }) => free.has(id) && told.set(id, type));
+  return told;
 };
 
 /** a scene may have as many parts */

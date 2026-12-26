@@ -4,7 +4,11 @@
  * as long: the document, the history and other people never hear of a frame.
  * Back at the start, there is only the drawing again.
  */
-import { applyDarkModeFilter } from "@excalidraw/excalidraw";
+import {
+  applyDarkModeFilter,
+  CaptureUpdateAction,
+  newElementWith,
+} from "@excalidraw/excalidraw";
 
 import type {
   ExcalidrawElement,
@@ -15,6 +19,8 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { createTimeline } from "../animation/timeline";
 import { say } from "../behaviors/mark";
 import { hearPointersFirst, keepEvent } from "../firstPointer";
+import { isErasingPress } from "../penButton";
+import { eraserNow } from "../eraser/state";
 import { paintRope } from "../physics/pulley";
 import { takePicture } from "../physics/stage";
 import { setLit } from "../optics/lit";
@@ -33,14 +39,24 @@ import { thingsOf as thingsOfLight, trace } from "../optics/trace";
 import { overrideRender } from "../renderOverrides";
 import { isInteractTool } from "../simulations/interactTool";
 
+import { attached, cornersOf, isAway, isOver, placed } from "./attach";
 import { isLostFrom, reachOf } from "./bounds";
 import { fieldOf, layOut } from "./controls";
+import { joining } from "./convert";
 import { createFieldPainter, WATER } from "./field";
 import { handOf } from "./hands";
 import { isHtml } from "./kind";
 import { paintShapes } from "./look";
-import { childrenOf, isScene, partsOf, readDefinition } from "./model";
+import {
+  childrenOf,
+  isPart,
+  isScene,
+  partsOf,
+  readDefinition,
+  setParts,
+} from "./model";
 import { HIGH, toolsHigh } from "./place";
+import { toldToMove } from "./things";
 
 import type { Unit } from "../behaviors/play";
 import type { XY } from "../physics/scene";
@@ -84,6 +100,12 @@ const VECTOR: Record<Vector, readonly [string, string]> = {
 const LONGEST_TURN = 12;
 /** with these one writes on a scene, also while it plays */
 const WRITING = ["freedraw", "laser", "text", "eraser", "image"];
+/** and with these one adds something to it */
+const ADDING = [
+  ...["rectangle", "diamond", "ellipse", "line", "arrow"],
+  ...["frame", "magicframe", "embeddable"],
+];
+const CHOOSING = ["selection", "lasso"];
 
 /**
  * `ready`: as it was drawn, nothing has happened yet. `asleep` it plays, but
@@ -123,6 +145,7 @@ type Running = {
   /** somebody touched it: it is not at the start any more */
   begun: boolean;
   definition: Definition;
+  /** where they were when it began, without the `offset` */
   elements: readonly ExcalidrawElement[];
   version: string;
   /** the ids of what is painted instead of the editor, back to front */
@@ -142,6 +165,16 @@ type Running = {
   waits: boolean;
   /** it is measured while it plays */
   trial: Trial | null;
+  /** notes in its frame that were there before it began */
+  known: ReadonlySet<string>;
+  /** another drawing of it is made ready, to go on with */
+  renewing: boolean;
+  /** where lines were drawn to what has moved: for when it goes on */
+  drawn: Map<string, XY[]>;
+  /** whether the engine has walls: the definition may be ahead of it */
+  walled: boolean;
+  /** the version of its drawing that was looked through for `toldToMove` */
+  told: ReturnType<typeof versionOf> | null;
 };
 
 /** `person` took it into their hands, `changed`: the drawing did. */
@@ -280,6 +313,7 @@ export const openHost = (
     hand: Hand | null;
     /** a thing that is dragged to its place or tapped, or else a body */
     unit: { unit: Unit; dx: number; dy: number; at: XY } | null;
+    body: number | null;
   } | null = null;
   /** what was set at the controls of a scene, for when it is opened again */
   const kept = new Map<string, ReturnType<Session["values"]>>();
@@ -377,19 +411,30 @@ export const openHost = (
     return { theme, scale, pictures, looks };
   };
 
-  const build = async (id: string): Promise<Running | null> => {
+  /** `offset`: its frame was moved by so much since the scene began. */
+  const build = async (
+    id: string,
+    [dx, dy]: XY = [0, 0],
+  ): Promise<Running | null> => {
     const own = frameOf(id);
     if (!own) {
       return null;
     }
-    const elements = partsOf(api.getSceneElements(), id);
+    const drawn = partsOf(api.getSceneElements(), id);
+    // the editor changes its own in place; and it goes on where it began
+    const elements = drawn.map((element) => ({
+      ...structuredClone(element),
+      ...{ x: element.x - dx, y: element.y - dy },
+    }));
+    const [left, top, ...size] = areaOf(own);
+    const area: Area = [left - dx, top - dy, ...size];
     const { createSession } = await import("./session");
     const definition = readDefinition(own)!;
     const session = createSession(elements, {
       trails: definition.trails,
       values: kept.get(id),
-      origin: [own.x, own.y],
-      walls: definition.walls ? areaOf(own) : null,
+      origin: [area[0], area[1]],
+      walls: definition.walls ? area : null,
     });
     const place = new Map(elements.map((element, i) => [element.id, i]));
     const { parts } = session.player();
@@ -413,20 +458,21 @@ export const openHost = (
       asleep: false,
       begun: false,
       definition,
+      walled: definition.walls,
       elements,
       boxes: new Map(
         elements
           .filter((element) => session.controls.has(element.id))
           .map((element) => [element.id, element]),
       ),
-      version: versionOf(elements),
+      version: versionOf(drawn),
       order,
       taken,
       taking: false,
-      offset: [0, 0],
+      offset: [dx, dy],
       trails: new Map(),
       waits: false,
-      area: areaOf(own),
+      area,
       reaches: new Map(
         (session.player().physics?.bodies ?? []).map((body) => [
           body.ids[0],
@@ -441,6 +487,14 @@ export const openHost = (
         ),
       ),
       trial: null,
+      known: new Set(
+        childrenOf(api.getSceneElements(), id)
+          .filter((element) => !isPart(element))
+          .map((element) => element.id),
+      ),
+      renewing: false,
+      drawn: new Map(),
+      told: null,
     };
   };
 
@@ -482,6 +536,81 @@ export const openHost = (
       return null;
     } finally {
       opening.delete(id);
+    }
+  };
+
+  /** Somebody is in the middle of drawing or moving something. */
+  const isBusy = () => {
+    const state = api.getAppState();
+    return !!(
+      state.newElement ||
+      state.multiElement ||
+      state.editingTextElement ||
+      state.selectedElementsAreBeingDragged ||
+      state.resizingElement ||
+      state.isResizing ||
+      state.isRotating
+    );
+  };
+  /**
+   * Its drawing was changed: it goes on with the new one from the moment and
+   * the places where it is by then. The old one plays until that is ready.
+   */
+  const renew = async (scene: Running) => {
+    if (scene.renewing) {
+      return;
+    }
+    scene.renewing = true;
+    try {
+      while (running.get(scene.id) === scene && !closed) {
+        const next = await build(scene.id, scene.offset);
+        if (running.get(scene.id) !== scene || closed) {
+          return;
+        }
+        if (!next) {
+          shut(scene.id);
+          tell();
+          return;
+        }
+        if (isBusy() || held?.scene === scene) {
+          // asked for again as soon as the hand is off
+          return;
+        }
+        if (
+          next.version !==
+            versionOf(partsOf(api.getSceneElements(), scene.id)) ||
+          next.walled !== readDefinition(frameOf(scene.id)!)?.walls ||
+          next.offset[0] !== scene.offset[0] ||
+          next.offset[1] !== scene.offset[1]
+        ) {
+          continue;
+        }
+        next.session.takeOver(scene.session.hold(), scene.drawn);
+        if (list?.scene === scene.id && !next.boxes.has(list.control)) {
+          list = null;
+        }
+        const { playing, asleep, begun, trails, known } = scene;
+        Object.assign(scene, next, {
+          ...{ playing, asleep, begun, trails, known },
+          renewing: true,
+        });
+        const there = new Set(scene.elements.map(({ id }) => id));
+        for (const id of trails.keys()) {
+          if (!there.has(id)) {
+            trails.delete(id);
+          }
+        }
+        keep(scene);
+        hide();
+        wake();
+        tell();
+        return;
+      }
+    } catch (error) {
+      shut(scene.id);
+      onFail(error);
+    } finally {
+      scene.renewing = false;
     }
   };
 
@@ -681,6 +810,39 @@ export const openHost = (
       }
     }
     return shapes;
+  };
+
+  /** The editor frames what is chosen where it began: this is where it is. */
+  const paintChosen = (
+    { session, elements, offset }: Running,
+    zoom: number,
+  ) => {
+    const { selectedElementIds } = api.getAppState();
+    const chosen = elements.filter(({ id }) => selectedElementIds[id]);
+    if (!chosen.length) {
+      return;
+    }
+    const painter = context!;
+    const places = session.places();
+    painter.save();
+    painter.translate(...offset);
+    painter.strokeStyle =
+      getComputedStyle(container).getPropertyValue("--color-primary");
+    painter.lineWidth = 1.5 / zoom;
+    painter.setLineDash([5 / zoom, 4 / zoom]);
+    for (const element of chosen) {
+      const matrix = places.get(element.id);
+      if (!matrix || !isAway(matrix, element)) {
+        continue;
+      }
+      painter.beginPath();
+      for (const corner of cornersOf(element, 5 / zoom)) {
+        painter.lineTo(...placed(matrix, corner));
+      }
+      painter.closePath();
+      painter.stroke();
+    }
+    painter.restore();
   };
 
   /** All of a scene that isn't as the document has it. */
@@ -1036,6 +1198,8 @@ export const openHost = (
           });
       }
       paint(scene, unit, toView);
+      toView();
+      paintChosen(scene, zoom.value);
     }
     if (!isAnySeen) {
       // until the view or the drawing changes there is nothing to paint
@@ -1120,6 +1284,42 @@ export const openHost = (
     tell();
   };
 
+  /** those of its things that are there by now, in front first */
+  const thingsAt = ({ session, elements }: Running, at: XY, miss: number) => {
+    const places = session.places();
+    return elements
+      .filter(
+        (element) =>
+          !session.controls.has(element.id) &&
+          !element.locked &&
+          isAway(places.get(element.id), element) &&
+          isOver(places.get(element.id), element, at, miss),
+      )
+      .map(({ id }) => id)
+      .reverse();
+  };
+  /** something was drawn there that is elsewhere by now */
+  const isLeft = ({ session, elements }: Running, at: XY) => {
+    const places = session.places();
+    return elements.some(
+      (element) =>
+        isAway(places.get(element.id), element) &&
+        isOver(undefined, element, at, 0),
+    );
+  };
+  const choose = (ids: readonly string[]) =>
+    api.updateScene({
+      appState: {
+        selectedElementIds: Object.fromEntries(ids.map((id) => [id, true])),
+        selectedGroupIds: {},
+      },
+      captureUpdate: CaptureUpdateAction.NEVER,
+    });
+  /** What is a body together, or else only that. */
+  const wholeOf = ({ session }: Running, id: string) =>
+    session.player().physics?.bodies.find(({ ids }) => ids.includes(id))
+      ?.ids ?? [id];
+
   const unhear = hearPointersFirst({
     onDown: (event) => {
       if (
@@ -1134,9 +1334,27 @@ export const openHost = (
         keepEvent(event);
         return;
       }
-      const { activeTool, zoom } = api.getAppState();
-      if (event.button !== 0 || WRITING.includes(activeTool.type)) {
+      const { activeTool, zoom, penMode } = api.getAppState();
+      const isErasing =
+        isErasingPress(event) ||
+        (activeTool.type === "eraser" && event.button === 0);
+      if (
+        !isErasing &&
+        (event.button !== 0 || WRITING.includes(activeTool.type))
+      ) {
         return;
+      }
+      if (isErasing) {
+        const { kind, highlighterOnly } = eraserNow();
+        if (
+          // with a pen around, a finger moves the canvas
+          (event.pointerType === "touch" && penMode) ||
+          // these take from ink, which nothing here is made of
+          kind !== "whole" ||
+          highlighterOnly
+        ) {
+          return;
+        }
       }
       const point = pointOf(event);
       const using = isInteractTool(activeTool);
@@ -1150,6 +1368,34 @@ export const openHost = (
           point[1] > own.y + own.height
         ) {
           continue;
+        }
+        if (isErasing) {
+          const spot = inScene(scene, point);
+          const [there] = scene.begun
+            ? thingsAt(scene, spot, MISS / zoom.value / 2)
+            : [];
+          if (there) {
+            // the editor would look for it where it began
+            keepEvent(event);
+            const ids = wholeOf(scene, there);
+            api.updateScene({
+              elements: api
+                .getSceneElementsIncludingDeleted()
+                .map((element) =>
+                  ids.includes(element.id)
+                    ? newElementWith(element, { isDeleted: true })
+                    : element,
+                ),
+              captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+            });
+          } else if (scene.begun && isLeft(scene, spot)) {
+            // nothing is seen there any more
+            keepEvent(event);
+          }
+          return;
+        }
+        if (scene.begun && ADDING.includes(activeTool.type)) {
+          return;
         }
         if (!scene.begun && !using) {
           // it stands there for the values that were set: it is drawn again
@@ -1184,9 +1430,14 @@ export const openHost = (
           tell();
           return;
         }
-        const unit = hand ? null : scene.session.play.at(at, MISS / zoom.value);
+        // the editor's own hand moves the canvas, whatever is under it
+        const isPanning = activeTool.type === "hand" && !using;
+        const unit =
+          hand || isPanning
+            ? null
+            : scene.session.play.at(at, MISS / zoom.value);
         const body =
-          hand || unit
+          hand || unit || isPanning
             ? null
             : scene.session.player().motion?.grab(at, MISS / zoom.value);
         list = null;
@@ -1200,12 +1451,19 @@ export const openHost = (
             moved: false,
             hand,
             unit: unit && { unit, dx: unit.dx, dy: unit.dy, at },
+            body: typeof body === "number" ? body : null,
           };
           if (hand) {
             const first = hand.down?.(at);
             if (first) {
               did(scene, hand.control, first);
             }
+          }
+        } else if (scene.begun && CHOOSING.includes(activeTool.type)) {
+          const [there] = thingsAt(scene, at, MISS / zoom.value / 2);
+          if (there || isLeft(scene, at)) {
+            keepEvent(event);
+            choose(there ? wholeOf(scene, there) : []);
           }
         } else if (scene.begun && activeTool.type !== "hand") {
           // what the editor would find there is where it was at the start
@@ -1256,7 +1514,7 @@ export const openHost = (
     onUp: (event) => {
       if (held?.pointer === event.pointerId) {
         keepEvent(event);
-        const { scene, hand, unit, moved } = held;
+        const { scene, hand, unit, body, moved } = held;
         held = null;
         if (hand) {
           const last =
@@ -1272,7 +1530,17 @@ export const openHost = (
           putDown(scene, unit, moved, event.type === "pointercancel");
         } else {
           scene.session.player().motion?.release();
+          const { activeTool, zoom } = api.getAppState();
+          if (!moved && CHOOSING.includes(activeTool.type)) {
+            const at = inScene(scene, pointOf(event));
+            const [there] = thingsAt(scene, at, MISS / zoom.value);
+            const own = scene.session.player().physics?.bodies[body!]?.ids;
+            const ids = own ?? (there ? wholeOf(scene, there) : []);
+            choose(ids);
+          }
         }
+        // the drawing may have been changed meanwhile
+        follow();
       }
     },
     onOther: (event) => {
@@ -1372,6 +1640,65 @@ export const openHost = (
   };
   const autoplayed = new Set<string>();
   let wasUsing = false;
+  /** What is drawn into a scene while it plays is taken into it. */
+  const takeIn = () => {
+    if (isBusy()) {
+      return;
+    }
+    for (const scene of running.values()) {
+      if (!scene.begun || scene.trial) {
+        continue;
+      }
+      const parts = partsOf(api.getSceneElements(), scene.id);
+      const version = versionOf(parts);
+      if (version !== scene.version && version !== scene.told) {
+        scene.told = version;
+        const told = toldToMove(scene.elements, parts);
+        if (told.size) {
+          api.updateScene({
+            elements: api.getSceneElementsIncludingDeleted().map((element) =>
+              told.has(element.id)
+                ? newElementWith(element, {
+                    customData: {
+                      ...element.customData,
+                      physics: {
+                        ...element.customData?.physics,
+                        behaves: told.get(element.id),
+                      },
+                    },
+                  })
+                : element,
+            ),
+            captureUpdate: CaptureUpdateAction.NEVER,
+          });
+        }
+      }
+      const all = api.getSceneElementsIncludingDeleted();
+      const wanted = joining(all, scene.id, scene.known);
+      if (wanted.size) {
+        const { session, offset } = scene;
+        const { physics } = session.player();
+        const places = session.places();
+        api.updateScene({
+          elements: setParts(
+            all.map((element) => {
+              const own = wanted.has(element.id)
+                ? attached(element, physics, places, offset)
+                : null;
+              if (own) {
+                scene.drawn.set(element.id, own.path);
+              }
+              return own?.element ?? element;
+            }),
+            scene.id,
+            (element) => isPart(element) || wanted.has(element.id),
+          ),
+          // to undo it is to undo the drawing
+          captureUpdate: CaptureUpdateAction.NEVER,
+        });
+      }
+    }
+  };
   const follow = () => {
     let changed = false;
     for (const scene of [...running.values()]) {
@@ -1380,7 +1707,7 @@ export const openHost = (
       if (own) {
         const definition = readDefinition(own)!;
         if (JSON.stringify(definition) !== JSON.stringify(scene.definition)) {
-          const { trails, walls } = scene.definition;
+          const { trails } = scene.definition;
           scene.definition = definition;
           changed = true;
           if (trails !== definition.trails && !definition.trails) {
@@ -1389,10 +1716,17 @@ export const openHost = (
           if (trails !== definition.trails) {
             scene.session.setTrails(definition.trails);
           }
-          if (walls !== definition.walls) {
+        }
+        if (scene.walled !== definition.walls) {
+          // what has left already would stay behind the walls
+          if (!scene.begun || scene.trial || scene.lost) {
             // it begins anew; its controls stay as they are
             shut(scene.id);
+            changed = true;
             continue;
+          }
+          if (!isBusy() && held?.scene !== scene) {
+            void renew(scene);
           }
         }
       }
@@ -1403,10 +1737,13 @@ export const openHost = (
       const moved = own ? movedBy(scene.elements, elements) : null;
       if (moved) {
         // with its frame: it goes on where it is now
-        scene.offset = [scene.offset[0] + moved[0], scene.offset[1] + moved[1]];
-        scene.elements = elements;
+        scene.offset = moved;
         scene.version = versionOf(elements);
         changed = resized(scene, own!) || changed;
+      } else if (scene.begun && elements.length && !scene.trial) {
+        if (!isBusy() && held?.scene !== scene) {
+          void renew(scene);
+        }
       } else {
         // another start: what was going on is no more
         shut(scene.id);
@@ -1518,6 +1855,7 @@ export const openHost = (
   container.append(canvas);
   const unwatch = [
     api.onChange(() => {
+      takeIn();
       follow();
       wake();
     }),

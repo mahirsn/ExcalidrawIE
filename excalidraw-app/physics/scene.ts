@@ -392,6 +392,10 @@ const outside = (point: XY, body: Shape & Pick<Body, "parts">): number => {
   return inside ? 0 : nearest;
 };
 
+/** Whether a line that ends there is tied to it. */
+export const isAt = (point: XY, body: Shape & Pick<Body, "parts">) =>
+  outside(point, body) <= NEAR;
+
 /** From the middle to the nearest edge. */
 export const reach = ({ radius, corners }: Shape) =>
   radius ??

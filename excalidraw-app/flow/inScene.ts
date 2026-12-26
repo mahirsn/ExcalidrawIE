@@ -303,6 +303,17 @@ export const createFlow = (
       liquid.reset();
       start();
     },
+    hold: () => ({ ids, liquid: liquid.hold() }),
+    takeOver: (
+      held: { ids: string[]; liquid: ReturnType<typeof liquid.hold> },
+      isSame: (id: string) => boolean,
+    ) => {
+      liquid.takeOver(
+        held.liquid,
+        ids.map((id) => (isSame(id) ? held.ids.indexOf(id) : -1)),
+      );
+      start();
+    },
   };
 };
 export type FlowPlay = ReturnType<typeof createFlow>;

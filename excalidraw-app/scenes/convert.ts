@@ -180,6 +180,46 @@ export const changeScene = (
     captureUpdate: CaptureUpdateAction.IMMEDIATELY,
   });
 
+/** what a note has to be given to be more than one */
+const DATA = [
+  ...["matter", "physics", "circuit", "optics", "wave", "gas", "heat"],
+  ...["vessel", "behavior", "animation"],
+];
+const SHAPES = ["rectangle", "diamond", "ellipse", "line", "arrow"];
+
+/**
+ * What was drawn in a scene while it plays and is meant to take part in it:
+ * shapes are, and what was given a matter or a rule. What is written with the
+ * pen or as a text stays a note.
+ */
+export const joining = (
+  elements: Elements,
+  frame: string,
+  /** notes that were there before */
+  known: ReadonlySet<string>,
+) => {
+  const all = childrenOf(elements, frame);
+  const isNew = (element: ExcalidrawElement): boolean =>
+    !isPart(element) &&
+    (DATA.some((key) => element.customData?.[key]) ||
+      (!known.has(element.id) && SHAPES.includes(element.type)));
+  const taken = new Set(
+    all.filter((one) => isPart(one) || isNew(one)).map(({ id }) => id),
+  );
+  return new Set(
+    all
+      .filter(
+        (element) =>
+          isNew(element) ||
+          // the text somebody wrote in one of them
+          (!isPart(element) &&
+            element.type === "text" &&
+            taken.has(element.containerId ?? "")),
+      )
+      .map(({ id }) => id),
+  );
+};
+
 // ---- another start ----
 
 export type Edit = {

@@ -58,6 +58,19 @@ const TURNS = 80;
 const EXACT = 1e-5;
 const MOST_CELLS = 40_000;
 
+type Held = {
+  kinds: number;
+  /** m³ of a grain of each */
+  volumes: readonly number[];
+  of: readonly number[];
+  x: Float64Array;
+  y: Float64Array;
+  vx: Float64Array;
+  vy: Float64Array;
+  gone: ArrayLike<number>;
+  shares: Float64Array;
+};
+
 export const createLiquid = (
   liquids: readonly Liquid[],
   walls: readonly Wall[],
@@ -906,6 +919,53 @@ export const createLiquid = (
       return best;
     },
     reset,
+    hold: () => ({
+      ...{ kinds, volumes, of: starts.map(({ of }) => of) },
+      ...{ x: x.slice(), y: y.slice(), vx: vx.slice(), vy: vy.slice() },
+      ...{ gone: gone.slice(), shares: shares.slice() },
+    }),
+    /**
+     * Goes on as another; `from` says which of its liquids each of these is,
+     * or -1. It may have been cut into more grains, or fewer.
+     */
+    takeOver: (held: Held, from: readonly number[]) => {
+      from.forEach((was, k) => {
+        const olds = held.of.flatMap((of, i) => (of === was ? i : []));
+        const news = starts.flatMap(({ of }, i) => (of === k ? i : []));
+        if (was < 0 || !olds.length) {
+          return;
+        }
+        news.forEach((i, n) => {
+          const place = (n * olds.length) / news.length;
+          const old = olds[Math.floor(place)];
+          // two of one: beside each other
+          const off = (place % 1) * size * 0.5;
+          x[i] = px[i] = held.x[old] + off;
+          y[i] = py[i] = held.y[old] - off;
+          [vx[i], vy[i], gone[i]] = [
+            held.vx[old],
+            held.vy[old],
+            held.gone[old],
+          ];
+          const share = volumes[k] / held.volumes[was];
+          let all = 0;
+          for (let other = 0; other < kinds; other++) {
+            const its = from[other];
+            const own =
+              its < 0 ? 0 : held.shares[old * held.kinds + its] * share;
+            shares[i * kinds + other] = own;
+            all += own;
+          }
+          // what was mixed into it and is no more there leaves its room to it
+          shares[i * kinds + k] += Math.max(0, volumes[k] - all);
+          weigh(i);
+        });
+      });
+      before = walls.map(({ pose }) => pose());
+      after = before;
+      columns = rows = 0;
+      layOut();
+    },
     /** What is beyond `ends`, in m from the middle, has left the drawing. */
     tick: (seconds: number, [gx, gy]: XY, ends: readonly number[]) => {
       before = after;

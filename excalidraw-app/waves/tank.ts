@@ -52,7 +52,20 @@ export type Tank = {
   /** left to right, top to bottom, each -1 to 1 for ±`most` */
   paint(columns: number, rows: number, most: number): Float32Array;
   reset(): void;
+  hold(): HeldTank;
+  /** Goes on as another did in the same place. */
+  takeOver(held: HeldTank): void;
   readonly time: number;
+};
+export type HeldTank = {
+  count: number;
+  now: Float64Array;
+  before: Float64Array;
+  mean: Float64Array;
+  /** the same three at a place, for one with other cells */
+  at(point: XY): readonly [number, number, number];
+  gauges: ReadonlyMap<string, { at: XY; was: number; mean: number }>;
+  time: number;
 };
 
 /**
@@ -464,6 +477,32 @@ export const createTank = (
       }
       gauges.clear();
       time = 0;
+    },
+    hold: () => {
+      const all = [now.slice(), before.slice(), mean.slice()] as const;
+      return {
+        ...{ count, now: all[0], before: all[1], mean: all[2], time },
+        at: (point) =>
+          [
+            between(all[0], point),
+            between(all[1], point),
+            between(all[2], point),
+          ] as const,
+        gauges: new Map([...gauges].map(([id, gauge]) => [id, { ...gauge }])),
+      };
+    },
+    takeOver: (held) => {
+      if (held.count === count) {
+        now.set(held.now);
+        before.set(held.before);
+        mean.set(held.mean);
+      } else {
+        for (let i = 0; i < count; i++) {
+          [now[i], before[i], mean[i]] = held.at(placeOf(i));
+        }
+      }
+      held.gauges.forEach((gauge, id) => gauges.set(id, { ...gauge }));
+      time = held.time;
     },
     get time() {
       return time;

@@ -33,8 +33,19 @@ export type PipeView = {
   /** mol/s from its first end to its last */
   flow: number;
 };
+type Is = (id: string) => boolean;
+export type HeldVessels = {
+  /** the names of the gases */
+  gases: readonly string[];
+  /** of vessels and pipes */
+  nodes: ReadonlyMap<string, { node: Node; filled: number }>;
+  flows: ReadonlyMap<string, number>;
+  flipped: ReadonlyMap<string, boolean>;
+};
 export type VesselPlay = {
   reset(): void;
+  hold(): HeldVessels;
+  takeOver(held: HeldVessels, isSame: Is, steps: number): void;
   tick(seconds: number, steps: number): void;
   read(id: string): Reading | null;
   isOpen(id: string): boolean;
@@ -220,8 +231,43 @@ export const createVessels = (
     return i < 0 ? null : readingOf(i);
   };
 
+  const all = [...vessels, ...pipes];
   return {
     reset,
+    hold: () => ({
+      gases: gases.map(({ name }) => name),
+      nodes: new Map(
+        all.map(({ element }, i) => [
+          element.id,
+          {
+            node: { ...nodes[i], moles: [...nodes[i].moles] },
+            filled: filled[i],
+          },
+        ]),
+      ),
+      ...{ flows: new Map(flows), flipped: new Map(flipped) },
+    }),
+    takeOver: (held, isSame, steps) => {
+      last = steps;
+      all.forEach(({ element: { id } }, i) => {
+        const was = held.nodes.get(id);
+        if (was && isSame(id)) {
+          nodes[i] = {
+            ...was.node,
+            moles: gases.map(
+              ({ name }) => was.node.moles[held.gases.indexOf(name)] ?? 0,
+            ),
+          };
+          if (i < vessels.length) {
+            filled[i] = was.filled;
+          }
+          const [flow, open] = [held.flows.get(id), held.flipped.get(id)];
+          flow !== undefined && flows.set(id, flow);
+          open !== undefined && flipped.set(id, open);
+        }
+      });
+      settle();
+    },
     tick: (seconds, steps) => {
       if (steps !== last + 1) {
         const open = new Map(flipped);

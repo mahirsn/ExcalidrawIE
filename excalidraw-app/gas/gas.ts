@@ -445,7 +445,48 @@ export const createGas = (
         (i) => x[i] >= left && x[i] <= right && y[i] >= top && y[i] <= bottom,
       ),
     reset: begin,
+    hold: () => ({
+      ...{ first, box, right, sides, time, sum, hits: [...hits] },
+      kinds: new Map(
+        kinds.map(({ id }, k) => {
+          const own = Array.from(kindOf.keys()).filter((i) => kindOf[i] === k);
+          return [
+            id,
+            own.map((i) => [x[i], y[i], vx[i], vy[i], gone[i]] as const),
+          ];
+        }),
+      ),
+    }),
+    takeOver: (held: HeldGas, isSame: (id: string) => boolean) => {
+      if (JSON.stringify(held.first) === JSON.stringify(first)) {
+        ({ box, right, sides, time, sum } = held);
+        hits = [...held.hits];
+      }
+      kinds.forEach(({ id }, k) => {
+        const was = held.kinds.get(id);
+        const own = Array.from(kindOf.keys()).filter((i) => kindOf[i] === k);
+        if (was?.length === own.length && isSame(id)) {
+          own.forEach((i, n) => {
+            [x[i], y[i], vx[i], vy[i], gone[i]] = was[n];
+          });
+        }
+      });
+    },
   };
+};
+export type HeldGas = {
+  first: Box;
+  box: Box;
+  right: number;
+  sides: number | null;
+  time: number;
+  sum: number;
+  hits: { at: number; push: number }[];
+  /** place, speed and whether it got away */
+  kinds: ReadonlyMap<
+    string,
+    readonly (readonly [number, number, number, number, number])[]
+  >;
 };
 export type Gas = ReturnType<typeof createGas>;
 

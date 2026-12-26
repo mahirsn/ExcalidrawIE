@@ -41,6 +41,14 @@ export const densityOver = (
   return (pressure * mol) / (GAS * temperature);
 };
 
+type HeldVapor = {
+  rooms: ReadonlyMap<string, Amount & { room: string }>;
+  films: ReadonlyMap<string, Amount>;
+  gone: ReadonlyMap<string, Amount>;
+  gave: ReadonlyMap<string, number>;
+  flows: ReadonlyMap<string, number>;
+};
+
 export const createVapor = (heat: Heat, pools: readonly Pool[]) => {
   /** by room and what it is steam of */
   const rooms = new Map<string, Amount & { room: string }>();
@@ -143,6 +151,24 @@ export const createVapor = (heat: Heat, pools: readonly Pool[]) => {
           room,
         });
       });
+    },
+    hold: () => ({
+      ...{ rooms: new Map(rooms), films: new Map(films) },
+      ...{ gone: new Map(gone), gave: new Map(gave), flows: new Map(flows) },
+    }),
+    takeOver: (held: HeldVapor, isSame: (id: string) => boolean) => {
+      held.rooms.forEach((one, key) => {
+        if (isSame(one.room)) {
+          rooms.set(key, one);
+        } else {
+          // its walls are gone, and it with them
+          add(gone, one.room, one);
+        }
+      });
+      held.films.forEach((one, id) => isSame(id) && films.set(id, one));
+      held.gone.forEach((one, id) => add(gone, id, one));
+      held.gave.forEach((one, id) => isSame(id) && gave.set(id, one));
+      held.flows.forEach((one, id) => isSame(id) && flows.set(id, one));
     },
     /** kg that a body has given off, and that lies on it. */
     gave: (id: string) => gave.get(id) ?? 0,

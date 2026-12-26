@@ -1,6 +1,6 @@
 # Bilimsel doğrulama
 
-Sonucu kâğıt üzerinde bilinen 83 deney, öbür sahnelerle aynı motorda oynar. Hata sınırları ölçümden önce `scenes/validations.ts` içine yazıldı; yalnız yarıklarınki kesin çözüm bulununca yeniden kondu. Tablo Galaxy Tab S9'da, Node 22'de ölçüldü (25 Aralık 2026); uygulamanın kendisinde değil. Tarayıcıda `get_validation_results` (`where: "device"`) aynı deneyleri çalıştırır.
+Sonucu kâğıt üzerinde bilinen 84 deney, öbür sahnelerle aynı motorda oynar. Hata sınırları ölçümden önce `scenes/validations.ts` içine yazıldı; yalnız yarıklarınki kesin çözüm bulununca yeniden kondu. Tablo Galaxy Tab S9'da, Node 22'de ölçüldü (25 Aralık 2026); uygulamanın kendisinde değil. Tarayıcıda `get_validation_results` (`where: "device"`) aynı deneyleri çalıştırır.
 
 Son sütun, motorun adımı iki kat kaba / olağan / iki kat ince iken göreli hatadır. Birimler SI'dır; dalgalar cm ve kaynağın genliğiyle ölçülür. Dalga ızgarasının kendi adımı vardır: 0,5× onu kabalaştırmaz, 2× inceltir. Yarıkların analitik değeri Huygens'in yaklaşık toplamı değil, yarıktaki suyun hareketi de çözülerek bulunan kesin kırınımdır (`waves/slits.ts`).
 
@@ -232,6 +232,9 @@ Son sütun, motorun adımı iki kat kaba / olağan / iki kat ince iken göreli h
 | Akan suda 600 kg/m³ tahta | `under = ρ/ρ_fluid, Δm = 0` | wood.under, 8.00 s | 0.6000 | 0.5751 | 0.0249 | 0.0420 | %3.50 / %4.14 / %0.29 |
 |  |  | water.liquidMass, 8.00 s | 360.0000 | 360.0000 | 0.0000 | 0.0020 | %0.00 / %0.00 / %0.00 |
 |  |  | water.liquidLeft, 8.00 s | 0.0000 | 0.0000 | 0.0000 | 0.0020 | 0.0000 / 0.0000 / 0.0000 |
+| Sıcak bakıra akan su onu soğutur | `T = (C₁·T₁ + C₂·T₂)/(C₁ + C₂)` | copper.celsius, 0.10 s | 200.0000 | 200.0000 | 0.0000 | 0.0020 | %0.00 / %0.00 / %0.00 |
+|  |  | copper.celsius, 8.00 s | 27.9137 | 27.9205 | 0.0068 | 0.2791 | %0.02 / %0.02 / %0.02 |
+|  |  | water.celsius, 8.00 s | 27.9137 | 27.9134 | 0.0003 | 0.2791 | %0.00 / %0.00 / %0.00 |
 | 800'lük yağ ile 1000'lik su arasında 900 kg/m³ | `ρ·h = ρ₁·h₁ + ρ₂·h₂` | block.awayY, 20.00 s | -0.5000 | -0.5000 | 0.0000 | 0.0080 | %0.00 / %0.00 / %0.00 |
 |  |  | block.under, 20.00 s | 1.0000 | 1.0000 | 0.0000 | 0.0020 | %0.00 / %0.00 / %0.00 |
 | 2700 kg/m³ batar, dirençsiz | `a = g·(1 − ρ_fluid/ρ)` | ball.speed, 1.00 s | 6.1767 | 6.1767 | 0.0000 | 0.0618 | %0.00 / %0.00 / %0.00 |

@@ -34,8 +34,9 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
     "it says what it heats",
     /Isıtılan cisim\s+Su \(2000 W\)/.test(await panel.innerText()),
   );
-  await choose("Kapalı");
-  await choose("Açık");
+  const heater = panel.getByRole("switch", { name: "Isıtıcı" });
+  await heater.tap();
+  await heater.tap();
   const kinds = (await scene())
     .filter((el) => !el.isDeleted)
     .map((el) => el.customData?.heat);

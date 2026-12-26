@@ -89,7 +89,9 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
   await page.keyboard.press("Delete");
 
   // ---- salt in the water ----
+  await page.waitForTimeout(500);
   await draw("r", [600, 230], [660, 250]);
+  await opener.tap();
   await panel.getByRole("button", { name: /^Tuz/ }).tap();
   await choose("Sahne yap");
   const bar = page.locator("[data-scene]").first();

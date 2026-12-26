@@ -60,26 +60,32 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
   await bar.getByRole("button", { name: "Düzenlemeyi kaydet" }).tap();
   await page.waitForTimeout(300);
 
-  /** whether something is drawn above the middle, where only an end gets */
-  const isUpright = () =>
-    page.evaluate(([left, top, width, height]) => {
-      const canvas = document.querySelector(".mms-scene-stage");
-      const { data } = canvas
-        .getContext("2d")
-        .getImageData(
-          ...[left, top, width, height].map((v) => v * devicePixelRatio),
-        );
-      return data.some((value, i) => i % 4 === 3 && value > 100);
-    }, [x - 37 * zoom, y - 62 * zoom, 90 * zoom, 24 * zoom].map(Math.round));
+  /** in each frame: is something above the middle, where only an end gets */
+  const watch = (ms) =>
+    page.evaluate(
+      ([ms, ...box]) => {
+        const canvas = document.querySelector(".mms-scene-stage");
+        const place = box.map((v) => Math.round(v * devicePixelRatio));
+        const start = performance.now();
+        const seen = [];
+        return new Promise((resolve) => {
+          const look = () => {
+            const { data } = canvas.getContext("2d").getImageData(...place);
+            seen.push(data.some((value, i) => i % 4 === 3 && value > 100));
+            if (performance.now() - start < ms) {
+              requestAnimationFrame(look);
+            } else {
+              resolve(seen);
+            }
+          };
+          look();
+        });
+      },
+      [ms, x - 37 * zoom, y - 62 * zoom, 90 * zoom, 24 * zoom],
+    );
   await bar.getByRole("button", { name: "Oynat" }).tap();
-  const seen = [];
-  for (let i = 0; i < 40; i++) {
-    seen.push(await isUpright());
-    await page.waitForTimeout(75);
-    if (i === 20) {
-      await shot("hinges-turning");
-    }
-  }
+  const seen = await watch(4000);
+  await shot("hinges-turning");
   const turns = seen.filter((now, i) => i && now !== seen[i - 1]).length;
   check(
     "the box turns around it, and doesn't fall",

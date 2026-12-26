@@ -127,6 +127,7 @@ jobs:
               test e2e/waves.mjs
               test e2e/string.mjs
               test e2e/circuit.mjs
+              test e2e/live.mjs
               test e2e/fields.mjs
               test e2e/magnets.mjs
               test e2e/coils.mjs
@@ -134,6 +135,7 @@ jobs:
               test e2e/heat.mjs
               test e2e/fills.mjs
               test e2e/visitor.mjs
+              test e2e/menus.mjs
               test e2e/flow.mjs
               test e2e/matter.mjs
               test e2e/vessels.mjs

@@ -17,10 +17,15 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
   };
   await draw("r", [300, 130], [900, 400]);
   const panel = await openPhysics(page, "Gaz");
-  const choose = (name) =>
-    panel.getByRole("button", { name, exact: true }).tap();
+  const choose = async (name) => {
+    // Escape and the empty canvas have closed it
+    await openPhysics(page, "Gaz");
+    await panel.getByRole("button", { name, exact: true }).tap();
+  };
   await choose("Kutu");
+  await page.keyboard.press("Escape");
   await draw("r", [340, 170], [560, 360]);
+  await openPhysics(page, "Gaz");
   await panel
     .locator(".mms-gas")
     .getByRole("button", { name: "Gaz", exact: true })

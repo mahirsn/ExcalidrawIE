@@ -43,7 +43,6 @@ import { hasBehaviors, openBehaviors } from "./stage";
 
 import "./behaviors.scss";
 
-import type { Side } from "./beside";
 import type { BehaviorStage } from "./stage";
 
 const AnimationPanel = later(
@@ -126,6 +125,9 @@ const placeButtons = (container: HTMLElement, slot: HTMLElement) => {
   }
 };
 
+/** It waits for something to be shown or chosen in the drawing. */
+const isAsking = (slot: HTMLElement) => !!slot.querySelector("[data-asks]");
+
 const BehaviorsOf = ({ api }: { api: ExcalidrawImperativeAPI }) => {
   const m = useBehaviorMessages();
   const slot = useHostSlot("mms-behavior-slot", place);
@@ -160,21 +162,20 @@ const BehaviorsOf = ({ api }: { api: ExcalidrawImperativeAPI }) => {
   );
   const stage = useRef<BehaviorStage | null>(null);
   // found once for each selection: it doesn't jump while one sets it up
-  // and it stays on its side as long as it is in nobody's way there
-  const last = useRef<Side>("left");
+  // it opens beside its button, and elsewhere only when it hides the thing
   const side = useMemo(
     () =>
       panel
-        ? (last.current = sideOf(
+        ? sideOf(
             api,
             Object.keys(selectedElementIds).filter(
               (id) => selectedElementIds[id],
             ),
             container?.querySelector(".compact-shape-actions") ? 64 : 224,
             WIDTH,
-            last.current,
-          ))
-        : (last.current = "left"),
+            "left",
+          )
+        : "left",
     [api, container, panel, selectedElementIds],
   );
   useClosing(!!panel, () => setPanel(null), {
@@ -200,12 +201,12 @@ const BehaviorsOf = ({ api }: { api: ExcalidrawImperativeAPI }) => {
     }
     // while a finger is down, another shape may still be chosen
     const timer = setInterval(() => {
-      if (api.getAppState().cursorButton !== "down") {
+      if (api.getAppState().cursorButton !== "down" && !isAsking(slot)) {
         setPanel(null);
       }
     }, 200);
     return () => clearInterval(timer);
-  }, [api, panel, isForNothing]);
+  }, [api, panel, isForNothing, slot]);
   useEffect(() => (container ? showHints(container) : undefined), [container]);
   useEffect(() => {
     if (!container || !panel) {
@@ -219,7 +220,8 @@ const BehaviorsOf = ({ api }: { api: ExcalidrawImperativeAPI }) => {
         !buttons.contains(at) &&
         at.closest?.(
           ".compact-shape-actions, .main-menu-trigger, .mms-scene-bar, .App-toolbar, .App-toolbar__extra-tools-trigger, .mobile-toolbar",
-        )
+        ) &&
+        !(isAsking(slot) && at.closest(".App-toolbar, .mobile-toolbar"))
       ) {
         setPanel(null);
       }

@@ -108,14 +108,12 @@ export const GasPanel = ({
     <div className="mms-physics__rules mms-gas">
       <div role="group" aria-label={m.is}>
         <span>{m.is}</span>
-        <div>
-          {choice(m.nothing, !now, () => set(null))}
-          {ROLES.map((is) =>
-            choice(m[`role_${is}` as "role_box"], now?.is === is, () =>
-              set({ is }),
-            ),
-          )}
-        </div>
+        {choice(m.nothing, !now, () => set(null))}
+        {ROLES.map((is) =>
+          choice(m[`role_${is}` as "role_box"], now?.is === is, () =>
+            set({ is }),
+          ),
+        )}
       </div>
       {now &&
         rows[now.is].map(({ key, choices }) => (

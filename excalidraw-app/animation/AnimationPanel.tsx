@@ -196,7 +196,7 @@ export const AnimationPanel = ({
 
   if (doing) {
     return (
-      <div className="mms-physics__rules">
+      <div className="mms-physics__rules" data-asks>
         <span role="status">
           {doing.what === "show"
             ? m.recording

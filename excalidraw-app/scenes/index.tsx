@@ -26,6 +26,7 @@ import { usePhysicsMessages } from "../physics/messages";
 import { useClosing, useMenu } from "../overlay";
 import { Inspector } from "../physics/Inspector";
 import { RulesPanel } from "../physics/RulesPanel";
+import { Switch } from "../physics/Switch";
 import { readRules } from "../physics/rules";
 import { withRules } from "../physics/setRules";
 import { pauseIcon, playIcon } from "../simulations/icons";
@@ -189,17 +190,13 @@ const SceneBar = ({
     );
   }
   const setting = (what: keyof typeof SETTINGS) => (
-    <button
+    <Switch
       key={what}
-      type="button"
-      role="switch"
-      aria-checked={definition[what]}
-      onClick={() => changeScene(api, id, { [what]: !definition[what] })}
-    >
-      {SETTINGS[what]}
-      {m[what]}
-      <i />
-    </button>
+      label={m[what]}
+      icon={SETTINGS[what]}
+      isOn={definition[what]}
+      onChange={(isOn) => changeScene(api, id, { [what]: isOn })}
+    />
   );
   /** only where there is something to see */
   const fieldsOf = () => {

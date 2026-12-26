@@ -44,11 +44,12 @@ await run(TABLET, async ({ page, check, open, shot }) => {
     check(name, left.join() === "1,0,true,1,0,true", left.join());
   };
   const tool = () =>
-    page.evaluate(() =>
-      document
-        .querySelector(".App-toolbar input:checked")
-        ?.getAttribute("data-testid"),
-    );
+    page
+      .locator(
+        ".App-toolbar [aria-pressed=true]:not([data-testid=toolbar-lock])",
+      )
+      .first()
+      .getAttribute("data-testid");
 
   await twice("a second tap closes it", () => opener("Madde").tap());
   await twice("a tap on the empty canvas closes it", () =>
@@ -64,7 +65,7 @@ await run(TABLET, async ({ page, check, open, shot }) => {
   );
   await twice(
     "a tool closes it, and is taken with one tap",
-    () => page.locator('[data-testid="toolbar-ellipse"]').locator("..").tap(),
+    () => page.locator('.App-toolbar [data-testid="toolbar-ellipse"]').tap(),
     async () => (await tool()) === "toolbar-ellipse",
   );
   await twice(
@@ -114,7 +115,7 @@ await run(TABLET, async ({ page, check, open, shot }) => {
     ["a tap beside it", () => page.touchscreen.tap(900, 770)],
     [
       "a tool",
-      () => page.locator('[data-testid="toolbar-ellipse"]').locator("..").tap(),
+      () => page.locator('.App-toolbar [data-testid="toolbar-ellipse"]').tap(),
     ],
   ]) {
     const left = [];

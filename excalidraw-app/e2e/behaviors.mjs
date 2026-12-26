@@ -41,6 +41,8 @@ await run(TABLET, async ({ page, check, open, shot, scene, fingers }) => {
   await openPhysics(page, "Etkileşim");
   await row("drag").getByText("Evet").tap();
   await row("target").getByText("Seç…").tap();
+  // people look for it first: the panel waits for them
+  await page.waitForTimeout(700);
   await edge(PLACE);
   await row("step").waitFor();
   await shot("behaviors-panel");
@@ -158,6 +160,7 @@ await run(TABLET, async ({ page, check, open, shot, scene, fingers }) => {
 
   // ---- the panel on a phone ----
   await edge(PIECE);
+  await openPhysics(page, "Etkileşim");
   await row("click").waitFor();
   await page.setViewportSize({ width: 384, height: 682 });
   await page.waitForTimeout(600);

@@ -12,6 +12,16 @@ describe("where the panel stands", () => {
     expect(sideFor([500, 350, 1100, 500], TABLET)).toBe("left");
   });
 
+  it("is beside its button when that is on the left", () => {
+    const at = (box: [number, number, number, number]) =>
+      sideFor(box, TABLET, 64, 360, "left");
+    expect(at([600, 200, 800, 400])).toBe("left");
+    // it hides an end of it, which is seen well enough
+    expect(at([350, 200, 900, 400])).toBe("left");
+    // all of it would be hidden: below, which is free
+    expect(at([100, 90, 300, 200])).toBe("bottom");
+  });
+
   it("covers as little as it can of a long line", () => {
     expect(sideFor([250, 378, 850, 382], TABLET)).toBe("right");
   });

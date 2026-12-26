@@ -84,10 +84,8 @@ export const CircuitPanel = ({
     <div className="mms-physics__rules mms-circuit">
       <div role="group" aria-label={m.is}>
         <span>{m.is}</span>
-        <div>
-          {choice(m.nothing, !now, () => set(null))}
-          {PARTS.map((is) => choice(m[is], now?.is === is, () => set({ is })))}
-        </div>
+        {choice(m.nothing, !now, () => set(null))}
+        {PARTS.map((is) => choice(m[is], now?.is === is, () => set({ is })))}
       </div>
       {now && key && (
         <div role="group" aria-label={m[key as "volts"]}>

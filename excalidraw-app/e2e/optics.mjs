@@ -65,6 +65,10 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
     await openPhysics(page, "Işık");
     await panel.getByRole("button", { name, exact: true }).tap();
   };
+  const turnOn = async (name) => {
+    await openPhysics(page, "Işık");
+    await panel.getByRole("switch", { name, exact: true }).tap();
+  };
   const pick = async (...place) => {
     await page.keyboard.press("Escape");
     await page.mouse.click(...place);
@@ -85,11 +89,45 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
       .locator("button svg")
       .count()) === 4,
   );
-  await choose("Kapalı");
+  const place = async (locator) => locator.boundingBox();
+  const [own, name, number, slider] = [
+    await place(panel),
+    await place(
+      panel.getByRole("group", { name: "Yön açısı" }).locator("> span"),
+    ),
+    await place(
+      panel.getByRole("group", { name: "Yön açısı" }).locator("label"),
+    ),
+    await place(
+      panel.getByRole("group", { name: "Yön açısı" }).locator('[type="range"]'),
+    ),
+  ];
+  check("the panel is beside its button", own.x < 120, own.x);
+  check(
+    "a number is beside its name, its slider below both",
+    number.y < name.y + name.height &&
+      slider.y >= number.y + number.height - 1 &&
+      slider.width > 0.8 * own.width,
+    JSON.stringify([own, name, number, slider]),
+  );
+  const cells = await panel
+    .locator('[role="group"] > button, [role="switch"]')
+    .evaluateAll((all) =>
+      all.map((one) => {
+        const { width, height } = one.getBoundingClientRect();
+        return [width, height, one.scrollWidth - one.clientWidth];
+      }),
+    );
+  check(
+    "everything in it can be hit, and is read whole",
+    cells.every(([w, h, over]) => w >= 44 && h >= 43.5 && over <= 1),
+    JSON.stringify(cells),
+  );
+  await turnOn("Işık");
   await page.waitForTimeout(300);
   check("a source can be off", (await lit(450, [320, 600])).length === 0);
   await shot("optics-off");
-  await choose("Açık");
+  await turnOn("Işık");
   await choose("Ters çevir");
   await page.waitForTimeout(300);
   // the line goes up to the left by one in two
@@ -128,10 +166,10 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
   ]);
 
   await pick(200, 275);
-  await choose("Görünsün");
+  await turnOn("Açılar");
   await page.waitForTimeout(300);
   await shot("optics-angles");
-  await choose("Gizli");
+  await turnOn("Açılar");
 
   // ---- with the editor's own hand ----
   await pick(500, 250);
@@ -224,7 +262,8 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
   await shot("optics-object-many");
   await choose("Özel ışınlar");
   // pulled to 100 before it, within the focus
-  // not selected, as its middle would bend it
+  // not selected, as its middle would bend it: first the panel, then it
+  await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await drag([150, 380], [350, 380]);
   await page.waitForTimeout(300);

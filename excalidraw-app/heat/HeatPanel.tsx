@@ -9,6 +9,7 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { matterNameOf } from "../matter/nameOf";
 import { useMatterMessages } from "../matter/messages";
 import { NumberField } from "../physics/Amount";
+import { Switch } from "../physics/Switch";
 
 import { useHeatMessages } from "./messages";
 import { amountOf, LIMITS, NAMES, ownHeat, readHeat, ROLES } from "./model";
@@ -146,12 +147,10 @@ export const HeatPanel = ({
     <div className="mms-physics__rules mms-heat">
       <div role="group" aria-label={m.is}>
         <span>{m.is}</span>
-        <div>
-          {choice(m.nothing, !now, () => set(null))}
-          {ROLES.map((is) =>
-            choice(m[`role_${is}`], now?.is === is, () => set({ is })),
-          )}
-        </div>
+        {choice(m.nothing, !now, () => set(null))}
+        {ROLES.map((is) =>
+          choice(m[`role_${is}`], now?.is === is, () => set({ is })),
+        )}
       </div>
       {now?.is === "body" && !now.matter && (
         <div role="group" aria-label={m.substance}>
@@ -213,11 +212,11 @@ export const HeatPanel = ({
       )}
       {now?.is === "heater" && (
         <>
-          <div role="group" aria-label={m.works}>
-            <span>{m.works}</span>
-            {choice(m.on, amountOf(now, "on") >= 0.5, () => set({ on: 1 }))}
-            {choice(m.off, amountOf(now, "on") < 0.5, () => set({ on: 0 }))}
-          </div>
+          <Switch
+            label={m.works}
+            isOn={amountOf(now, "on") >= 0.5}
+            onChange={(isOn) => set({ on: isOn ? 1 : 0 })}
+          />
           <div>
             <span>{m.heats}</span>
             <output>{targets}</output>

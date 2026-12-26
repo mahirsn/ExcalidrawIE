@@ -41,8 +41,11 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
   await draw("r", [250, 150], [850, 420]);
   await page.keyboard.press("v");
   const panel = await openPhysics(page, "Dalga");
-  const choose = (name) =>
-    panel.getByRole("button", { name, exact: true }).tap();
+  const choose = async (name) => {
+    // Escape and the empty canvas have closed it
+    await openPhysics(page, "Dalga");
+    await panel.getByRole("button", { name, exact: true }).tap();
+  };
   await choose("Su");
   await draw("o", [340, 270], [360, 290]);
   await page.keyboard.press("v");

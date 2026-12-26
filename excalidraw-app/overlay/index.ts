@@ -56,10 +56,19 @@ window.mmsBack = () => {
 export const useClosing = (
   isOpen: boolean,
   onClose: Close,
-  { escape = true }: { escape?: boolean } = {},
+  {
+    escape = true,
+    isBusy,
+  }: {
+    escape?: boolean;
+    /** Escape is meant for something else just now */
+    isBusy?: () => boolean;
+  } = {},
 ) => {
   const latest = useRef(onClose);
   latest.current = onClose;
+  const busy = useRef(isBusy);
+  busy.current = isBusy;
   useEffect(() => {
     if (!isOpen) {
       return;
@@ -71,6 +80,7 @@ export const useClosing = (
         escape &&
         event.key === "Escape" &&
         !event.isComposing &&
+        !busy.current?.() &&
         open[open.length - 1] === close
       ) {
         event.preventDefault();

@@ -21,8 +21,11 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
   };
   await drag("r", [150, 180], [270, 230]);
   const panel = await openPhysics(page, "Devre");
-  const choose = (name) =>
-    panel.getByRole("button", { name, exact: true }).tap();
+  const choose = async (name) => {
+    // Escape and the empty canvas have closed it
+    await openPhysics(page, "Devre");
+    await panel.getByRole("button", { name, exact: true }).tap();
+  };
   await choose("Pil");
   await choose("12 V");
   await shot("circuit-panel");

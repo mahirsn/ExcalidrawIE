@@ -11,6 +11,7 @@ import { useExcalidrawContainer } from "@excalidraw/excalidraw/components/App.co
 import {
   adjustmentsIcon,
   checkIcon,
+  CloseIcon,
   PlusIcon,
 } from "@excalidraw/excalidraw/components/icons";
 import { useUIAppState } from "@excalidraw/excalidraw/context/ui-appState";
@@ -56,7 +57,13 @@ import { useTies } from "./ties";
 import { useSceneMessages } from "./messages";
 import { HIGH, toolsHigh } from "./place";
 import { adoptCopies, partsOf, SPEEDS } from "./model";
-import { SETTINGS } from "./settingIcons";
+import {
+  defaultsIcon,
+  detachIcon,
+  editIcon,
+  SETTINGS,
+  speedIcon,
+} from "./settingIcons";
 import { physicsOf } from "./things";
 
 import "./scenes.scss";
@@ -181,6 +188,28 @@ const SceneBar = ({
       </div>
     );
   }
+  const setting = (what: keyof typeof SETTINGS) => (
+    <button
+      key={what}
+      type="button"
+      role="switch"
+      aria-checked={definition[what]}
+      onClick={() => changeScene(api, id, { [what]: !definition[what] })}
+    >
+      {SETTINGS[what]}
+      {m[what]}
+      <i />
+    </button>
+  );
+  /** only where there is something to see */
+  const fieldsOf = () => {
+    const rules = partsOf(api.getSceneElements(), id).map(readRules);
+    return rules.some(({ charge }) => charge)
+      ? (["fieldLines", "potentials"] as const)
+      : rules.some(({ magnet, current }) => magnet || current)
+      ? (["fieldLines"] as const)
+      : [];
+  };
   /** It stands at its start again, and can be taken by hand. */
   const endEdit = () => {
     onEdit(null);
@@ -300,8 +329,16 @@ const SceneBar = ({
         })}
       {open && (
         <div ref={menu} className="mms-scene-bar__more Island">
-          <div role="group" aria-label={m.speed}>
-            <span>{m.speed}</span>
+          <header>
+            <strong>{m.more}</strong>
+            {button(m.close, CloseIcon, () => setOpen(false))}
+          </header>
+          <div
+            className="mms-scene-bar__speed"
+            role="group"
+            aria-label={m.speed}
+          >
+            <span title={m.speed}>{speedIcon}</span>
             {SPEEDS.map((speed) => (
               <button
                 key={speed}
@@ -313,59 +350,44 @@ const SceneBar = ({
               </button>
             ))}
           </div>
-          {(info.length
-            ? (["loop", "autoplay"] as const)
-            : ([
-                ...(["trails", "arrows", "walls"] as const),
-                // only where there is something to see
-                ...(partsOf(api.getSceneElements(), id).some(
-                  (part) => readRules(part).charge,
-                )
-                  ? (["fieldLines", "potentials"] as const)
-                  : partsOf(api.getSceneElements(), id).some((part) => {
-                      const { magnet, current } = readRules(part);
-                      return magnet || current;
-                    })
-                  ? (["fieldLines"] as const)
-                  : []),
-                "autoplay",
-              ] as const)
-          ).map((what) => (
-            <button
-              key={what}
-              type="button"
-              role="switch"
-              aria-checked={definition[what]}
-              onClick={() =>
-                changeScene(api, id, { [what]: !definition[what] })
-              }
-            >
-              {SETTINGS[what]}
-              {m[what]}
-              <i />
-            </button>
-          ))}
-          <Gravity
-            api={api}
-            frame={id}
-            onChoose={(control) => {
-              setOpen(false);
-              api.setActiveTool({ type: "selection" });
-              api.updateScene({
-                appState: {
-                  selectedElementIds: Object.fromEntries(
-                    drawnWith(api.getSceneElements(), control).map((one) => [
-                      one.id,
-                      true as const,
-                    ]),
-                  ),
-                },
-              });
-            }}
-          />
+          {!info.length && (
+            <section aria-label={m.look}>
+              <h4>{m.look}</h4>
+              {(["trails", "arrows", ...fieldsOf()] as const).map(setting)}
+            </section>
+          )}
+          {!info.length && (
+            <section aria-label={m.world}>
+              <h4>{m.world}</h4>
+              {setting("walls")}
+              <Gravity
+                api={api}
+                frame={id}
+                onChoose={(control) => {
+                  setOpen(false);
+                  api.setActiveTool({ type: "selection" });
+                  api.updateScene({
+                    appState: {
+                      selectedElementIds: Object.fromEntries(
+                        drawnWith(api.getSceneElements(), control).map(
+                          (one) => [one.id, true as const],
+                        ),
+                      ),
+                    },
+                  });
+                }}
+              />
+            </section>
+          )}
+          <section aria-label={m.playing}>
+            <h4>{m.playing}</h4>
+            {!!info.length && setting("loop")}
+            {setting("autoplay")}
+          </section>
           <hr />
           {info.changed && (
             <button type="button" onClick={() => host.defaults(id)}>
+              {defaultsIcon}
               {m.defaults}
             </button>
           )}
@@ -380,8 +402,10 @@ const SceneBar = ({
               onEdit(beginEdit(api, id));
             }}
           >
+            {editIcon}
             {m.edit}
           </button>
+          <hr />
           <button
             type="button"
             onClick={() => {
@@ -390,6 +414,7 @@ const SceneBar = ({
               detachScene(api, id);
             }}
           >
+            {detachIcon}
             {m.detach}
           </button>
         </div>

@@ -38,15 +38,39 @@ export const isAway = (
     return Math.hypot(nx - px, ny - py) > 0.5;
   });
 
+/** Of the box around it, as it was drawn, and so much wider. */
+export const cornersOf = (element: ExcalidrawElement, more: number): XY[] => {
+  const { angle, width, height } = element;
+  let [left, top] = [element.x, element.y];
+  if ("points" in element) {
+    // a line begins at its first point, not in the corner
+    left += Math.min(...element.points.map(([x]) => x));
+    top += Math.min(...element.points.map(([, y]) => y));
+  }
+  const [cx, cy] = [left + width / 2, top + height / 2];
+  const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+  return [
+    [-1, -1],
+    [1, -1],
+    [1, 1],
+    [-1, 1],
+  ].map(([a, b]): XY => {
+    const [x, y] = [a * (width / 2 + more), b * (height / 2 + more)];
+    return [cx + x * cos - y * sin, cy + x * sin + y * cos];
+  });
+};
+
 /** Whether it is there by now, as large as the box that it was drawn in. */
 export const isOver = (
   matrix: Matrix | undefined,
-  { x, y, width, height, angle }: ExcalidrawElement,
+  element: ExcalidrawElement,
   at: XY,
   miss: number,
 ) => {
+  const { width, height, angle } = element;
   const [px, py] = matrix ? drawnFrom(matrix, at) : at;
-  const [dx, dy] = [px - x - width / 2, py - y - height / 2];
+  const [[ax, ay], , [bx, by]] = cornersOf(element, 0);
+  const [dx, dy] = [px - (ax + bx) / 2, py - (ay + by) / 2];
   const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
   return (
     Math.abs(dx * cos + dy * sin) <= width / 2 + miss &&

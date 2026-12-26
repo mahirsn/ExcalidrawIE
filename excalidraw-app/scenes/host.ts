@@ -37,7 +37,7 @@ import { thingsOf as thingsOfLight, trace } from "../optics/trace";
 import { overrideRender } from "../renderOverrides";
 import { isInteractTool } from "../simulations/interactTool";
 
-import { attached, isAway, isOver } from "./attach";
+import { attached, cornersOf, isAway, isOver, placed } from "./attach";
 import { isLostFrom, reachOf } from "./bounds";
 import { fieldOf, layOut } from "./controls";
 import { joining } from "./convert";
@@ -796,6 +796,39 @@ export const openHost = (
     return shapes;
   };
 
+  /** The editor frames what is chosen where it began: this is where it is. */
+  const paintChosen = (
+    { session, elements, offset }: Running,
+    zoom: number,
+  ) => {
+    const { selectedElementIds } = api.getAppState();
+    const chosen = elements.filter(({ id }) => selectedElementIds[id]);
+    if (!chosen.length) {
+      return;
+    }
+    const painter = context!;
+    const places = session.places();
+    painter.save();
+    painter.translate(...offset);
+    painter.strokeStyle =
+      getComputedStyle(container).getPropertyValue("--color-primary");
+    painter.lineWidth = 1.5 / zoom;
+    painter.setLineDash([5 / zoom, 4 / zoom]);
+    for (const element of chosen) {
+      const matrix = places.get(element.id);
+      if (!matrix || !isAway(matrix, element)) {
+        continue;
+      }
+      painter.beginPath();
+      for (const corner of cornersOf(element, 5 / zoom)) {
+        painter.lineTo(...placed(matrix, corner));
+      }
+      painter.closePath();
+      painter.stroke();
+    }
+    painter.restore();
+  };
+
   /** All of a scene that isn't as the document has it. */
   const paintOn = (
     painter: CanvasRenderingContext2D,
@@ -1149,6 +1182,8 @@ export const openHost = (
           });
       }
       paint(scene, unit, toView);
+      toView();
+      paintChosen(scene, zoom.value);
     }
     if (!isAnySeen) {
       // until the view or the drawing changes there is nothing to paint
@@ -1618,7 +1653,8 @@ export const openHost = (
             scene.session.setTrails(definition.trails);
           }
           if (walls !== definition.walls) {
-            if (scene.begun && !scene.trial) {
+            // what has left already would stay behind the walls
+            if (scene.begun && !scene.trial && !scene.lost) {
               void renew(scene);
             } else {
               // it begins anew; its controls stay as they are

@@ -177,8 +177,35 @@ const BehaviorsOf = ({ api }: { api: ExcalidrawImperativeAPI }) => {
         : (last.current = "left"),
     [api, container, panel, selectedElementIds],
   );
-  // Escape is for what is being drawn: only Android's button closes it
-  useClosing(!!panel, () => setPanel(null), { escape: false });
+  useClosing(!!panel, () => setPanel(null), {
+    // it is for what is being drawn first, or for a dialog above
+    isBusy: () => {
+      const state = api.getAppState();
+      return !!(
+        state.newElement ||
+        state.multiElement ||
+        state.editingTextElement ||
+        state.openDialog ||
+        state.openPopup ||
+        document.querySelector(".Modal")
+      );
+    },
+  });
+  const isForNothing =
+    activeTool.type === "selection" &&
+    !Object.values(selectedElementIds).some(Boolean);
+  useEffect(() => {
+    if (!panel || !isForNothing) {
+      return;
+    }
+    // while a finger is down, another shape may still be chosen
+    const timer = setInterval(() => {
+      if (api.getAppState().cursorButton !== "down") {
+        setPanel(null);
+      }
+    }, 200);
+    return () => clearInterval(timer);
+  }, [api, panel, isForNothing]);
   useEffect(() => (container ? showHints(container) : undefined), [container]);
   useEffect(() => {
     if (!container || !panel) {
@@ -191,7 +218,7 @@ const BehaviorsOf = ({ api }: { api: ExcalidrawImperativeAPI }) => {
         !slot.contains(at) &&
         !buttons.contains(at) &&
         at.closest?.(
-          ".compact-shape-actions, .main-menu-trigger, .mms-scene-bar, .App-toolbar__extra-tools-trigger",
+          ".compact-shape-actions, .main-menu-trigger, .mms-scene-bar, .App-toolbar, .App-toolbar__extra-tools-trigger, .mobile-toolbar",
         )
       ) {
         setPanel(null);

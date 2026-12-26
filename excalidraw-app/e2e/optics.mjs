@@ -60,8 +60,11 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
   await draw("l", [150, 250], [250, 300]);
   await page.keyboard.press("Escape");
   await page.keyboard.press("v");
-  const choose = (name) =>
-    panel.getByRole("button", { name, exact: true }).tap();
+  const choose = async (name) => {
+    // Escape and the empty canvas have closed it
+    await openPhysics(page, "Işık");
+    await panel.getByRole("button", { name, exact: true }).tap();
+  };
   const pick = async (...place) => {
     await page.keyboard.press("Escape");
     await page.mouse.click(...place);
@@ -149,6 +152,7 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
   await page.keyboard.press("Escape");
   await page.keyboard.press("v");
   await pick(1050, 620);
+  await openPhysics(page, "Işık");
   check(
     "a line can't be glass",
     (await panel.getByRole("button", { name: "Cam", exact: true }).count()) ===
@@ -236,7 +240,7 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
     "without a source there is no light",
     (await page.locator(LIGHT).count()) === 0,
   );
-  await panel.locator('button[title="Kapat"]').tap();
+  check("nor a panel", (await panel.count()) === 0);
 
   // ---- the samples ----
   for (const [number, name] of SAMPLES.entries()) {

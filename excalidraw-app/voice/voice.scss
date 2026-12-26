@@ -2,7 +2,8 @@
   position: absolute;
   bottom: calc(5rem + var(--mms-low, 0px));
   left: 50%;
-  z-index: var(--zIndex-layerUI);
+  // over the writing pad, that stays open below it
+  z-index: calc(var(--zIndex-layerUI) + 1);
   box-sizing: border-box;
   width: max-content;
   max-width: min(26rem, calc(100% - 1rem));

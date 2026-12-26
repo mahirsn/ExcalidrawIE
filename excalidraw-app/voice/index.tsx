@@ -397,7 +397,13 @@ const VoicePanel = ({ api }: { api: ExcalidrawImperativeAPI }) => {
       );
     } catch (error: any) {
       console.error(error);
-      toast(error?.name === "NotAllowedError" ? m.denied : m.failed);
+      toast(
+        error?.name === "NotAllowedError"
+          ? m.denied
+          : error?.name === "NotFoundError"
+          ? m.noMicrophone
+          : m.failed,
+      );
     } finally {
       setStarting(false);
     }

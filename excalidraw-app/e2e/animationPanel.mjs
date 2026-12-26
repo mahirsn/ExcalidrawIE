@@ -1,5 +1,5 @@
 /** Somebody shows a drawing how to move, and plays it. */
-import { TABLET, openPhysics, run } from "./run.mjs";
+import { TABLET, closePanel, openPhysics, run } from "./run.mjs";
 
 await run(TABLET, async ({ page, check, open, shot, scene }) => {
   await open();
@@ -54,7 +54,9 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
   check("it takes 2 s now", (await stepsOf(box))[0].for === 2);
 
   // ---- another one goes along a line ----
+  await closePanel(page);
   await page.mouse.click(420, 205);
+  await openPhysics(page, "Animasyon");
   await panel.getByText("Adım ekle").tap();
   await panel.getByText("Çizgiyi izlesin").tap();
   await page.mouse.click(600, 330);

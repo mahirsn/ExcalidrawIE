@@ -216,9 +216,21 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
   await page.keyboard.press("v");
   await bar.getByRole("button", { name: "Simülasyon ayarları" }).tap();
   check("the settings are open", (await settings.count()) === 1);
-  await page.mouse.click(...(await ball()));
+  await shot("live-settings");
+  // it swings under them and out again
+  const menu = await settings.boundingBox();
+  let place = await ball();
+  for (let i = 0; i < 80 && place[0] > menu.x - 10; i++) {
+    await page.waitForTimeout(40);
+    place = await ball();
+  }
+  await page.mouse.click(...place);
   await page.waitForTimeout(300);
-  check("a tap on what swings closes them", (await settings.count()) === 0);
+  check(
+    "a tap on what swings closes them",
+    (await settings.count()) === 0,
+    JSON.stringify([place, menu]),
+  );
 
   // what swings is erased where it is seen
   const count = (await parts()).length;

@@ -15,6 +15,7 @@ import { outlineOf } from "../eraser/outline";
 import { densityWith, dissolves, exchange, holds, indexWith } from "./dissolve";
 import { areaOf, readMatter } from "./model";
 
+import type { Touch } from "../flow/touch";
 import type { Matter } from "./model";
 
 type XY = readonly [x: number, y: number];
@@ -116,6 +117,7 @@ export const createSolutions = (
     within,
     warmthOf,
     onHeat,
+    flowing = () => null,
   }: {
     setOf: (id: string) => Setting | undefined;
     /** units, since the start */
@@ -126,6 +128,8 @@ export const createSolutions = (
     warmthOf: (id: string) => { temperature: number; liquid: number } | null;
     /** J that dissolving gives to a liquid */
     onHeat: (id: string, joules: number) => void;
+    /** where those are that flow */
+    flowing?: () => Touch | null;
   },
 ): SolutionPlay | null => {
   const found = solutesOf(things).slice(0, MOST);
@@ -158,6 +162,10 @@ export const createSolutions = (
     pools.map(({ element }) => [element.id, edgeOf(element)]),
   );
   const isIn = ({ id }: ExcalidrawElement, at: XY) => {
+    const flow = flowing();
+    if (flow?.has(id)) {
+      return flow.isAt(id, at);
+    }
     const edge = edges.get(id)!;
     return edge.length > 2 && isInside(at, edge);
   };
@@ -249,8 +257,13 @@ export const createSolutions = (
     }
     places = now;
   };
-  const speedOf = (id: string) =>
-    Math.max(speeds.get(id) ?? 0, setOf(id)?.stirring ?? 0);
+  const speedOf = (id: string) => {
+    const flow = flowing();
+    return Math.max(
+      ...[speeds.get(id) ?? 0, setOf(id)?.stirring ?? 0],
+      flow?.has(id) ? flow.speed(id) : 0,
+    );
+  };
   const matterNow = ({ element, matter }: typeof solutes[number]): Matter => ({
     ...matter,
     grain: setOf(element.id)?.grain ?? matter.grain,

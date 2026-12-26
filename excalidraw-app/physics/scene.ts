@@ -965,7 +965,9 @@ export const findScene = (
   }
   const pins = pinsOf(hinges, bodies);
   const gears = gearsOf(pins, bodies);
-  return (bodies.length || links.length) &&
+  // a liquid that flows moves by itself
+  const flows = fluids.some(({ rules }) => rules.flows);
+  return (bodies.length || links.length || flows) &&
     (most !== undefined ||
       links.length ||
       grounds.length ||

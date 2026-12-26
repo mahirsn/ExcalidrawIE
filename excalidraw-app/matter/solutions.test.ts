@@ -176,6 +176,33 @@ describe("solutions in a scene", () => {
     );
   });
 
+  it("begin when a liquid flows there, and nothing gets lost", () => {
+    const stays = { physics: { behaves: "stays" } };
+    const session = createSession([
+      ...[
+        ["bottom", [0, 200, 300, 10]],
+        ["left", [-10, 0, 10, 210]],
+        ["right", [300, 0, 10, 210]],
+      ].map(([id, at]) =>
+        drawn({ id, ...place(at as number[]), customData: stays }),
+      ),
+      drawn({
+        ...{ id: "water", ...place([0, 80, 100, 120]) },
+        customData: { matter: { of: "water" }, physics: { flows: true } },
+      }),
+      drawn({
+        ...{ id: "heap", ...place([230, 180, 30, 18]) },
+        customData: { matter: { of: "salt" }, physics: { mass: 0.05 } },
+      }),
+    ]);
+    session.tick();
+    expect(session.solutions!.read("heap")).toBe(null);
+    run(session, 4);
+    const { dissolved, sediment } = session.solutions!.read("heap")!;
+    expect(dissolved).toBeGreaterThan(0);
+    expect(dissolved + sediment).toBeCloseTo(0.05, 9);
+  }, 60_000);
+
   it("don't happen in oil", () => {
     const things = glass({ of: "salt" }, 50, { liquid: { of: "oil" } });
     expect(createSession(things).solutions).toBe(null);

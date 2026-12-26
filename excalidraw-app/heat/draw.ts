@@ -28,6 +28,12 @@ const chance = (i: number, k: number) => {
 const WISP = 0.00004;
 const MOST_WISPS = 14;
 
+/** The color it has by its warmth, and how much of that, 0 to 100. */
+export const tintOf = (temperature: number, air: number) => ({
+  color: temperature < air ? COLD : temperature > GLOWS ? GLOWING : HOT,
+  opacity: Math.round(55 * tint(temperature, air)),
+});
+
 export const drawHeat = (
   views: readonly HeatView[],
   air: number,
@@ -50,11 +56,14 @@ export const drawHeat = (
         },
       ];
     }
-    const color =
-      temperature < air ? COLD : temperature > GLOWS ? GLOWING : HOT;
+    if (view.flows) {
+      // it is tinted where it is
+      return [];
+    }
+    const { color, opacity } = tintOf(temperature, air);
     const over: Shape = {
       ...{ kind: "box", x, y, width, height, fill: color },
-      opacity: Math.round(55 * tint(temperature, air)),
+      opacity,
     };
     const solid = 1 - molten - steam;
     const shapes: Shape[] = [over];

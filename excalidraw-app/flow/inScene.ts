@@ -6,6 +6,7 @@
 
 import { createLiquid, isInside, STILL } from "./liquid";
 import { surfacesOf } from "./surface";
+import { createTouch } from "./touch";
 
 import type { Point } from "../physics/fluid";
 
@@ -261,9 +262,11 @@ export const createFlow = (
   };
   start();
 
+  const ids = liquids.map(({ id }) => id);
   return {
-    ids: liquids.map(({ id }) => id),
+    ids,
     size,
+    touch: createTouch(ids, liquid),
     tick: (seconds: number, gravity: XY) => {
       liquid.tick(seconds, gravity, ends);
       bodies.forEach((_, i) => look(i, seconds));

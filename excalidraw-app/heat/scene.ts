@@ -10,6 +10,7 @@ import { createHeat, SUBSTANCES } from "./heat";
 import { amountOf, inWarmth, readHeat } from "./model";
 import { createVapor } from "./vapor";
 
+import type { Touch } from "../flow/touch";
 import type { Heat, Joint, State } from "./heat";
 import type { Amount, HeatPart, Role } from "./model";
 import type { Vapor, Ways } from "./vapor";
@@ -32,6 +33,8 @@ const STEAMS_ON = 1000;
 const METRE = 100;
 /** as many as are reckoned */
 const MOST = 60;
+/** steps for which what flows is taken to touch the same */
+const LASTS = 6;
 
 export type HeatView = {
   is: "body" | "thermometer";
@@ -46,6 +49,8 @@ export type HeatView = {
   rises: number;
   /** kg of water that lie on it */
   wet: number;
+  /** it is painted where it flows: its box is only around that */
+  flows: boolean;
 };
 /** kg: what there is of a body, what it gave off as steam, what became water
  * again on it, and the steam within it */
@@ -84,11 +89,13 @@ const isOn = ([left, top, right, bottom]: Box, [x, y]: XY) =>
   y >= top - NEAR &&
   y <= bottom + NEAR;
 
-/** What a heater touches, each with its share of the heat. */
-export const heatedBy = (heater: Box, bodies: readonly Box[]): number[] => {
-  const along = bodies.map((body) => touching(heater, body));
+const sharesOf = (along: readonly number[]) => {
   const all = along.reduce((sum, one) => sum + one, 0);
   return along.map((one) => (all ? one / all : 0));
+};
+/** What a heater touches, each with its share of the heat. */
+export const heatedBy = (heater: Box, bodies: readonly Box[]): number[] => {
+  return sharesOf(bodies.map((body) => touching(heater, body)));
 };
 /** Of drawn things at rest: the bodies that a heater heats. */
 export const targetsOf = (
@@ -109,6 +116,8 @@ export const createWarmth = (
   setOf: (id: string) => Setting | undefined,
   /** how far it has moved since the start, of what moves */
   movedBy: (id: string) => XY = () => [0, 0],
+  /** where those are that flow */
+  flowing: () => Touch | null = () => null,
 ): HeatPlay | null => {
   const byId = new Map(things.map((element) => [element.id, element]));
   const parts = inWarmth(things)
@@ -132,13 +141,46 @@ export const createWarmth = (
   }
   const now = ({ id, heat }: Part, key: Amount) =>
     setOf(id)?.[key] ?? amountOf(heat, key);
+  const flows = (id: string) => !!flowing()?.has(id);
+  /** looking at all that flows takes long: it is done now and then */
+  let looked = { at: -1, told: new Map<string, unknown>() };
+  let last = 0;
+  const lookAt = <T>(key: string, look: (touch: Touch) => T): T => {
+    const at = Math.floor(last / LASTS);
+    if (looked.at !== at) {
+      looked = { at, told: new Map() };
+    }
+    if (!looked.told.has(key)) {
+      looked.told.set(key, look(flowing()!));
+    }
+    return looked.told.get(key) as T;
+  };
   const boxNow = (id: string): Box => {
+    const spread = flows(id) && lookAt(id, (touch) => touch.bounds(id));
+    if (spread) {
+      return spread;
+    }
     const [left, top, right, bottom] = boxOf(byId.get(id)!);
     const [x, y] = movedBy(id);
     return [left + x, top + y, right + x, bottom + y];
   };
   const bodyAt = (point: XY) =>
-    bodies.find(({ id }) => isOn(boxNow(id), point)) ?? null;
+    bodies.find(({ id }) =>
+      flows(id)
+        ? lookAt(`${id} ${point}`, (touch) => touch.isAt(id, point))
+        : isOn(boxNow(id), point),
+    ) ?? null;
+  /** Units along which two of them touch just now. */
+  const alongNow = (a: string, b: string) =>
+    flows(a) || flows(b)
+      ? lookAt(`${a} ${b}`, (touch) =>
+          !flows(b)
+            ? touch.along(a, boxNow(b))
+            : !flows(a)
+            ? touch.along(b, boxNow(a))
+            : touch.between(a, b),
+        )
+      : touching(boxNow(a), boxNow(b));
 
   let heat: Heat | null = null;
   let vapor: Vapor | null = null;
@@ -179,7 +221,6 @@ export const createWarmth = (
   };
 
   const jointsNow = () => {
-    const boxes = bodies.map(({ id }) => boxNow(id));
     const joints: Joint[] = [];
     bodies.forEach((body, i) => {
       const loses = now(body, "loses");
@@ -187,7 +228,7 @@ export const createWarmth = (
         joints.push({ from: body.id, to: null, conducts: loses });
       }
       for (let k = 0; k < i; k++) {
-        const along = touching(boxes[i], boxes[k]);
+        const along = alongNow(body.id, bodies[k].id);
         if (along) {
           joints.push({
             ...{ from: body.id, to: bodies[k].id },
@@ -216,11 +257,7 @@ export const createWarmth = (
       if (heater.heat.is !== "heater" || now(heater, "on") < 0.5) {
         continue;
       }
-      const box = boxNow(heater.id);
-      const shares = heatedBy(
-        box,
-        bodies.map(({ id }) => boxNow(id)),
-      );
+      const shares = sharesOf(bodies.map(({ id }) => alongNow(heater.id, id)));
       shares.forEach((share, i) => {
         if (share) {
           const { id } = bodies[i];
@@ -312,9 +349,9 @@ export const createWarmth = (
     return body && settle().read(body.id);
   };
 
-  let last = 0;
   return {
     reset: () => {
+      looked = { at: -1, told: new Map() };
       heat = null;
       last = 0;
     },
@@ -339,6 +376,7 @@ export const createWarmth = (
             flow: vapor?.flow(id) ?? 0,
             rises: steams ? waysOf(id).rises : 0,
             wet: vapor?.wet(id) ?? 0,
+            flows: flows(id),
           },
         ];
       }),

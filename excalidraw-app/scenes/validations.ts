@@ -2288,6 +2288,65 @@ export const EXPERIMENTS: readonly Experiment[] = [
     ],
   },
   {
+    id: "warmed_where_it_flows",
+    mechanism: "flow",
+    title: {
+      en: "Water runs to hot copper and cools it",
+      tr: "Sıcak bakıra akan su onu soğutur",
+    },
+    formula: "T = (C₁·T₁ + C₂·T₂)/(C₁ + C₂)",
+    parts: [
+      line(
+        "tub",
+        [
+          [-150, -100],
+          [-150, 200],
+          [150, 200],
+          [150, -100],
+        ],
+        STAYS,
+      ),
+      {
+        ...thing("rectangle", "water", [-150, 80, 120, 120], {}),
+        customData: {
+          physics: { behaves: "fluid", flows: true, density: 1000 },
+          heat: { is: "body", substance: "water", weight: 0.4, warmth: 293.15 },
+        },
+      },
+      {
+        ...thing("rectangle", "copper", [90, 140, 60, 60], {}),
+        customData: {
+          physics: STAYS,
+          heat: {
+            is: "body",
+            substance: "copper",
+            weight: 0.2,
+            warmth: 473.15,
+          },
+        },
+      },
+    ],
+    seconds: 8,
+    expect: [
+      // as drawn they are 1.2 m apart
+      says("copper", "celsius", 0.1, 200, 1e-6),
+      says(
+        "copper",
+        "celsius",
+        8,
+        (0.2 * 385 * 200 + 0.4 * 4186 * 20) / (0.2 * 385 + 0.4 * 4186),
+        0.01,
+      ),
+      says(
+        "water",
+        "celsius",
+        8,
+        (0.2 * 385 * 200 + 0.4 * 4186 * 20) / (0.2 * 385 + 0.4 * 4186),
+        0.01,
+      ),
+    ],
+  },
+  {
     id: "two_liquids",
     mechanism: "fluid",
     title: {

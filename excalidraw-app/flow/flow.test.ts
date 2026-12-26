@@ -163,6 +163,14 @@ describe("liquids that flow in a scene", () => {
     expect(water.left / water.mass).toBeGreaterThan(0.8);
   });
 
+  it("flow where nothing else moves", () => {
+    const motion = play(TUB, liquid("water", [0, 100], [100, 200], 1000));
+    run(motion, 2);
+    const [{ outlines }] = motion.flow!.surfaces();
+    const right = Math.max(...outlines.flat().map(([x]) => x));
+    expect(right).toBeGreaterThan(3.5);
+  }, 30_000);
+
   it("begins as before when it is set back", () => {
     const motion = play(
       TUB,

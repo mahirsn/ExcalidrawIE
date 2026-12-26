@@ -21,6 +21,8 @@ export const paintFlow = (
   flow: FlowPlay,
   elementOf: (id: string) => ExcalidrawElement | undefined,
   inTheme: (color: string) => string,
+  /** by its warmth and what is in it: 0 to 100 of a color over its own */
+  tintsOf: (id: string) => { color: string; opacity: number }[] = () => [],
 ) => {
   const before = painter.globalAlpha;
   for (const { of, outlines } of flow.surfaces()) {
@@ -41,6 +43,13 @@ export const paintFlow = (
     }
     // what is in the middle of it, and isn't of it, goes the other way round
     painter.fill("nonzero");
+    for (const tint of tintsOf(flow.ids[of])) {
+      const own = painter.globalAlpha;
+      painter.globalAlpha = (own * tint.opacity) / 100;
+      painter.fillStyle = inTheme(tint.color);
+      painter.fill("nonzero");
+      painter.globalAlpha = own;
+    }
     if (element.strokeColor !== "transparent") {
       painter.strokeStyle = inTheme(element.strokeColor);
       painter.lineWidth = 1;

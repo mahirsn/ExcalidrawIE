@@ -19,6 +19,8 @@ export const drawSolutions = (
   views: readonly SolutionView[],
   boxOf: (id: string) => ExcalidrawElement | undefined,
   time: number,
+  /** those are painted, and tinted, where they are */
+  flows: (id: string) => boolean = () => false,
 ): Shape[] =>
   views.flatMap(({ pool, heaps, falling, tints, speed }): Shape[] => {
     const box = boxOf(pool);
@@ -27,7 +29,8 @@ export const drawSolutions = (
     }
     const { x, y, width, height } = box;
     const isRound = box.type === "ellipse";
-    const shapes: Shape[] = tints.map(({ color, share }) =>
+    const seen = flows(pool) ? [] : tints;
+    const shapes: Shape[] = seen.map(({ color, share }) =>
       isRound
         ? {
             ...{ kind: "circle", x: x + width / 2, y: y + height / 2 },

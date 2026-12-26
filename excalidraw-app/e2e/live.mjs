@@ -191,6 +191,48 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
     cancelAnimationFrame(window.looking);
     return window.seen;
   });
+
+  // the settings hear of a tap that the scene takes for itself
+  const settings = page.locator(".mms-scene-bar__more");
+  const ball = async () => {
+    const [px, py] = await page.evaluate(() => {
+      const canvas = document.querySelector(".mms-scene-stage");
+      const { width, height } = canvas;
+      const { data } = canvas
+        .getContext("2d")
+        .getImageData(0, 0, width, height);
+      let [x, y, count] = [0, 0, 0];
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i] > 240 && data[i + 1] < 20 && data[i + 2] > 240) {
+          x += (i / 4) % width;
+          y += Math.floor(i / 4 / width);
+          count++;
+        }
+      }
+      return [x / count, y / count];
+    });
+    return [px / scale, py / scale];
+  };
+  await page.keyboard.press("v");
+  await bar.getByRole("button", { name: "Simülasyon ayarları" }).tap();
+  check("the settings are open", (await settings.count()) === 1);
+  await page.mouse.click(...(await ball()));
+  await page.waitForTimeout(300);
+  check("a tap on what swings closes them", (await settings.count()) === 0);
+
+  // what swings is erased where it is seen
+  const count = (await parts()).length;
+  await page.keyboard.press("e");
+  await page.mouse.click(...(await ball()));
+  await page.waitForTimeout(800);
+  check("the eraser takes what swings", (await parts()).length === count - 1);
+  check(
+    "and nothing else stops for that",
+    await bar.getByRole("button", { name: "Duraklat" }).isVisible(),
+  );
+  await page.keyboard.press("Control+z");
+  await page.waitForTimeout(500);
+  check("to undo that brings it back once", (await parts()).length === count);
   const missing = seen.filter(([, , , count]) => !count).length;
   let fastest = 0;
   let worst = 0;

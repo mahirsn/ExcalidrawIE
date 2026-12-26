@@ -19,6 +19,8 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { createTimeline } from "../animation/timeline";
 import { say } from "../behaviors/mark";
 import { hearPointersFirst, keepEvent } from "../firstPointer";
+import { isErasingPress } from "../penButton";
+import { eraserNow } from "../eraser/state";
 import { paintRope } from "../physics/pulley";
 import { takePicture } from "../physics/stage";
 import { setLit } from "../optics/lit";
@@ -54,6 +56,7 @@ import {
   setParts,
 } from "./model";
 import { HIGH, toolsHigh } from "./place";
+import { toldToMove } from "./things";
 
 import type { Unit } from "../behaviors/play";
 import type { XY } from "../physics/scene";
@@ -168,6 +171,10 @@ type Running = {
   renewing: boolean;
   /** where lines were drawn to what has moved: for when it goes on */
   drawn: Map<string, XY[]>;
+  /** whether the engine has walls: the definition may be ahead of it */
+  walled: boolean;
+  /** the version of its drawing that was looked through for `toldToMove` */
+  told: ReturnType<typeof versionOf> | null;
 };
 
 /** `person` took it into their hands, `changed`: the drawing did. */
@@ -451,6 +458,7 @@ export const openHost = (
       asleep: false,
       begun: false,
       definition,
+      walled: definition.walls,
       elements,
       boxes: new Map(
         elements
@@ -486,6 +494,7 @@ export const openHost = (
       ),
       renewing: false,
       drawn: new Map(),
+      told: null,
     };
   };
 
@@ -570,6 +579,7 @@ export const openHost = (
         if (
           next.version !==
             versionOf(partsOf(api.getSceneElements(), scene.id)) ||
+          next.walled !== readDefinition(frameOf(scene.id)!)?.walls ||
           next.offset[0] !== scene.offset[0] ||
           next.offset[1] !== scene.offset[1]
         ) {
@@ -584,6 +594,12 @@ export const openHost = (
           ...{ playing, asleep, begun, trails, known },
           renewing: true,
         });
+        const there = new Set(scene.elements.map(({ id }) => id));
+        for (const id of trails.keys()) {
+          if (!there.has(id)) {
+            trails.delete(id);
+          }
+        }
         keep(scene);
         hide();
         wake();
@@ -1275,6 +1291,7 @@ export const openHost = (
       .filter(
         (element) =>
           !session.controls.has(element.id) &&
+          !element.locked &&
           isAway(places.get(element.id), element) &&
           isOver(places.get(element.id), element, at, miss),
       )
@@ -1317,13 +1334,27 @@ export const openHost = (
         keepEvent(event);
         return;
       }
-      const { activeTool, zoom } = api.getAppState();
-      const isErasing = activeTool.type === "eraser";
+      const { activeTool, zoom, penMode } = api.getAppState();
+      const isErasing =
+        isErasingPress(event) ||
+        (activeTool.type === "eraser" && event.button === 0);
       if (
-        event.button !== 0 ||
-        (WRITING.includes(activeTool.type) && !isErasing)
+        !isErasing &&
+        (event.button !== 0 || WRITING.includes(activeTool.type))
       ) {
         return;
+      }
+      if (isErasing) {
+        const { kind, highlighterOnly } = eraserNow();
+        if (
+          // with a pen around, a finger moves the canvas
+          (event.pointerType === "touch" && penMode) ||
+          // these take from ink, which nothing here is made of
+          kind !== "whole" ||
+          highlighterOnly
+        ) {
+          return;
+        }
       }
       const point = pointOf(event);
       const using = isInteractTool(activeTool);
@@ -1339,8 +1370,9 @@ export const openHost = (
           continue;
         }
         if (isErasing) {
+          const spot = inScene(scene, point);
           const [there] = scene.begun
-            ? thingsAt(scene, inScene(scene, point), MISS / zoom.value / 2)
+            ? thingsAt(scene, spot, MISS / zoom.value / 2)
             : [];
           if (there) {
             // the editor would look for it where it began
@@ -1356,6 +1388,9 @@ export const openHost = (
                 ),
               captureUpdate: CaptureUpdateAction.IMMEDIATELY,
             });
+          } else if (scene.begun && isLeft(scene, spot)) {
+            // nothing is seen there any more
+            keepEvent(event);
           }
           return;
         }
@@ -1395,9 +1430,14 @@ export const openHost = (
           tell();
           return;
         }
-        const unit = hand ? null : scene.session.play.at(at, MISS / zoom.value);
+        // the editor's own hand moves the canvas, whatever is under it
+        const isPanning = activeTool.type === "hand" && !using;
+        const unit =
+          hand || isPanning
+            ? null
+            : scene.session.play.at(at, MISS / zoom.value);
         const body =
-          hand || unit
+          hand || unit || isPanning
             ? null
             : scene.session.player().motion?.grab(at, MISS / zoom.value);
         list = null;
@@ -1609,6 +1649,30 @@ export const openHost = (
       if (!scene.begun || scene.trial) {
         continue;
       }
+      const parts = partsOf(api.getSceneElements(), scene.id);
+      const version = versionOf(parts);
+      if (version !== scene.version && version !== scene.told) {
+        scene.told = version;
+        const told = toldToMove(scene.elements, parts);
+        if (told.size) {
+          api.updateScene({
+            elements: api.getSceneElementsIncludingDeleted().map((element) =>
+              told.has(element.id)
+                ? newElementWith(element, {
+                    customData: {
+                      ...element.customData,
+                      physics: {
+                        ...element.customData?.physics,
+                        behaves: told.get(element.id),
+                      },
+                    },
+                  })
+                : element,
+            ),
+            captureUpdate: CaptureUpdateAction.NEVER,
+          });
+        }
+      }
       const all = api.getSceneElementsIncludingDeleted();
       const wanted = joining(all, scene.id, scene.known);
       if (wanted.size) {
@@ -1643,7 +1707,7 @@ export const openHost = (
       if (own) {
         const definition = readDefinition(own)!;
         if (JSON.stringify(definition) !== JSON.stringify(scene.definition)) {
-          const { trails, walls } = scene.definition;
+          const { trails } = scene.definition;
           scene.definition = definition;
           changed = true;
           if (trails !== definition.trails && !definition.trails) {
@@ -1652,15 +1716,17 @@ export const openHost = (
           if (trails !== definition.trails) {
             scene.session.setTrails(definition.trails);
           }
-          if (walls !== definition.walls) {
-            // what has left already would stay behind the walls
-            if (scene.begun && !scene.trial && !scene.lost) {
-              void renew(scene);
-            } else {
-              // it begins anew; its controls stay as they are
-              shut(scene.id);
-              continue;
-            }
+        }
+        if (scene.walled !== definition.walls) {
+          // what has left already would stay behind the walls
+          if (!scene.begun || scene.trial || scene.lost) {
+            // it begins anew; its controls stay as they are
+            shut(scene.id);
+            changed = true;
+            continue;
+          }
+          if (!isBusy() && held?.scene !== scene) {
+            void renew(scene);
           }
         }
       }

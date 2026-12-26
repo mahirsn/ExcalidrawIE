@@ -3,7 +3,7 @@
  * waves, and they run when the scene is played. That they are right is
  * tested in tank.test.ts and by the experiments.
  */
-import { TABLET, openPhysics, run } from "./run.mjs";
+import { TABLET, closePanel, openPhysics, run } from "./run.mjs";
 
 await run(TABLET, async ({ page, check, open, shot, scene }) => {
   await open();
@@ -15,6 +15,7 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
     await page.waitForTimeout(250);
   };
   const draw = async (key, from, to) => {
+    await closePanel(page);
     await page.keyboard.press(key);
     await drag(from, to);
   };

@@ -23,7 +23,9 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
     await panel.getByRole("button", { name, exact: true }).tap();
   };
   await choose("Kutu");
+  await page.keyboard.press("Escape");
   await draw("r", [340, 170], [560, 360]);
+  await openPhysics(page, "Gaz");
   await panel
     .locator(".mms-gas")
     .getByRole("button", { name: "Gaz", exact: true })

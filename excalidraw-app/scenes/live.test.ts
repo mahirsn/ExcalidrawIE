@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 
-import { attached } from "./attach";
+import { attached, isOver } from "./attach";
 import { createSession } from "./session";
+import { toldToMove } from "./things";
 
 import type { Session } from "./session";
 
@@ -195,6 +196,140 @@ describe("a scene that is changed while it plays", () => {
     moved.reset();
     expect(moved.player().steps()).toBe(0);
     expect(bodyOf(moved, "two").y).toBeCloseTo(20, 6);
+  });
+
+  // ---- found by a reviewer ----
+
+  const floor = line(
+    "floor",
+    [
+      [0, 1500],
+      [1400, 1500],
+    ],
+    { physics: { behaves: "stays" } },
+  );
+  const ball = (id: string, x: number, more = {}) =>
+    drawn(id, [x, 0, 40, 40], {}, { type: "ellipse", ...more });
+  const graph = drawn("g", [0, 1000, 200, 60], {
+    control: {
+      ...{ name: "g", label: "g", kind: "graph" },
+      series: [{ of: "one", property: "speed" }],
+    },
+  });
+  const pointsOf = (session: Session) => session.nowOf("g").points![0];
+
+  it("lets things fall on beside a lamp that nobody told to fall", () => {
+    const plain = [
+      line(
+        "platform",
+        [
+          [0, 1500],
+          [1400, 1500],
+        ],
+        {},
+      ),
+      ball("one", 100),
+      ball("two", 400),
+    ];
+    const lit = [
+      ...plain,
+      drawn("lamp", [850, 100, 60, 60], { circuit: { is: "lamp" } }),
+    ];
+    const before = run(createSession(plain), 60);
+    const { y, vy } = bodyOf(before, "one");
+    expect(vy).toBeLessThan(-4);
+    const told = toldToMove(plain, lit);
+    expect([...told]).toEqual([
+      ["one", "moves"],
+      ["two", "moves"],
+      ["platform", "stays"],
+    ]);
+    const said = lit.map((element) =>
+      told.has(element.id)
+        ? {
+            ...element,
+            customData: { physics: { behaves: told.get(element.id) } },
+          }
+        : element,
+    ) as ExcalidrawElement[];
+    const after = changed(before, said);
+    expect(bodyOf(after, "one")).toMatchObject({ y, vy });
+    const gone = changed(after, said.slice(0, 3));
+    expect(bodyOf(gone, "one")).toMatchObject({ y, vy });
+    // once is enough
+    expect(toldToMove(plain, said).size).toBe(0);
+  });
+
+  it("lets a ball fall on when something is written on it", () => {
+    const before = run(
+      createSession([floor, ball("one", 100), ball("two", 400)]),
+      60,
+    );
+    const { y, vy } = bodyOf(before, "one");
+    const text = drawn("text", [100, 10, 40, 10], {}, { type: "text" });
+    const after = changed(before, [
+      floor,
+      ball("one", 100),
+      ball("two", 400),
+      { ...text, containerId: "one" } as ExcalidrawElement,
+    ]);
+    expect(bodyOf(after, "one")).toMatchObject({ y, vy });
+  });
+
+  it("knows a group again when its order was changed", () => {
+    const own = { groupIds: ["group"] };
+    const [one, two] = [ball("one", 100, own), ball("two", 400, own)];
+    const before = run(createSession([floor, one, two]), 60);
+    const [{ y, vy }] = before.state().bodies;
+    const after = changed(before, [floor, two, one]);
+    expect(after.state().bodies).toHaveLength(1);
+    expect(after.state().bodies[0].vy).toBeCloseTo(vy, 6);
+    expect(after.state().bodies[0].y).toBeCloseTo(y, 3);
+  });
+
+  it("measures nothing of what is gone, and doesn't touch the old one", () => {
+    const all = [floor, ball("one", 100), ball("two", 400), graph];
+    const before = run(createSession(all), 120);
+    const count = pointsOf(before).length;
+    const gone = run(changed(before, [floor, all[2], graph]), 12);
+    expect(pointsOf(gone)).toHaveLength(count);
+    expect(pointsOf(before)).toHaveLength(count);
+    const back = run(changed(gone, all), 12);
+    // it falls from the start again: no number is made up in between
+    expect(pointsOf(back)[count][0]).toBeGreaterThan(1.1);
+    // what really stands is measured as standing
+    const still = run(
+      createSession([floor, ball("one", 100, { locked: true }), graph]),
+      12,
+    );
+    expect(pointsOf(still).at(-1)![1]).toBe(0);
+  });
+
+  it("begins a new graph with what is measured then", () => {
+    const all = [floor, ball("one", 100), ball("two", 400), graph];
+    const before = run(createSession(all.slice(0, 3)), 120);
+    const [first] = pointsOf(changed(before, all));
+    expect(first[0]).toBeCloseTo(1, 6);
+    expect(first[1]).toBeCloseTo(9.81, 1);
+  });
+
+  it("finds a thing in its shape, not in the box around it", () => {
+    const moved = [1, 0, 0, 1, 200, 0] as const;
+    const round = drawn("ball", [0, 0, 100, 100], {}, { type: "ellipse" });
+    expect(isOver(moved, round, [203, 3], 7)).toBe(false);
+    expect(isOver(moved, round, [250, 50], 7)).toBe(true);
+    expect(isOver(moved, round, [205, 50], 0)).toBe(true);
+    const slope = line(
+      "slope",
+      [
+        [0, 0],
+        [100, 100],
+      ],
+      {},
+    );
+    const long = { ...slope, width: 100, height: 100, strokeWidth: 2 };
+    expect(isOver(moved, long, [290, 10], 7)).toBe(false);
+    expect(isOver(moved, long, [250, 52], 7)).toBe(true);
   });
 
   it("keeps what is warm and what is dissolved", () => {

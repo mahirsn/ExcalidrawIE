@@ -39,12 +39,16 @@ const load = (): EraserState => {
   }
 };
 
-const stateAtom = atom<EraserState>(load());
+let latest = load();
+/** for who isn't a component */
+export const eraserNow = () => latest;
+const stateAtom = atom<EraserState>(latest);
 
 export const eraserStateAtom = atom(
   (get) => get(stateAtom),
   (get, set, change: Partial<EraserState>) => {
     const next = { ...get(stateAtom), ...change };
+    latest = next;
     set(stateAtom, next);
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(next));

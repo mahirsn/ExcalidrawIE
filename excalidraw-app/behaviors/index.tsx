@@ -38,7 +38,7 @@ import "../physics/physics.scss";
 
 import { ICONS, matterIcon, physicsIcon } from "./icons";
 import { useBehaviorMessages } from "./messages";
-import { sideOf } from "./beside";
+import { leftOf, sideOf } from "./beside";
 import { hasBehaviors, openBehaviors } from "./stage";
 
 import "./behaviors.scss";
@@ -163,21 +163,19 @@ const BehaviorsOf = ({ api }: { api: ExcalidrawImperativeAPI }) => {
   const stage = useRef<BehaviorStage | null>(null);
   // found once for each selection: it doesn't jump while one sets it up
   // it opens beside its button, and elsewhere only when it hides the thing
-  const side = useMemo(
-    () =>
-      panel
-        ? sideOf(
-            api,
-            Object.keys(selectedElementIds).filter(
-              (id) => selectedElementIds[id],
-            ),
-            container?.querySelector(".compact-shape-actions") ? 64 : 224,
-            WIDTH,
-            "left",
-          )
-        : "left",
-    [api, container, panel, selectedElementIds],
-  );
+  const [side, left] = useMemo(() => {
+    if (!panel) {
+      return ["left", undefined] as const;
+    }
+    const ids = Object.keys(selectedElementIds).filter(
+      (id) => selectedElementIds[id],
+    );
+    const taken = container?.querySelector(".compact-shape-actions") ? 64 : 224;
+    const at = leftOf(api, ids, taken, WIDTH);
+    return at === null
+      ? ([sideOf(api, ids, taken, WIDTH, "left"), undefined] as const)
+      : (["left", at] as const);
+  }, [api, container, panel, selectedElementIds]);
   useClosing(!!panel, () => setPanel(null), {
     // it is for what is being drawn first, or for a dialog above
     isBusy: () => {
@@ -338,6 +336,7 @@ const BehaviorsOf = ({ api }: { api: ExcalidrawImperativeAPI }) => {
               isWide && "is-wide",
             )}
             data-side={side}
+            style={{ "--mms-left": left && `${left}px` } as React.CSSProperties}
             role="dialog"
             aria-label={panel === "matter" ? matter : physics}
           >

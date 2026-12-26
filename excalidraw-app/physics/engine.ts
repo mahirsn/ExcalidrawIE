@@ -242,7 +242,7 @@ export type Motion = {
 };
 export type HeldMotion = {
   bodies: ReadonlyMap<
-    string,
+    readonly string[],
     { at: Vec2; angle: number; speed: Vec2; spin: number; active: boolean }
   >;
   /** those that were added on the way: how they lie, and how long they are */
@@ -1621,7 +1621,7 @@ export const createMotion = (scene: Scene, fine = 1): Motion => {
         scene.bodies.map(({ ids }, i) => {
           const body = now.made[i];
           return [
-            ids.join(),
+            ids,
             {
               at: body.getPosition().clone(),
               angle: body.getAngle(),
@@ -1662,9 +1662,13 @@ export const createMotion = (scene: Scene, fine = 1): Motion => {
     }),
     takeOver: (held, same, drawn) => {
       release();
-      const places = scene.bodies.map(({ ids }) =>
-        ids.every(same.placed) ? held.bodies.get(ids.join()) : undefined,
+      const before = new Map(
+        [...held.bodies].map(([ids, was]) => [same.bodyKey(ids), was]),
       );
+      const places = scene.bodies.map(({ ids }) => {
+        const key = same.bodyKey(ids);
+        return key.split(",").every(same.placed) ? before.get(key) : undefined;
+      });
       /** where a place of a body is by now that was there at the start */
       const placeNow = (at: XY, index: number | null): XY => {
         const was = index === null ? null : places[index];

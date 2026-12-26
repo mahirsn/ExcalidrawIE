@@ -5,6 +5,8 @@
  */
 import { useEffect, useLayoutEffect, useRef } from "react";
 
+import { hearPointersFirst } from "../firstPointer";
+
 import { placeBeside, placeMenu } from "./place";
 
 import type { Edges } from "./place";
@@ -13,7 +15,7 @@ import type { RefObject } from "react";
 
 type Close = () => void;
 
-const open: Close[] = [];
+const open: { close: Close; isBusy(): boolean }[] = [];
 
 declare global {
   interface Window {
@@ -29,12 +31,14 @@ const asked = new WeakSet<Element>();
 
 window.mmsBack = () => {
   const last = open[open.length - 1];
-  if (last) {
-    last();
+  const shown = [...document.querySelectorAll(EDITORS)].pop();
+  const isAsked = !shown || asked.has(shown);
+  // a dialog above a panel goes before it
+  if (last && (isAsked || !last.isBusy())) {
+    last.close();
     return true;
   }
-  const shown = [...document.querySelectorAll(EDITORS)].pop();
-  if (!shown || asked.has(shown)) {
+  if (isAsked) {
     return false;
   }
   asked.add(shown);
@@ -74,14 +78,15 @@ export const useClosing = (
       return;
     }
     const close = () => latest.current();
-    open.push(close);
+    const own = { close, isBusy: () => !!busy.current?.() };
+    open.push(own);
     const onKey = (event: KeyboardEvent) => {
       if (
         escape &&
         event.key === "Escape" &&
         !event.isComposing &&
-        !busy.current?.() &&
-        open[open.length - 1] === close
+        !own.isBusy() &&
+        open[open.length - 1] === own
       ) {
         event.preventDefault();
         event.stopPropagation();
@@ -91,7 +96,7 @@ export const useClosing = (
     window.addEventListener("keydown", onKey, true);
     return () => {
       window.removeEventListener("keydown", onKey, true);
-      open.splice(open.indexOf(close), 1);
+      open.splice(open.indexOf(own), 1);
     };
   }, [isOpen, escape]);
 };
@@ -113,8 +118,11 @@ export const useOutside = (
         latest.current();
       }
     };
-    window.addEventListener("pointerdown", onDown, true);
-    return () => window.removeEventListener("pointerdown", onDown, true);
+    // a scene keeps what it is given for itself: this hears of it before
+    const nothing = () => undefined;
+    return hearPointersFirst({
+      ...{ onDown, onMove: nothing, onUp: nothing, onOther: nothing },
+    });
   }, [isOpen, inside]);
 };
 

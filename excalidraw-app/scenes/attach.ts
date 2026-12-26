@@ -60,7 +60,33 @@ export const cornersOf = (element: ExcalidrawElement, more: number): XY[] => {
   });
 };
 
-/** Whether it is there by now, as large as the box that it was drawn in. */
+const between = ([px, py]: XY, [ax, ay]: XY, [bx, by]: XY) => {
+  const [dx, dy] = [bx - ax, by - ay];
+  const share = ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy || 1);
+  const at = Math.min(1, Math.max(0, share));
+  return Math.hypot(px - ax - at * dx, py - ay - at * dy);
+};
+/** Whether it goes round what is within it. */
+const isRound = (points: readonly XY[]) => {
+  const [[ax, ay], [bx, by]] = [points[0], points[points.length - 1]];
+  return points.length > 3 && Math.hypot(ax - bx, ay - by) < 8;
+};
+const isWithin = ([x, y]: XY, points: readonly XY[]) => {
+  let inside = false;
+  points.forEach(([ax, ay], i) => {
+    const [bx, by] = points[(i + 1) % points.length];
+    const [isBelow, isNextBelow] = [ay > y, by > y];
+    if (
+      isBelow !== isNextBelow &&
+      x < ax + ((y - ay) * (bx - ax)) / (by - ay)
+    ) {
+      inside = !inside;
+    }
+  });
+  return inside;
+};
+
+/** Whether it is there by now, in the shape that it was drawn in. */
 export const isOver = (
   matrix: Matrix | undefined,
   element: ExcalidrawElement,
@@ -72,10 +98,30 @@ export const isOver = (
   const [[ax, ay], , [bx, by]] = cornersOf(element, 0);
   const [dx, dy] = [px - (ax + bx) / 2, py - (ay + by) / 2];
   const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
-  return (
-    Math.abs(dx * cos + dy * sin) <= width / 2 + miss &&
-    Math.abs(dy * cos - dx * sin) <= height / 2 + miss
-  );
+  // from its middle, as if it weren't turned
+  const spot: XY = [dx * cos + dy * sin, dy * cos - dx * sin];
+  const [a, b] = [width / 2 + miss, height / 2 + miss];
+  if (Math.abs(spot[0]) > a || Math.abs(spot[1]) > b) {
+    return false;
+  }
+  if (element.type === "ellipse") {
+    return (spot[0] / a) ** 2 + (spot[1] / b) ** 2 <= 1;
+  }
+  if (element.type === "diamond") {
+    return Math.abs(spot[0]) / a + Math.abs(spot[1]) / b <= 1;
+  }
+  if ("points" in element && element.points.length > 1) {
+    const [mx, my] = [(ax + bx) / 2 - element.x, (ay + by) / 2 - element.y];
+    const points = element.points.map(([x, y]): XY => [x - mx, y - my]);
+    const near = miss + element.strokeWidth;
+    return (
+      points.some(
+        (point, i) => i > 0 && between(spot, points[i - 1], point) <= near,
+      ) ||
+      (isRound(points) && isWithin(spot, points))
+    );
+  }
+  return true;
 };
 
 /**

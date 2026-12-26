@@ -11,12 +11,15 @@ export type Same = {
   placed: Is;
   /** and is of the same matter and does the same: it keeps all it holds */
   whole: Is;
+  /** What a body is made of, whatever is written on it and in any order. */
+  bodyKey(ids: readonly string[]): string;
 };
 
+// a group isn't in it: what is one body is asked for by its members
 const placeOf = (element: ExcalidrawElement) =>
   JSON.stringify([
     ...[element.type, element.x, element.y, element.width, element.height],
-    ...[element.angle, element.groupIds],
+    element.angle,
     "points" in element ? element.points : null,
   ]);
 
@@ -39,7 +42,19 @@ export const sameIn = (
       }
     }
   }
-  return { placed: (id) => placed.has(id), whole: (id) => whole.has(id) };
+  const texts = new Set(
+    [...before, ...now]
+      .filter(({ type }) => type === "text")
+      .map(({ id }) => id),
+  );
+  return {
+    placed: (id) => placed.has(id),
+    whole: (id) => whole.has(id),
+    bodyKey: (ids) => {
+      const made = ids.filter((id) => !texts.has(id));
+      return [...(made.length ? made : ids)].sort().join();
+    },
+  };
 };
 
 /** Those of `held` for which it is true. */

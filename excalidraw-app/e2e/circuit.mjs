@@ -3,11 +3,12 @@
  * battery and a lamp, and a switch that is tapped. That the numbers are right
  * is told by the experiments.
  */
-import { TABLET, openPhysics, run } from "./run.mjs";
+import { TABLET, closePanel, openPhysics, run } from "./run.mjs";
 
 await run(TABLET, async ({ page, check, open, shot, scene }) => {
   await open();
   const drag = async (key, from, to) => {
+    await closePanel(page);
     await page.keyboard.press(key);
     await page.mouse.move(...from);
     await page.mouse.down();

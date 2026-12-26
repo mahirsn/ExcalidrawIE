@@ -13,6 +13,13 @@ export const TABLET = {
   hasTouch: true,
 };
 
+/** So that nothing is drawn under it. */
+export const closePanel = async (page) => {
+  if (await page.locator('.mms-behaviors[role="dialog"]').isVisible()) {
+    await page.keyboard.press("Escape");
+  }
+};
+
 /** Opens what the selected thing does, and what kind of simulation it is. */
 export const openPhysics = async (page, kind) => {
   const panel = page.locator(".mms-behaviors");

@@ -102,7 +102,12 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
       panel.getByRole("group", { name: "Yön açısı" }).locator('[type="range"]'),
     ),
   ];
-  check("the panel is beside its button", own.x < 120, own.x);
+  // the source ends at 250: it would be under a panel at the button
+  check(
+    "the panel is beside what it sets up, and on the screen",
+    own.x >= 250 && own.x < 300 && own.y > 50 && own.y + own.height < 740,
+    JSON.stringify(own),
+  );
   check(
     "a number is beside its name, its slider below both",
     number.y < name.y + name.height &&

@@ -1098,17 +1098,22 @@ export const createSession = (
 
   // ---- as time goes by ----
 
-  const takePoints = () => {
+  const takePoints = (wanted: (id: string) => boolean = () => true) => {
     for (const [id, { kind, series, across }] of controls) {
-      if (!isRecorder(kind)) {
+      if (!isRecorder(kind) || !wanted(id)) {
         continue;
       }
       const lines = graphs.get(id) ?? series.map(() => []);
       graphs.set(id, lines);
-      const x =
-        across && kind === "graph" ? numberOf(current(across)) : player.time();
+      // what isn't there has no number
+      const numberAt = (place: Place) => {
+        const value = current(place);
+        // but what is there and stands has none, which is zero
+        return value === null && !byId.has(place.of) ? NaN : numberOf(value);
+      };
+      const x = across && kind === "graph" ? numberAt(across) : player.time();
       series.forEach((place, i) => {
-        const y = numberOf(current(place));
+        const y = numberAt(place);
         if (Number.isFinite(x) && Number.isFinite(y)) {
           lines[i].push([x, y]);
           if (lines[i].length > MOST_POINTS) {
@@ -1445,7 +1450,10 @@ export const createSession = (
         values: session.values(),
         pressed: new Set(pressed),
         ...{ grown: new Map(grown), ways: new Map(ways) },
-        ...{ lastAt: new Map(lastAt), graphs: new Map(graphs) },
+        lastAt: new Map(lastAt),
+        graphs: new Map(
+          [...graphs].map(([id, lines]) => [id, lines.map((one) => [...one])]),
+        ),
         ...{ player: player.hold(), play: play.hold() },
         waves: waves?.hold(),
         circuit: circuit?.hold(),
@@ -1472,7 +1480,13 @@ export const createSession = (
       only(held.ways, placed).forEach((way, id) => ways.set(id, way));
       only(held.lastAt, placed).forEach((at, id) => lastAt.set(id, at));
       only(held.grown, whole).forEach((by, id) => grown.set(id, by));
-      only(held.graphs, whole).forEach((lines, id) => graphs.set(id, lines));
+      graphs.clear();
+      only(held.graphs, whole).forEach((lines, id) =>
+        graphs.set(
+          id,
+          lines.map((one) => [...one]),
+        ),
+      );
       stand = null;
       isDirty = true;
       settle();
@@ -1498,6 +1512,8 @@ export const createSession = (
       isRestarted = false;
       isDirty = true;
       settle();
+      // a new one begins with what is measured now
+      takePoints((id) => !graphs.has(id));
     },
     defaults: () => {
       toUsual();

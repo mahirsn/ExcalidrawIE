@@ -62,6 +62,75 @@ const TURKISH: Record<string, string> = {
   "fileDrop.replace": "Bırak: içeriğin yerine geçer",
   "fileDrop.add": "Bırak: tuvale eklenir",
   "fileDrop.importLibrary": "Bırak: kütüphaneye eklenir",
+  "labels.arrowhead_cardinality_one": "Kardinalite (bir)",
+  "labels.arrowhead_cardinality_many": "Kardinalite (çok)",
+  "labels.arrowhead_cardinality_one_or_many": "Kardinalite (bir ya da çok)",
+  "labels.arrowhead_cardinality_exactly_one": "Kardinalite (tam bir)",
+  "labels.arrowhead_cardinality_zero_or_one": "Kardinalite (sıfır ya da bir)",
+  "labels.arrowhead_cardinality_zero_or_many": "Kardinalite (sıfır ya da çok)",
+  "labels.cardinality": "Kardinalite",
+  "alerts.collabNewerVersion":
+    "Odadaki biri daha yeni bir sürüm kullanıyor. Birlikte çalışmaya devam etmek için sayfayı yenile.",
+  "errors.exportFileChanged": "Dosya bu arada değiştiği için PNG kaydedilmedi.",
+  "hints.toggleTextAutoResize":
+    "Yazı boyunu kendiliğinden ayarla: {{shortcut}}",
+  "hints.resizeStickyNote":
+    "{{shortcut_1}}: serbest boyutlandır, {{shortcut_2}}: ortadan boyutlandır",
+  "hints.toggleArrowhead": "Ok ucunu açıp kapatmak için çift tıkla",
+  "hints.cycleSelection":
+    "{{shortcut}} ile tıkla: alttakini seç, sürükle: kopyala",
+  "canvasError.pngTooLarge":
+    "Bu PNG kaydedilemeyecek kadar büyük. Daha az şey seç, ölçeği küçült ya da SVG kullan.",
+  "imageExportDialog.cancelPngSave": "PNG kaydını iptal et",
+  "imageExportDialog.finishingPng": "PNG tamamlanıyor",
+  "imageExportDialog.backgroundExport": "Arka planda sürdür",
+  "imageExportDialog.stopPng.title": "PNG kaydı durdurulsun mu?",
+  "imageExportDialog.stopPng.message":
+    "Yeni PNG tamamlanmadı. {{fileName}} dosyasının üzerine yazıyorsan eski içeriği silindi.",
+  "imageExportDialog.stopPng.keep": "Sürdür",
+  "imageExportDialog.stopPng.stop": "Durdur",
+  "imageExportDialog.largeClipboard.title": "Bu resim pano için çok büyük",
+  "imageExportDialog.largeClipboard.message":
+    "Büyük resimler çok bellek kullanır ve yapıştırılamayabilir. Panoya en çok {{limit}} megapiksel kopyalanır.",
+  "imageExportDialog.largeClipboard.saveHint":
+    "Daha küçük bir resim kopyala ya da tam çözünürlük için PNG kaydet.",
+  "imageExportDialog.largeClipboard.copy":
+    "{{width}} × {{height}} olarak kopyala",
+  "imageExportDialog.largePng.title": "Çok büyük bir PNG kaydedilsin mi?",
+  "imageExportDialog.largePng.overLimit": "Bu PNG boyut sınırını aşıyor",
+  "imageExportDialog.largePng.message":
+    "Bu kadar çok pikseli kaydetmek uzun sürebilir, bazı uygulamalar resmi açamayabilir. Boyut beklediğinden büyükse uzakta kalmış bir şey olabilir.",
+  "imageExportDialog.largePng.reduce":
+    "Bu çizimi 1× kaydedebilirsin. Seçtiğin ölçek değişmez.",
+  "imageExportDialog.largePng.atOne": "1× kaydet ({{width}} × {{height}})",
+  "imageExportDialog.largePng.proceed": "Yine de kaydet",
+  "imageExportDialog.label.scaleMatchesDisplay": "{{scale}}× bu ekrana uygun",
+  "imageExportDialog.hint.embedScene":
+    "Dosyayı sonra içe aktarıp çizimi düzenleyebilirsin",
+  "stats.arcSweep": "Yay açısı",
+  "stats.arcStart": "Başlangıç",
+  "stats.arcShowInDegrees": "{{property}} (derece için tıkla)",
+  "stats.arcShowInPercent": "{{property}} (yüzde için tıkla)",
+  "colorPicker.invalidHexLength": "Hex kodu 3, 4, 6 ya da 8 karakter olmalı",
+  "colorPicker.topPicksTip": "Bir rengi sabitlemek için ilk renklere sürükle",
+  "fileDrop.replaceHint":
+    "İçeriği korumak için <shift>Shift</shift>'i basılı tut",
+  "fileDrop.keepHint": "Var olan içerik korunur",
+  "fileDrop.libraryHint": "Kütüphane dosyaları eklenir",
+  "fileDrop.replacedToast": "İçerik değiştirildi. Geri almak için {{shortcut}}",
+  "mermaid.loadError":
+    "Mermaid yüklenemedi. İnternet bağlantını kontrol edip yeniden dene.",
+  "mermaid.loadErrorReload":
+    "Mermaid yüklenemedi. Yeniden denemek için sayfayı yenile.",
+  "chat.placeholder.hint":
+    "Akış, sıra, sınıf, durum ve varlık ilişki şemaları çizilebilir.",
+  "chat.errors.invalidDiagram":
+    "Geçersiz bir şema üretildi. Elle düzeltebilir, onararak yeniden deneyebilir ya da başka türlü yazabilirsin.",
+  "fontList.searchForMore": "Daha fazlası için ara",
+  "fontList.moreResults": "+{{count}} tane daha var, yazmaya devam et",
+  "fontList.topPicksTip": "Sabitlemek için bir yazı tipini sürükle",
+  "mermaid.description":
+    "<flowchartLink>Akış</flowchartLink>, <sequenceLink>sıra</sequenceLink>, <classLink>sınıf</classLink>, <stateLink>durum</stateLink> ve <erdLink>varlık ilişki</erdLink> şemaları, <ganttLink>Gantt</ganttLink>, <quadrantLink>kadran</quadrantLink> ve <timelineLink>zaman çizgisi</timelineLink> Excalidraw öğelerine çevrilir. Ötekiler resim olarak eklenir.",
   "mermaid.reload": "Yenile",
   "mermaid.inputPlaceholder": "Mermaid şemasını buraya yaz...",
   "fontList.favoriteFonts": "Sık kullanılanlar",

@@ -47,6 +47,7 @@ import { METRE, partsOf, reach as reachIn } from "./scene";
 import type { LiveCoil } from "../fields/coil";
 import type { Magnets, Pole, Wire } from "../fields/magnets";
 import type { FlowPlay } from "../flow/inScene";
+import type { Same } from "../scenes/same";
 import type { Point } from "./fluid";
 import type { Rope, Spot, Stops } from "./rope";
 import type { Rules } from "./rules";
@@ -227,6 +228,20 @@ export type Motion = {
   pull(point: XY): void;
   release(): void;
   reset(): void;
+  /** How all of it moves just now, */
+  hold(): HeldMotion;
+  /** which another goes on with that has the same things in it. */
+  takeOver(held: HeldMotion, same: Same): void;
+};
+export type HeldMotion = {
+  bodies: ReadonlyMap<
+    string,
+    { at: Vec2; angle: number; speed: Vec2; spin: number; active: boolean }
+  >;
+  ropes: ReadonlyMap<string, ReturnType<Rope["hold"]>>;
+  /** s since the liquids went on */
+  waited: number;
+  flow: ReturnType<FlowPlay["hold"]> | null;
 };
 
 type PlanckBody = ReturnType<World["createBody"]>;
@@ -1577,6 +1592,49 @@ export const createMotion = (scene: Scene, fine = 1): Motion => {
     },
     pull: (point) => pulling?.setTarget(toWorld(point)),
     release,
+    hold: () => ({
+      bodies: new Map(
+        scene.bodies.map(({ ids }, i) => {
+          const body = now.made[i];
+          return [
+            ids.join(),
+            {
+              at: body.getPosition().clone(),
+              angle: body.getAngle(),
+              speed: body.getLinearVelocity().clone(),
+              spin: body.getAngularVelocity(),
+              active: body.isActive(),
+            },
+          ];
+        }),
+      ),
+      ropes: new Map([...now.ropes].map(([{ id }, rope]) => [id, rope.hold()])),
+      waited,
+      flow: flow?.hold() ?? null,
+    }),
+    takeOver: (held, same) => {
+      release();
+      scene.bodies.forEach(({ ids }, i) => {
+        const was = held.bodies.get(ids.join());
+        if (was && ids.every(same.placed)) {
+          const body = now.made[i];
+          body.setTransform(was.at, was.angle);
+          body.setLinearVelocity(was.speed);
+          body.setAngularVelocity(was.spin);
+          body.setActive(was.active);
+        }
+      });
+      for (const [{ id }, rope] of now.ropes) {
+        const was = held.ropes.get(id);
+        if (was && same.placed(id)) {
+          rope.takeOver(was);
+        }
+      }
+      if (flow && held.flow) {
+        waited = held.waited;
+        flow.takeOver(held.flow, same.whole);
+      }
+    },
     reset: () => {
       release();
       now = build(scene, step);

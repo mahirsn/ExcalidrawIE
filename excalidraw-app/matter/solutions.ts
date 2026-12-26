@@ -58,8 +58,26 @@ export type SolutionView = {
   /** m/s */
   speed: number;
 };
+type Is = (id: string) => boolean;
+type Part = {
+  pool: string;
+  dissolved: number;
+  grains: number;
+  /** kg that went in so far, and when the last of it did */
+  given: number;
+  since: number;
+  from: XY;
+};
+export type HeldSolutions = {
+  parts: ReadonlyMap<string, Part>;
+  speeds: ReadonlyMap<string, number>;
+  places: ReadonlyMap<string, XY>;
+  time: number;
+};
 export type SolutionPlay = {
   reset(): void;
+  hold(): HeldSolutions;
+  takeOver(held: HeldSolutions, isSame: Is, steps: number): void;
   tick(seconds: number, steps: number): void;
   /** of a liquid, all it holds; of what dissolves, only that */
   read(id: string): Solved | null;
@@ -173,15 +191,6 @@ export const createSolutions = (
     [...movers, ...found].map((one) => [one.id, middleOf(one)]),
   );
 
-  type Part = {
-    pool: string;
-    dissolved: number;
-    grains: number;
-    /** kg that went in so far, and when the last of it did */
-    given: number;
-    since: number;
-    from: XY;
-  };
   let parts = new Map<string, Part>();
   let speeds = new Map<string, number>();
   let places = new Map<string, XY>();
@@ -327,6 +336,23 @@ export const createSolutions = (
 
   return {
     reset,
+    hold: () => ({
+      parts: new Map([...parts].map(([id, part]) => [id, { ...part }])),
+      ...{ speeds: new Map(speeds), places: new Map(places), time },
+    }),
+    takeOver: (held, isSame, steps) => {
+      [time, last] = [held.time, steps];
+      // what was put into it just now is found when it goes on
+      parts = new Map(
+        [...held.parts].flatMap(([id, part]) =>
+          own.has(id) && poolIds.has(part.pool) && [id, part.pool].every(isSame)
+            ? [[id, { ...part }] as const]
+            : [],
+        ),
+      );
+      speeds = new Map([...held.speeds].filter(([id]) => isSame(id)));
+      places = new Map(held.places);
+    },
     tick: (seconds, steps) => {
       if (steps !== last + 1) {
         reset();

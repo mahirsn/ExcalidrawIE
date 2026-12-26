@@ -6,7 +6,7 @@
 import { createMotion } from "../physics/engine";
 
 import type { tellLight } from "../optics/measure";
-import type { Matrix, Motion, Pinned } from "../physics/engine";
+import type { HeldMotion, Matrix, Motion, Pinned } from "../physics/engine";
 import type { Scene, XY } from "../physics/scene";
 import type { Told as ToldCircuit } from "../circuits/scene";
 import type { GasPlay } from "../gas/scene";
@@ -14,6 +14,7 @@ import type { HeatPlay } from "../heat/scene";
 import type { VesselPlay } from "../vessels/scene";
 import type { SolutionPlay } from "../matter/solutions";
 import type { Told } from "../waves/scene";
+import type { Same } from "./same";
 
 /** the length of a step, in seconds */
 export const TICK = 1 / 120;
@@ -86,6 +87,12 @@ export type SceneState = {
   }[];
 };
 
+export type HeldPlayer = {
+  steps: number;
+  rest: number;
+  gone: ReadonlySet<string>;
+  motion: HeldMotion | null;
+};
 export type Player = {
   readonly physics: Scene | null;
   readonly motion: Motion | null;
@@ -100,6 +107,9 @@ export type Player = {
   /** Goes on by so much time; `after` hears of every step. */
   advance(seconds: number, after?: () => void): void;
   reset(): void;
+  hold(): HeldPlayer;
+  /** Goes on at the same moment, with what is still the same. */
+  takeOver(held: HeldPlayer, same: Same): void;
   state(): SceneState;
 };
 
@@ -202,6 +212,19 @@ export const createPlayer = (physics: Scene | null, fine = 1): Player => {
       gone = new Set();
       steps = 0;
       rest = 0;
+      last = matrices();
+      now = last;
+    },
+    hold: () => ({
+      ...{ steps, rest, gone: new Set(gone) },
+      motion: motion?.hold() ?? null,
+    }),
+    takeOver: (held, same) => {
+      if (held.motion) {
+        motion?.takeOver(held.motion, same);
+      }
+      gone = new Set([...held.gone].filter(same.placed));
+      ({ steps, rest } = held);
       last = matrices();
       now = last;
     },

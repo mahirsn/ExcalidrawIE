@@ -298,6 +298,28 @@ export const createHeat = (things: readonly Warm[]) => {
       ...{ given, lost },
     }),
     reset: begin,
+    hold: () => ({
+      all: new Map(
+        things.map(({ id }, i) => [id, { joules: energies[i], kg: masses[i] }]),
+      ),
+      ...{ given, lost },
+    }),
+    takeOver: (
+      held: {
+        all: ReadonlyMap<string, { joules: number; kg: number }>;
+        given: number;
+        lost: number;
+      },
+      isSame: (id: string) => boolean,
+    ) => {
+      things.forEach(({ id }, i) => {
+        const was = held.all.get(id);
+        if (was && isSame(id)) {
+          [energies[i], masses[i]] = [was.joules, was.kg];
+        }
+      });
+      ({ given, lost } = held);
+    },
   };
 };
 export type Heat = ReturnType<typeof createHeat>;

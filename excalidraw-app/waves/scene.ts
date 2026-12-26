@@ -12,8 +12,8 @@ import { createTank, FASTEST } from "./tank";
 
 import type { Matrix } from "../physics/engine";
 import type { Amount, Wave } from "./model";
-import type { StringWave } from "./string";
-import type { Source, Tank, XY } from "./tank";
+import type { HeldString, StringWave } from "./string";
+import type { HeldTank, Source, Tank, XY } from "./tank";
 
 /** 1 m of a drawing, in units */
 const METRE = 100;
@@ -41,7 +41,19 @@ export type Told = {
   sources: { id: string; wavelength: number; tooShort: boolean }[];
   probes: { id: string; now: number; height: number }[];
 };
+export type HeldWaves = {
+  tanks: ReadonlyMap<string, HeldTank>;
+  strings: ReadonlyMap<string, HeldString>;
+  swings: ReadonlyMap<string, { until: number; most: number; was: number }>;
+  time: number;
+};
 export type Waves = {
+  hold(): HeldWaves;
+  takeOver(
+    held: HeldWaves,
+    isSame: (id: string) => boolean,
+    steps: number,
+  ): void;
   /** `seconds` later; begins anew when the scene did */
   tick(seconds: number, steps: number): void;
   tanks(): readonly {
@@ -314,6 +326,34 @@ export const createWaves = (
   };
 
   return {
+    hold: () => {
+      settle();
+      return {
+        tanks: new Map([...held].map(([id, { tank }]) => [id, tank.hold()])),
+        strings: new Map(
+          [...strung].map(([id, { string }]) => [id, string.hold()]),
+        ),
+        swings: new Map([...swings].map(([id, one]) => [id, { ...one }])),
+        time,
+      };
+    },
+    takeOver: (was, isSame, steps) => {
+      [last, time] = [steps, was.time];
+      settle();
+      held.forEach(({ tank }, id) => {
+        const its = was.tanks.get(id);
+        if (its && isSame(id)) {
+          tank.takeOver(its);
+        }
+      });
+      strung.forEach(({ string }, id) => {
+        const its = was.strings.get(id);
+        if (its && isSame(id)) {
+          string.takeOver(its);
+        }
+      });
+      was.swings.forEach((one, id) => isSame(id) && swings.set(id, { ...one }));
+    },
     tick: (seconds, steps) => {
       if (steps !== last + 1) {
         held.forEach(({ tank }) => tank.reset());

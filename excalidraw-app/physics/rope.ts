@@ -114,8 +114,18 @@ export const createRope = (
     });
   };
 
+  const all = [now, before, seen];
   return {
     path: (): readonly Spot[] => now,
+    hold: () => all.map((spots) => spots.map(([x, y]): Spot => [x, y])),
+    /** Goes on as another that was as long. */
+    takeOver: (was: readonly (readonly Spot[])[]) => {
+      if (was[0].length === now.length) {
+        all.forEach((spots, k) =>
+          spots.forEach((spot, i) => ([spot[0], spot[1]] = was[k][i])),
+        );
+      }
+    },
     step: (time: number, gravity: number) => {
       const left = Math.exp(-AIR * time);
       now.forEach((spot, i) => {

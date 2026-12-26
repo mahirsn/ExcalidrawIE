@@ -28,31 +28,36 @@ import { WALLS, withWalls } from "./bounds";
 import { readFormula } from "./expression";
 import { createPlayer, TICK } from "./player";
 import { findProperty, isKnownProperty } from "./properties";
+import { only, sameIn } from "./same";
 import { changed, joined, moved, placeOf as drawnAt } from "./start";
 import { controlsOf, physicsOfThings, thingsOf } from "./things";
 import { endsOfTool, isTool, isToolValue, measureOf } from "./tools";
 
 import type { Look, Timeline } from "../animation/timeline";
-import type { Play } from "../behaviors/play";
+import type { HeldPlay, Play } from "../behaviors/play";
 import type { Amount } from "../optics/model";
 import type { Amount as CircuitAmount } from "../circuits/model";
-import type { CircuitPlay } from "../circuits/scene";
+import type { CircuitPlay, HeldCircuit } from "../circuits/scene";
 import type { Amount as GasAmount } from "../gas/model";
-import type { GasPlay } from "../gas/scene";
+import type { GasPlay, HeldGases } from "../gas/scene";
 import type { Amount as HeatAmount } from "../heat/model";
-import type { HeatPlay } from "../heat/scene";
-import type { Amount as SoluteAmount, SolutionPlay } from "../matter/solutions";
+import type { HeatPlay, HeldHeat } from "../heat/scene";
+import type {
+  Amount as SoluteAmount,
+  HeldSolutions,
+  SolutionPlay,
+} from "../matter/solutions";
 import type { Amount as VesselAmount } from "../vessels/model";
-import type { VesselPlay } from "../vessels/scene";
+import type { HeldVessels, VesselPlay } from "../vessels/scene";
 import type { Amount as WaveAmount } from "../waves/model";
-import type { Waves } from "../waves/scene";
+import type { HeldWaves, Waves } from "../waves/scene";
 import type { Light, Thing } from "../optics/trace";
 import type { LiveRule, Matrix } from "../physics/engine";
 import type { XY } from "../physics/scene";
 import type { Area } from "./bounds";
 import type { Binding, Control, Now, Place, Value } from "./controls";
 import type { Formula, Many } from "./expression";
-import type { Player, SceneState } from "./player";
+import type { HeldPlayer, Player, SceneState } from "./player";
 import type { Action, Context, Property, Vector } from "./properties";
 import type { Change } from "./start";
 import type { Tool } from "./tools";
@@ -83,6 +88,23 @@ export type Problem = {
   detail?: string;
 };
 
+export type HeldSession = {
+  elements: readonly ExcalidrawElement[];
+  values: Readonly<Record<string, readonly [Value, number]>>;
+  pressed: ReadonlySet<string>;
+  grown: ReadonlyMap<string, number>;
+  ways: ReadonlyMap<string, number>;
+  lastAt: ReadonlyMap<string, XY>;
+  graphs: ReadonlyMap<string, XY[][]>;
+  player: HeldPlayer;
+  play: HeldPlay;
+  waves?: HeldWaves;
+  circuit?: HeldCircuit;
+  gases?: HeldGases;
+  vessels?: HeldVessels;
+  warmth?: HeldHeat;
+  solutions?: HeldSolutions;
+};
 export type Session = {
   readonly controls: ReadonlyMap<string, Control>;
   readonly context: Context;
@@ -139,6 +161,10 @@ export type Session = {
   restarted(): boolean;
   /** Back to the start; the controls stay as they were set. */
   reset(): void;
+  /** All that has happened in it so far, */
+  hold(): HeldSession;
+  /** which one of a drawing goes on with that was changed meanwhile. */
+  takeOver(held: HeldSession): void;
   /** The controls as the document has them. */
   defaults(): void;
   /** Whether all that moves leaves a trail, when no control says so. */
@@ -584,6 +610,8 @@ export const createSession = (
       return of(...given);
     };
   const waves: Waves | null = tanks && {
+    hold: anew(tanks.hold),
+    takeOver: anew(tanks.takeOver),
     tick: anew(tanks.tick),
     tanks: anew(tanks.tanks),
     strings: anew(tanks.strings),
@@ -1183,13 +1211,16 @@ export const createSession = (
       !broken.has(wire.binding) &&
       isMovingWire(wire),
   );
-  for (const [id, [value, valueY]] of Object.entries(given)) {
-    if (controls.has(id)) {
-      values.set(id, fit(id, value));
-      valuesY.set(id, numberOf(fit(id, valueY, "y")));
-      touched.set(id, ++touches);
+  const setAll = (all: HeldSession["values"]) => {
+    for (const [id, [value, valueY]] of Object.entries(all)) {
+      if (controls.has(id)) {
+        values.set(id, fit(id, value));
+        valuesY.set(id, numberOf(fit(id, valueY, "y")));
+        touched.set(id, ++touches);
+      }
     }
-  }
+  };
+  setAll(given);
   settle();
   if (!graphs.size) {
     takePoints();
@@ -1403,6 +1434,65 @@ export const createSession = (
       return was;
     },
     reset: backToStart,
+    hold: () => {
+      settle();
+      return {
+        elements,
+        values: session.values(),
+        pressed: new Set(pressed),
+        ...{ grown: new Map(grown), ways: new Map(ways) },
+        ...{ lastAt: new Map(lastAt), graphs: new Map(graphs) },
+        ...{ player: player.hold(), play: play.hold() },
+        waves: waves?.hold(),
+        circuit: circuit?.hold(),
+        gases: gases?.hold(),
+        vessels: vessels?.hold(),
+        warmth: warmth?.hold(),
+        solutions: solutions?.hold(),
+      };
+    },
+    takeOver: (held) => {
+      const same = sameIn(held.elements, elements);
+      const { placed, whole } = same;
+      setAll(held.values);
+      held.pressed.forEach((id) => controls.has(id) && pressed.add(id));
+      only(held.grown, whole).forEach((by, id) => grown.set(id, by));
+      isDirty = true;
+      // the numbers at the controls come first: they decide how it began
+      settle();
+      play.takeOver(held.play, placed);
+      player.takeOver(held.player, same);
+      const { steps } = held.player;
+      only(held.ways, placed).forEach((way, id) => ways.set(id, way));
+      only(held.lastAt, placed).forEach((at, id) => lastAt.set(id, at));
+      only(held.grown, whole).forEach((by, id) => grown.set(id, by));
+      only(held.graphs, whole).forEach((lines, id) => graphs.set(id, lines));
+      stand = null;
+      isDirty = true;
+      settle();
+      // all that asks where things are comes after they are there
+      if (held.waves) {
+        waves?.takeOver(held.waves, whole, steps);
+      }
+      if (held.circuit) {
+        circuit?.takeOver(held.circuit, whole, steps);
+      }
+      if (held.gases) {
+        gases?.takeOver(held.gases, whole, steps);
+      }
+      if (held.vessels) {
+        vessels?.takeOver(held.vessels, whole, steps);
+      }
+      if (held.warmth) {
+        warmth?.takeOver(held.warmth, whole, steps);
+      }
+      if (held.solutions) {
+        solutions?.takeOver(held.solutions, whole, steps);
+      }
+      isRestarted = false;
+      isDirty = true;
+      settle();
+    },
     defaults: () => {
       toUsual();
       grown.clear();

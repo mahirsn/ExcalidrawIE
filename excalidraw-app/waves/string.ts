@@ -24,10 +24,17 @@ export type StringSetup = {
 
 const CELLS = 240;
 
+export type HeldString = {
+  now: Float64Array;
+  speeds: Float64Array;
+  turns: number;
+};
 export type StringWave = {
   set(setup: StringSetup): void;
   tick(seconds: number): void;
   reset(): void;
+  hold(): HeldString;
+  takeOver(held: HeldString): void;
   /** where all of it is now */
   path(): XY[];
   /** how far it is off its rest there, or null if that isn't beside it */
@@ -113,6 +120,16 @@ export const createString = (
       const steps = Math.max(1, Math.ceil((setup.speed * seconds) / cell));
       for (let i = 0; i < steps; i++) {
         step(seconds / steps);
+      }
+    },
+    hold: () => ({ now: now.slice(), speeds: speeds.slice(), turns }),
+    takeOver: (held) => {
+      if (held.now.length === count + 1) {
+        [now, speeds, turns] = [
+          held.now.slice(),
+          held.speeds.slice(),
+          held.turns,
+        ];
       }
     },
     reset: () => {

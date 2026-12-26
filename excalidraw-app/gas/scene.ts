@@ -8,7 +8,7 @@ import { createChambers } from "./chambers";
 import { createGas, idealPressure } from "./gas";
 import { amountOf, readGas, SPECIES } from "./model";
 
-import type { Box, Gas, Told } from "./gas";
+import type { Box, Gas, HeldGas, Told } from "./gas";
 import type { Amount, GasPart, Role } from "./model";
 
 /** discs in all boxes together */
@@ -26,9 +26,18 @@ export type GasView = {
   drawn: number;
   discs: { x: number; y: number; radius: number; color: string }[];
 };
+type Is = (id: string) => boolean;
+export type HeldGases = {
+  /** by its box; that of all chambers has none */
+  gases: ReadonlyMap<string, HeldGas>;
+  /** walls that somebody opened or shut */
+  flipped: ReadonlyMap<string, boolean>;
+};
 export type GasPlay = {
   /** as at the start: walls as they were drawn, too */
   reset(): void;
+  hold(): HeldGases;
+  takeOver(held: HeldGases, isSame: Is, steps: number): void;
   tick(seconds: number, steps: number): void;
   /** null: it is no part of a gas */
   read(id: string): Reading | null;
@@ -92,6 +101,14 @@ export const createGases = (
     ? all[0] ?? null
     : {
         reset: () => all.forEach((one) => one.reset()),
+        hold: () => {
+          const held = all.map((one) => one.hold());
+          return {
+            gases: new Map(held.flatMap(({ gases }) => [...gases])),
+            flipped: new Map(held.flatMap(({ flipped }) => [...flipped])),
+          };
+        },
+        takeOver: (...given) => all.forEach((one) => one.takeOver(...given)),
         tick: (...given) => all.forEach((one) => one.tick(...given)),
         read: (id) => first((one) => one.read(id)),
         isOpen: (id) => all.some((one) => one.isOpen(id)),
@@ -216,6 +233,24 @@ const createBoxes = (
   };
   return {
     reset,
+    hold: () => ({
+      gases: new Map(
+        boxes.map((one) => [one.box.element.id, settle(one).hold()]),
+      ),
+      flipped: new Map(flipped),
+    }),
+    takeOver: (held, isSame, steps) => {
+      last = steps;
+      held.flipped.forEach((open, id) => isSame(id) && flipped.set(id, open));
+      for (const one of boxes) {
+        const { id } = one.box.element;
+        const was = held.gases.get(id);
+        const gas = settle(one);
+        if (was && isSame(id)) {
+          gas.takeOver(was, isSame);
+        }
+      }
+    },
     tick: (seconds, steps) => {
       if (steps !== last + 1) {
         reset();

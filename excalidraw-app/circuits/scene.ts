@@ -96,7 +96,25 @@ export type View = {
     hasText: boolean;
   })[];
 };
+export type HeldCircuit = {
+  /** switches that somebody turned: 1 is closed */
+  flipped: ReadonlyMap<string, number>;
+  /** what capacitors, coils and sources know of the steps before */
+  parts: ReadonlyMap<
+    string,
+    Pick<Part, "held" | "into" | "before" | "fluxes"> & {
+      shift: number;
+      phase: number;
+    }
+  >;
+};
 export type CircuitPlay = {
+  hold(): HeldCircuit;
+  takeOver(
+    held: HeldCircuit,
+    isSame: (id: string) => boolean,
+    steps: number,
+  ): void;
   /** `seconds` later; begins anew when the scene did */
   tick(seconds: number, steps: number): void;
   read(id: string): Reading | null;
@@ -771,6 +789,31 @@ export const createCircuit = (
     Math.max(-FASTEST, Math.min(FASTEST, flow * PACE));
 
   return {
+    hold: () => ({
+      flipped: new Map(flipped),
+      parts: new Map(
+        parts.map(({ element, held, into, before, fluxes }, i) => [
+          element.id,
+          {
+            ...{ held, into, before, fluxes: [...fluxes] },
+            ...{ shift: shifts[i], phase: phases[i] },
+          },
+        ]),
+      ),
+    }),
+    takeOver: (was, isSame, steps) => {
+      last = steps;
+      was.flipped.forEach((one, id) => isSame(id) && flipped.set(id, one));
+      parts.forEach((part, i) => {
+        const its = was.parts.get(part.element.id);
+        if (its && isSame(part.element.id)) {
+          const { shift, phase, fluxes, ...rest } = its;
+          Object.assign(part, { ...rest, fluxes: [...fluxes] });
+          [shifts[i], phases[i]] = [shift, phase];
+        }
+      });
+      [known, calm] = ["", 0];
+    },
     tick: (seconds, steps) => {
       if (steps !== last + 1) {
         flipped.clear();

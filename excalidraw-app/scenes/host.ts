@@ -4,7 +4,10 @@
  * as long: the document, the history and other people never hear of a frame.
  * Back at the start, there is only the drawing again.
  */
-import { applyDarkModeFilter } from "@excalidraw/excalidraw";
+import {
+  applyDarkModeFilter,
+  CaptureUpdateAction,
+} from "@excalidraw/excalidraw";
 
 import type {
   ExcalidrawElement,
@@ -35,11 +38,19 @@ import { isInteractTool } from "../simulations/interactTool";
 
 import { isLostFrom, reachOf } from "./bounds";
 import { fieldOf, layOut } from "./controls";
+import { joining } from "./convert";
 import { createFieldPainter, WATER } from "./field";
 import { handOf } from "./hands";
 import { isHtml } from "./kind";
 import { paintShapes } from "./look";
-import { childrenOf, isScene, partsOf, readDefinition } from "./model";
+import {
+  childrenOf,
+  isPart,
+  isScene,
+  partsOf,
+  readDefinition,
+  setParts,
+} from "./model";
 import { HIGH, toolsHigh } from "./place";
 
 import type { Unit } from "../behaviors/play";
@@ -123,6 +134,7 @@ type Running = {
   /** somebody touched it: it is not at the start any more */
   begun: boolean;
   definition: Definition;
+  /** where they were when it began, without the `offset` */
   elements: readonly ExcalidrawElement[];
   version: string;
   /** the ids of what is painted instead of the editor, back to front */
@@ -142,6 +154,10 @@ type Running = {
   waits: boolean;
   /** it is measured while it plays */
   trial: Trial | null;
+  /** notes in its frame that were there before it began */
+  known: ReadonlySet<string>;
+  /** another drawing of it is made ready, to go on with */
+  renewing: boolean;
 };
 
 /** `person` took it into their hands, `changed`: the drawing did. */
@@ -377,19 +393,30 @@ export const openHost = (
     return { theme, scale, pictures, looks };
   };
 
-  const build = async (id: string): Promise<Running | null> => {
+  /** `offset`: its frame was moved by so much since the scene began. */
+  const build = async (
+    id: string,
+    [dx, dy]: XY = [0, 0],
+  ): Promise<Running | null> => {
     const own = frameOf(id);
     if (!own) {
       return null;
     }
-    const elements = partsOf(api.getSceneElements(), id);
+    const drawn = partsOf(api.getSceneElements(), id);
+    // the editor changes its own in place; and it goes on where it began
+    const elements = drawn.map((element) => ({
+      ...structuredClone(element),
+      ...{ x: element.x - dx, y: element.y - dy },
+    }));
+    const [left, top, ...size] = areaOf(own);
+    const area: Area = [left - dx, top - dy, ...size];
     const { createSession } = await import("./session");
     const definition = readDefinition(own)!;
     const session = createSession(elements, {
       trails: definition.trails,
       values: kept.get(id),
-      origin: [own.x, own.y],
-      walls: definition.walls ? areaOf(own) : null,
+      origin: [area[0], area[1]],
+      walls: definition.walls ? area : null,
     });
     const place = new Map(elements.map((element, i) => [element.id, i]));
     const { parts } = session.player();
@@ -419,14 +446,14 @@ export const openHost = (
           .filter((element) => session.controls.has(element.id))
           .map((element) => [element.id, element]),
       ),
-      version: versionOf(elements),
+      version: versionOf(drawn),
       order,
       taken,
       taking: false,
-      offset: [0, 0],
+      offset: [dx, dy],
       trails: new Map(),
       waits: false,
-      area: areaOf(own),
+      area,
       reaches: new Map(
         (session.player().physics?.bodies ?? []).map((body) => [
           body.ids[0],
@@ -441,6 +468,12 @@ export const openHost = (
         ),
       ),
       trial: null,
+      known: new Set(
+        childrenOf(api.getSceneElements(), id)
+          .filter((element) => !isPart(element))
+          .map((element) => element.id),
+      ),
+      renewing: false,
     };
   };
 
@@ -482,6 +515,74 @@ export const openHost = (
       return null;
     } finally {
       opening.delete(id);
+    }
+  };
+
+  /** Somebody is in the middle of drawing or moving something. */
+  const isBusy = () => {
+    const state = api.getAppState();
+    return !!(
+      state.newElement ||
+      state.multiElement ||
+      state.editingTextElement ||
+      state.selectedElementsAreBeingDragged ||
+      state.resizingElement ||
+      state.isResizing ||
+      state.isRotating
+    );
+  };
+  /**
+   * Its drawing was changed: it goes on with the new one from the moment and
+   * the places where it is by then. The old one plays until that is ready.
+   */
+  const renew = async (scene: Running) => {
+    if (scene.renewing) {
+      return;
+    }
+    scene.renewing = true;
+    try {
+      while (running.get(scene.id) === scene && !closed) {
+        const next = await build(scene.id, scene.offset);
+        if (running.get(scene.id) !== scene || closed) {
+          return;
+        }
+        if (!next) {
+          shut(scene.id);
+          tell();
+          return;
+        }
+        if (isBusy() || held?.scene === scene) {
+          // asked for again as soon as the hand is off
+          return;
+        }
+        if (
+          next.version !==
+            versionOf(partsOf(api.getSceneElements(), scene.id)) ||
+          next.offset[0] !== scene.offset[0] ||
+          next.offset[1] !== scene.offset[1]
+        ) {
+          continue;
+        }
+        next.session.takeOver(scene.session.hold());
+        if (list?.scene === scene.id && !next.boxes.has(list.control)) {
+          list = null;
+        }
+        const { playing, asleep, begun, trails, known } = scene;
+        Object.assign(scene, next, {
+          ...{ playing, asleep, begun, trails, known },
+          renewing: true,
+        });
+        keep(scene);
+        hide();
+        wake();
+        tell();
+        return;
+      }
+    } catch (error) {
+      shut(scene.id);
+      onFail(error);
+    } finally {
+      scene.renewing = false;
     }
   };
 
@@ -1273,6 +1374,8 @@ export const openHost = (
         } else {
           scene.session.player().motion?.release();
         }
+        // the drawing may have been changed meanwhile
+        follow();
       }
     },
     onOther: (event) => {
@@ -1372,6 +1475,30 @@ export const openHost = (
   };
   const autoplayed = new Set<string>();
   let wasUsing = false;
+  /** What is drawn into a scene while it plays is taken into it. */
+  const takeIn = () => {
+    if (isBusy()) {
+      return;
+    }
+    for (const scene of running.values()) {
+      if (!scene.begun || scene.trial) {
+        continue;
+      }
+      const all = api.getSceneElementsIncludingDeleted();
+      const wanted = joining(all, scene.id, scene.known);
+      if (wanted.size) {
+        api.updateScene({
+          elements: setParts(
+            all,
+            scene.id,
+            (element) => isPart(element) || wanted.has(element.id),
+          ),
+          // to undo it is to undo the drawing
+          captureUpdate: CaptureUpdateAction.NEVER,
+        });
+      }
+    }
+  };
   const follow = () => {
     let changed = false;
     for (const scene of [...running.values()]) {
@@ -1390,9 +1517,13 @@ export const openHost = (
             scene.session.setTrails(definition.trails);
           }
           if (walls !== definition.walls) {
-            // it begins anew; its controls stay as they are
-            shut(scene.id);
-            continue;
+            if (scene.begun && !scene.trial) {
+              void renew(scene);
+            } else {
+              // it begins anew; its controls stay as they are
+              shut(scene.id);
+              continue;
+            }
           }
         }
       }
@@ -1403,10 +1534,13 @@ export const openHost = (
       const moved = own ? movedBy(scene.elements, elements) : null;
       if (moved) {
         // with its frame: it goes on where it is now
-        scene.offset = [scene.offset[0] + moved[0], scene.offset[1] + moved[1]];
-        scene.elements = elements;
+        scene.offset = moved;
         scene.version = versionOf(elements);
         changed = resized(scene, own!) || changed;
+      } else if (scene.begun && elements.length && !scene.trial) {
+        if (!isBusy() && held?.scene !== scene) {
+          void renew(scene);
+        }
       } else {
         // another start: what was going on is no more
         shut(scene.id);
@@ -1518,6 +1652,7 @@ export const openHost = (
   container.append(canvas);
   const unwatch = [
     api.onChange(() => {
+      takeIn();
       follow();
       wake();
     }),

@@ -140,6 +140,19 @@ export const createChambers = (
   };
   return {
     reset,
+    hold: () => ({
+      gases: new Map([["", settle().hold()]]),
+      flipped: new Map(flipped),
+    }),
+    takeOver: (held, isSame, steps) => {
+      last = steps;
+      held.flipped.forEach((open, id) => isSame(id) && flipped.set(id, open));
+      const was = held.gases.get("");
+      const all = settle();
+      if (was) {
+        all.takeOver(was, isSame);
+      }
+    },
     tick: (seconds, steps) => {
       if (steps !== last + 1) {
         reset();

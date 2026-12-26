@@ -157,7 +157,7 @@ export const BehaviorPanel = ({
 
   if (picking) {
     return (
-      <div className="mms-physics__rules">
+      <div className="mms-physics__rules" data-asks>
         <div>
           <span role="status">
             {picking.what === "target" ? m.pickTarget : m.pickIds}

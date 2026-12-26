@@ -72,13 +72,19 @@
   }
 
   &[data-side="left"] {
-    left: 15rem;
+    left: var(--mms-left, 15rem);
+  }
+
+  &[data-side="bottom"] {
+    width: 22.5rem;
+    max-height: calc(100% - 9.5rem - var(--sat, 0px));
+    overflow-y: auto;
   }
 }
 
 .excalidraw:not(.excalidraw--mobile):has(.compact-shape-actions)
   .mms-behaviors[data-side="left"] {
-  left: 5rem;
+  left: var(--mms-left, 5rem);
 }
 
 .excalidraw:not(.excalidraw--mobile):has(.sidebar--docked)
@@ -89,6 +95,10 @@
 // the periodic table is as wide as it has to be
 .excalidraw:not(.excalidraw--mobile) .mms-behaviors.is-wide {
   width: min(46rem, calc(100% - 7rem));
+
+  &[data-side="left"] {
+    left: 5rem;
+  }
 }
 
 // a phone keeps half of the drawing in sight

@@ -38,12 +38,11 @@ import "../physics/physics.scss";
 
 import { ICONS, matterIcon, physicsIcon } from "./icons";
 import { useBehaviorMessages } from "./messages";
-import { sideOf } from "./beside";
+import { leftOf, sideOf } from "./beside";
 import { hasBehaviors, openBehaviors } from "./stage";
 
 import "./behaviors.scss";
 
-import type { Side } from "./beside";
 import type { BehaviorStage } from "./stage";
 
 const AnimationPanel = later(
@@ -126,6 +125,9 @@ const placeButtons = (container: HTMLElement, slot: HTMLElement) => {
   }
 };
 
+/** It waits for something to be shown or chosen in the drawing. */
+const isAsking = (slot: HTMLElement) => !!slot.querySelector("[data-asks]");
+
 const BehaviorsOf = ({ api }: { api: ExcalidrawImperativeAPI }) => {
   const m = useBehaviorMessages();
   const slot = useHostSlot("mms-behavior-slot", place);
@@ -160,25 +162,49 @@ const BehaviorsOf = ({ api }: { api: ExcalidrawImperativeAPI }) => {
   );
   const stage = useRef<BehaviorStage | null>(null);
   // found once for each selection: it doesn't jump while one sets it up
-  // and it stays on its side as long as it is in nobody's way there
-  const last = useRef<Side>("left");
-  const side = useMemo(
-    () =>
-      panel
-        ? (last.current = sideOf(
-            api,
-            Object.keys(selectedElementIds).filter(
-              (id) => selectedElementIds[id],
-            ),
-            container?.querySelector(".compact-shape-actions") ? 64 : 224,
-            WIDTH,
-            last.current,
-          ))
-        : (last.current = "left"),
-    [api, container, panel, selectedElementIds],
-  );
-  // Escape is for what is being drawn: only Android's button closes it
-  useClosing(!!panel, () => setPanel(null), { escape: false });
+  // it opens beside its button, and elsewhere only when it hides the thing
+  const [side, left] = useMemo(() => {
+    if (!panel) {
+      return ["left", undefined] as const;
+    }
+    const ids = Object.keys(selectedElementIds).filter(
+      (id) => selectedElementIds[id],
+    );
+    const taken = container?.querySelector(".compact-shape-actions") ? 64 : 224;
+    const at = leftOf(api, ids, taken, WIDTH);
+    return at === null
+      ? ([sideOf(api, ids, taken, WIDTH, "left"), undefined] as const)
+      : (["left", at] as const);
+  }, [api, container, panel, selectedElementIds]);
+  useClosing(!!panel, () => setPanel(null), {
+    // it is for what is being drawn first, or for a dialog above
+    isBusy: () => {
+      const state = api.getAppState();
+      return !!(
+        state.newElement ||
+        state.multiElement ||
+        state.editingTextElement ||
+        state.openDialog ||
+        state.openPopup ||
+        document.querySelector(".Modal")
+      );
+    },
+  });
+  const isForNothing =
+    activeTool.type === "selection" &&
+    !Object.values(selectedElementIds).some(Boolean);
+  useEffect(() => {
+    if (!panel || !isForNothing) {
+      return;
+    }
+    // while a finger is down, another shape may still be chosen
+    const timer = setInterval(() => {
+      if (api.getAppState().cursorButton !== "down" && !isAsking(slot)) {
+        setPanel(null);
+      }
+    }, 200);
+    return () => clearInterval(timer);
+  }, [api, panel, isForNothing, slot]);
   useEffect(() => (container ? showHints(container) : undefined), [container]);
   useEffect(() => {
     if (!container || !panel) {
@@ -191,8 +217,9 @@ const BehaviorsOf = ({ api }: { api: ExcalidrawImperativeAPI }) => {
         !slot.contains(at) &&
         !buttons.contains(at) &&
         at.closest?.(
-          ".compact-shape-actions, .main-menu-trigger, .mms-scene-bar, .App-toolbar__extra-tools-trigger",
-        )
+          ".compact-shape-actions, .main-menu-trigger, .mms-scene-bar, .App-toolbar, .App-toolbar__extra-tools-trigger, .mobile-toolbar",
+        ) &&
+        !(isAsking(slot) && at.closest(".App-toolbar, .mobile-toolbar"))
       ) {
         setPanel(null);
       }
@@ -309,6 +336,7 @@ const BehaviorsOf = ({ api }: { api: ExcalidrawImperativeAPI }) => {
               isWide && "is-wide",
             )}
             data-side={side}
+            style={{ "--mms-left": left && `${left}px` } as React.CSSProperties}
             role="dialog"
             aria-label={panel === "matter" ? matter : physics}
           >

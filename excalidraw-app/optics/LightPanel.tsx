@@ -7,9 +7,10 @@ import type { ExcalidrawElement } from "@excalidraw/element/types";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
 import { NumberField } from "../physics/Amount";
+import { Switch } from "../physics/Switch";
 
 import { arcOfLine, bentTo, isLine, turned } from "./edit";
-import { LIGHTS } from "./icons";
+import { anglesIcon, LIGHTS, PARTS, turnIcon } from "./icons";
 import { useLightMessages } from "./messages";
 import { amountOf, LIMITS, ownOptics, readOptics } from "./model";
 import { surfaceOf } from "./surfaces";
@@ -182,7 +183,12 @@ export const LightPanel = ({ api }: { api: ExcalidrawImperativeAPI }) => {
       ([key, value]) => amountOf(now, key as Amount) === value,
     );
   const turn = (
-    <button type="button" onClick={() => change(turned)}>
+    <button
+      type="button"
+      className="mms-command"
+      onClick={() => change(turned)}
+    >
+      {turnIcon}
       {m.turn}
     </button>
   );
@@ -198,9 +204,9 @@ export const LightPanel = ({ api }: { api: ExcalidrawImperativeAPI }) => {
 
   return (
     <div className="mms-physics__rules mms-light">
-      <div role="group" aria-label={m.is}>
+      <div role="group" aria-label={m.is} data-pictures>
         <span>{m.is}</span>
-        {choice(m.nothing, !now, () => be(null))}
+        {choice(m.nothing, !now, () => be(null), PARTS.nothing)}
         {ROLES.filter(
           (is) =>
             is !== "glass" ||
@@ -208,18 +214,17 @@ export const LightPanel = ({ api }: { api: ExcalidrawImperativeAPI }) => {
             // several lines may be the edge of one
             (chosen.length > 1 &&
               chosen.every((one) => "points" in one && one.groupIds.length)),
-        ).map((is) => choice(m[is], now?.is === is, () => be(is)))}
+        ).map((is) => choice(m[is], now?.is === is, () => be(is), PARTS[is]))}
       </div>
       {now && light && (
         <>
-          {row(
-            m.on,
-            <>
-              {choice(m.yes, same({ on: 1 }), () => set({ on: 1 }))}
-              {choice(m.no, same({ on: 0 }), () => set({ on: 0 }))}
-              {turn}
-            </>,
-          )}
+          <Switch
+            label={m.on}
+            icon={PARTS.source}
+            isOn={same({ on: 1 })}
+            onChange={(isOn) => set({ on: isOn ? 1 : 0 })}
+          />
+          {turn}
           {row(
             m.shape,
             (Object.keys(LIGHTS) as Light[]).map((name) =>
@@ -245,13 +250,12 @@ export const LightPanel = ({ api }: { api: ExcalidrawImperativeAPI }) => {
           )}
           {!!wavelength && number("wavelength", now)}
           {number("intensity", now)}
-          {row(
-            m.tells,
-            <>
-              {choice(m.shown, same({ tells: 1 }), () => set({ tells: 1 }))}
-              {choice(m.hidden, same({ tells: 0 }), () => set({ tells: 0 }))}
-            </>,
-          )}
+          <Switch
+            label={m.tells}
+            icon={anglesIcon}
+            isOn={same({ tells: 1 })}
+            onChange={(isOn) => set({ tells: isOn ? 1 : 0 })}
+          />
         </>
       )}
       {now?.is === "mirror" && (
@@ -264,9 +268,9 @@ export const LightPanel = ({ api }: { api: ExcalidrawImperativeAPI }) => {
               <>
                 {choice(m.bothSides, !side, () => set({ side: 0 }))}
                 {choice(m.oneSide, !!side, () => set({ side: 1 }))}
-                {!!side && turn}
               </>,
             )}
+          {!!side && turn}
           {arc &&
             row(
               m.radius,

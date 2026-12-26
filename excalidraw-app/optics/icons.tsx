@@ -1,6 +1,36 @@
 /** The ways in which light leaves a source, as pictures. */
 import { icon } from "../simulations/icons";
 
+/** What a thing is for light, as pictures. */
+export const PARTS = {
+  nothing: icon(
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="m6 6 12 12" />
+    </>,
+  ),
+  source: icon(
+    <>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2.5V5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3 7 7M17 17l1.7 1.7M18.7 5.3 17 7M7 17l-1.7 1.7" />
+    </>,
+  ),
+  mirror: icon(<path d="M9 3v18M9 6l5-3M9 11l5-3M9 16l5-3M9 21l5-3" />),
+  glass: icon(<path d="M4 20 12 4l8 16zM9.5 14.5l2-4" />),
+  lens: icon(<path d="M12 2.5c5 5.5 5 13.5 0 19-5-5.5-5-13.5 0-19z" />),
+  object: icon(<path d="M12 21V4M6.5 9.5 12 4l5.5 5.5M7 21h10" />),
+  screen: icon(<path d="M4 4h16v11H4zM12 15v5M8 20h8" />),
+  wall: icon(
+    <path d="M4 5h16v14H4zM4 9.7h16M4 14.3h16M12 5v4.7M8 9.7v4.6M16 9.7v4.6M12 14.3V19" />,
+  ),
+} as const;
+export const turnIcon = icon(
+  <path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4" />,
+);
+export const anglesIcon = icon(
+  <path d="M20 19H4L16 6M11 19a8 8 0 0 0-2.3-5.2" />,
+);
+
 export const LIGHTS = {
   ray: icon(
     <>

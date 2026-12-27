@@ -128,6 +128,7 @@ jobs:
               test e2e/string.mjs
               test e2e/circuit.mjs
               test e2e/live.mjs
+              test e2e/twoScenes.mjs
               test e2e/fields.mjs
               test e2e/magnets.mjs
               test e2e/coils.mjs

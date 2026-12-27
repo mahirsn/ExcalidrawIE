@@ -274,4 +274,62 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
     `ms: alone ${JSON.stringify(still)}, edited ${JSON.stringify(edited)}`,
   );
   check("and leaves nothing behind", (await parts("İki")).length === 3);
+
+  // ---- fifty times there and gone ----
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Performance.enable");
+  const kept = async () => {
+    await page.waitForTimeout(500);
+    await cdp.send("HeapProfiler.collectGarbage");
+    const { metrics } = await cdp.send("Performance.getMetrics");
+    const of = (name) => metrics.find((one) => one.name === name).value;
+    return { listeners: of("JSEventListeners"), nodes: of("Nodes") };
+  };
+  const times = async (count) => {
+    for (let i = 0; i < count; i++) {
+      await page.keyboard.press("Control+z");
+      await page.waitForTimeout(120);
+      await page.keyboard.press("Control+Shift+z");
+      await page.waitForTimeout(120);
+    }
+    return kept();
+  };
+  const left = async () => {
+    const [first, last] = [await times(3), await times(50)];
+    return {
+      listeners: (last.listeners - first.listeners) / 50,
+      nodes: (last.nodes - first.nodes) / 50,
+    };
+  };
+  const inScene = await left();
+  check(
+    "nor things in the scenes, which both play on",
+    (await parts("İki")).length === 3 &&
+      (await parts("Bir")).length === others &&
+      (await page.getByRole("button", { name: "Duraklat" }).count()) === 2,
+  );
+
+  // the editor itself keeps some of its panels, each time that it shows them
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Control+a");
+  await page.keyboard.press("Delete");
+  await page.waitForTimeout(500);
+  await page.keyboard.press("l");
+  await page.mouse.move(500, 300);
+  await page.mouse.down();
+  await page.mouse.move(700, 400, { steps: 6 });
+  await page.mouse.up();
+  await page.waitForTimeout(400);
+  await page.keyboard.press("Escape");
+  await page.mouse.click(600, 350);
+  await page.waitForTimeout(300);
+  await page.keyboard.press("Delete");
+  await page.waitForTimeout(300);
+  const plain = await left();
+  check(
+    "fifty changes leave no more in memory than those of a plain line",
+    inScene.listeners <= plain.listeners + 1 &&
+      inScene.nodes <= plain.nodes * 1.2 + 5,
+    JSON.stringify({ inScene, plain }),
+  );
 });

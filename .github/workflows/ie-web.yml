@@ -127,6 +127,8 @@ jobs:
               test e2e/waves.mjs
               test e2e/string.mjs
               test e2e/circuit.mjs
+              test e2e/circuitPaper.mjs
+              test e2e/makeScene.mjs
               test e2e/live.mjs
               test e2e/twoScenes.mjs
               test e2e/fields.mjs

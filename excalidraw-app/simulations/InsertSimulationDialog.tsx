@@ -4,6 +4,7 @@ import { RadioGroup } from "@excalidraw/excalidraw/components/RadioGroup";
 import { TextField } from "@excalidraw/excalidraw/components/TextField";
 import { useRef, useState } from "react";
 
+import { useFocusBack } from "../overlay";
 import { SCENE_SAMPLES } from "../scenes/samples";
 
 import { useSimMessages } from "./messages";
@@ -31,6 +32,7 @@ export const InsertSimulationDialog = ({
   onInsertScene: (sample: Sample) => void;
 }) => {
   const m = useSimMessages();
+  useFocusBack();
   const [tab, setTab] = useState<Tab>("samples");
   const [text, setText] = useState("");
   const [title, setTitle] = useState("");

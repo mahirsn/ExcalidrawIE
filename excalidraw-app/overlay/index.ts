@@ -3,6 +3,7 @@
  * the screen and above the keyboard, and go with a tap beside them, Escape
  * and Android's back button, the last one that was opened first.
  */
+import { useExcalidrawContainer } from "@excalidraw/excalidraw/components/App.context";
 import { useEffect, useLayoutEffect, useRef } from "react";
 
 import { hearPointersFirst } from "../firstPointer";
@@ -54,6 +55,26 @@ window.mmsBack = () => {
     }),
   );
   return true;
+};
+
+/**
+ * For a dialog that goes when its work is done: the editor has the keyboard
+ * again. Without that it ignores what is pasted until the canvas is tapped.
+ */
+export const useFocusBack = () => {
+  const { container } = useExcalidrawContainer();
+  useEffect(
+    () => () => {
+      // what opens in its place may ask for it first
+      setTimeout(() => {
+        const { activeElement, body } = document;
+        if (!activeElement || activeElement === body) {
+          container?.focus({ preventScroll: true });
+        }
+      });
+    },
+    [container],
+  );
 };
 
 /** Escape and the back button close it, while it is there. */

@@ -8,6 +8,7 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
 import { useAtomValue } from "../app-jotai";
 import { canShare } from "../native";
+import { useFocusBack } from "../overlay";
 
 import { arrangePages } from "./arrange";
 import { columnsOf, PAGE_WIDTH } from "./layout";
@@ -39,6 +40,7 @@ export const PagesDialog = ({
   onClose: () => void;
 }) => {
   const m = usePageMessages();
+  useFocusBack();
   const fileRef = useRef<HTMLInputElement>(null);
   const [progress, setProgress] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);

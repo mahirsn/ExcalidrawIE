@@ -14,6 +14,7 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { atom, useAtom, useAtomValue } from "../app-jotai";
 import { activeRoomLinkAtom, collabAPIAtom } from "../collab/Collab";
 import { getCollaborationLinkData } from "../data";
+import { useFocusBack } from "../overlay";
 
 import { useAgentMessages } from "./messages";
 import { addressOf, makeAgent, openTo, ownAgentAtom } from "./own";
@@ -29,6 +30,7 @@ export const agentsDialogOpenAtom = atom(false);
 
 const AgentsDialog = ({ onClose }: { onClose: () => void }) => {
   const m = useAgentMessages();
+  useFocusBack();
   const collabAPI = useAtomValue(collabAPIAtom);
   const roomLink = useAtomValue(activeRoomLinkAtom);
   const [agent, setAgent] = useAtom(ownAgentAtom);

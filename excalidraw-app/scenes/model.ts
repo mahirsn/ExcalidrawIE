@@ -185,15 +185,24 @@ export const detach = (elements: readonly ExcalidrawElement[], frame: string) =>
     element.id === frame ? withData(element, { scene: undefined }) : element,
   );
 
+/** Where ids are written: a kind or a label may read the same as one. */
+const NAMING = ["frame", "of", "with", "target", "ids", "to", "along"];
 /** The same data with the ids it names put in the place of others. */
-const renamed = (value: unknown, names: ReadonlyMap<string, string>): unknown =>
+const renamed = (
+  value: unknown,
+  names: ReadonlyMap<string, string>,
+  isId = false,
+): unknown =>
   typeof value === "string"
-    ? names.get(value) ?? value
+    ? (isId && names.get(value)) || value
     : Array.isArray(value)
-    ? value.map((one) => renamed(one, names))
+    ? value.map((one) => renamed(one, names, isId))
     : isRecord(value)
     ? Object.fromEntries(
-        Object.entries(value).map(([key, one]) => [key, renamed(one, names)]),
+        Object.entries(value).map(([key, one]) => [
+          key,
+          renamed(one, names, NAMING.includes(key)),
+        ]),
       )
     : value;
 

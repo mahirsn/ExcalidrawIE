@@ -8,7 +8,7 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 
 import { hearPointersFirst } from "../firstPointer";
 
-import { placeBeside, placeMenu } from "./place";
+import { aboveButtons, placeBeside, placeMenu } from "./place";
 
 import type { Edges } from "./place";
 
@@ -147,6 +147,8 @@ export const useOutside = (
   }, [isOpen, inside]);
 };
 
+/** the editor's buttons at the bottom, which lie above our menus */
+const CORNERS = ".help-icon, .undo-redo-buttons";
 /** px to the edge of the screen */
 const EDGE = 8;
 /** what the tools of a phone take at the bottom */
@@ -193,9 +195,12 @@ export const usePlacing = (
       const button = anchor.getBoundingClientRect();
       const free = freeIn(editor);
       const other = thing.current?.();
+      const corners = [...editor.querySelectorAll(CORNERS)]
+        .map((one) => one.getBoundingClientRect())
+        .filter(({ width }) => width);
       const { x, y, maxHeight } =
         (other && placeBeside(own, button, free, other)) ||
-        placeMenu(own, button, free);
+        placeMenu(own, button, aboveButtons(own, button, free, corners));
       menu.style.translate = `${x}px ${y}px`;
       menu.style.maxHeight = `${maxHeight}px`;
       menu.style.overflowY = "auto";

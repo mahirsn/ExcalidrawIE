@@ -128,6 +128,11 @@
     max-width: calc(100vw - 1rem);
     padding: 0.25rem;
 
+    // where there is no room for all of it, it is scrolled, not squeezed
+    > * {
+      flex-shrink: 0;
+    }
+
     button {
       height: 2.75rem;
     }

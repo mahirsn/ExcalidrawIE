@@ -1,4 +1,4 @@
-import { placeBeside, placeMenu } from "./place";
+import { aboveButtons, placeBeside, placeMenu } from "./place";
 
 const box = (left: number, top: number, width: number, height: number) => ({
   left,
@@ -48,6 +48,21 @@ describe("a menu", () => {
     const menu = box(500, -244, 200, 300);
     const { y } = placeMenu(menu, button, SCREEN);
     expect(menu.top + y).toBe(104);
+  });
+});
+
+describe("a menu above the buttons in the corners", () => {
+  const button = box(480, 395, 40, 40);
+  const menu = box(312, 440, 280, 560);
+  const free = box(8, 8, 584, 944);
+  const help = box(548, 908, 36, 36);
+  it("ends above those that it would lie on, and only those", () => {
+    const to = (one: ReturnType<typeof box>) =>
+      aboveButtons(menu, button, free, [one]).bottom;
+    expect(to(help)).toBe(900);
+    expect(to(box(16, 908, 100, 36))).toBe(952);
+    // it opens downwards from a button that is lower than they are
+    expect(aboveButtons(menu, help, free, [help]).bottom).toBe(952);
   });
 });
 

@@ -9,6 +9,25 @@ export type Edges = {
 
 const GAP = 4;
 
+/** What is free above the buttons in the corners below a menu. */
+export const aboveButtons = (
+  menu: Edges,
+  anchor: Edges,
+  free: Edges,
+  buttons: readonly Edges[],
+): Edges => ({
+  ...free,
+  bottom: Math.min(
+    free.bottom,
+    ...buttons
+      .filter(
+        ({ left, top, right }) =>
+          left < menu.right && right > menu.left && top > anchor.bottom,
+      )
+      .map(({ top }) => top - 2 * GAP),
+  ),
+});
+
 /**
  * How far a menu is moved so that it doesn't lie on something, as a scene it
  * sets: to its right, below it, or to its left. Null where it fits nowhere.

@@ -76,4 +76,17 @@ await run(SCREEN, async ({ page, check, open, shot, scene }) => {
     JSON.stringify(settings),
   );
   await shot("narrow-dark-settings");
+  const last = page
+    .locator(".mms-scene-bar__more")
+    .getByRole("button", { name: "Normal çizime dönüştür" });
+  await last.scrollIntoViewIfNeeded();
+  const [row, help] = [
+    await last.boundingBox(),
+    await page.locator(".help-icon").last().boundingBox(),
+  ];
+  check(
+    "all of them can be reached, none is squeezed or under a button",
+    row.height >= 43 && settings.y + settings.height <= help.y,
+    JSON.stringify({ row, help }),
+  );
 });

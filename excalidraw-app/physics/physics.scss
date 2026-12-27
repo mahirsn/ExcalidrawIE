@@ -194,6 +194,7 @@
 }
 
 .excalidraw .mms-light-stage,
+.excalidraw .mms-circuit-stage,
 .excalidraw .mms-physics-stage,
 .excalidraw .mms-scene-stage {
   position: absolute;
@@ -298,7 +299,7 @@
       padding: 0.25rem;
       line-height: 1.2;
       overflow-wrap: anywhere;
-      background: var(--color-surface-low);
+      background: var(--mms-cell);
 
       &[aria-pressed="true"] {
         background: var(--color-surface-primary-container);
@@ -329,12 +330,26 @@
   }
 }
 
+// what makes a simulation of it all, told apart from what is only chosen
+.excalidraw .mms-behaviors button[data-make] {
+  min-height: 2.75rem;
+  margin-inline-start: auto;
+  padding: 0 1rem;
+  font-weight: 600;
+  color: var(--color-surface-lowest);
+  background: var(--color-primary);
+
+  &:hover {
+    background: var(--color-primary-darker);
+  }
+}
+
 // a sentence about how a part is connected, not only by its color
 .excalidraw .mms-circuit__state {
   margin: 0;
   padding: 0.5rem 0.75rem;
   line-height: 1.3;
-  background: var(--color-surface-low);
+  background: var(--mms-cell);
   border-inline-start: 4px solid #e8590c;
   border-radius: var(--border-radius-md);
 

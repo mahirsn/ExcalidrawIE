@@ -40,6 +40,7 @@ import { updateDialogOpenAtom, Updates, useUpdateMessages } from "./update";
 import { Voice, VoiceMenuItem } from "./voice";
 import { WritingPad, WritingPadMenuItem } from "./writingPad";
 
+const Circuits = later(async () => (await import("./circuits")).Circuits);
 const Optics = later(async () => (await import("./optics")).Optics);
 const Physics = later(async () => (await import("./physics")).Physics);
 const Scenes = later(async () => (await import("./scenes")).Scenes);
@@ -78,6 +79,7 @@ export const Modules = ({
     <Eraser excalidrawAPI={excalidrawAPI} />
     <Shapes excalidrawAPI={excalidrawAPI} />
     <Optics excalidrawAPI={excalidrawAPI} />
+    <Circuits excalidrawAPI={excalidrawAPI} />
     <Physics excalidrawAPI={excalidrawAPI} />
     <Scenes excalidrawAPI={excalidrawAPI} />
     <Behaviors excalidrawAPI={excalidrawAPI} />

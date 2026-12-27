@@ -47,7 +47,63 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
     [740, 205],
     [722, 205],
   ];
-  await line([272, 205], [598, 205]);
+  /** the marks at an end while nothing is played: a red ring, a dark dot */
+  const marks = async (x, y) => {
+    await page.waitForTimeout(250);
+    return page.evaluate(
+      ([x, y]) => {
+        const canvas = document.querySelector(".mms-circuit-stage");
+        const unit = devicePixelRatio;
+        const { data } = canvas
+          ? canvas
+              .getContext("2d")
+              .getImageData(
+                (x - 12) * unit,
+                (y - 12) * unit,
+                24 * unit,
+                24 * unit,
+              )
+          : { data: [] };
+        const count = { red: 0, dark: 0 };
+        for (let i = 0; i < data.length; i += 4) {
+          const [r, g, b, a] = data.slice(i, i + 4);
+          count.red += a > 150 && r > 180 && g < 90 && b < 90 ? 1 : 0;
+          count.dark += a > 150 && r < 60 && g < 60 && b < 60 ? 1 : 0;
+        }
+        return count;
+      },
+      [x, y],
+    );
+  };
+  // a wire that is on its way: the lamp's end is loose until it is there
+  await closePanel(page);
+  await page.keyboard.press("l");
+  await page.mouse.move(272, 205);
+  await page.mouse.down();
+  await page.mouse.move(500, 205, { steps: 6 });
+  const [begun, far] = [await marks(270, 205), await marks(600, 205)];
+  await shot("circuit-ends");
+  check(
+    "while a wire is drawn, its end is marked and the other one is loose",
+    begun.dark > 20 && !begun.red && far.red > 60,
+    JSON.stringify({ begun, far }),
+  );
+  await page.mouse.move(598, 205, { steps: 6 });
+  const near = await marks(600, 205);
+  check(
+    "and is marked as touched as soon as it would hold",
+    near.dark > 20 && !near.red,
+    JSON.stringify(near),
+  );
+  await page.mouse.up();
+  await page.waitForTimeout(250);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(300);
+  check(
+    "a drawing nobody works on has no marks",
+    (await page.locator(".mms-circuit-stage").count()) === 0,
+  );
   for (const [i, to] of around.slice(1).entries()) {
     await line(around[i], to);
   }

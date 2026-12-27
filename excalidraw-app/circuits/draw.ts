@@ -35,6 +35,20 @@ const dotsOn = (points: readonly XY[], shift: number): Shape[] => {
   return dots;
 };
 
+/** Where a wire has to go, and which of the two ends has none. */
+export const drawEnds = (parts: View["parts"], size = 1): Shape[] =>
+  parts.flatMap(({ ends, touched }) =>
+    ends.map(
+      ([x, y], end): Shape =>
+        touched[end]
+          ? { kind: "circle", x, y, r: 3 * size, fill: INK, thick: 0 }
+          : {
+              ...{ kind: "circle", x, y, r: 6 * size, thick: 2 * size },
+              ...{ stroke: WRONG, fill: PAPER },
+            },
+    ),
+  );
+
 export const drawCircuit = ({ ways, parts }: View): Shape[] => {
   const shapes: Shape[] = [];
   const line = (points: readonly XY[], stroke = INK) =>
@@ -67,19 +81,7 @@ export const drawCircuit = ({ ways, parts }: View): Shape[] => {
       shapes.push(...dotsOn(points, shift));
     }
   }
-  // its two ends: where a wire has to go, and which of them has none
-  for (const { ends, touched } of parts) {
-    ends.forEach(([x, y], end) =>
-      shapes.push(
-        touched[end]
-          ? { kind: "circle", x, y, r: 3, fill: INK, thick: 0 }
-          : {
-              ...{ kind: "circle", x, y, r: 6, thick: 2 },
-              ...{ stroke: WRONG, fill: PAPER },
-            },
-      ),
-    );
-  }
+  shapes.push(...drawEnds(parts));
   for (const part of parts) {
     const { ends, middle, size, is, hasText } = part;
     const [a, b] = ends;

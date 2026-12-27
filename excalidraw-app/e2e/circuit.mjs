@@ -29,6 +29,12 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
   };
   await choose("Pil");
   await choose("12 V");
+  const state = panel.locator(".mms-circuit__state");
+  check(
+    "a battery alone says that nothing is connected",
+    (await state.textContent()) === "İki ucu da boşta",
+    await state.textContent(),
+  );
   await shot("circuit-panel");
   await drag("r", [600, 180], [720, 230]);
   await choose("Lamba");
@@ -55,6 +61,12 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
   await page.keyboard.press("v");
   await page.mouse.click(152, 200);
   await page.waitForTimeout(300);
+  await openPhysics(page, "Devre");
+  check(
+    "connected, it says what flows",
+    /^Çalışıyor · [\d.,]+ m?A$/.test(await state.textContent()),
+    await state.textContent(),
+  );
   await choose("Sahne yap");
   const bar = page.locator("[data-scene]");
   await bar.waitFor();

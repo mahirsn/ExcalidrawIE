@@ -5,8 +5,11 @@ import { useState } from "react";
 
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
+import { written } from "../scenes/controls";
+
 import { useCircuitMessages } from "./messages";
 import { amountOf, PARTS, readCircuit } from "./model";
+import { createCircuit } from "./scene";
 
 import type { Amount, Circuit } from "./model";
 
@@ -80,6 +83,18 @@ export const CircuitPanel = ({
     </button>
   );
   const key = now && SET[now.is];
+  // as it was drawn: why a lamp stays dark is asked before it is played
+  const { id, frameId } = chosen[0];
+  const told = now
+    ? createCircuit(
+        api.getSceneElements().filter((one) => one.frameId === frameId),
+        () => undefined,
+      )
+        ?.tell()
+        .parts.find((part) => part.id === id)
+    : undefined;
+  const flows =
+    !!told && told.state === "works" && Math.abs(told.amperes) > 1e-4;
   return (
     <div className="mms-physics__rules mms-circuit">
       <div role="group" aria-label={m.is}>
@@ -102,6 +117,20 @@ export const CircuitPanel = ({
             ),
           )}
         </div>
+      )}
+      {told && (
+        <p className="mms-circuit__state" role="status" data-state={told.state}>
+          {told.state !== "loose"
+            ? m.states[told.state]
+            : !told.touched.some(Boolean)
+            ? m.bothLoose
+            : told.is !== "battery"
+            ? m.states.loose
+            : told.touched[0]
+            ? m.plus
+            : m.minus}
+          {flows && ` · ${written(Math.abs(told.amperes), 2, "A")}`}
+        </p>
       )}
       {now && (
         <div>

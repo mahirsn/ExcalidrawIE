@@ -57,6 +57,52 @@ describe("a drawn circuit", () => {
     expect(circuit.isClosed("switch")).toBe(true);
   });
 
+  it("says why a lamp is dark", () => {
+    const stateOf = (things: ExcalidrawElement[], id = "lamp") => {
+      const { state, touched } = createCircuit(things, () => undefined)!
+        .tell()
+        .parts.find((part) => part.id === id)!;
+      return [state, ...touched];
+    };
+    const without = (id: string) => LOOP.filter((one) => one.id !== id);
+    expect(stateOf(LOOP)).toEqual(["works", true, true]);
+    // a wire is missing: the lamp's end, or another one
+    expect(stateOf(without("c"))[0]).toBe("loose");
+    expect(stateOf(without("c")).slice(1).filter(Boolean)).toHaveLength(1);
+    expect(stateOf(without("a"))).toEqual(["open", true, true]);
+    expect(stateOf(without("battery"))).toEqual(["unsourced", true, true]);
+    const open = LOOP.map((one) =>
+      one.id === "switch"
+        ? box("switch", [0, 130, 40, 80], { is: "switch", closed: 0 })
+        : one,
+    );
+    expect(stateOf(open)).toEqual(["open", true, true]);
+    expect(
+      stateOf(
+        [
+          LOOP[0],
+          wire(
+            "short",
+            [98, 300],
+            [60, 300],
+            [60, 380],
+            [220, 380],
+            [220, 300],
+            [182, 300],
+          ),
+        ],
+        "battery",
+      ),
+    ).toEqual(["shorted", true, true]);
+    // a ring at the end that nothing touches
+    const rings = (things: ExcalidrawElement[]) =>
+      drawCircuit(createCircuit(things, () => undefined)!.view()).filter(
+        (shape) => shape.kind === "circle" && shape.r === 6,
+      ).length;
+    expect(rings(LOOP)).toBe(0);
+    expect(rings(without("c"))).toBe(2);
+  });
+
   it("branches where a wire ends on another, not where two only cross", () => {
     const branch = [
       box("second", [110, 80, 60, 60], { is: "lamp", ohms: 12 }),

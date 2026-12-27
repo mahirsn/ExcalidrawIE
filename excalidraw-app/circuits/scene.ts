@@ -60,7 +60,21 @@ export type Reading = {
 };
 /** What magnets there are, and T in the page at a place in m. */
 export type Outside = { poles: readonly Pole[]; zoneAt(at: XY): XY };
+/** Why something flows through a part, or doesn't. */
+export type PartState =
+  | "works"
+  | "shorted"
+  /** nothing touches one of its ends, or both */
+  | "loose"
+  /** both are touched, but no way leads round */
+  | "open"
+  /** nothing that it hangs together with is a battery */
+  | "unsourced"
+  | "unsolved";
 export type ToldPart = Reading & {
+  state: PartState;
+  /** whether something touches its first and its second end */
+  touched: [boolean, boolean];
   id: string;
   is: PartKind;
   shorted?: true;
@@ -93,6 +107,7 @@ export type View = {
     wide: number;
     closed: boolean;
     shorted: boolean;
+    touched: readonly [boolean, boolean];
     hasText: boolean;
   })[];
 };
@@ -785,6 +800,46 @@ export const createCircuit = (
     parts.findIndex(({ element }) => element.id === id);
   const isShorted = (i: number) =>
     parts[i].circuit.is === "battery" && Math.abs(flowOf(branches[i])) > SHORT;
+  /** Whether another part, a wire or metal is at its ends. */
+  const touchedOf = (i: number) =>
+    ([0, 1] as const).map((end) => {
+      const place = end ? branches[i].to : branches[i].from;
+      return (
+        parts[i].wires[end] > 0 ||
+        branches.some(
+          ({ from, to }, k) => k !== i && (from === place || to === place),
+        )
+      );
+    }) as [boolean, boolean];
+  const stateOf = (i: number): PartState => {
+    const { amperes, voltage } = readingOf(i);
+    const { is } = parts[i].circuit;
+    const { from, to } = branches[i];
+    if (!volts.every(Number.isFinite)) {
+      return "unsolved";
+    }
+    if (!touchedOf(i).every(Boolean)) {
+      return "loose";
+    }
+    if (isShorted(i)) {
+      return "shorted";
+    }
+    const here = [islands[from], islands[to]];
+    const isDriven = parts.some(
+      ({ circuit }, k) =>
+        circuit.is === "battery" && here.includes(islands[branches[k].from]),
+    );
+    if (Math.abs(amperes) > 1e-4) {
+      return "works";
+    }
+    if (!isDriven && is !== "capacitor" && is !== "coil") {
+      return "unsourced";
+    }
+    // these let nothing through, or not for long, and are right so
+    return is === "capacitor" || (is === "voltmeter" && !isNaN(voltage))
+      ? "works"
+      : "open";
+  };
   const paceOf = (flow: number) =>
     Math.max(-FASTEST, Math.min(FASTEST, flow * PACE));
 
@@ -912,6 +967,7 @@ export const createCircuit = (
           wide: part.coil ? part.coil.radius * 2 * METRE : 0,
           closed: amountOf(nowOf(part), "closed") >= 0.5,
           shorted: isShorted(i),
+          touched: touchedOf(i),
           hasText: !!part.element.boundElements?.some(
             ({ type }) => type === "text",
           ),
@@ -933,6 +989,7 @@ export const createCircuit = (
         parts: parts.map(({ element, circuit, wires }, i) => ({
           ...{ id: element.id, is: circuit.is, wires },
           ...readingOf(i),
+          ...{ state: stateOf(i), touched: touchedOf(i) },
           ...(isShorted(i) && { shorted: true as const }),
         })),
         loose: loose.map(({ line, end }) => {

@@ -67,6 +67,19 @@ export const drawCircuit = ({ ways, parts }: View): Shape[] => {
       shapes.push(...dotsOn(points, shift));
     }
   }
+  // its two ends: where a wire has to go, and which of them has none
+  for (const { ends, touched } of parts) {
+    ends.forEach(([x, y], end) =>
+      shapes.push(
+        touched[end]
+          ? { kind: "circle", x, y, r: 3, fill: INK, thick: 0 }
+          : {
+              ...{ kind: "circle", x, y, r: 6, thick: 2 },
+              ...{ stroke: WRONG, fill: PAPER },
+            },
+      ),
+    );
+  }
   for (const part of parts) {
     const { ends, middle, size, is, hasText } = part;
     const [a, b] = ends;

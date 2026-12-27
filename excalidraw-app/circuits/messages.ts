@@ -21,6 +21,17 @@ const en = {
   isOpen: "Open",
   wires: "Lines that end at them are wires",
   make: "Make a scene",
+  states: {
+    works: "It works",
+    shorted: "Short circuit: nothing resists between its ends",
+    open: "Both ends are connected, but the circuit isn't closed",
+    unsourced: "No battery is connected to it",
+    unsolved: "This circuit can't be calculated",
+    loose: "One end isn't connected",
+  },
+  minus: "The − end isn't connected",
+  plus: "The + end isn't connected",
+  bothLoose: "Neither end is connected",
 };
 export type CircuitMessages = typeof en;
 const tr: CircuitMessages = {
@@ -44,6 +55,17 @@ const tr: CircuitMessages = {
   isOpen: "Açık",
   wires: "Bunlarda biten çizgiler kablodur",
   make: "Sahne yap",
+  states: {
+    works: "Çalışıyor",
+    shorted: "Kısa devre: iki ucu arasında direnç yok",
+    open: "İki ucu da bağlı ama devre kapanmıyor",
+    unsourced: "Bağlı olduğu yerde pil yok",
+    unsolved: "Bu devre hesaplanamıyor",
+    loose: "Bir ucu boşta",
+  },
+  minus: "− ucu boşta",
+  plus: "+ ucu boşta",
+  bothLoose: "İki ucu da boşta",
 };
 
 export const useCircuitMessages = () =>

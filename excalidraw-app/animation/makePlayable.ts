@@ -21,6 +21,43 @@ import { namesIn, readAnimation } from "./model";
 /** units: as near as matter has to be to conduct, and a little more */
 const TOUCHES = 10;
 
+/** units below a thing, in which it still finds what it falls on */
+const FALLS = 800;
+const PLAIN = ["rectangle", "ellipse", "diamond", "line", "arrow"];
+
+/** What is chosen, what touches it, and what is below for it to fall on. */
+export const withGround = (
+  chosen: readonly ExcalidrawElement[],
+  beside: readonly ExcalidrawElement[],
+) => {
+  const all = [...chosen];
+  // the list grows while it is gone through
+  for (const one of all) {
+    const [x1, y1, x2, y2] = getCommonBounds([one]);
+    for (const other of beside) {
+      if (all.includes(other) || !PLAIN.includes(other.type)) {
+        continue;
+      }
+      const [a1, b1, a2, b2] = getCommonBounds([other]);
+      const isBelow =
+        chosen.includes(one) &&
+        a1 <= x2 &&
+        a2 >= x1 &&
+        b1 >= y1 &&
+        b1 <= y2 + FALLS;
+      const isTouched =
+        a1 <= x2 + TOUCHES &&
+        a2 >= x1 - TOUCHES &&
+        b1 <= y2 + TOUCHES &&
+        b2 >= y1 - TOUCHES;
+      if (isBelow || isTouched) {
+        all.push(other);
+      }
+    }
+  }
+  return all;
+};
+
 export const makePlayable = (
   api: ExcalidrawImperativeAPI,
   id: string,
@@ -139,12 +176,24 @@ export const makePlayable = (
     element.id,
     ...readAnimation(element).flatMap(namesIn),
   ]);
-  const ids = [
+  const found = [
     ...wanted,
     ...[...inWater, ...onString, ...inCircuit, ...warm].map(
       (element) => element.id,
     ),
-  ].flatMap((one) =>
+  ];
+  const { selectedElementIds } = api.getAppState();
+  // nobody said anything special of it: it is a body like others
+  const plain =
+    own && !found.includes(own.id)
+      ? withGround(
+          beside.filter(
+            (element) => element === own || selectedElementIds[element.id],
+          ),
+          beside,
+        ).map((element) => element.id)
+      : [];
+  const ids = [...found, ...plain].flatMap((one) =>
     (members.get(keys.get(one) ?? "") ?? []).map((element) => element.id),
   );
   const made = convertToScene(

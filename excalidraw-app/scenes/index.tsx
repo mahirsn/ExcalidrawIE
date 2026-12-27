@@ -59,6 +59,7 @@ import { useSceneMessages } from "./messages";
 import { HIGH, toolsHigh } from "./place";
 import { adoptCopies, partsOf, SPEEDS } from "./model";
 import {
+  beginIcon,
   defaultsIcon,
   detachIcon,
   editIcon,
@@ -402,6 +403,19 @@ const SceneBar = ({
             {editIcon}
             {m.edit}
           </button>
+          {info.status !== "ready" && !info.length && (
+            <button
+              type="button"
+              title={m.beginHereHint}
+              onClick={() => {
+                setOpen(false);
+                host.beginHere(id);
+              }}
+            >
+              {beginIcon}
+              {m.beginHere}
+            </button>
+          )}
           <hr />
           <button
             type="button"

@@ -39,7 +39,15 @@ import { thingsOf as thingsOfLight, trace } from "../optics/trace";
 import { overrideRender } from "../renderOverrides";
 import { isInteractTool } from "../simulations/interactTool";
 
-import { attached, cornersOf, isAway, isOver, placed } from "./attach";
+import {
+  attached,
+  cornersOf,
+  drawnAlong,
+  drawnAt,
+  isAway,
+  isOver,
+  placed,
+} from "./attach";
 import { isLostFrom, reachOf } from "./bounds";
 import { fieldOf, layOut } from "./controls";
 import { joining } from "./convert";
@@ -205,6 +213,8 @@ export type Host = {
   /** by so many steps of its clock; it is paused then */
   step(id: string, count?: number): Promise<boolean>;
   reset(id: string): void;
+  /** Where its things are by now is where it begins from now on. */
+  beginHere(id: string): void;
   /** Goes to a moment of it and waits there, or plays on from it. */
   seek(id: string, time: number, plays?: boolean): Promise<void>;
   /** seconds since its start */
@@ -1067,6 +1077,21 @@ export const openHost = (
         }),
         dark,
       );
+      if (session.isOrphan(id)) {
+        // its panel says what is gone, and ties it to something else
+        const [x, y] = [box.x + box.width, box.y];
+        paintShapes(
+          painter,
+          [
+            { kind: "circle", x, y, r: 10, fill: "#e03131", thick: 0 },
+            {
+              ...{ kind: "text", x, y, text: "!", size: 16 },
+              ...{ align: "center", stroke: "#ffffff" },
+            },
+          ],
+          false,
+        );
+      }
     }
   };
 
@@ -1858,6 +1883,16 @@ export const openHost = (
       takeIn();
       follow();
       wake();
+      const { frameToHighlight, activeTool, cursorButton } = api.getAppState();
+      if (
+        frameToHighlight &&
+        activeTool.type === "selection" &&
+        cursorButton === "up" &&
+        !isBusy()
+      ) {
+        // the editor forgets it with the next move, which a finger never makes
+        api.updateScene({ appState: { frameToHighlight: null } });
+      }
     }),
     api.onScrollChange(wake),
   ];
@@ -1896,6 +1931,48 @@ export const openHost = (
       } else {
         shut(id);
       }
+      autoplayed.add(id);
+      follow();
+      tell();
+    },
+    beginHere: (id) => {
+      const scene = running.get(id);
+      if (!scene?.begun) {
+        return;
+      }
+      const { offset, session } = scene;
+      const { parts, motion, places } = session.player();
+      const matrices = places();
+      const now = new Map(
+        parts.flatMap(({ ids }, i) => ids.map((one) => [one, matrices[i]])),
+      );
+      const ropes = new Map(
+        (motion?.parts ?? []).flatMap(({ ids, path }) =>
+          path ? ids.map((one) => [one, path()] as const) : [],
+        ),
+      );
+      const own = new Set(scene.elements.map((element) => element.id));
+      api.updateScene({
+        elements: api.getSceneElementsIncludingDeleted().map((element) => {
+          if (!own.has(element.id) || element.isDeleted) {
+            return element;
+          }
+          const path = ropes.get(element.id);
+          const matrix = now.get(element.id);
+          return path && "points" in element
+            ? drawnAlong(element, path, offset)
+            : matrix &&
+              isAway(matrix, {
+                ...element,
+                x: element.x - offset[0],
+                y: element.y - offset[1],
+              })
+            ? drawnAt(element, matrix, offset)
+            : element;
+        }),
+        captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+      });
+      shut(id);
       autoplayed.add(id);
       follow();
       tell();

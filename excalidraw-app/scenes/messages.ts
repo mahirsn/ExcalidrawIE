@@ -29,6 +29,9 @@ const en = {
   stageBefore: "The part before",
   stageNext: "The next part",
   edit: "Edit the simulation",
+  beginHere: "Start from this moment",
+  beginHereHint:
+    "While it plays, its places are only for now. This keeps them as the start.",
   save: "Save the changes",
   cancel: "Cancel",
   detach: "Turn into a drawing",
@@ -126,6 +129,9 @@ const tr: SceneMessages = {
   stageBefore: "Önceki bölüm",
   stageNext: "Sonraki bölüm",
   edit: "Simülasyonu düzenle",
+  beginHere: "Bu anı başlangıç yap",
+  beginHereHint:
+    "Oynarken cisimlerin yeri geçicidir. Bu, şimdiki yerleri başlangıç olarak kaydeder.",
   save: "Düzenlemeyi kaydet",
   cancel: "Vazgeç",
   detach: "Normal çizime dönüştür",

@@ -135,6 +135,7 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
   await page.mouse.down();
   await page.mouse.move(...at(235, 200), { steps: 5 });
   await page.waitForTimeout(400);
+  await shot("live-drawing");
   await page.mouse.move(...at(250, 375), { steps: 5 });
   await page.mouse.up();
   await page.waitForTimeout(500);
@@ -265,5 +266,64 @@ await run(TABLET, async ({ page, check, open, shot, scene }) => {
     "and never jumps, whatever was changed",
     worst < 4,
     `${worst.toFixed(1)} px too far, ${fastest.toFixed(1)} px at the most`,
+  );
+
+  // ---- where it is by now becomes where it begins ----
+  const middles = async () => {
+    const own = await parts();
+    const round = own.find((el) => el.type === "ellipse");
+    const rod = own.find((el) => el.type === "line");
+    const [px, py] = rod.points[rod.points.length - 1];
+    return {
+      ball: [round.x + round.width / 2, round.y + round.height / 2],
+      nail: [rod.x, rod.y],
+      end: [rod.x + px, rod.y + py],
+    };
+  };
+  const far = ([a, b], [c, d]) => Math.hypot(a - c, b - d);
+  const begun = await middles();
+  await page.keyboard.press("v");
+  // near the lowest place it is far from where it was let go
+  for (let i = 0; i < 200; i++) {
+    const [x] = await ball();
+    if (Math.abs(x - at(560, 0)[0]) < 25) {
+      break;
+    }
+    await page.waitForTimeout(16);
+  }
+  await bar.getByRole("button", { name: "Duraklat" }).tap();
+  await page.waitForTimeout(400);
+  const shown = await ball();
+  await bar.getByRole("button", { name: "Simülasyon ayarları" }).tap();
+  await shot("live-begin-here");
+  await settings.getByRole("button", { name: "Bu anı başlangıç yap" }).tap();
+  await page.waitForTimeout(800);
+  const now = await middles();
+  const drawn = [
+    (now.ball[0] + scrollX) * zoom.value,
+    (now.ball[1] + scrollY) * zoom.value,
+  ];
+  check(
+    "the drawing has the ball where it was seen",
+    far(drawn, shown) < 2 && far(now.ball, begun.ball) > 20,
+    JSON.stringify({ drawn, shown, moved: far(now.ball, begun.ball) }),
+  );
+  check(
+    "it hangs from the same nail by the same rod",
+    far(now.nail, begun.nail) < 1 &&
+      Math.abs(far(now.end, now.ball) - far(begun.end, begun.ball)) < 1,
+    JSON.stringify({ begun, now }),
+  );
+  check(
+    "it waits there to be played",
+    await bar.getByRole("button", { name: "Oynat" }).isVisible(),
+  );
+  await page.keyboard.press("Control+z");
+  await page.waitForTimeout(600);
+  const back = await middles();
+  check(
+    "one undo brings the old start back",
+    far(back.ball, begun.ball) < 0.01 && far(back.end, begun.end) < 0.01,
+    JSON.stringify(back),
   );
 });

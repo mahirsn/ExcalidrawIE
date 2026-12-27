@@ -124,6 +124,52 @@ export const isOver = (
   return true;
 };
 
+/** A rope as it hangs by now. */
+export const drawnAlong = (
+  element: ExcalidrawElement,
+  path: readonly XY[],
+  [dx, dy]: XY,
+): ExcalidrawElement => {
+  const [[x, y]] = path;
+  const [xs, ys] = [0, 1].map((k) => path.map((point) => point[k]));
+  return newElementWith(element, {
+    ...{ x: x + dx, y: y + dy, angle: 0 },
+    width: Math.max(...xs) - Math.min(...xs),
+    height: Math.max(...ys) - Math.min(...ys),
+    points: path.map(([px, py]) => [px - x, py - y]),
+    ...{ startBinding: null, endBinding: null },
+  } as any);
+};
+
+/** The thing as it would be drawn where it is by now. */
+export const drawnAt = (
+  element: ExcalidrawElement,
+  matrix: Matrix,
+  offset: XY,
+): ExcalidrawElement => {
+  const [dx, dy] = offset;
+  const [[ax, ay], , [bx, by]] = cornersOf(element, 0);
+  const [cx, cy] = [(ax + bx) / 2, (ay + by) / 2];
+  if (element.type === "line" || element.type === "arrow") {
+    // a spring isn't only somewhere else, it is longer too
+    const [cos, sin] = [Math.cos(element.angle), Math.sin(element.angle)];
+    const path = element.points.map(([px, py]) => {
+      const [x, y] = [element.x + px - cx, element.y + py - cy];
+      return placed(matrix, [
+        cx + x * cos - y * sin - dx,
+        cy + x * sin + y * cos - dy,
+      ]);
+    });
+    return drawnAlong(element, path, offset);
+  }
+  const [x, y] = placed(matrix, [cx - dx, cy - dy]);
+  return newElementWith(element, {
+    x: element.x + x + dx - cx,
+    y: element.y + y + dy - cy,
+    angle: element.angle + Math.atan2(matrix[1], matrix[0]),
+  } as any);
+};
+
 /**
  * The line as the document is to have it, and where it was drawn. Null if it
  * doesn't end at anything that has moved.

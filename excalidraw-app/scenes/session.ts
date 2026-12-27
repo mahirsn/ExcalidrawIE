@@ -117,6 +117,8 @@ export type Session = {
   /** Where things are, by element; what isn't in it is where it was drawn. */
   places(): Map<string, Matrix>;
   nowOf(id: string): Now;
+  /** something that this control sets or shows was deleted */
+  isOrphan(id: string): boolean;
   /** the body whose middle is nearest there, if one is that near */
   bodyNear(at: XY, reach: number): string | null;
   /** What a property is at this moment. */
@@ -1363,6 +1365,14 @@ export const createSession = (
       return player;
     },
     places: placesNow,
+    isOrphan: (id) => {
+      const { bindings, series, across } = controls.get(id)!;
+      return [
+        ...bindings.flatMap(({ to }) => to),
+        ...series,
+        ...(across ? [across] : []),
+      ].some(({ of }) => of !== "scene" && !controls.has(of) && !byId.has(of));
+    },
     nowOf: (id) => {
       settle();
       const control = controls.get(id)!;

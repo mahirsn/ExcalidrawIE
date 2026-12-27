@@ -5,6 +5,8 @@ export const speedIcon = icon(
   <path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7v5l3 2" />,
 );
 export const editIcon = icon(<path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4" />);
+/** a flag where it starts */
+export const beginIcon = icon(<path d="M6 21V4M6 4h11l-2.5 4 2.5 4H6" />);
 export const defaultsIcon = icon(<path d="M4 5v5h5M4.5 10a8 8 0 1 1-.5 4" />);
 /** a scene that is only its shapes again */
 export const detachIcon = icon(

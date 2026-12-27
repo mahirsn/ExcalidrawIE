@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 
-import { attached, isOver } from "./attach";
+import { attached, drawnAt, isOver } from "./attach";
+import { withNames } from "./model";
 import { createSession } from "./session";
 import { toldToMove } from "./things";
 
@@ -29,10 +30,21 @@ const line = (
   [[x, y], ...rest]: readonly (readonly [number, number])[],
   customData: Record<string, unknown>,
 ) =>
-  drawn(id, [x, y, 0, 0], customData, {
-    type: "line",
-    points: [[0, 0], ...rest.map(([a, b]) => [a - x, b - y])],
-  });
+  drawn(
+    id,
+    [
+      ...[x, y],
+      Math.max(x, ...rest.map(([a]) => a)) -
+        Math.min(x, ...rest.map(([a]) => a)),
+      Math.max(y, ...rest.map(([, b]) => b)) -
+        Math.min(y, ...rest.map(([, b]) => b)),
+    ],
+    customData,
+    {
+      type: "line",
+      points: [[0, 0], ...rest.map(([a, b]) => [a - x, b - y])],
+    },
+  );
 const run = (session: Session, steps: number) => {
   for (let i = 0; i < steps; i++) {
     session.tick();
@@ -311,6 +323,73 @@ describe("a scene that is changed while it plays", () => {
     const [first] = pointsOf(changed(before, all));
     expect(first[0]).toBeCloseTo(1, 6);
     expect(first[1]).toBeCloseTo(9.81, 1);
+  });
+
+  it("keeps the words of a copy that read like ids", () => {
+    const names = new Map([
+      ["slider", "s2"],
+      ["mass", "m2"],
+      ["rod", "r2"],
+    ]);
+    const control = {
+      ...{ kind: "slider", name: "mass", label: "rod" },
+      bindings: [{ to: [{ of: "mass", property: "mass" }], with: ["rod"] }],
+    };
+    const animation = [{ at: 0, to: "mass", along: "rod", ease: "slider" }];
+    const behavior = { target: "rod", click: [{ do: "mass", ids: ["mass"] }] };
+    expect(withNames({ control, animation, behavior }, names)).toEqual({
+      control: {
+        ...control,
+        bindings: [{ to: [{ of: "m2", property: "mass" }], with: ["r2"] }],
+      },
+      animation: [{ at: 0, to: "m2", along: "r2", ease: "slider" }],
+      behavior: { target: "r2", click: [{ do: "mass", ids: ["m2"] }] },
+    });
+  });
+
+  it("knows a control whose thing was deleted", () => {
+    const all = [floor, ball("one", 100), ball("two", 400), graph];
+    expect(createSession(all).isOrphan("g")).toBe(false);
+    expect(createSession([floor, all[2], graph]).isOrphan("g")).toBe(true);
+  });
+
+  it("begins where it was stopped", () => {
+    const before = run(createSession(open), 90);
+    const { parts, places } = before.player();
+    const matrices = places();
+    const now = new Map(
+      parts.flatMap(({ ids }, i) => ids.map((id) => [id, matrices[i]])),
+    );
+    const next = open.map((element) => {
+      const matrix = now.get(element.id);
+      return matrix ? drawnAt(element, matrix, [0, 0]) : element;
+    });
+    const after = createSession(next);
+    const [is, was] = [bodyOf(after, "ball"), bodyOf(before, "ball")];
+    expect(Math.hypot(is.x - was.x, is.y - was.y)).toBeLessThan(0.01);
+    expect(Math.abs(was.x - 565)).toBeGreaterThan(1);
+    // and it is still a pendulum: as far from the nail as ever
+    run(after, 60);
+    const later = bodyOf(after, "ball");
+    const long = Math.hypot(is.x - 500, is.y);
+    expect(Math.hypot(later.x - 500, later.y)).toBeCloseTo(long, 0);
+    expect(Math.hypot(later.x - is.x, later.y - is.y)).toBeGreaterThan(1);
+  });
+
+  it("draws a turned box and a line where they are, off the origin too", () => {
+    // a quarter turn about (100, 0) of the scene, which lies at (1000, 500)
+    const turn = [0, 1, -1, 0, 100, -100] as const;
+    const box = drawnAt(drawn("b", [1080, 490, 40, 20], {}), turn, [1000, 500]);
+    expect([box.x, box.y]).toEqual([1080, 490]);
+    expect(box.angle).toBeCloseTo(Math.PI / 2, 9);
+    const at = [
+      [1100, 500],
+      [1140, 500],
+    ] as const;
+    const own = drawnAt(line("l", at, {}), turn, [1000, 500]) as any;
+    expect([own.x, own.y, own.width, own.height]).toEqual([1100, 500, 0, 40]);
+    expect(own.points[1]).toEqual([0, 40]);
+    expect(own.angle).toBe(0);
   });
 
   it("finds a thing in its shape, not in the box around it", () => {

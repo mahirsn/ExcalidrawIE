@@ -32,15 +32,16 @@ export const sideFor = (
   wide = WIDTH,
   /** where it stands when it is in nobody's way anywhere */
   first: Side = "right",
+  tall = HEIGHT,
 ): Side => {
   const places: [Side, Box][] = [
-    ["right", [width - EDGE - wide, TOP, width - EDGE, TOP + HEIGHT]],
-    ["left", [taken + EDGE, TOP, taken + EDGE + wide, TOP + HEIGHT]],
+    ["right", [width - EDGE - wide, TOP, width - EDGE, TOP + tall]],
+    ["left", [taken + EDGE, TOP, taken + EDGE + wide, TOP + tall]],
     [
       "bottom",
       [
         (width - WIDTH) / 2,
-        height - BOTTOM - HEIGHT,
+        height - BOTTOM - tall,
         (width + WIDTH) / 2,
         height - BOTTOM,
       ],
@@ -72,15 +73,59 @@ export const leftFor = (
   { width }: { width: number },
   taken: number,
   wide: number,
+  tall = HEIGHT,
 ): number | null => {
   const left = taken + EDGE;
   const area = Math.max(1, (chosen[2] - chosen[0]) * (chosen[3] - chosen[1]));
-  const own: Box = [left, TOP, left + wide, TOP + HEIGHT];
+  const own: Box = [left, TOP, left + wide, TOP + tall];
   if (shared(own, chosen) <= area * HIDDEN) {
     return left;
   }
   const beside = Math.round(chosen[2] + EDGE);
   return beside + wide + EDGE <= width ? beside : null;
+};
+
+/** px: less than this is no panel any more */
+const LEAST = 200;
+
+/** Above or below the thing, as high as there is room; null if there is none. */
+export const roomFor = (
+  chosen: Box,
+  { height }: { height: number },
+): { top: number; tall: number } | null => {
+  const above = chosen[1] - EDGE - TOP;
+  const under = Math.max(TOP, chosen[3] + EDGE);
+  const below = height - BOTTOM - under;
+  return Math.max(above, below) < LEAST
+    ? null
+    : above >= below
+    ? { top: TOP, tall: Math.round(above) }
+    : { top: Math.round(under), tall: Math.round(below) };
+};
+
+export type Spot = { side: Side; left?: number; top?: number; tall?: number };
+/** Of a panel so high as it is, whose button is at the left. */
+export const spotFor = (
+  chosen: Box,
+  screen: { width: number; height: number },
+  taken: number,
+  wide: number,
+  high: number,
+): Spot => {
+  const tall = Math.min(high, screen.height - TOP - BOTTOM);
+  const left = leftFor(chosen, screen, taken, wide, tall);
+  if (left !== null) {
+    return { side: "left", left };
+  }
+  const side = sideFor(chosen, screen, taken, wide, "left", tall);
+  const area = Math.max(1, (chosen[2] - chosen[0]) * (chosen[3] - chosen[1]));
+  const { width } = screen;
+  const right: Box = [width - EDGE - wide, TOP, width - EDGE, TOP + tall];
+  if (side === "right" && shared(right, chosen) <= area * HIDDEN) {
+    return { side };
+  }
+  const room = roomFor(chosen, screen);
+  return room ? { side: "left", left: taken + EDGE, ...room } : { side };
 };
 
 const boxOnScreen = (
@@ -101,16 +146,17 @@ const boxOnScreen = (
   ];
 };
 
-export const leftOf = (
+export const spotOf = (
   api: ExcalidrawImperativeAPI,
   ids: readonly string[],
   taken: number,
   wide: number,
-) => {
+  high: number,
+): Spot => {
   const chosen = boxOnScreen(api, ids);
   return chosen
-    ? leftFor(chosen, api.getAppState(), taken, wide)
-    : taken + EDGE;
+    ? spotFor(chosen, api.getAppState(), taken, wide, high)
+    : { side: "left", left: taken + EDGE };
 };
 
 /** The place that leaves these elements in sight, as they are on the screen. */

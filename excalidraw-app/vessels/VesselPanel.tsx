@@ -130,7 +130,7 @@ export const VesselPanel = ({
           <div>
             <span>{now.is === "pipe" ? m.hintPipe : m.hintVessel}</span>
             {onMake && !!joined.pipes.length && (
-              <button type="button" onClick={() => onMake(first.id)}>
+              <button type="button" data-make onClick={() => onMake(first.id)}>
                 {m.make}
               </button>
             )}

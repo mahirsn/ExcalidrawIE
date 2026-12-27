@@ -225,7 +225,7 @@ export const HeatPanel = ({
       )}
       {now && onMake && (
         <div>
-          <button type="button" onClick={() => onMake(chosen[0].id)}>
+          <button type="button" data-make onClick={() => onMake(chosen[0].id)}>
             {m.make}
           </button>
         </div>

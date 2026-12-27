@@ -8,7 +8,7 @@ import { useExcalidrawContainer } from "@excalidraw/excalidraw/components/App.co
 import { CloseIcon } from "@excalidraw/excalidraw/components/icons";
 import { useUIAppState } from "@excalidraw/excalidraw/context/ui-appState";
 import clsx from "clsx";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
@@ -38,11 +38,12 @@ import "../physics/physics.scss";
 
 import { ICONS, matterIcon, physicsIcon } from "./icons";
 import { useBehaviorMessages } from "./messages";
-import { leftOf, sideOf } from "./beside";
+import { spotOf } from "./beside";
 import { hasBehaviors, openBehaviors } from "./stage";
 
 import "./behaviors.scss";
 
+import type { Spot } from "./beside";
 import type { BehaviorStage } from "./stage";
 
 const AnimationPanel = later(
@@ -163,19 +164,30 @@ const BehaviorsOf = ({ api }: { api: ExcalidrawImperativeAPI }) => {
   const stage = useRef<BehaviorStage | null>(null);
   // found once for each selection: it doesn't jump while one sets it up
   // it opens beside its button, and elsewhere only when it hides the thing
-  const [side, left] = useMemo(() => {
+  const [high, setHigh] = useState(0);
+  const { side, left, top, tall } = useMemo((): Spot => {
     if (!panel) {
-      return ["left", undefined] as const;
+      return { side: "left" };
     }
     const ids = Object.keys(selectedElementIds).filter(
       (id) => selectedElementIds[id],
     );
     const taken = container?.querySelector(".compact-shape-actions") ? 64 : 224;
-    const at = leftOf(api, ids, taken, WIDTH);
-    return at === null
-      ? ([sideOf(api, ids, taken, WIDTH, "left"), undefined] as const)
-      : (["left", at] as const);
-  }, [api, container, panel, selectedElementIds]);
+    return spotOf(api, ids, taken, WIDTH, high);
+  }, [api, container, panel, selectedElementIds, high]);
+  useLayoutEffect(() => {
+    const own = slot.querySelector(".mms-behaviors");
+    if (!panel || !own) {
+      return;
+    }
+    // what is in it is as high as it is, also where it has to be scrolled
+    setHigh(own.scrollHeight);
+    const watch = new ResizeObserver(() =>
+      setHigh((before) => Math.max(before, own.scrollHeight)),
+    );
+    watch.observe(own);
+    return () => watch.disconnect();
+  }, [slot, panel, tab, selectedElementIds]);
   useClosing(!!panel, () => setPanel(null), {
     // it is for what is being drawn first, or for a dialog above
     isBusy: () => {
@@ -336,7 +348,13 @@ const BehaviorsOf = ({ api }: { api: ExcalidrawImperativeAPI }) => {
               isWide && "is-wide",
             )}
             data-side={side}
-            style={{ "--mms-left": left && `${left}px` } as React.CSSProperties}
+            style={
+              {
+                "--mms-left": left && `${left}px`,
+                "--mms-top": top && `${top}px`,
+                "--mms-tall": tall && `${tall}px`,
+              } as React.CSSProperties
+            }
             role="dialog"
             aria-label={panel === "matter" ? matter : physics}
           >

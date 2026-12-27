@@ -4,6 +4,8 @@
 }
 
 .excalidraw .mms-behaviors {
+  --mms-cell: var(--color-surface-low);
+
   > div:last-child > span:empty {
     flex: 1;
   }
@@ -46,6 +48,11 @@
   }
 }
 
+// there the panel itself has the color that cells have in the light
+.excalidraw.theme--dark .mms-behaviors {
+  --mms-cell: var(--color-surface-high);
+}
+
 // what a row is about, not something to press
 .excalidraw .mms-behaviors .mms-physics__rules span {
   font-size: 0.8125rem;
@@ -57,9 +64,9 @@
 .excalidraw:not(.excalidraw--mobile) .mms-behaviors {
   &[data-side="right"],
   &[data-side="left"] {
-    top: calc(4.5rem + var(--sat, 0px));
+    top: var(--mms-top, calc(4.5rem + var(--sat, 0px)));
     bottom: auto;
-    max-height: calc(100% - 9.5rem - var(--sat, 0px));
+    max-height: var(--mms-tall, calc(100% - 9.5rem - var(--sat, 0px)));
     // its tabs stay where they are, whatever is below them
     width: 22.5rem;
     overflow-y: auto;

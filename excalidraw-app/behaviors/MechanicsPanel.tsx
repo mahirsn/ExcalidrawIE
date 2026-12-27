@@ -96,7 +96,7 @@ export const MechanicsPanel = ({
       />
       {onMake && (
         <div>
-          <button type="button" onClick={() => onMake.make(id)}>
+          <button type="button" data-make onClick={() => onMake.make(id)}>
             {onMake.label}
           </button>
         </div>

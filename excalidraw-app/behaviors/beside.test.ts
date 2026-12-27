@@ -1,4 +1,4 @@
-import { leftFor, sideFor } from "./beside";
+import { leftFor, roomFor, sideFor, spotFor } from "./beside";
 
 const TABLET = { width: 1200, height: 800 };
 
@@ -29,6 +29,23 @@ describe("where the panel stands", () => {
     expect(at([100, 90, 300, 200])).toBe(316);
     // no room for it there
     expect(at([100, 90, 300, 200], 600)).toBe(null);
+  });
+
+  it("leaves the thing in sight on a narrow screen, however high it is", () => {
+    const at = (box: [number, number, number, number], high = 770) =>
+      spotFor(box, { width: 600, height: 960 }, 64, 360, high);
+    // a low panel ends above it, a high one is as high as there is room
+    expect(at([372, 480, 462, 570], 300)).toEqual({ side: "left", left: 80 });
+    expect(at([372, 480, 462, 570])).toEqual({
+      ...{ side: "left", left: 80 },
+      ...{ top: 72, tall: 392 },
+    });
+    expect(at([200, 100, 400, 200])).toEqual({
+      ...{ side: "left", left: 80 },
+      ...{ top: 216, tall: 664 },
+    });
+    // it fills the screen: there is no room above it or below
+    expect(roomFor([0, 80, 600, 900], { height: 960 })).toBe(null);
   });
 
   it("covers as little as it can of a long line", () => {

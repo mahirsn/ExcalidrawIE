@@ -322,7 +322,7 @@ export const AnimationPanel = ({
       ) : (
         <div>
           {onMake && steps.length > 0 && (
-            <button type="button" onClick={() => onMake(own.id)}>
+            <button type="button" data-make onClick={() => onMake(own.id)}>
               {m.make}
             </button>
           )}

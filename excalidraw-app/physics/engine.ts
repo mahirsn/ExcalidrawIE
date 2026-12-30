@@ -83,6 +83,10 @@ export const CALMING = 1;
  * goes through to the last, all at once would push each a little.
  */
 const GAP = 0.985;
+/** cos 15°: ground that turns by less was drawn as a curve, not as a corner */
+const CURVED = 0.966;
+/** m that a ball may be off it from one piece of a curve to the next */
+const HOP = 0.2;
 /** slower than this, in m/s, things that touch don't slip */
 const STICKS = 0.002;
 /**
@@ -255,6 +259,7 @@ export type HeldMotion = {
 
 type PlanckBody = ReturnType<World["createBody"]>;
 type Fixture = NonNullable<ReturnType<PlanckBody["getFixtureList"]>>;
+type Contact = NonNullable<ReturnType<World["getContactList"]>>;
 /** All parts of a body: one, unless it is a group. */
 const fixturesOf = (body: PlanckBody) => {
   const all: Fixture[] = [];
@@ -650,6 +655,95 @@ const build = (
       { normal: new Vec2(), friction: new Vec2(), touches: false },
     ]),
   );
+  /** what hit something in this step */
+  const struck = new Set<PlanckBody>();
+  /** balls that hit the ground in this step: where, and straight from what */
+  const hits = new Map<
+    PlanckBody,
+    { at: Vec2; normal: Vec2; bounce: number }
+  >();
+  /** how the ground lay below each ball when it last touched it */
+  const lay = new Map<PlanckBody, { on: Fixture; normal: Vec2; at: Vec2 }>();
+  /** alone, not a part of a group, which may turn as it is hit */
+  const isBall = (fixture: Fixture) =>
+    fixture.getType() === "circle" &&
+    !fixture.getNext() &&
+    fixture.getBody().getFixtureList() === fixture;
+  /** m/s with which two that touch come together */
+  const closing = (contact: Contact, normal: Vec2) =>
+    Vec2.dot(
+      Vec2.sub(
+        contact.getFixtureA().getBody().getLinearVelocity(),
+        contact.getFixtureB().getBody().getLinearVelocity(),
+      ),
+      normal,
+    );
+  /**
+   * Balls in a row hand a hit on, one after the other. The engine would solve
+   * all that touch at once, and push each a little: what is at rest against a
+   * ball that is just being hit has to wait for the next step.
+   */
+  const handOn = (contact: Contact, normal: Vec2) => {
+    const pair = [
+      contact.getFixtureA().getBody(),
+      contact.getFixtureB().getBody(),
+    ];
+    if (closing(contact, normal) <= Settings.velocityThreshold) {
+      if (pair.some((body) => struck.has(body))) {
+        contact.setEnabled(false);
+      }
+      return;
+    }
+    for (const body of pair) {
+      struck.add(body);
+      for (let edge = body.getContactList(); edge; edge = edge.next) {
+        const next = edge.contact;
+        const manifold = next.isTouching() && next.getWorldManifold(null);
+        if (
+          manifold &&
+          isBall(next.getFixtureA()) &&
+          isBall(next.getFixtureB()) &&
+          closing(next, manifold.normal as Vec2) <= Settings.velocityThreshold
+        ) {
+          next.setEnabled(false);
+        }
+      }
+    }
+  };
+  const meetGround = (contact: Contact, along: Vec2) => {
+    const [a, b] = [contact.getFixtureA(), contact.getFixtureB()];
+    const [on, body, normal] =
+      a.getBody() === ground
+        ? [a, b.getBody(), along]
+        : [b, a.getBody(), Vec2.neg(along)];
+    const before = lay.get(body);
+    lay.set(body, { on, normal, at: body.getPosition().clone() });
+    if (body.getJointList()) {
+      return;
+    }
+    const speed = body.getLinearVelocity();
+    const into = -Vec2.dot(speed, normal);
+    const same = before?.on === on ? Vec2.dot(before.normal, normal) : 0;
+    if (
+      on.getType() === "chain" &&
+      into > 0 &&
+      same > CURVED &&
+      same < 1 - 1e-9 &&
+      // along it, not onto it
+      into ** 2 < (1 - CURVED ** 2) * speed.lengthSquared()
+    ) {
+      // a curve is short straight pieces here: it turns what rolls along it,
+      // and takes no speed from it, as each corner would
+      const flat = Vec2.combine(1, speed, into, normal);
+      flat.normalize();
+      body.setLinearVelocity(Vec2.mul(speed.length(), flat));
+    } else if (into > Settings.velocityThreshold && !hits.has(body)) {
+      hits.set(body, {
+        ...{ at: body.getPosition().clone(), normal },
+        bounce: contact.getRestitution(),
+      });
+    }
+  };
   world.on("pre-solve", (contact) => {
     const [a, b] = [contact.getFixtureA(), contact.getFixtureB()];
     const [one, other] = [rulesOf.get(a), rulesOf.get(b)];
@@ -657,6 +751,16 @@ const build = (
       return;
     }
     const manifold = contact.getWorldManifold(null);
+    if (manifold && contact.getManifold().pointCount) {
+      const normal = Vec2.clone(manifold.normal as Vec2);
+      if (a.getBody() === ground || b.getBody() === ground) {
+        if (isBall(a) || isBall(b)) {
+          meetGround(contact, normal);
+        }
+      } else if (isBall(a) && isBall(b)) {
+        handOn(contact, normal);
+      }
+    }
     let slips = false;
     if (manifold) {
       const count = contact.getManifold().pointCount;
@@ -704,8 +808,49 @@ const build = (
       }
     }
   });
+  /**
+   * The engine gives a step's whole fall to what hits the ground within it,
+   * so that a ball which loses nothing would rise higher each time. What it
+   * has after the hit follows from where it was, and where it hit.
+   */
+  const move = () => {
+    struck.clear();
+    hits.clear();
+    const before = made.map((body) => ({
+      at: body.getPosition().clone(),
+      speed: body.getLinearVelocity().clone(),
+    }));
+    world.step(step, 4, 1);
+    lay.forEach(({ at }, body) => {
+      if (Vec2.distance(at, body.getPosition()) > HOP) {
+        lay.delete(body);
+      }
+    });
+    hits.forEach(({ at, normal, bounce }, body) => {
+      const { at: from, speed } = before[made.indexOf(body)];
+      const down =
+        -Vec2.dot(world.getGravity(), normal) * body.getGravityScale();
+      const now = body.getLinearVelocity();
+      const up = Vec2.dot(now, normal);
+      if (up <= 0 || struck.has(body)) {
+        return;
+      }
+      // in steps, speeds are half a step ahead of places
+      const ahead = (down * step) / 2;
+      const into = -Vec2.dot(speed, normal);
+      const hit =
+        into * (into + 2 * ahead) +
+        2 * down * Vec2.dot(Vec2.sub(from, at), normal);
+      const left =
+        bounce ** 2 * hit -
+        2 * down * Vec2.dot(Vec2.sub(body.getPosition(), at), normal);
+      const right = ahead + Math.sqrt(Math.max(0, left + ahead ** 2));
+      body.setLinearVelocity(Vec2.combine(1, now, right - up, normal));
+    });
+  };
   return {
     world,
+    move,
     ground,
     made,
     carriers,
@@ -1183,7 +1328,7 @@ export const createMotion = (scene: Scene, fine = 1): Motion => {
       }
     });
     now.world.setContinuousPhysics(isFast);
-    now.world.step(step, 4, 1);
+    now.move();
     now.ropes.forEach((rope, link) =>
       rope.step(step, link.rules.gravity ?? pull()),
     );

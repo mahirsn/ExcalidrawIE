@@ -5,7 +5,7 @@ Asıl liste koddadır (`scenes/capabilities.ts`) ve ajanlar onu `get_engine_capa
 | Mekanik | Kimlik | Durum | Sınırlar |
 | --- | --- | --- | --- |
 | Yerçekimi ve hareket | `gravity` | Doğrulandı | Gravity is the same everywhere in a scene; bodies don't attract each other. What falls 500 m away from everything is stopped and told as `gone`. An ellipse that is no circle has eight corners. Mass: `mass` in kg, or else `density` (kg/m³) × area × `depth` (0.1 m if not given), or else `weight` (kg/m² of the drawing). |
-| Çarpışmalar | `collision` | Doğrulandı | Of two surfaces the greater bounce counts. Slower than 0.1 m/s nothing bounces. Surfaces may stay up to 3 mm apart. |
+| Çarpışmalar | `collision` | Doğrulandı | Of two surfaces the greater bounce counts. Slower than 0.1 m/s nothing bounces. Surfaces may stay up to 3 mm apart. A line that turns by less than 15° at a point counts as a curve: a ball that rolls along it loses no speed there. |
 | Kuru sürtünme | `friction` | Doğrulandı | Of two surfaces √(μ₁·μ₂) counts; if only one is set, that one. `frictionForce` and `normalForce` are summed over everything that is touched. |
 | Yuvarlanma | `rolling` | Doğrulandı | Discs: I = m·r²/2. There are no rings, no spheres and no rolling resistance. |
 | Serbest dönen çubuklar | `rod` | Doğrulandı | A rod has no mass, and turns with what hangs on it. Chains lose energy: a double pendulum about 1 J of 44 in 5 s. |

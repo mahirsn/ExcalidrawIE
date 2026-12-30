@@ -98,7 +98,7 @@ export const CAPABILITIES: readonly Capability[] = [
       limitations: [
         "Of two surfaces the greater bounce counts.",
         "Slower than 0.1 m/s nothing bounces.",
-        "Surfaces may stay up to 3 mm apart.",
+        "Surfaces may stay up to 3 mm apart. A line that turns by less than 15° at a point counts as a curve: a ball that rolls along it loses no speed there.",
       ],
     },
   ),

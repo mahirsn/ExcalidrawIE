@@ -1462,6 +1462,83 @@ export const EXPERIMENTS: readonly Experiment[] = [
     };
   }),
   (() => {
+    const loose = { mass: 1, bounce: 1, friction: 0, gravity: 0 };
+    return {
+      id: "row_of_balls",
+      mechanism: "collision",
+      title: { en: "A ball hits a row of three", tr: "Üç bitişik topa vuruş" },
+      formula: "the last goes with v, all others stay",
+      parts: [
+        ball("hits", [0, 0], { ...loose, speedX: 2 }),
+        ball("first", [100, 0], loose),
+        ball("second", [140, 0], loose),
+        ball("last", [180, 0], loose),
+      ],
+      seconds: 2,
+      expect: [
+        says("hits", "vx", 2, 0, 0, 0.02),
+        says("first", "vx", 2, 0, 0, 0.02),
+        says("second", "vx", 2, 0, 0, 0.02),
+        says("last", "vx", 2, 2, 0.01),
+      ],
+    };
+  })(),
+  {
+    id: "bounces_on",
+    mechanism: "collision",
+    title: { en: "Bounces without loss", tr: "Kayıpsız sekme" },
+    formula: "E = m·g·h after every bounce",
+    parts: [
+      line(
+        "floor",
+        [
+          [-400, 0],
+          [400, 0],
+        ],
+        { ...STAYS, bounce: 1 },
+      ),
+      ball("ball", [0, -120], { bounce: 1, mass: 1 }),
+    ],
+    seconds: 20,
+    expect: [
+      says("ball", "energy", 10, 1.2 * G, 0.01),
+      says("ball", "energy", 20, 1.2 * G, 0.01),
+    ],
+  },
+  (() => {
+    const smooth = { friction: 0, staticFriction: 0 };
+    // the middle of the ball goes round at 1.8 m, from 60° aside
+    const [far, high] = [1.8 * Math.sin(rad(60)), 1.8 * Math.cos(rad(60))];
+    // how much longer than 2π·√(R/g) it takes, by the mean of Gauss
+    let [a, b] = [1, Math.cos(rad(30))];
+    for (let i = 0; i < 6; i++) {
+      [a, b] = [(a + b) / 2, Math.sqrt(a * b)];
+    }
+    const period = (2 * Math.PI * Math.sqrt(1.8 / G)) / a;
+    return {
+      id: "bowl",
+      mechanism: "gravity",
+      title: { en: "Slides in a round bowl", tr: "Yuvarlak kasede kayma" },
+      formula: "v = √(2g·R·(1 − cos θ₀)), T = 2π·√(R/g)/agm(1, cos θ₀/2)",
+      parts: [
+        line("bowl", arc([0, 0], 200, 180, 360), { ...STAYS, ...smooth }),
+        ball("ball", [-100 * far, 100 * high], { ...smooth, mass: 1 }),
+      ],
+      seconds: 6,
+      expect: [
+        says("ball", "speed", at(period / 4), Math.sqrt(2 * G * high), 0.01),
+        says("ball", "awayX", at(period / 2), 2 * far, 0.01),
+        says(
+          "ball",
+          "speed",
+          at(period * 1.25),
+          Math.sqrt(2 * G * high),
+          0.015,
+        ),
+      ],
+    };
+  })(),
+  (() => {
     const down = Math.sqrt(2 * G * 1);
     const [hit, up] = [Math.sqrt(2 / G), 0.8 * down];
     const later = at(hit + up / G);

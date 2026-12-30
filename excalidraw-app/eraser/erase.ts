@@ -1,11 +1,19 @@
 /**
  * The area eraser on the canvas: takes the presses that erase before the
  * editor hears of them, and cuts the strokes and shapes it goes over. A press
- * is one step to undo. Text and pictures stay.
+ * is one step to undo. Text and pictures stay. While a scene plays it does the
+ * work of the editor's own eraser too, and takes what moves as a whole.
  */
 import { randomId } from "@excalidraw/common";
 import { CaptureUpdateAction, newElementWith } from "@excalidraw/excalidraw";
-import { newFreeDrawElement } from "@excalidraw/element";
+import {
+  getElementsInGroup,
+  intersectElementWithLineSegment,
+  isPointInElement,
+  newFreeDrawElement,
+  shouldTestInside,
+} from "@excalidraw/element";
+import { lineSegment, pointFrom } from "@excalidraw/math";
 
 import type {
   ElementsMap,
@@ -13,12 +21,14 @@ import type {
   ExcalidrawFreeDrawElement,
 } from "@excalidraw/element/types";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
+import type { GlobalPoint } from "@excalidraw/math";
 
 import { isErasingPress } from "../penButton";
 import { isHighlighter } from "../pens/pens";
 import { inkWidth } from "../shapes/ink";
 import { inkOf, shapeOf } from "../shapes/strokeParts";
 
+import { movingNow } from "./moving";
 import { canBeCut, cutShape } from "./shapes";
 import { eraseFromStroke } from "./split";
 
@@ -33,6 +43,86 @@ const isInk = (
 ): element is ExcalidrawFreeDrawElement =>
   element.type === "freedraw" && !element.isDeleted && !element.locked;
 
+/** Whether the editor's own eraser would take it on this way. */
+const isMet = (
+  element: ExcalidrawElement,
+  map: ElementsMap,
+  from: Spot,
+  to: Spot,
+) =>
+  (shouldTestInside(element) &&
+    isPointInElement(pointFrom<GlobalPoint>(...to), element, map)) ||
+  intersectElementWithLineSegment(
+    element,
+    map,
+    lineSegment(pointFrom<GlobalPoint>(...from), pointFrom<GlobalPoint>(...to)),
+    element.strokeWidth / 2,
+    true,
+  ).length > 0;
+
+/** With all that the editor deletes along with them. */
+const withTheirs = (ids: ReadonlySet<string>, map: ElementsMap) => {
+  const all = new Set(ids);
+  for (const id of ids) {
+    const element = map.get(id)!;
+    const group = element.groupIds.at(-1);
+    if (group) {
+      getElementsInGroup(map, group).forEach((one) => all.add(one.id));
+    }
+    if (element.type === "text" && element.containerId) {
+      all.add(element.containerId);
+    }
+  }
+  for (const element of map.values()) {
+    if (
+      (element.frameId && all.has(element.frameId)) ||
+      (element.type === "text" &&
+        element.containerId &&
+        all.has(element.containerId))
+    ) {
+      all.add(element.id);
+    }
+  }
+  return all;
+};
+
+/** Whole shapes, texts and pictures, as the editor erases them. */
+export const eraseWhole = (
+  elements: readonly ExcalidrawElement[],
+  from: Spot,
+  to: Spot,
+  /** these are elsewhere by now */
+  apart: ReadonlySet<string>,
+) => {
+  const map = new Map(
+    elements.filter(({ isDeleted }) => !isDeleted).map((one) => [one.id, one]),
+  ) as unknown as ElementsMap;
+  const met = new Set(
+    [...map.values()]
+      .filter(
+        (element) =>
+          !element.locked &&
+          !apart.has(element.id) &&
+          element.type !== "freedraw" &&
+          isMet(element, map, from, to),
+      )
+      .map(({ id }) => id),
+  );
+  return met.size ? without(elements, withTheirs(met, map)) : null;
+};
+
+const without = (
+  elements: readonly ExcalidrawElement[],
+  ids: ReadonlySet<string>,
+) =>
+  elements.map((element) =>
+    ids.has(element.id) && !element.isDeleted
+      ? newElementWith(element, { isDeleted: true })
+      : element,
+  );
+
+const NONE: ReadonlySet<string> = new Set();
+
 /** The drawing after the eraser went from one spot to another, or null. */
 export const eraseAlong = (
   elements: readonly ExcalidrawElement[],
@@ -41,6 +131,8 @@ export const eraseAlong = (
   radius: number,
   { kind, highlighterOnly }: EraserState,
   onNew: (id: string) => void,
+  /** these are elsewhere by now */
+  apart = NONE,
 ) => {
   const [x1, x2] = [Math.min(from[0], to[0]), Math.max(from[0], to[0])];
   const [y1, y2] = [Math.min(from[1], to[1]), Math.max(from[1], to[1])];
@@ -55,6 +147,9 @@ export const eraseAlong = (
   };
   const next = elements.flatMap((before): ExcalidrawElement[] => {
     const element = now.get(before.id) ?? before;
+    if (apart.has(element.id)) {
+      return [element];
+    }
     if (!isInk(element)) {
       if (highlighterOnly || kind === "whole" || !canBeCut(element)) {
         return [element];
@@ -161,6 +256,10 @@ export const handleEraser = (
     down: PointerEvent;
     size: number;
     state: EraserState;
+    /** it does the work of the editor's own */
+    isWhole: boolean;
+    /** it was at the only spot of the track before */
+    rests: boolean;
     /** the spots since the last frame */
     track: Spot[];
     frame: number;
@@ -186,19 +285,44 @@ export const handleEraser = (
     const radius = size / 2 / api.getAppState().zoom.value;
     const original = api.getSceneElementsIncludingDeleted();
     let elements: readonly ExcalidrawElement[] = original;
-    for (let i = 0; i < Math.max(1, track.length - 1); i++) {
+    const moving = movingNow();
+    // what stands was taken already where the eraser rests
+    for (
+      let i = 0;
+      i < Math.max(erasing.rests ? 0 : 1, track.length - 1);
+      i++
+    ) {
+      const [from, to] = [track[i], track[i + 1] ?? track[i]];
       elements =
         eraseAlong(
           elements,
-          track[i],
-          track[i + 1] ?? track[i],
+          from,
+          to,
           radius,
           state,
           (id) => added.add(id),
+          moving?.ids,
         ) ?? elements;
+      if (erasing.isWhole) {
+        elements =
+          eraseWhole(elements, from, to, moving?.ids ?? NONE) ?? elements;
+      }
+    }
+    if (moving) {
+      if (!state.highlighterOnly) {
+        const taken = track.flatMap((from, i) =>
+          moving.touched(from, track[i + 1] ?? from, radius),
+        );
+        if (taken.length) {
+          elements = without(elements, new Set(taken));
+        }
+      }
+      // it may run into an eraser that rests
+      erasing.frame = requestAnimationFrame(erase);
     }
     erasing.track = track.slice(-1);
-    if (elements === original) {
+    erasing.rests = true;
+    if (elements.every((element, i) => element === original[i])) {
       return;
     }
     const kept = new Set(elements);
@@ -296,9 +420,10 @@ export const handleEraser = (
     }
     const state = api.getAppState();
     const eraser = getState();
+    const isWhole = eraser.kind === "whole" && !eraser.highlighterOnly;
     if (
-      // the editor's own does the rest
-      (eraser.kind === "whole" && !eraser.highlighterOnly) ||
+      // the editor's own does the rest, but knows nothing of what moves
+      (isWhole && !movingNow()) ||
       holdingSpace ||
       state.viewModeEnabled ||
       state.editingTextElement ||
@@ -318,6 +443,8 @@ export const handleEraser = (
       down: event,
       size: eraser.kind === "whole" ? WHOLE_SIZE : eraser.size,
       state: eraser,
+      isWhole,
+      rests: false,
       track: [toScene(event)],
       frame: 0,
       before: new Map(),

@@ -20,7 +20,7 @@ import { createTimeline } from "../animation/timeline";
 import { say } from "../behaviors/mark";
 import { hearPointersFirst, keepEvent } from "../firstPointer";
 import { isErasingPress } from "../penButton";
-import { eraserNow } from "../eraser/state";
+import { tellMoving } from "../eraser/moving";
 import { paintRope } from "../physics/pulley";
 import { takePicture } from "../physics/stage";
 import { setLit } from "../optics/lit";
@@ -1345,6 +1345,64 @@ export const openHost = (
     session.player().physics?.bodies.find(({ ids }) => ids.includes(id))
       ?.ids ?? [id];
 
+  /** What of a scene is painted here, and where an eraser meets it. */
+  const movingIn = (scene: Running) => {
+    const { session, elements, offset } = scene;
+    const { motion } = session.player();
+    const places = session.places();
+    const parts = new Set(motion?.parts.flatMap(({ ids }) => ids));
+    const ids = new Set(
+      elements
+        .filter(
+          (element) =>
+            parts.has(element.id) || isAway(places.get(element.id), element),
+        )
+        .map(({ id }) => id),
+    );
+    const bent = new Map(
+      motion?.parts.flatMap(({ ids: [id], path }) =>
+        path ? [[id, path()] as const] : [],
+      ),
+    );
+    const isMet = (element: ExcalidrawElement, at: XY, miss: number) => {
+      const path = bent.get(element.id);
+      return path
+        ? isOver(undefined, drawnAlong(element, path, [0, 0]), at, miss)
+        : isOver(places.get(element.id), element, at, miss);
+    };
+    const touched = (from: XY, to: XY, radius: number) => {
+      const far = Math.hypot(to[0] - from[0], to[1] - from[1]);
+      const count = Math.max(1, Math.ceil(far / radius));
+      const spots = Array.from(
+        { length: count + 1 },
+        (_, i): XY => [
+          from[0] + ((to[0] - from[0]) * i) / count - offset[0],
+          from[1] + ((to[1] - from[1]) * i) / count - offset[1],
+        ],
+      );
+      return elements
+        .filter(
+          (element) =>
+            ids.has(element.id) &&
+            !element.locked &&
+            !session.controls.has(element.id) &&
+            spots.some((spot) => isMet(element, spot, radius)),
+        )
+        .flatMap(({ id }) => wholeOf(scene, id));
+    };
+    return { ids, touched };
+  };
+  const forget = tellMoving(() => {
+    const all = [...running.values()]
+      .filter(({ begun }) => begun)
+      .map((scene) => movingIn(scene));
+    return {
+      ids: new Set(all.flatMap(({ ids }) => [...ids])),
+      touched: (from, to, radius) =>
+        all.flatMap((scene) => scene.touched(from, to, radius)),
+    };
+  });
+
   const unhear = hearPointersFirst({
     onDown: (event) => {
       if (
@@ -1359,27 +1417,14 @@ export const openHost = (
         keepEvent(event);
         return;
       }
-      const { activeTool, zoom, penMode } = api.getAppState();
-      const isErasing =
-        isErasingPress(event) ||
-        (activeTool.type === "eraser" && event.button === 0);
+      const { activeTool, zoom } = api.getAppState();
       if (
-        !isErasing &&
-        (event.button !== 0 || WRITING.includes(activeTool.type))
+        // the erasers ask what moves: see movingIn
+        isErasingPress(event) ||
+        event.button !== 0 ||
+        WRITING.includes(activeTool.type)
       ) {
         return;
-      }
-      if (isErasing) {
-        const { kind, highlighterOnly } = eraserNow();
-        if (
-          // with a pen around, a finger moves the canvas
-          (event.pointerType === "touch" && penMode) ||
-          // these take from ink, which nothing here is made of
-          kind !== "whole" ||
-          highlighterOnly
-        ) {
-          return;
-        }
       }
       const point = pointOf(event);
       const using = isInteractTool(activeTool);
@@ -1393,31 +1438,6 @@ export const openHost = (
           point[1] > own.y + own.height
         ) {
           continue;
-        }
-        if (isErasing) {
-          const spot = inScene(scene, point);
-          const [there] = scene.begun
-            ? thingsAt(scene, spot, MISS / zoom.value / 2)
-            : [];
-          if (there) {
-            // the editor would look for it where it began
-            keepEvent(event);
-            const ids = wholeOf(scene, there);
-            api.updateScene({
-              elements: api
-                .getSceneElementsIncludingDeleted()
-                .map((element) =>
-                  ids.includes(element.id)
-                    ? newElementWith(element, { isDeleted: true })
-                    : element,
-                ),
-              captureUpdate: CaptureUpdateAction.IMMEDIATELY,
-            });
-          } else if (scene.begun && isLeft(scene, spot)) {
-            // nothing is seen there any more
-            keepEvent(event);
-          }
-          return;
         }
         if (scene.begun && ADDING.includes(activeTool.type)) {
           return;
@@ -2187,6 +2207,7 @@ export const openHost = (
       cancelAnimationFrame(frame);
       unwatch.forEach((stop) => stop());
       unhear();
+      forget();
       listeners.clear();
       running.clear();
       overrideRender(api, "scenes", null);

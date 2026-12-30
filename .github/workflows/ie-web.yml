@@ -130,6 +130,7 @@ jobs:
               test e2e/circuitPaper.mjs
               test e2e/makeScene.mjs
               test e2e/live.mjs
+              test e2e/eraseMoving.mjs
               test e2e/twoScenes.mjs
               test e2e/fields.mjs
               test e2e/magnets.mjs
